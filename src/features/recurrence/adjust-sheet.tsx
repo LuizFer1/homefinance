@@ -19,9 +19,9 @@ import { adjustmentsOf, amountFor } from "../../domain/recurrence/adjustments";
 import { periodOf, previousPeriod } from "../../domain/recurrence/schedule";
 import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetHeader } from "../ui/modal";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Segmented } from "../ui/segmented";
 
@@ -109,7 +109,7 @@ export function AdjustSheet({
     <div class="flex flex-col">
       <SheetHeader title="Reajustar série" onClose={onClose} />
 
-      <p class="mt-4 text-sm text-fg/70">
+      <p class="mt-1 text-sm text-muted">
         {series.description} · hoje <span class="hf-num text-fg">{brl(currentMinor)}</span>
       </p>
 
@@ -140,7 +140,6 @@ export function AdjustSheet({
       <Segmented
         name="adjust-mode"
         legend="Como reajustar"
-        variant="pill"
         options={MODES}
         value={mode}
         onChange={setMode}
@@ -160,7 +159,7 @@ export function AdjustSheet({
             placeholder="0,00"
             value={maskDigits(amount)}
             onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-            class={`${FIELD_SHEET} hf-num mt-2`}
+            class={`${FIELD_PAGE} hf-num mt-2`}
           />
         </div>
       ) : (
@@ -180,27 +179,27 @@ export function AdjustSheet({
             placeholder="12,5"
             value={percent}
             onInput={(event) => setPercent(event.currentTarget.value)}
-            class={`${FIELD_SHEET} hf-num mt-2`}
+            class={`${FIELD_PAGE} hf-num mt-2`}
           />
           <p class={HINT}>Para reduzir, informe o valor novo.</p>
         </div>
       )}
 
-      <div class="mt-5 rounded-lg bg-bg px-4 py-3 text-sm" aria-live="polite">
+      <div class="mt-5 rounded-[18px] bg-surface-2 px-4 py-3.5 text-sm" aria-live="polite">
         {plan !== null ? (
           <>
             <p>
               <span class="hf-num">{brl(baseMinor)}</span>
               {" → "}
               <span class="hf-num font-medium">{brl(nextMinor)}</span>{" "}
-              <span class="text-fg/60">({formatPercent(percentChange(baseMinor, nextMinor))})</span>
+              <span class="text-muted">({formatPercent(percentChange(baseMinor, nextMinor))})</span>
             </p>
-            <p class="mt-1 text-fg/60">a partir de {periodLabel(fromPeriod)}</p>
+            <p class="mt-1 text-muted">a partir de {periodLabel(fromPeriod)}</p>
             {plan.updates.length > 0 && <p class="mt-2">{updatesLabel(plan.updates.length)}</p>}
-            {plan.kept.length > 0 && <p class="mt-1 text-fg/60">{keptLabel(plan.kept.length)}</p>}
+            {plan.kept.length > 0 && <p class="mt-1 text-muted">{keptLabel(plan.kept.length)}</p>}
           </>
         ) : (
-          <p class="text-fg/60">
+          <p class="text-muted">
             {nextMinor > MAX_MINOR
               ? "Valor acima do permitido."
               : nextMinor > 0 && nextMinor === baseMinor
@@ -210,21 +209,15 @@ export function AdjustSheet({
         )}
       </div>
 
-      <Button
-        class="mt-5 w-full"
-        icon="check"
-        disabled={plan === null}
-        onClick={() => onConfirm({ recurrenceId: series.id, fromPeriod, amountMinor: nextMinor })}
-      >
-        Confirmar reajuste
-      </Button>
-
       {adjustments.length > 0 && (
         <section class="mt-6">
           <h3 class={LABEL}>Reajustes</h3>
-          <ul class="mt-2 divide-y divide-divider">
+          <ul class="mt-2 flex flex-col gap-2">
             {[...adjustments].reverse().map((row) => (
-              <li key={row.id} class="flex items-center gap-3 py-2.5 text-sm">
+              <li
+                key={row.id}
+                class="flex items-center gap-3 rounded-[18px] bg-surface-2 py-2 pr-2 pl-4 text-sm"
+              >
                 <span class="min-w-0 flex-1">
                   desde {periodLabel(row.fromPeriod)} ·{" "}
                   <span class="hf-num">{brl(row.amountMinor)}</span>
@@ -239,6 +232,21 @@ export function AdjustSheet({
           <p class={HINT}>Excluir um reajuste não muda lançamentos já feitos.</p>
         </section>
       )}
+
+      <SheetFooter>
+        <Button variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button
+          class="flex-1"
+          icon="check"
+          iconSide="left"
+          disabled={plan === null}
+          onClick={() => onConfirm({ recurrenceId: series.id, fromPeriod, amountMinor: nextMinor })}
+        >
+          Confirmar reajuste
+        </Button>
+      </SheetFooter>
     </div>
   );
 }
