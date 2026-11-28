@@ -36,7 +36,7 @@ import { DaySheet } from "./day-sheet";
 import { FreeMoneyCard } from "./free-money";
 import { HistorySheet } from "./history-sheet";
 import { ListSheet } from "./list-sheet";
-import { Block, monthWord } from "./parts";
+import { Block, monthWord, TextLink } from "./parts";
 import { CardHeader, SummaryCard } from "./summary-card";
 import { UPCOMING_PREVIEW, UpcomingList } from "./upcoming-list";
 
@@ -335,13 +335,9 @@ export function DashboardPage({
                   today={today}
                 />
                 {upcomingCount > UPCOMING_PREVIEW && (
-                  <Button
-                    variant="outline"
-                    class="mt-2 w-full"
-                    onClick={() => setSheet("upcoming")}
-                  >
+                  <TextLink caret onClick={() => setSheet("upcoming")}>
                     Ver todas as {upcomingCount}
-                  </Button>
+                  </TextLink>
                 )}
               </section>
             )}

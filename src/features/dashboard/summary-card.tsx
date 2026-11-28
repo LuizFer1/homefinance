@@ -308,10 +308,24 @@ export function SummaryCard({
             )}
           </div>
           <div class="mt-3.5 flex flex-wrap items-center gap-2">
-            <p
-              data-testid="pace-sentence"
-              class="text-[13px] leading-normal text-muted text-pretty"
-            >
+            {pace.changePercent !== null && pace.changePercent !== 0 && (
+              // O texto vem do `data-text`: o leitor de tela e os testes leem a frase completa
+              // (sr-only), e o chip não repete a mesma string na árvore.
+              <span
+                data-testid="pace-chip"
+                aria-hidden="true"
+                data-text={`${Math.abs(pace.changePercent)}% ${pace.changePercent > 0 ? "acima" : "abaixo"}`}
+                class={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold
+                  whitespace-nowrap before:content-[attr(data-text)] ${
+                    pace.changePercent > 0
+                      ? "bg-warning/15 text-warning"
+                      : "bg-income/15 text-income-fg"
+                  }`}
+              >
+                <Icon name={pace.changePercent > 0 ? "trend-up" : "trend-down"} size={14} />
+              </span>
+            )}
+            <p data-testid="pace-sentence" class="sr-only">
               {brl(pace.spentMinor)} {isCurrent ? `até o dia ${pace.cutoff}` : "no mês"}
               {pace.changePercent !== null && (
                 <>
@@ -321,6 +335,12 @@ export function SummaryCard({
               )}
             </p>
           </div>
+          <PaceChart
+            pace={pace}
+            showToday={isCurrent}
+            monthShort={monthLabelShort(month)}
+            forecastMinor={shownForecast?.expectedExpenseMinor ?? null}
+          />
           <p class="mt-3.5 flex flex-wrap items-center gap-4 text-[13px] text-muted">
             <span class="flex items-center gap-2">
               <span aria-hidden="true" class="h-[3px] w-4 rounded-full bg-accent" />
@@ -339,12 +359,6 @@ export function SummaryCard({
               </span>
             )}
           </p>
-          <PaceChart
-            pace={pace}
-            showToday={isCurrent}
-            monthShort={monthLabelShort(month)}
-            forecastMinor={shownForecast?.expectedExpenseMinor ?? null}
-          />
         </section>
       )}
     </>

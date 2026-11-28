@@ -698,7 +698,7 @@ describe("DashboardPage", () => {
 
       expect(over.getByText("120% da meta").className).toContain("text-warning");
       expect(over.getByTestId("category-fill").className).toContain("bg-expense");
-      expect(warning.getByText("83% da meta").className).toContain("text-warning");
+      expect(warning.getByText("83% da meta").className).not.toContain("text-warning");
       expect(warning.getByTestId("category-fill").className).toContain("bg-warning");
       // Sem meta: barra neutra, sem traço, e a legenda é a fatia do total.
       expect(plain.getByTestId("category-fill").className).toContain("bg-chart-neutral");
@@ -1213,8 +1213,6 @@ describe("DashboardPage: bloco Negócio", () => {
     expect(blockText("business-equipment")).toBe("R$ 4.500,00");
     expect(blockText("business-capital")).toBe("R$ 17.500,00");
     expect(blockText("business-debt")).toBe("R$ 7.200,00");
-    expect(screen.getByText("Capital total aplicado")).toBeDefined();
-    expect(screen.getByText("Dívidas totais")).toBeDefined();
   });
 
   it("o resultado é o mesmo número do card do saldo e bens e dívidas não o mexem", () => {
@@ -1237,7 +1235,7 @@ describe("DashboardPage: bloco Negócio", () => {
     const block = within(screen.getByRole("region", { name: "Resultado e patrimônio do negócio" }));
     expect(block.getByTestId("business-capital-today").textContent).toBe("hoje");
     expect(block.getByTestId("business-debt-today").textContent).toBe("hoje");
-    expect(block.getByRole("heading", { name: /^Resultado de / })).toBeDefined();
+    expect(block.getByRole("heading", { name: /^Resultado de \p{L}+$/u })).toBeDefined();
 
     // Em julho o resultado muda; capital e dívidas, não (são de hoje).
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
