@@ -1492,7 +1492,7 @@ describe("conta comercial", () => {
     expect((await screen.findByTestId("business-title")).textContent).toBe("Padaria do Zé");
     expect(screen.queryByText(/Bom dia/)).toBeNull();
     expect(paraPessoal().textContent).toContain("Padaria do Zé");
-    expect(within(paraPessoal()).getByTestId("icon-storefront")).toBeDefined();
+    expect(within(paraPessoal()).getByTestId("icon-store")).toBeDefined();
     expect(screen.getByTestId("business-accent").getAttribute("style")).toContain(
       "--color-tag-violet",
     );
