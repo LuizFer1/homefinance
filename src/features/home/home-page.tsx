@@ -439,19 +439,29 @@ export function HomePage({
           type="button"
           onClick={onClassify}
           data-testid="uncategorized-counter"
-          class="hf-press mt-3 flex h-10 w-full items-center justify-between gap-2 rounded-lg px-3.5 text-[13px] text-fg/70 hover:bg-fg/[0.05]"
+          class="hf-press mt-3 flex w-full items-center gap-3 rounded-[20px] bg-surface p-4 text-left
+            shadow-[var(--hf-card-ring)]"
         >
-          <span>
-            <span class="hf-num font-medium text-fg">{pendingCategory}</span>{" "}
-            {pendingCategory === 1 ? "lançamento sem categoria" : "lançamentos sem categoria"}
+          <span
+            aria-hidden="true"
+            class="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed
+              border-muted text-muted"
+          >
+            <Icon name="circle-dashed" size={20} />
           </span>
-          <span class="font-medium text-accent-300">Classificar</span>
+          <span class="min-w-0 flex-1 text-[15px] font-semibold">
+            <span class="hf-num">{pendingCategory}</span> sem categoria
+          </span>
+          <span class="inline-flex h-9 items-center rounded-full bg-accent-900 px-3.5 text-sm font-semibold text-accent-300">
+            Classificar
+          </span>
         </button>
       )}
 
       {items.length > 0 && (
         <FilterBar
           state={state}
+          items={items}
           filters={filters}
           onChange={setFilters}
           sheetOpen={filtersOpen}
@@ -470,7 +480,12 @@ export function HomePage({
           today={today}
           currentUserId={profile?.id ?? null}
           onEdit={onEdit}
+          onCompose={() => onCompose("expense")}
         />
+      )}
+
+      {filtering && shown.length > 0 && (
+        <p class="mt-4 text-center text-[13px] text-muted">Fim da lista filtrada</p>
       )}
     </>
   );

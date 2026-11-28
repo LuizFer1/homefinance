@@ -1,16 +1,34 @@
 import { useMemo, useState } from "preact/hooks";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
+import { NEUTRAL_TOKEN } from "../../domain/model/tokens";
+import type { Transaction } from "../../domain/model/transaction";
 import { dayMonth } from "../../domain/projections/periods";
+import { findUser } from "../../domain/projections/selectors";
 import { findSimilar, type SimilarQuery } from "../../domain/transactions/similar";
+import { Icon } from "../icons/icon";
 import { describeError, StaleRowsError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT } from "../ui/field";
-import { SheetHeader } from "../ui/modal";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
-import { IconTile } from "../ui/tile";
 import { useSwipeNav } from "../ui/use-swipe-nav";
+import { AuthorBadge, CheckMark, CircleTile } from "./pick-parts";
+
+/** Tile da categoria atual do lançamento, com o selo de quem lançou. */
+function Lead({ state, item }: { state: AppState; item: Transaction }) {
+  const was = item.categoryId === null ? null : state.categories[item.categoryId];
+  const author = findUser(state, item.userId);
+  return (
+    <span class="relative block shrink-0">
+      <CircleTile icon={was?.icon ?? "receipt"} color={was?.color ?? NEUTRAL_TOKEN} />
+      {author !== null && (
+        <AuthorBadge name={author.name} color={author.color} avatar={author.avatar} />
+      )}
+    </span>
+  );
+}
 
 const STEPS = ["Semelhantes", "Prévia"] as const;
 
@@ -103,6 +121,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
   return (
     <div class="flex flex-col">
       <SheetHeader title="Aplicar às semelhantes" onClose={onClose} />
+      <p class="-mt-1 truncate text-sm text-muted">Parecidos com “{query.description}”</p>
 
       {items.length === 0 || category === null ? (
         <div class="mt-6">
@@ -114,7 +133,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
         </div>
       ) : (
         <>
-          <div class="mt-5">
+          <div class="mt-3">
             <Progress
               steps={STEPS}
               current={current}
@@ -135,13 +154,15 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
             <div key={current} data-dir={dir} class="hf-step mt-5">
               {current === 0 && (
                 <>
-                  <p class="text-sm text-fg/75">
-                    Outros {count(items.length)} de{" "}
-                    <span class="font-medium">{query.description}</span> não estão em{" "}
-                    <span class="font-medium text-fg">{category.name}</span>.
+                  <p class="flex items-center gap-2.5 rounded-2xl bg-warning/12 px-3.5 py-3 text-sm">
+                    <Icon name="warning" size={18} class="shrink-0 text-warning" />
+                    <span class="flex-1">
+                      Outros {count(items.length)} de <b>{query.description}</b> não estão em{" "}
+                      <b>{category.name}</b>.
+                    </span>
                   </p>
                   <div class="mt-3 flex items-center justify-between gap-3">
-                    <p class="text-[13px] text-fg/55">
+                    <p class="text-sm text-muted">
                       {selected.length} de {items.length} marcados
                     </p>
                     <button
@@ -149,37 +170,42 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                       onClick={() =>
                         setUnpicked(allPicked ? new Set(items.map((item) => item.id)) : new Set())
                       }
-                      class="hf-press text-[13px] font-medium text-accent-300"
+                      class="hf-press inline-flex min-h-11 items-center text-sm font-semibold text-accent-300"
                     >
                       {allPicked ? "Desmarcar todos" : "Marcar todos"}
                     </button>
                   </div>
 
-                  <ul class="mt-2 overflow-hidden rounded-lg bg-bg">
+                  <ul class="mt-1">
                     {items.map((item) => {
                       const income = item.kind === "income";
                       const was =
                         item.categoryId === null ? null : state.categories[item.categoryId];
                       return (
                         <li key={item.id} class="border-b border-divider last:border-b-0">
-                          <label class="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 py-2.5">
+                          <label class="flex min-h-[60px] cursor-pointer items-center gap-3 py-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
                             <input
                               type="checkbox"
                               checked={!unpicked.has(item.id)}
                               onChange={() => toggle(item.id)}
                               aria-label={`Selecionar ${item.description} de ${dayMonth(item.occurredOn)}`}
-                              class="size-5 shrink-0 accent-[var(--color-accent)]"
+                              class="sr-only"
                             />
+                            <CheckMark checked={!unpicked.has(item.id)} />
+                            <Lead state={state} item={item} />
                             <span class="min-w-0 flex-1">
                               <span class="block truncate text-[15px] font-medium">
                                 {item.description}
                               </span>
-                              <span class="mt-0.5 block truncate text-xs text-fg/55">
-                                {dayMonth(item.occurredOn)} · {was?.name ?? "Sem categoria"}
+                              <span class="mt-0.5 block truncate text-[13px] text-muted">
+                                <span class="font-semibold text-warning-fg">
+                                  {was?.name ?? "Sem categoria"}
+                                </span>{" "}
+                                · {dayMonth(item.occurredOn)}
                               </span>
                             </span>
                             <span
-                              class={`hf-num shrink-0 text-[15px] font-medium ${income ? "text-income-fg" : ""}`}
+                              class={`hf-num shrink-0 text-[15px] font-semibold ${income ? "text-income-fg" : ""}`}
                             >
                               {signedBRL(income ? item.amountMinor : -item.amountMinor, "always")}
                             </span>
@@ -193,9 +219,9 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
 
               {current === 1 && (
                 <>
-                  <div class="flex items-center gap-3 rounded-lg bg-bg px-3.5 py-3">
-                    <IconTile icon={category.icon} color={category.color} size={30} iconSize={17} />
-                    <p class="min-w-0 flex-1 text-sm text-fg/75">
+                  <div class="flex items-center gap-3 rounded-2xl bg-surface-2 p-3.5">
+                    <CircleTile icon={category.icon} color={category.color} />
+                    <p class="min-w-0 flex-1 text-sm">
                       {selected.length === 1
                         ? "1 lançamento passa para "
                         : `${selected.length} lançamentos passam para `}
@@ -203,7 +229,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                     </p>
                   </div>
 
-                  <ul aria-label="Prévia" class="mt-3 overflow-hidden rounded-lg bg-bg">
+                  <ul aria-label="Prévia" class="mt-3">
                     {selected.map((item) => {
                       const income = item.kind === "income";
                       const was =
@@ -211,19 +237,19 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                       return (
                         <li
                           key={item.id}
-                          class="flex min-h-12 items-center gap-3 border-b border-divider px-3.5 py-2 last:border-b-0"
+                          class="flex min-h-[60px] items-center gap-3 border-b border-divider py-3 last:border-b-0"
                         >
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-[15px] font-medium">
                               {item.description}
                             </span>
-                            <span class="mt-0.5 block truncate text-xs text-fg/55">
+                            <span class="mt-0.5 block truncate text-[13px] text-muted">
                               {dayMonth(item.occurredOn)} · {was?.name ?? "Sem categoria"} →{" "}
                               {category.name}
                             </span>
                           </span>
                           <span
-                            class={`hf-num shrink-0 text-[15px] font-medium ${income ? "text-income-fg" : ""}`}
+                            class={`hf-num shrink-0 text-[15px] font-semibold ${income ? "text-income-fg" : ""}`}
                           >
                             {signedBRL(income ? item.amountMinor : -item.amountMinor, "always")}
                           </span>
@@ -233,7 +259,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                   </ul>
 
                   {problem !== null && (
-                    <p role="alert" class="mt-4 text-sm text-expense-fg">
+                    <p role="alert" class="mt-4 text-sm text-danger-fg">
                       {problem}
                     </p>
                   )}
@@ -242,7 +268,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
             </div>
           </div>
 
-          <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+          <SheetFooter>
             <Button
               variant="secondary"
               onClick={() => (current === 0 ? onClose() : goToIndex(current - 1))}
@@ -271,7 +297,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                 Aplicar a {selected.length}
               </Button>
             )}
-          </div>
+          </SheetFooter>
         </>
       )}
     </div>
