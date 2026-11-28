@@ -44,8 +44,8 @@
  * o design so desenhou o escuro. Os neutros sao cinza puro na mesma luminosidade
  * OKLCH da rampa antiga, entao todo contraste de cinza ficou como era; so saiu o
  * tom azulado. Ressalva: os tokens novos (surface-2, muted, danger...) vem
- * tambem da prancha clara do redesign, nao so da derivacao. `accent-900` continua querendo dizer "fundo de
- * item selecionado" e `accent-300` "texto sobre acento" nos dois temas — o
+ * tambem da prancha clara do redesign, nao so da derivacao. `accent-900`
+ * continua querendo dizer "fundo de item selecionado" e `accent-300` "texto sobre acento" nos dois temas — o
  * papel e o mesmo, o valor e que troca de ponta.
  */
 @theme static {
@@ -150,8 +150,15 @@
  * que valer mesmo com o sistema claro. CSS nao tem como nomear um bloco e
  * reaproveita-lo nos dois seletores.
  */
+/*
+ * `:root[...]` e nao so `[data-theme]`: o `:root` mais abaixo define `color-scheme: light` com
+ * especificidade (0,1,0) e, vindo depois, venceria o escuro explicito com o sistema claro.
+ */
 :root[data-theme="hf-dark"] {
   color-scheme: dark;
+  --hf-card-ring: none;
+  --hf-scrim: rgb(0 0 0 / 0.62);
+  --hf-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
   --color-bg: #131313;
   --color-surface: #1e1e1e;
   --color-surface-2: #262626;
@@ -205,6 +212,9 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="hf-light"]) {
     color-scheme: dark;
+    --hf-card-ring: none;
+    --hf-scrim: rgb(0 0 0 / 0.62);
+    --hf-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
     --color-bg: #131313;
     --color-surface: #1e1e1e;
     --color-surface-2: #262626;
@@ -274,25 +284,6 @@
   --hf-card-ring: 0 0 0 1px #e9e9e9, 0 1px 2px rgb(0 0 0 / 0.04);
   --hf-scrim: rgb(32 32 32 / 0.4);
   --hf-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
-}
-
-/*
- * Bloco proprio, e nao dentro do [data-theme] acima: la o :root seguinte, de
- * mesma especificidade, venceria por vir depois. :root[...] sobe a
- * especificidade e deixa a regra imune a ordem.
- */
-:root[data-theme="hf-dark"] {
-  --hf-card-ring: none;
-  --hf-scrim: rgb(0 0 0 / 0.62);
-  --hf-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="hf-light"]) {
-    --hf-card-ring: none;
-    --hf-scrim: rgb(0 0 0 / 0.62);
-    --hf-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
-  }
 }
 
 @layer base {
