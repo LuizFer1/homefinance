@@ -77,7 +77,7 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
     }
   }
 
-  const label = monthLabelLong(visible);
+  const label = monthLabelLong(visible).replace(" de ", " ");
 
   return (
     <div class="hf-disclose">
@@ -88,7 +88,7 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
           onClick={() => setVisible(shiftMonth(visible, -1))}
           class="hf-press grid size-11 shrink-0 place-items-center rounded-full"
         >
-          <Icon name="caret-left" size={20} />
+          <Icon name="caret-left" size={18} />
         </button>
         {/* `aria-live`: trocar de mês pelas setas não move o foco. */}
         <span aria-live="polite" class="min-w-[140px] text-center text-base font-bold">
@@ -100,7 +100,7 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
           onClick={() => setVisible(shiftMonth(visible, 1))}
           class="hf-press grid size-11 shrink-0 place-items-center rounded-full"
         >
-          <Icon name="caret-right" size={20} />
+          <Icon name="caret-right" size={18} />
         </button>
       </div>
 
@@ -135,11 +135,11 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
               aria-current={isToday ? "date" : undefined}
               aria-pressed={selected}
               onClick={() => onChange(cell.date)}
-              class={`hf-press hf-num grid h-11 place-items-center rounded-full text-[15px] ${
+              class={`hf-press hf-num grid size-11 place-items-center justify-self-center rounded-full text-[15px] ${
                 selected
                   ? "bg-highlight font-bold text-on-highlight"
                   : `${cell.inMonth ? "text-fg" : "text-muted/50"} ${
-                      isToday ? "shadow-[inset_0_0_0_1px_var(--color-divider)]" : ""
+                      isToday ? "shadow-[inset_0_0_0_1.5px_var(--color-accent)]" : ""
                     }`
               }`}
             >

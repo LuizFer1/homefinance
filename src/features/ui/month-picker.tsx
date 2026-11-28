@@ -28,7 +28,7 @@ export function MonthPicker({
         type="button"
         aria-label="Mês anterior"
         onClick={() => onChange(shiftMonth(month, -1))}
-        class="hf-press grid h-full w-10 place-items-center text-fg"
+        class="hf-press grid h-full w-11 place-items-center text-fg"
       >
         <Icon name="caret-left" size={16} />
       </button>
@@ -41,7 +41,7 @@ export function MonthPicker({
         aria-label="Próximo mês"
         disabled={atPresent}
         onClick={() => onChange(shiftMonth(month, 1))}
-        class="hf-press grid h-full w-10 place-items-center text-fg disabled:opacity-30"
+        class="hf-press grid h-full w-11 place-items-center text-fg disabled:opacity-30"
       >
         <Icon name="caret-right" size={16} />
       </button>

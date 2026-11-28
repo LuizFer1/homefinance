@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
-import { FIELD_SHEET } from "../ui/field";
+import { FIELD_DANGER, LABEL } from "../ui/field";
 
 export interface ResetSectionProps {
   /**
@@ -43,7 +43,7 @@ export function ResetSection({ onReset }: ResetSectionProps) {
         há como desfazer.
       </p>
 
-      <label class="hf-label mt-5 block" for="reset-confirm">
+      <label class={`${LABEL} mt-5`} for="reset-confirm">
         Digite {CONFIRMATION} para liberar
       </label>
       <input
@@ -52,7 +52,7 @@ export function ResetSection({ onReset }: ResetSectionProps) {
         type="text"
         autocomplete="off"
         autocapitalize="characters"
-        class={`${FIELD_SHEET} mt-2 focus:border-expense`}
+        class={`${FIELD_DANGER} mt-2`}
         value={typed}
         onInput={(event) => setTyped(event.currentTarget.value)}
       />

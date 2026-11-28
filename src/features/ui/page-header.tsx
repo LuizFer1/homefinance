@@ -19,7 +19,7 @@ export function PageHeader({ title, subtitle, onBack, action }: PageHeaderProps)
   const sub = onBack !== undefined;
 
   return (
-    <div class="flex items-center gap-2">
+    <div class={`flex items-center ${sub ? "gap-1" : "gap-2"}`}>
       {sub && (
         <button
           type="button"
