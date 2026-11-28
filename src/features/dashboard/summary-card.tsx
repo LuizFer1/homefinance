@@ -314,9 +314,9 @@ export function SummaryCard({
               <span
                 data-testid="pace-chip"
                 aria-hidden="true"
-                data-text={`${Math.abs(pace.changePercent)}% ${pace.changePercent > 0 ? "acima" : "abaixo"}`}
+                data-text={`${Math.abs(pace.changePercent)}% ${pace.changePercent > 0 ? "acima" : "abaixo"} do normal`}
                 class={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold
-                  whitespace-nowrap before:content-[attr(data-text)] ${
+                  whitespace-nowrap after:content-[attr(data-text)] ${
                     pace.changePercent > 0
                       ? "bg-warning/15 text-warning"
                       : "bg-income/15 text-income-fg"
@@ -324,6 +324,9 @@ export function SummaryCard({
               >
                 <Icon name={pace.changePercent > 0 ? "trend-up" : "trend-down"} size={14} />
               </span>
+            )}
+            {pace.changePercent !== null && pace.changePercent !== 0 && (
+              <span class="text-[13px] text-muted">mesmo dia do mês</span>
             )}
             <p data-testid="pace-sentence" class="sr-only">
               {brl(pace.spentMinor)} {isCurrent ? `até o dia ${pace.cutoff}` : "no mês"}

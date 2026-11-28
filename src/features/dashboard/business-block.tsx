@@ -73,7 +73,7 @@ export function BusinessBlock({ month, capital, debtMinor, monthName }: Business
         </p>
         <div class="mt-4 grid grid-cols-2 gap-2.5">
           <div class="rounded-2xl bg-white/34 px-3.5 py-3">
-            <p class="flex items-center gap-2 text-xs text-on-highlight-muted">
+            <p class="flex items-center gap-1.5 text-xs whitespace-nowrap text-on-highlight-muted">
               Capital aplicado <TodayChip testId="business-capital-today" />
             </p>
             <p data-testid="business-capital" class="hf-num mt-1 text-lg font-semibold">
@@ -81,7 +81,7 @@ export function BusinessBlock({ month, capital, debtMinor, monthName }: Business
             </p>
           </div>
           <div class="rounded-2xl bg-white/34 px-3.5 py-3">
-            <p class="flex items-center gap-2 text-xs text-on-highlight-muted">
+            <p class="flex items-center gap-1.5 text-xs whitespace-nowrap text-on-highlight-muted">
               Dívidas <TodayChip testId="business-debt-today" />
             </p>
             <p data-testid="business-debt" class="hf-num mt-1 text-lg font-semibold">
