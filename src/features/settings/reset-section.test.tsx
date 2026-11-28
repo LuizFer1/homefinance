@@ -14,7 +14,7 @@ function botao() {
 
 describe("ResetSection", () => {
   it("o botao nasce bloqueado", () => {
-    render(<ResetSection onReset={vi.fn()} />);
+    render(<ResetSection onReset={vi.fn()} onClose={vi.fn()} />);
 
     expect(botao().hasAttribute("disabled")).toBe(true);
   });
@@ -22,7 +22,7 @@ describe("ResetSection", () => {
   it("nao libera com o texto em caixa errada nem parcial", () => {
     // Comparacao exata, sem trim nem toUpperCase: o ponto e a deliberacao, nao
     // a conveniencia.
-    render(<ResetSection onReset={vi.fn()} />);
+    render(<ResetSection onReset={vi.fn()} onClose={vi.fn()} />);
 
     digitar("apagar");
     expect(botao().hasAttribute("disabled")).toBe(true);
@@ -36,7 +36,7 @@ describe("ResetSection", () => {
 
   it("libera e dispara com o texto exato", () => {
     const onReset = vi.fn();
-    render(<ResetSection onReset={onReset} />);
+    render(<ResetSection onReset={onReset} onClose={vi.fn()} />);
 
     digitar("APAGAR");
     expect(botao().hasAttribute("disabled")).toBe(false);
@@ -52,7 +52,7 @@ describe("ResetSection", () => {
     const onReset = vi.fn(async () => {
       throw new Error("Banco bloqueado por outra aba");
     });
-    render(<ResetSection onReset={onReset} />);
+    render(<ResetSection onReset={onReset} onClose={vi.fn()} />);
 
     digitar("APAGAR");
     fireEvent.click(botao());
@@ -67,7 +67,7 @@ describe("ResetSection", () => {
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error("Banco bloqueado por outra aba"))
       .mockResolvedValueOnce(undefined);
-    render(<ResetSection onReset={onReset} />);
+    render(<ResetSection onReset={onReset} onClose={vi.fn()} />);
 
     digitar("APAGAR");
     fireEvent.click(botao());
@@ -79,7 +79,7 @@ describe("ResetSection", () => {
   });
 
   it("volta a bloquear se o texto for corrigido para algo errado", () => {
-    render(<ResetSection onReset={vi.fn()} />);
+    render(<ResetSection onReset={vi.fn()} onClose={vi.fn()} />);
 
     digitar("APAGAR");
     digitar("APAGARR");
@@ -88,7 +88,7 @@ describe("ResetSection", () => {
   });
 
   it("avisa que nao ha como desfazer antes de qualquer clique", () => {
-    render(<ResetSection onReset={vi.fn()} />);
+    render(<ResetSection onReset={vi.fn()} onClose={vi.fn()} />);
 
     expect(screen.getByText(/não há como desfazer/i)).toBeDefined();
   });
