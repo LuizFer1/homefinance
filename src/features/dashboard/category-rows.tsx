@@ -2,6 +2,7 @@ import type { BudgetLevel, BudgetStatus } from "../../domain/budgets/status";
 import type { CategoryNormal } from "../../domain/projections/category-normal";
 import type { CategoryShare } from "../../domain/projections/insights";
 import { cssVarForToken } from "../colors/color-token";
+import { Icon } from "../icons/icon";
 import { brl } from "../ui/money";
 import { IconTile } from "../ui/tile";
 
@@ -10,6 +11,22 @@ export interface CategoryRow extends CategoryShare {
   budget: BudgetStatus | null;
   /** Passou do "seu normal" (+25% e R$ 50); `null` quando não. */
   aboveNormal: CategoryNormal | null;
+}
+
+/**
+ * "N% da meta": só a meta estourada ganha o aviso (ícone e warning); abaixo do limite
+ * é informação, não alarme. Só a porcentagem, para "Ocultar valores" não ter o que esconder.
+ */
+function MetaText({ level, used }: { level: BudgetLevel; used: number }) {
+  const over = level === "over";
+  return (
+    <span
+      class={`inline-flex items-center gap-1 ${over ? "font-semibold text-warning" : "font-normal text-muted"}`}
+    >
+      {over && <Icon name="warning" size={12} />}
+      {used}% da meta
+    </span>
+  );
 }
 
 /** Linhas sempre visíveis no bloco; o resto fica atrás de "Ver todas". */
@@ -108,13 +125,7 @@ export function CategoryRows({
             <div class="flex items-center gap-3">
               <IconTile icon={row.icon} color={row.color} size={36} iconSize={18} shape="circle" />
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-medium">
-                  {row.name}
-                  {/*
-                    Seta e texto, sem cor nova na barra: a cor da barra fica para a meta. Só
-                    a porcentagem, para "Ocultar valores" não ter o que esconder aqui.
-                  */}
-                </span>
+                <span class="block truncate text-[15px] font-medium">{row.name}</span>
                 {row.aboveNormal !== null && (
                   <span data-testid="above-normal" class="block text-xs text-warning">
                     ↑ {row.aboveNormal.changePercent}% do normal
@@ -126,22 +137,14 @@ export function CategoryRows({
                     {budget !== null && (
                       <>
                         {" · "}
-                        <span
-                          class={`font-semibold ${budget.level === "ok" ? "" : "text-warning"}`}
-                        >
-                          {used}% da meta
-                        </span>
+                        <MetaText level={budget.level} used={used} />
                       </>
                     )}
                   </span>
                 )}
                 {variant === "card" && budget !== null && (
-                  <span
-                    class={`hf-num block text-xs font-semibold ${
-                      budget.level === "ok" ? "text-muted" : "text-warning"
-                    }`}
-                  >
-                    {used}% da meta
+                  <span class="hf-num block text-xs">
+                    <MetaText level={budget.level} used={used} />
                   </span>
                 )}
               </span>
@@ -203,15 +206,26 @@ export function CategoryRows({
 export function CategoryStack({ rows }: { rows: CategoryShare[] }) {
   const total = rows.reduce((sum, row) => sum + row.amountMinor, 0);
   if (total <= 0) return null;
+  // As maiores têm cor própria; o resto vira um segmento neutro só, para a barra não
+  // virar uma fila de fatias minúsculas.
+  const top = rows.slice(0, TOP_CATEGORIES);
+  const restMinor = rows.slice(TOP_CATEGORIES).reduce((sum, row) => sum + row.amountMinor, 0);
+  const segments = [
+    ...top.map((row) => ({
+      key: row.id ?? "sem-categoria",
+      minor: row.amountMinor,
+      color: cssVarForToken(row.color),
+    })),
+    ...(restMinor > 0
+      ? [{ key: "outras", minor: restMinor, color: "var(--color-chart-neutral)" }]
+      : []),
+  ];
   return (
-    <div aria-hidden="true" class="flex h-3 w-full overflow-hidden rounded-full bg-surface-2">
-      {rows.map((row) => (
+    <div aria-hidden="true" class="flex h-3 w-full gap-0.5 overflow-hidden rounded-full">
+      {segments.map((segment) => (
         <span
-          key={row.id ?? "sem-categoria"}
-          style={{
-            width: `${(row.amountMinor * 100) / total}%`,
-            backgroundColor: cssVarForToken(row.color),
-          }}
+          key={segment.key}
+          style={{ width: `${(segment.minor * 100) / total}%`, backgroundColor: segment.color }}
         />
       ))}
     </div>
