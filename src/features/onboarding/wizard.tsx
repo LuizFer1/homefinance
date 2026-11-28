@@ -114,6 +114,12 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
 
   async function handleSubmit(event: Event) {
     event.preventDefault();
+    // Enter no campo do nome submete o form: nas etapas de antes da última isso
+    // é "continuar", e só a última conclui o cadastro.
+    if (!isLast) {
+      goTo(step + 1);
+      return;
+    }
     if (!validateName()) {
       setStep(0);
       return;

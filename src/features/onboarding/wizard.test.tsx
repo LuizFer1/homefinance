@@ -141,4 +141,21 @@ describe("foto", () => {
 
     expect(screen.getByRole("button", { name: /usar a inicial/i, pressed: true })).toBeDefined();
   });
+
+  it("enter no nome avanca a etapa em vez de concluir", () => {
+    const { onComplete } = montar();
+    digitarNome("Luiz");
+    fireEvent.submit(screen.getByLabelText(/seu nome/i).closest("form") as HTMLFormElement);
+
+    expect(screen.getByRole("radio", { name: "Turquesa" })).toBeDefined();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("enter com o nome vazio nao avanca", () => {
+    montar();
+    fireEvent.submit(screen.getByLabelText(/seu nome/i).closest("form") as HTMLFormElement);
+
+    expect(screen.getByRole("alert").textContent).toMatch(/informe seu nome/i);
+    expect(screen.getByLabelText(/seu nome/i)).toBeDefined();
+  });
 });
