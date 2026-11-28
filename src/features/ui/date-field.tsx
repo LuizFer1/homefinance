@@ -32,8 +32,8 @@ export interface CalendarProps {
  * nenhum seletor o alcança. E embutido (empurrando o formulário) em vez de
  * flutuar, porque o conteúdo do sheet rola e recortaria um popover absoluto.
  *
- * Handoff: fundo `bg`, células 36×36 raio 8; hoje com contorno `neutral-700`;
- * selecionado com fundo `accent-900`, contorno de acento e texto `accent-200`.
+ * Prancha `EscolherData`: células circulares de 44px; hoje com contorno
+ * `divider`; selecionado com `highlight`, texto `on-highlight` em 700.
  */
 export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
   const [visible, setVisible] = useState(() => monthOf(value));
@@ -80,27 +80,27 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
   const label = monthLabelLong(visible);
 
   return (
-    <div class="hf-disclose rounded-lg bg-bg p-3">
-      <div class="flex items-center gap-1">
-        {/* `aria-live`: trocar de mês pelas setas não move o foco. */}
-        <span aria-live="polite" class="flex-1 pl-1 text-[15px] font-medium">
-          {label.charAt(0).toLocaleUpperCase("pt-BR") + label.slice(1)}
-        </span>
+    <div class="hf-disclose">
+      <div class="flex items-center justify-center gap-3">
         <button
           type="button"
           aria-label="Mês anterior"
           onClick={() => setVisible(shiftMonth(visible, -1))}
-          class="hf-press grid size-8 place-items-center rounded-lg text-fg/70 hover:bg-fg/[0.07]"
+          class="hf-press grid size-11 shrink-0 place-items-center rounded-full"
         >
-          <Icon name="caret-left" size={16} />
+          <Icon name="caret-left" size={20} />
         </button>
+        {/* `aria-live`: trocar de mês pelas setas não move o foco. */}
+        <span aria-live="polite" class="min-w-[140px] text-center text-base font-bold">
+          {label.charAt(0).toLocaleUpperCase("pt-BR") + label.slice(1)}
+        </span>
         <button
           type="button"
           aria-label="Próximo mês"
           onClick={() => setVisible(shiftMonth(visible, 1))}
-          class="hf-press grid size-8 place-items-center rounded-lg text-fg/70 hover:bg-fg/[0.07]"
+          class="hf-press grid size-11 shrink-0 place-items-center rounded-full"
         >
-          <Icon name="caret-right" size={16} />
+          <Icon name="caret-right" size={20} />
         </button>
       </div>
 
@@ -109,10 +109,14 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
       <div
         ref={gridRef}
         onKeyDown={handleKey}
-        class="mt-2 grid grid-cols-7 justify-items-center gap-y-0.5"
+        class="mt-2 grid grid-cols-7 justify-items-stretch gap-1"
       >
         {WEEKDAYS.map((initial, index) => (
-          <span key={`${initial}-${index}`} aria-hidden="true" class="pb-1 text-[11px] text-fg/50">
+          <span
+            key={`${initial}-${index}`}
+            aria-hidden="true"
+            class="pb-1 text-center text-xs font-semibold text-muted"
+          >
             {initial}
           </span>
         ))}
@@ -131,11 +135,11 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
               aria-current={isToday ? "date" : undefined}
               aria-pressed={selected}
               onClick={() => onChange(cell.date)}
-              class={`hf-press hf-num grid size-9 place-items-center rounded-lg text-sm ${
+              class={`hf-press hf-num grid h-11 place-items-center rounded-full text-[15px] ${
                 selected
-                  ? "bg-accent-900 font-medium text-accent-200 shadow-[inset_0_0_0_1px_var(--color-accent)]"
-                  : `hover:bg-fg/[0.07] ${cell.inMonth ? "text-fg/90" : "text-fg/25"} ${
-                      isToday ? "shadow-[inset_0_0_0_1px_var(--color-neutral-700)]" : ""
+                  ? "bg-highlight font-bold text-on-highlight"
+                  : `${cell.inMonth ? "text-fg" : "text-muted/50"} ${
+                      isToday ? "shadow-[inset_0_0_0_1px_var(--color-divider)]" : ""
                     }`
               }`}
             >
@@ -253,12 +257,16 @@ export function DateButton({ id, label, value, today, onChange }: DateButtonProp
         id={id}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        class={`hf-press mt-2 flex h-12 w-full items-center gap-2.5 rounded-lg border bg-bg px-3.5
-          text-left text-base ${open ? "border-accent" : "border-divider"}`}
+        class={`hf-press mt-2 flex min-h-[52px] w-full items-center gap-2.5 rounded-2xl bg-surface-2
+          px-4 text-left text-base ${
+            open
+              ? "shadow-[inset_0_0_0_2px_var(--color-accent-400)]"
+              : "shadow-[inset_0_0_0_1px_var(--color-divider)]"
+          }`}
       >
-        <Icon name="calendar-blank" size={18} class="text-fg/55" />
+        <Icon name="calendar-blank" size={18} class="text-muted" />
         <span class="hf-num flex-1 truncate">{chipDate(value, today)}</span>
-        <Icon name="caret-down" size={16} class="text-fg/45" />
+        <Icon name="caret-down" size={16} class="text-muted" />
       </button>
       {open && (
         <div class="mt-2">
