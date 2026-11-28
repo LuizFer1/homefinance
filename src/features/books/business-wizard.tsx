@@ -1,12 +1,13 @@
 import { useState } from "preact/hooks";
 import { BUSINESS_CATEGORIES, BUSINESS_METHODS } from "../../domain/defaults/defaults";
 import type { ColorToken } from "../../domain/model/tokens";
+import { TextField } from "../business/fields";
 import { Icon } from "../icons/icon";
 import { BUSINESS_ICONS } from "../icons/icon-set";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
-import { SheetHeader } from "../ui/modal";
+import { HINT, LABEL } from "../ui/field";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { Swatches } from "../ui/swatches";
 import { IconTile } from "../ui/tile";
@@ -17,6 +18,13 @@ const STEPS = ["Negócio", "Aparência", "Prévia"] as const;
 type Step = (typeof STEPS)[number];
 
 const MAX_NAME = 40;
+
+/** O que a conta comercial muda no app: só texto, nada daqui grava. */
+const CHANGES = [
+  { icon: "briefcase", text: "Uma aba Negócio com bens e dívidas aparece na barra de baixo." },
+  { icon: "arrow-right", text: "Os lançamentos do negócio ficam separados dos da casa." },
+  { icon: "arrow-down-left", text: "O pró-labore pode ir para a Casa como receita." },
+] as const;
 
 export interface BusinessWizardProps {
   /** Cria a conta e a ativa; rejeita sem gravar nada se falhar. */
@@ -141,27 +149,34 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                 handleNext();
               }}
             >
-              <label class={LABEL} for="business-name">
-                Nome do negócio
-              </label>
-              <input
+              <h4 class="text-2xl leading-[1.2] font-bold tracking-[-0.01em]">
+                Como se chama o negócio?
+              </h4>
+              <p class="mt-1.5 mb-5 text-[15px] text-muted">Dá para mudar depois em Ajustes.</p>
+              <TextField
                 id="business-name"
-                name="business-name"
-                type="text"
-                autocomplete="off"
+                label="Nome do negócio"
+                icon="pencil-simple"
+                value={name}
+                onValue={(value) => {
+                  setProblem(null);
+                  setName(value);
+                }}
                 maxLength={MAX_NAME}
                 placeholder="Padaria, Studio de Beleza…"
-                class={`${FIELD_SHEET} mt-2`}
-                value={name}
-                onInput={(event) => {
-                  setProblem(null);
-                  setName(event.currentTarget.value);
-                }}
               />
-              <p class={HINT}>
-                A conta comercial começa vazia e separada da pessoal: os lançamentos de uma não
-                aparecem na outra.
-              </p>
+              <p class={HINT}>Aparece no seletor de conta e no Resumo.</p>
+              <div class="mt-4 rounded-2xl bg-surface-2 p-4">
+                <h5 class="text-[13px] font-semibold text-muted">O que muda</h5>
+                <ul class="mt-3 space-y-3 text-sm">
+                  {CHANGES.map((item) => (
+                    <li key={item.icon} class="flex items-start gap-3">
+                      <Icon name={item.icon} size={18} class="mt-0.5 shrink-0 text-accent" />
+                      <span class="text-pretty">{item.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </form>
           )}
 
@@ -176,17 +191,15 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
               />
               <fieldset class="mt-6">
                 <legend class={LABEL}>Ícone</legend>
-                <div class="mt-2 grid grid-cols-6 gap-1.5">
+                <div class="mt-2 grid grid-cols-4 gap-2.5">
                   {BUSINESS_ICONS.map((key) => {
                     const on = icon === key;
                     return (
                       <label
                         key={key}
-                        class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-lg
+                        class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-2xl
                           has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                            on
-                              ? "hf-selected text-accent-200"
-                              : "bg-bg text-fg/80 hover:bg-fg/[0.06]"
+                            on ? "hf-selected text-accent-200" : "bg-surface-2 text-fg"
                           }`}
                       >
                         <input
@@ -198,7 +211,7 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                           onChange={() => setIcon(key)}
                           class="sr-only"
                         />
-                        <Icon name={key} size={22} />
+                        <Icon name={key} size={24} />
                       </label>
                     );
                   })}
@@ -209,8 +222,8 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
 
           {step === "Prévia" && (
             <>
-              <div class="flex items-center gap-3 rounded-lg bg-bg px-3.5 py-3">
-                <IconTile icon={icon} color={color} size={42} iconSize={22} />
+              <div class="flex items-center gap-3 rounded-2xl bg-surface-2 px-3.5 py-3">
+                <IconTile icon={icon} color={color} size={42} iconSize={22} shape="circle" />
                 <span class="min-w-0 flex-1">
                   <span
                     data-testid="business-preview-name"
@@ -218,21 +231,21 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                   >
                     {trimmed}
                   </span>
-                  <span class="mt-0.5 block truncate text-xs text-fg/55">Conta comercial</span>
+                  <span class="mt-0.5 block truncate text-[13px] text-muted">Conta comercial</span>
                 </span>
               </div>
-              <ul class="mt-3 space-y-2 text-sm text-fg/75">
+              <ul class="mt-3 space-y-2 text-sm text-fg">
                 <li class="flex items-start gap-2">
-                  <Icon name="check" size={16} class="mt-0.5 text-accent-300" />
+                  <Icon name="check" size={16} class="mt-0.5 text-accent" />
                   {BUSINESS_CATEGORIES.length} categorias de comércio (Vendas, Fornecedores,
                   Aluguel…)
                 </li>
                 <li class="flex items-start gap-2">
-                  <Icon name="check" size={16} class="mt-0.5 text-accent-300" />
+                  <Icon name="check" size={16} class="mt-0.5 text-accent" />
                   {BUSINESS_METHODS.length} formas de pagamento (Pix, Dinheiro, Boleto…)
                 </li>
                 <li class="flex items-start gap-2">
-                  <Icon name="check" size={16} class="mt-0.5 text-accent-300" />
+                  <Icon name="check" size={16} class="mt-0.5 text-accent" />
                   Sua conta pessoal não muda
                 </li>
               </ul>
@@ -246,12 +259,17 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
       </div>
 
       {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-expense-fg">
+        <p role="alert" class="mt-4 text-sm text-danger-fg">
           {problem}
         </p>
       )}
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+      <SheetFooter>
+        {index > 0 && (
+          <Button key="voltar" variant="secondary" onClick={() => goTo(STEPS[index - 1] ?? step)}>
+            Voltar
+          </Button>
+        )}
         {step === "Prévia" ? (
           <Button
             key="criar"
@@ -264,11 +282,11 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
             Criar conta comercial
           </Button>
         ) : (
-          <Button key="continuar" icon="arrow-right" class="flex-1" onClick={handleNext}>
+          <Button key="continuar" class="flex-1" onClick={handleNext}>
             Continuar
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </div>
   );
 }

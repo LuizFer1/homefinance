@@ -5,7 +5,7 @@ import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetHeader } from "../ui/modal";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 
@@ -178,12 +178,21 @@ export function StepSheet({
       </div>
 
       {shown !== null && (
-        <p role="alert" class="mt-4 text-sm text-expense-fg">
+        <p role="alert" class="mt-4 text-sm text-danger-fg">
           {shown}
         </p>
       )}
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+      <SheetFooter>
+        {index === 0 ? (
+          <Button key="cancelar" variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+        ) : (
+          <Button key="voltar" variant="secondary" onClick={() => goTo(index - 1)}>
+            Voltar
+          </Button>
+        )}
         {index === last ? (
           <Button
             key="salvar"
@@ -196,11 +205,11 @@ export function StepSheet({
             {finishLabel}
           </Button>
         ) : (
-          <Button key="continuar" icon="arrow-right" class="flex-1" onClick={() => goTo(index + 1)}>
+          <Button key="continuar" class="flex-1" onClick={() => goTo(index + 1)}>
             Continuar
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </div>
   );
 }

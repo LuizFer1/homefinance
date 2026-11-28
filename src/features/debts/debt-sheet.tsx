@@ -3,10 +3,10 @@ import { debtAmountsProblem, MAX_NAME } from "../../domain/business/rules";
 import type { Debt } from "../../domain/model/debt";
 import { minorOf } from "../../domain/money/mask";
 import { dayLabel } from "../../domain/projections/periods";
-import { MoneyField } from "../business/fields";
+import { MoneyField, TextField } from "../business/fields";
 import { StepSheet } from "../business/step-sheet";
 import { DateButton } from "../ui/date-field";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { HINT } from "../ui/field";
 import { brl } from "../ui/money";
 import { SummaryChip } from "../ui/summary-chip";
 import { IconTile } from "../ui/tile";
@@ -86,38 +86,24 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
         <>
           {step === "Dívida" && (
             <div class="space-y-5">
-              <div>
-                <label class={LABEL} for="debt-name">
-                  Nome da dívida
-                </label>
-                <input
-                  id="debt-name"
-                  name="debt-name"
-                  type="text"
-                  autocomplete="off"
-                  maxLength={MAX_NAME}
-                  placeholder="Financiamento do forno, Empréstimo…"
-                  class={`${FIELD_SHEET} mt-2`}
-                  value={name}
-                  onInput={(event) => setName(event.currentTarget.value)}
-                />
-              </div>
-              <div>
-                <label class={LABEL} for="debt-creditor">
-                  Credor (opcional)
-                </label>
-                <input
-                  id="debt-creditor"
-                  name="debt-creditor"
-                  type="text"
-                  autocomplete="off"
-                  maxLength={MAX_NAME}
-                  placeholder="Banco, fornecedor, pessoa…"
-                  class={`${FIELD_SHEET} mt-2`}
-                  value={creditor}
-                  onInput={(event) => setCreditor(event.currentTarget.value)}
-                />
-              </div>
+              <TextField
+                id="debt-name"
+                label="Nome da dívida"
+                icon="pencil-simple"
+                value={name}
+                onValue={setName}
+                maxLength={MAX_NAME}
+                placeholder="Financiamento do forno, Empréstimo…"
+              />
+              <TextField
+                id="debt-creditor"
+                label="Credor (opcional)"
+                icon="storefront"
+                value={creditor}
+                onValue={setCreditor}
+                maxLength={MAX_NAME}
+                placeholder="Banco, fornecedor, pessoa…"
+              />
               <p class={HINT}>
                 Dívidas ficam à parte: pagar uma não é despesa do mês, a menos que você lance o
                 pagamento como despesa.
@@ -170,7 +156,9 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
           {step === "Prévia" && (
             <>
               <SummaryChip
-                leading={<IconTile icon="bank" color="rose" size={32} iconSize={18} />}
+                leading={
+                  <IconTile icon="bank" color="rose" size={32} iconSize={18} shape="circle" />
+                }
                 title={trimmed}
                 context={trimmedCreditor === "" ? undefined : trimmedCreditor}
                 trailing={brl(balanceMinor)}

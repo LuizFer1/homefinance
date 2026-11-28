@@ -3,12 +3,16 @@ import { ASSET_KINDS, type Asset } from "../../domain/model/asset";
 import type { Debt } from "../../domain/model/debt";
 import { capitalByKind, debtTotal, listAssets, listDebts } from "../../domain/projections/business";
 import { dayMonth } from "../../domain/projections/periods";
+import { CardHeader } from "../dashboard/summary-card";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
+import { SMALL } from "../ui/button";
 import { brl, Money, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
 import { assetKindMeta, isAssetKind } from "./kinds";
+
+const CARD = "rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]";
 
 export interface BusinessPageProps {
   /** A visão da conta comercial (a sessão já filtra pela conta ativa). */
@@ -28,11 +32,7 @@ export function shortDay(date: string, today: string): string {
 
 function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      class="hf-press flex h-[38px] items-center gap-1.5 rounded-lg border border-accent px-3.5 text-sm font-medium text-accent-300"
-    >
+    <button type="button" onClick={onClick} class={SMALL}>
       <Icon name="plus" size={16} />
       {label}
     </button>
@@ -40,7 +40,15 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 function Empty({ text }: { text: string }) {
-  return <p class="rounded-lg bg-surface px-4 py-5 text-sm text-fg/55 text-pretty">{text}</p>;
+  return <p class="py-3 text-sm text-muted text-pretty">{text}</p>;
+}
+
+/** "vence em 13 dias", só até 30: depois disso a data diz mais que a contagem. */
+function dueChip(due: string, today: string): string | null {
+  const days = Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000);
+  if (days < 0 || days > 30) return null;
+  if (days === 0) return "vence hoje";
+  return days === 1 ? "vence amanhã" : `vence em ${days} dias`;
 }
 
 function AssetRow({
@@ -56,22 +64,22 @@ function AssetRow({
 }) {
   const meta = assetKindMeta(asset.kind);
   return (
-    <li class="relative">
-      {!first && <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-[50px]" />}
+    <li class={first ? "" : "border-t border-divider"}>
       <button
         type="button"
         onClick={() => onEdit(asset)}
-        class="hf-press flex w-full items-center gap-3 py-3 text-left"
+        class="hf-press flex min-h-16 w-full items-center gap-3 text-left"
       >
-        <IconTile icon={meta.icon} color={meta.color} size={38} iconSize={20} />
+        <IconTile icon={meta.icon} color={meta.color} size={40} iconSize={20} shape="circle" />
         <span class="min-w-0 flex-1">
-          <span class="flex items-baseline justify-between gap-3">
-            <span class="truncate text-[15px] font-medium">{asset.name}</span>
-            <span class="hf-num text-[15px] font-medium">{brl(asset.valueMinor)}</span>
-          </span>
-          <span class="mt-0.5 block text-xs text-fg/55">
+          <span class="block truncate text-[15px] font-medium">{asset.name}</span>
+          <span class="block truncate text-[13px] text-muted">
             {meta.label} · {shortDay(asset.acquiredOn, today)}
           </span>
+        </span>
+        <span class="shrink-0 text-right">
+          <span class="hf-num block text-[15px] font-semibold">{brl(asset.valueMinor)}</span>
+          <span class="block text-xs text-muted">valor atual</span>
         </span>
       </button>
     </li>
@@ -93,34 +101,63 @@ function DebtRow({
   const due = debt.dueOn ?? null;
   const overdue = !settled && due !== null && due < today;
   const creditor = debt.creditor ?? null;
+  // Parte já paga do valor original; o saldo pode passar do original numa linha vinda de
+  // sync, então fica entre 0 e 100.
+  const paid =
+    debt.principalMinor > 0
+      ? Math.max(0, Math.min(100, Math.round((1 - debt.balanceMinor / debt.principalMinor) * 100)))
+      : 0;
+  const soon = !settled && due !== null ? dueChip(due, today) : null;
+  const detail =
+    [
+      creditor,
+      settled ? "Quitada" : null,
+      due === null || settled ? null : `${overdue ? "venceu" : "vence"} ${shortDay(due, today)}`,
+    ]
+      .filter((part) => part !== null)
+      .join(" · ") || "Sem credor nem vencimento";
   return (
-    <li class="relative">
-      {!first && <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-[50px]" />}
+    <li class={first ? "" : "border-t border-divider"}>
       <button
         type="button"
         onClick={() => onEdit(debt)}
-        class="hf-press flex w-full items-center gap-3 py-3 text-left"
+        class="hf-press flex w-full flex-col gap-2.5 py-3.5 text-left"
       >
-        <IconTile icon="bank" color={settled ? "slate" : "rose"} size={38} iconSize={20} />
-        <span class="min-w-0 flex-1">
-          <span class="flex items-baseline justify-between gap-3">
-            <span class="truncate text-[15px] font-medium">{debt.name}</span>
-            <span class="hf-num text-[15px] font-medium">{brl(debt.balanceMinor)}</span>
+        <span class="flex items-start gap-3">
+          <IconTile
+            icon="bank"
+            color={settled ? "slate" : "rose"}
+            size={40}
+            iconSize={20}
+            shape="circle"
+          />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-[15px] font-medium">{debt.name}</span>
+            <span class="block truncate text-[13px] text-muted">{detail}</span>
           </span>
-          <span class="mt-0.5 flex items-baseline justify-between gap-3 text-xs text-fg/55">
-            <span class="truncate">
-              {[
-                creditor,
-                settled ? "Quitada" : null,
-                due === null || settled
-                  ? null
-                  : `${overdue ? "venceu" : "vence"} ${shortDay(due, today)}`,
-              ]
-                .filter((part) => part !== null)
-                .join(" · ") || "Sem credor nem vencimento"}
+          <span class="shrink-0 text-right">
+            <span class="hf-num block text-[15px] font-semibold">{brl(debt.balanceMinor)}</span>
+            <span class="hf-num block text-xs text-muted">de {wholeBRL(debt.principalMinor)}</span>
+          </span>
+        </span>
+        <span
+          role="img"
+          aria-label={`${paid}% pago`}
+          class="block h-1.5 overflow-hidden rounded-full bg-surface-2"
+        >
+          <span class="block h-full rounded-full bg-income" style={{ width: `${paid}%` }} />
+        </span>
+        <span class="flex items-center justify-between gap-2 text-[13px] text-muted">
+          <span class="truncate">{settled ? "100% pago" : `${paid}% pago`}</span>
+          {soon !== null && (
+            <span
+              class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-warning/10 px-2.5
+                text-xs font-semibold text-warning-fg"
+            >
+              <Icon name="clock-counter-clockwise" size={13} />
+              {soon}
             </span>
-            <span class="hf-num shrink-0">de {wholeBRL(debt.principalMinor)}</span>
-          </span>
+          )}
         </span>
       </button>
     </li>
@@ -170,89 +207,124 @@ export function BusinessPage({
     <>
       <PageHeader title="Negócio" action={<PrivacyToggle />} />
 
-      <section aria-label="Resumo do negócio" class="mt-[18px] rounded-lg bg-surface p-4">
-        <h2 class="text-sm text-fg/60">Capital aplicado</h2>
-        <p class="mt-2">
-          <Money minor={capital.totalMinor} size={36} testId="business-capital-total" />
-        </p>
-        <dl class="mt-4 space-y-2 text-sm">
-          {summary.map((row) => (
-            <div key={row.label} class="flex items-baseline justify-between gap-3">
-              <dt class="text-fg/60">{row.label}</dt>
-              <dd class="hf-num font-medium">{brl(row.minor)}</dd>
-            </div>
-          ))}
-        </dl>
-        <div aria-hidden="true" class="hf-rule mt-4" />
-        <div class="mt-4 flex items-baseline justify-between gap-3">
-          <h2 class="text-sm text-fg/60">Dívidas totais</h2>
-          <span
-            data-testid="business-debt-total"
-            class={`hf-num text-base font-medium ${owed > 0 ? "text-expense-fg" : ""}`}
+      <div class="mt-5 flex flex-col gap-4">
+        <section
+          aria-label="Resumo do negócio"
+          class="relative overflow-hidden rounded-[24px] bg-highlight p-5 text-on-highlight"
+        >
+          <svg
+            width="220"
+            height="220"
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+            class="pointer-events-none absolute -top-[60px] -right-[60px] opacity-[0.22]"
           >
-            {brl(owed)}
-          </span>
-        </div>
-        <p class="mt-3 text-xs leading-normal text-fg/50 text-pretty">
-          Bens e dívidas ficam à parte: não entram em receitas, despesas nem no resultado do mês.
-        </p>
-      </section>
-
-      <section aria-label="Bens" class="mt-[22px]">
-        <div class="mb-2 flex items-center justify-between gap-3">
-          <h2 class="hf-label">Bens</h2>
-          <AddButton label="Novo bem" onClick={onNewAsset} />
-        </div>
-        {assets.length === 0 ? (
-          <Empty text="Nenhum bem ainda. Cadastre o dinheiro aplicado, o estoque e os equipamentos do negócio." />
-        ) : (
-          <div class="space-y-3.5">
-            {groups.map((group) => (
-              <section key={group.key} aria-label={group.title}>
-                <div class="mb-1.5 flex items-baseline justify-between gap-3 px-0.5">
-                  <h3 class="text-sm text-fg/60">{group.title}</h3>
-                  <span class="hf-num text-xs text-fg/55">
-                    {brl(group.items.reduce((sum, a) => sum + a.valueMinor, 0))}
-                  </span>
-                </div>
-                <ul class="rounded-lg bg-surface px-3.5">
-                  {group.items.map((asset, index) => (
-                    <AssetRow
-                      key={asset.id}
-                      asset={asset}
-                      today={today}
-                      first={index === 0}
-                      onEdit={onEditAsset}
-                    />
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section aria-label="Dívidas" class="mt-[22px]">
-        <div class="mb-2 flex items-center justify-between gap-3">
-          <h2 class="hf-label">Dívidas</h2>
-          <AddButton label="Nova dívida" onClick={onNewDebt} />
-        </div>
-        {debts.length === 0 ? (
-          <Empty text="Nenhuma dívida cadastrada. Financiamentos e empréstimos do negócio entram aqui, com o saldo que ainda falta pagar." />
-        ) : (
-          <ul class="rounded-lg bg-surface px-3.5">
-            {debts.map((debt, index) => (
-              <DebtRow
-                key={debt.id}
-                debt={debt}
-                today={today}
-                first={index === 0}
-                onEdit={onEditDebt}
+            <path
+              d="M50 0C54 34 66 46 100 50 66 54 54 66 50 100 46 66 34 54 0 50 34 46 46 34 50 0z"
+              fill="#fff"
+            />
+          </svg>
+          <div class="relative">
+            <h2 class="text-sm font-medium text-on-highlight-muted">Capital aplicado</h2>
+            <p class="mt-1.5">
+              <Money
+                minor={capital.totalMinor}
+                size={38}
+                testId="business-capital-total"
+                unitClass="text-on-highlight-muted"
               />
+            </p>
+            <p class="mt-1 text-[13px] text-on-highlight-muted">
+              Soma do valor atual {assets.length === 1 ? "do bem" : `dos ${assets.length} bens`}
+            </p>
+          </div>
+          <div class="relative mt-4 grid grid-cols-2 gap-2.5">
+            <div class="rounded-2xl bg-white/34 px-3.5 py-3">
+              <h2 class="text-[13px] font-normal text-on-highlight-muted">Dívidas totais</h2>
+              <p
+                data-testid="business-debt-total"
+                class="hf-num mt-1.5 text-xl leading-[1.1] font-semibold"
+              >
+                {brl(owed)}
+              </p>
+            </div>
+            <div class="rounded-2xl bg-white/34 px-3.5 py-3">
+              <p class="text-[13px] text-on-highlight-muted">Livre de dívidas</p>
+              <p
+                data-testid="business-free"
+                class="hf-num mt-1.5 text-xl leading-[1.1] font-semibold"
+              >
+                {brl(capital.totalMinor - owed)}
+              </p>
+            </div>
+          </div>
+          <dl class="relative mt-4 space-y-2 border-t border-on-highlight/15 pt-3 text-sm">
+            {summary.map((row) => (
+              <div key={row.label} class="flex items-baseline justify-between gap-3">
+                <dt class="text-on-highlight-muted">{row.label}</dt>
+                <dd class="hf-num font-medium">{brl(row.minor)}</dd>
+              </div>
             ))}
-          </ul>
-        )}
-      </section>
+          </dl>
+          <p class="relative mt-3 text-xs leading-normal text-on-highlight-muted text-pretty">
+            Bens e dívidas ficam à parte: não entram em receitas, despesas nem no resultado do mês.
+          </p>
+        </section>
+
+        <section aria-label="Bens" class={CARD}>
+          <CardHeader icon="shopping-bag" title="Bens">
+            <AddButton label="Novo bem" onClick={onNewAsset} />
+          </CardHeader>
+          {assets.length === 0 ? (
+            <Empty text="Nenhum bem ainda. Cadastre o dinheiro aplicado, o estoque e os equipamentos do negócio." />
+          ) : (
+            <div class="mt-2 space-y-3">
+              {groups.map((group) => (
+                <section key={group.key} aria-label={group.title}>
+                  <div class="flex items-baseline justify-between gap-3 pt-1">
+                    <h3 class="text-[13px] font-semibold text-muted">{group.title}</h3>
+                    <span class="hf-num text-xs text-muted">
+                      {brl(group.items.reduce((sum, a) => sum + a.valueMinor, 0))}
+                    </span>
+                  </div>
+                  <ul>
+                    {group.items.map((asset, index) => (
+                      <AssetRow
+                        key={asset.id}
+                        asset={asset}
+                        today={today}
+                        first={index === 0}
+                        onEdit={onEditAsset}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section aria-label="Dívidas" class={CARD}>
+          <CardHeader icon="bank" title="Dívidas">
+            <AddButton label="Nova dívida" onClick={onNewDebt} />
+          </CardHeader>
+          {debts.length === 0 ? (
+            <Empty text="Nenhuma dívida cadastrada. Financiamentos e empréstimos do negócio entram aqui, com o saldo que ainda falta pagar." />
+          ) : (
+            <ul class="mt-1">
+              {debts.map((debt, index) => (
+                <DebtRow
+                  key={debt.id}
+                  debt={debt}
+                  today={today}
+                  first={index === 0}
+                  onEdit={onEditDebt}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </>
   );
 }
