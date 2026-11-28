@@ -9,8 +9,8 @@ import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
-import { IconTile } from "../ui/tile";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import type { BusinessDraft } from "./seed";
 
@@ -22,8 +22,7 @@ const MAX_NAME = 40;
 /** O que a conta comercial muda no app: só texto, nada daqui grava. */
 const CHANGES = [
   { icon: "briefcase", text: "Uma aba Negócio com bens e dívidas aparece na barra de baixo." },
-  { icon: "arrow-right", text: "Os lançamentos do negócio ficam separados dos da casa." },
-  { icon: "arrow-down-left", text: "O pró-labore pode ir para a Casa como receita." },
+  { icon: "arrows-split", text: "Os lançamentos do negócio ficam separados dos da casa." },
 ] as const;
 
 export interface BusinessWizardProps {
@@ -105,31 +104,14 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
           current={index}
           maxReachable={maxReachable}
           onGo={(i) => goTo(STEPS[i] ?? step)}
+          aside={
+            <StepCarets
+              current={index}
+              maxReachable={maxReachable}
+              onGo={(i) => goTo(STEPS[i] ?? step)}
+            />
+          }
         />
-      </div>
-
-      <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{step}</h3>
-        <div class="flex gap-1">
-          <button
-            type="button"
-            aria-label="Etapa anterior"
-            disabled={index === 0}
-            onClick={() => goTo(STEPS[index - 1] ?? step)}
-            class="hf-press grid size-11 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-left" size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Próxima etapa"
-            disabled={index >= STEPS.length - 1}
-            onClick={handleNext}
-            class="hf-press grid size-11 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-right" size={18} />
-          </button>
-        </div>
       </div>
 
       <div
@@ -141,7 +123,7 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-2">
+        <div key={step} data-dir={dir} class="hf-step mt-5">
           {step === "Negócio" && (
             <form
               onSubmit={(event) => {
@@ -149,10 +131,10 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                 handleNext();
               }}
             >
-              <h4 class="text-2xl leading-[1.2] font-bold tracking-[-0.01em]">
+              <h4 class="text-[26px] leading-[1.2] font-bold tracking-[-0.02em]">
                 Como se chama o negócio?
               </h4>
-              <p class="mt-1.5 mb-5 text-[15px] text-muted">Dá para mudar depois em Ajustes.</p>
+              <div class="mb-5" />
               <TextField
                 id="business-name"
                 label="Nome do negócio"
@@ -165,8 +147,8 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                 maxLength={MAX_NAME}
                 placeholder="Padaria, Studio de Beleza…"
               />
-              <p class={HINT}>Aparece no seletor de conta e no Resumo.</p>
-              <div class="mt-4 rounded-2xl bg-surface-2 p-4">
+              <p class={HINT}>Aparece no seletor de conta.</p>
+              <div class="mt-4 rounded-[20px] bg-surface-2 p-4">
                 <h5 class="text-[13px] font-semibold text-muted">O que muda</h5>
                 <ul class="mt-3 space-y-3 text-sm">
                   {CHANGES.map((item) => (
@@ -182,6 +164,12 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
 
           {step === "Aparência" && (
             <>
+              <h4 class="text-[26px] leading-[1.2] font-bold tracking-[-0.02em]">
+                Escolha a cor e o ícone
+              </h4>
+              <p class="mt-1.5 mb-5 text-[15px] text-muted">
+                Eles ajudam a saber em qual conta você está.
+              </p>
               <Swatches
                 name="business-color"
                 legend="Cor do negócio"
@@ -197,9 +185,9 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                     return (
                       <label
                         key={key}
-                        class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-2xl
+                        class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-[18px]
                           has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                            on ? "hf-selected text-accent-200" : "bg-surface-2 text-fg"
+                            on ? "hf-selected text-accent" : "bg-surface-2 text-fg"
                           }`}
                       >
                         <input
@@ -222,16 +210,19 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
 
           {step === "Prévia" && (
             <>
-              <div class="flex items-center gap-3 rounded-2xl bg-surface-2 px-3.5 py-3">
-                <IconTile icon={icon} color={color} size={42} iconSize={22} shape="circle" />
-                <span class="min-w-0 flex-1">
+              <div class="rounded-[20px] bg-surface-2 p-4">
+                <h5 class="text-[13px] font-semibold text-muted">Prévia</h5>
+                <span class="mt-3 inline-flex h-9 max-w-full items-center gap-2 rounded-full bg-surface pr-3 pl-1.5 text-[13px] font-semibold">
                   <span
-                    data-testid="business-preview-name"
-                    class="block truncate text-[15px] font-medium"
+                    aria-hidden="true"
+                    class="grid size-6 shrink-0 place-items-center rounded-full bg-accent-900 text-accent"
                   >
-                    {trimmed}
+                    <Icon name={icon} size={14} />
                   </span>
-                  <span class="mt-0.5 block truncate text-[13px] text-muted">Conta comercial</span>
+                  <span class="min-w-0 truncate">
+                    <span data-testid="business-preview-name">{trimmed}</span>{" "}
+                    <span class="font-normal text-muted">· Comercial</span>
+                  </span>
                 </span>
               </div>
               <ul class="mt-3 space-y-2 text-sm text-fg">
@@ -278,8 +269,9 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
             class="flex-1"
             disabled={busy}
             onClick={create}
+            aria-label="Criar conta comercial"
           >
-            Criar conta comercial
+            Criar conta
           </Button>
         ) : (
           <Button key="continuar" class="flex-1" onClick={handleNext}>

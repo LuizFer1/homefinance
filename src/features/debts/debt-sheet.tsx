@@ -97,7 +97,7 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
               />
               <TextField
                 id="debt-creditor"
-                label="Credor (opcional)"
+                label="Com quem"
                 icon="storefront"
                 value={creditor}
                 onValue={setCreditor}

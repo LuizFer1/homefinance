@@ -1,15 +1,15 @@
 import type { AppState } from "../../domain/model/app-state";
-import { ASSET_KINDS, type Asset } from "../../domain/model/asset";
+import type { Asset } from "../../domain/model/asset";
 import type { Debt } from "../../domain/model/debt";
 import { capitalByKind, debtTotal, listAssets, listDebts } from "../../domain/projections/business";
-import { dayMonth } from "../../domain/projections/periods";
+import { dayMonth, daysBetween, monthLabelShort } from "../../domain/projections/periods";
+import { BookSwitchButton } from "../books/book-switch";
 import { CardHeader } from "../dashboard/summary-card";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { SMALL } from "../ui/button";
 import { brl, Money, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
-import { IconTile } from "../ui/tile";
 import { assetKindMeta, isAssetKind } from "./kinds";
 
 const CARD = "rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]";
@@ -22,12 +22,47 @@ export interface BusinessPageProps {
   onEditAsset: (asset: Asset) => void;
   onNewDebt: () => void;
   onEditDebt: (debt: Debt) => void;
+  /** Troca para a conta pessoal: o chip de conta sob o título. */
+  onSwitchBook: () => void;
+  businessName: string | null;
 }
 
 /** "24 out", com o ano só quando difere do corrente. */
 export function shortDay(date: string, today: string): string {
   const base = dayMonth(date);
   return date.slice(0, 4) === today.slice(0, 4) ? base : `${base} ${date.slice(0, 4)}`;
+}
+
+/** "mar 2025": do bem importa o mês da compra, o dia não ajuda a reconhecê-lo. */
+function monthYear(date: string): string {
+  return `${monthLabelShort(date.slice(0, 7))} ${date.slice(0, 4)}`;
+}
+
+/**
+ * Parte já paga do valor original, entre 0 e 100: uma linha vinda de sync pode ter
+ * saldo acima do original (ou negativo) e a barra não pode sair do trilho.
+ */
+export function paidPercent(principalMinor: number, balanceMinor: number): number {
+  if (principalMinor <= 0) return 0;
+  const percent = Math.round((1 - balanceMinor / principalMinor) * 100);
+  return Math.max(0, Math.min(100, percent));
+}
+
+export interface DueChip {
+  text: string;
+  tone: "warning" | "danger";
+}
+
+/**
+ * Chip de vencimento: "vence em N dias" só nos próximos 30 (depois disso a data diz
+ * mais que a contagem) e "venceu 1 out" em vermelho para o que já passou.
+ */
+export function dueChip(due: string, today: string): DueChip | null {
+  const days = daysBetween(today, due);
+  if (days < 0) return { text: `venceu ${shortDay(due, today)}`, tone: "danger" };
+  if (days > 30) return null;
+  if (days === 0) return { text: "vence hoje", tone: "warning" };
+  return { text: days === 1 ? "vence amanhã" : `vence em ${days} dias`, tone: "warning" };
 }
 
 function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
@@ -43,22 +78,24 @@ function Empty({ text }: { text: string }) {
   return <p class="py-3 text-sm text-muted text-pretty">{text}</p>;
 }
 
-/** "vence em 13 dias", só até 30: depois disso a data diz mais que a contagem. */
-function dueChip(due: string, today: string): string | null {
-  const days = Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000);
-  if (days < 0 || days > 30) return null;
-  if (days === 0) return "vence hoje";
-  return days === 1 ? "vence amanhã" : `vence em ${days} dias`;
+/** Tile neutro das linhas: quadrado de 40px com raio 12, como nos Ajustes. */
+function RowTile({ icon }: { icon: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      class="grid size-10 shrink-0 place-items-center rounded-[12px] bg-surface-2 text-fg"
+    >
+      <Icon name={icon} size={18} />
+    </span>
+  );
 }
 
 function AssetRow({
   asset,
-  today,
   first,
   onEdit,
 }: {
   asset: Asset;
-  today: string;
   first: boolean;
   onEdit: (asset: Asset) => void;
 }) {
@@ -70,11 +107,11 @@ function AssetRow({
         onClick={() => onEdit(asset)}
         class="hf-press flex min-h-16 w-full items-center gap-3 text-left"
       >
-        <IconTile icon={meta.icon} color={meta.color} size={40} iconSize={20} shape="circle" />
+        <RowTile icon={meta.icon} />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[15px] font-medium">{asset.name}</span>
           <span class="block truncate text-[13px] text-muted">
-            {meta.label} · {shortDay(asset.acquiredOn, today)}
+            {meta.label} · {monthYear(asset.acquiredOn)}
           </span>
         </span>
         <span class="shrink-0 text-right">
@@ -100,22 +137,14 @@ function DebtRow({
   const settled = debt.balanceMinor === 0;
   const due = debt.dueOn ?? null;
   const overdue = !settled && due !== null && due < today;
-  const creditor = debt.creditor ?? null;
-  // Parte já paga do valor original; o saldo pode passar do original numa linha vinda de
-  // sync, então fica entre 0 e 100.
-  const paid =
-    debt.principalMinor > 0
-      ? Math.max(0, Math.min(100, Math.round((1 - debt.balanceMinor / debt.principalMinor) * 100)))
-      : 0;
-  const soon = !settled && due !== null ? dueChip(due, today) : null;
-  const detail =
-    [
-      creditor,
-      settled ? "Quitada" : null,
-      due === null || settled ? null : `${overdue ? "venceu" : "vence"} ${shortDay(due, today)}`,
-    ]
-      .filter((part) => part !== null)
-      .join(" · ") || "Sem credor nem vencimento";
+  const paid = paidPercent(debt.principalMinor, debt.balanceMinor);
+  const chip = !settled && due !== null ? dueChip(due, today) : null;
+  const footer = [
+    `${paid}% pago`,
+    due === null || settled ? null : `${overdue ? "venceu" : "vence"} ${shortDay(due, today)}`,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
   return (
     <li class={first ? "" : "border-t border-divider"}>
       <button
@@ -124,16 +153,12 @@ function DebtRow({
         class="hf-press flex w-full flex-col gap-2.5 py-3.5 text-left"
       >
         <span class="flex items-start gap-3">
-          <IconTile
-            icon="bank"
-            color={settled ? "slate" : "rose"}
-            size={40}
-            iconSize={20}
-            shape="circle"
-          />
+          <RowTile icon="bank" />
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[15px] font-medium">{debt.name}</span>
-            <span class="block truncate text-[13px] text-muted">{detail}</span>
+            <span class="block truncate text-[13px] text-muted">
+              {settled ? "Quitada" : (debt.creditor ?? "Sem credor")}
+            </span>
           </span>
           <span class="shrink-0 text-right">
             <span class="hf-num block text-[15px] font-semibold">{brl(debt.balanceMinor)}</span>
@@ -148,14 +173,17 @@ function DebtRow({
           <span class="block h-full rounded-full bg-income" style={{ width: `${paid}%` }} />
         </span>
         <span class="flex items-center justify-between gap-2 text-[13px] text-muted">
-          <span class="truncate">{settled ? "100% pago" : `${paid}% pago`}</span>
-          {soon !== null && (
+          <span class="truncate">{footer}</span>
+          {chip !== null && (
             <span
-              class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-warning/10 px-2.5
-                text-xs font-semibold text-warning-fg"
+              class={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold ${
+                chip.tone === "danger"
+                  ? "bg-danger/10 text-danger-fg"
+                  : "bg-warning/10 text-warning-fg"
+              }`}
             >
               <Icon name="clock-counter-clockwise" size={13} />
-              {soon}
+              {chip.text}
             </span>
           )}
         </span>
@@ -176,36 +204,23 @@ export function BusinessPage({
   onEditAsset,
   onNewDebt,
   onEditDebt,
+  onSwitchBook,
+  businessName,
 }: BusinessPageProps) {
   const assets = listAssets(state);
   const debts = listDebts(state);
   const capital = capitalByKind(assets);
   const owed = debtTotal(debts);
-
-  // Um grupo por tipo conhecido, na ordem do cadastro, e um "Outros" no fim para o
-  // tipo que só uma versão futura conhece: a linha nunca some da lista.
-  const groups = [
-    ...ASSET_KINDS.map((kind) => ({
-      key: kind,
-      title: assetKindMeta(kind).plural,
-      items: assets.filter((a) => a.kind === kind),
-    })),
-    {
-      key: "other",
-      title: assetKindMeta(null).plural,
-      items: assets.filter((a) => !isAssetKind(a.kind)),
-    },
-  ].filter((group) => group.items.length > 0);
-
-  const summary: { label: string; minor: number }[] = [
-    { label: "Investimentos", minor: capital.investmentMinor },
-    { label: "Estoque", minor: capital.inventoryMinor },
-    { label: "Equipamentos", minor: capital.equipmentMinor },
-  ];
+  // Só os tipos conhecidos somam no capital; o que uma versão futura grava aparece na
+  // lista como "Bem", mas não entra na contagem da soma.
+  const known = assets.filter((a) => isAssetKind(a.kind)).length;
 
   return (
     <>
       <PageHeader title="Negócio" action={<PrivacyToggle />} />
+      <div class="mt-3 flex">
+        <BookSwitchButton book="business" businessName={businessName} onSwitch={onSwitchBook} />
+      </div>
 
       <div class="mt-5 flex flex-col gap-4">
         <section
@@ -234,41 +249,23 @@ export function BusinessPage({
                 unitClass="text-on-highlight-muted"
               />
             </p>
-            <p class="mt-1 text-[13px] text-on-highlight-muted">
-              Soma do valor atual {assets.length === 1 ? "do bem" : `dos ${assets.length} bens`}
+            {known > 0 && (
+              <p class="mt-1 text-[13px] text-on-highlight-muted">
+                Soma do valor atual {known === 1 ? "do bem" : `dos ${known} bens`}
+              </p>
+            )}
+          </div>
+          <div class="relative mt-4 rounded-2xl bg-white/34 px-3.5 py-3">
+            <h2 class="text-[13px] font-normal text-on-highlight-muted">Dívidas totais</h2>
+            <p class="mt-1.5">
+              <Money
+                minor={owed}
+                size={20}
+                testId="business-debt-total"
+                unitClass="text-on-highlight-muted"
+              />
             </p>
           </div>
-          <div class="relative mt-4 grid grid-cols-2 gap-2.5">
-            <div class="rounded-2xl bg-white/34 px-3.5 py-3">
-              <h2 class="text-[13px] font-normal text-on-highlight-muted">Dívidas totais</h2>
-              <p
-                data-testid="business-debt-total"
-                class="hf-num mt-1.5 text-xl leading-[1.1] font-semibold"
-              >
-                {brl(owed)}
-              </p>
-            </div>
-            <div class="rounded-2xl bg-white/34 px-3.5 py-3">
-              <p class="text-[13px] text-on-highlight-muted">Livre de dívidas</p>
-              <p
-                data-testid="business-free"
-                class="hf-num mt-1.5 text-xl leading-[1.1] font-semibold"
-              >
-                {brl(capital.totalMinor - owed)}
-              </p>
-            </div>
-          </div>
-          <dl class="relative mt-4 space-y-2 border-t border-on-highlight/15 pt-3 text-sm">
-            {summary.map((row) => (
-              <div key={row.label} class="flex items-baseline justify-between gap-3">
-                <dt class="text-on-highlight-muted">{row.label}</dt>
-                <dd class="hf-num font-medium">{brl(row.minor)}</dd>
-              </div>
-            ))}
-          </dl>
-          <p class="relative mt-3 text-xs leading-normal text-on-highlight-muted text-pretty">
-            Bens e dívidas ficam à parte: não entram em receitas, despesas nem no resultado do mês.
-          </p>
         </section>
 
         <section aria-label="Bens" class={CARD}>
@@ -278,29 +275,11 @@ export function BusinessPage({
           {assets.length === 0 ? (
             <Empty text="Nenhum bem ainda. Cadastre o dinheiro aplicado, o estoque e os equipamentos do negócio." />
           ) : (
-            <div class="mt-2 space-y-3">
-              {groups.map((group) => (
-                <section key={group.key} aria-label={group.title}>
-                  <div class="flex items-baseline justify-between gap-3 pt-1">
-                    <h3 class="text-[13px] font-semibold text-muted">{group.title}</h3>
-                    <span class="hf-num text-xs text-muted">
-                      {brl(group.items.reduce((sum, a) => sum + a.valueMinor, 0))}
-                    </span>
-                  </div>
-                  <ul>
-                    {group.items.map((asset, index) => (
-                      <AssetRow
-                        key={asset.id}
-                        asset={asset}
-                        today={today}
-                        first={index === 0}
-                        onEdit={onEditAsset}
-                      />
-                    ))}
-                  </ul>
-                </section>
+            <ul class="mt-1">
+              {assets.map((asset, index) => (
+                <AssetRow key={asset.id} asset={asset} first={index === 0} onEdit={onEditAsset} />
               ))}
-            </div>
+            </ul>
           )}
         </section>
 

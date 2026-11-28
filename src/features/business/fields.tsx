@@ -1,11 +1,8 @@
 import { digitsOf, maskDigits } from "../../domain/money/mask";
-import { Icon } from "../icons/icon";
 import { LABEL } from "../ui/field";
+import { IconField } from "../ui/icon-field";
 
-/**
- * Campo de texto das pranchas do negócio: ícone à esquerda e o mesmo fundo
- * `surface-2` do campo de dinheiro, para os dois ficarem lado a lado sem diferença.
- */
+/** Campo de texto com rótulo e glifo à esquerda (`IconField`), do mesmo tamanho do de dinheiro. */
 export function TextField({
   id,
   label,
@@ -28,23 +25,18 @@ export function TextField({
       <label for={id} class={LABEL}>
         {label}
       </label>
-      <div
-        class="mt-2 flex h-14 items-center gap-3 rounded-2xl bg-surface-2 px-4 shadow-[inset_0_0_0_1px_var(--color-divider)]
-          transition-shadow duration-150 focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-      >
-        <Icon name={icon} size={18} class="shrink-0 text-muted" />
-        <input
-          id={id}
-          name={id}
-          type="text"
-          autocomplete="off"
-          maxLength={maxLength}
-          placeholder={placeholder}
-          value={value}
-          onInput={(event) => onValue(event.currentTarget.value)}
-          class="min-w-0 flex-1 bg-transparent text-base font-medium outline-none placeholder:text-muted"
-        />
-      </div>
+      <IconField
+        id={id}
+        name={id}
+        icon={icon}
+        type="text"
+        autocomplete="off"
+        maxLength={maxLength}
+        placeholder={placeholder}
+        value={value}
+        onInput={(event) => onValue(event.currentTarget.value)}
+        class="mt-2"
+      />
     </div>
   );
 }
@@ -73,14 +65,14 @@ export function MoneyField({
         {label}
       </label>
       <div
-        class={`mt-2 flex h-14 items-center gap-2 rounded-2xl bg-surface-2 px-4 transition-shadow
-          duration-150 focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)] ${
+        class={`mt-2 flex h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4 transition-shadow
+          duration-150 ${
             invalid
-              ? "shadow-[inset_0_0_0_2px_var(--color-danger)]"
-              : "shadow-[inset_0_0_0_1px_var(--color-divider)]"
+              ? "shadow-[inset_0_0_0_2px_var(--color-danger)] focus-within:shadow-[inset_0_0_0_2px_var(--color-danger)]"
+              : "shadow-[inset_0_0_0_1px_var(--color-divider)] focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
           }`}
       >
-        <span class="text-sm font-medium text-muted">R$</span>
+        <span class="text-[13px] font-medium text-muted">R$</span>
         <input
           id={id}
           type="text"
@@ -90,7 +82,7 @@ export function MoneyField({
           aria-invalid={invalid ? "true" : undefined}
           value={maskDigits(digits)}
           onInput={(event) => onDigits(digitsOf(event.currentTarget))}
-          class="hf-num min-w-0 flex-1 bg-transparent text-xl font-bold outline-none placeholder:font-medium placeholder:text-muted"
+          class="hf-num min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none placeholder:font-medium placeholder:text-muted"
         />
       </div>
     </div>

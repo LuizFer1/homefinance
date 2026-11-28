@@ -6,10 +6,10 @@ import { dayLabel } from "../../domain/projections/periods";
 import { MoneyField, TextField } from "../business/fields";
 import { assetKindMeta, isAssetKind } from "../business/kinds";
 import { StepSheet } from "../business/step-sheet";
+import { RadioChip } from "../ui/chip";
 import { DateChips } from "../ui/date-field";
-import { HINT } from "../ui/field";
+import { HINT, LABEL } from "../ui/field";
 import { brl } from "../ui/money";
-import { Segmented } from "../ui/segmented";
 import { SummaryChip } from "../ui/summary-chip";
 import { IconTile } from "../ui/tile";
 import type { AssetInput } from "./store";
@@ -90,14 +90,22 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
 
           {step === "Tipo e valor" && (
             <div class="space-y-5">
-              <Segmented
-                name="asset-kind"
-                legend="Tipo do bem"
-                options={KIND_OPTIONS}
-                value={kind}
-                onChange={setKind}
-                dense
-              />
+              <fieldset aria-label="Tipo do bem">
+                <legend class={LABEL}>Tipo</legend>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  {KIND_OPTIONS.map((option) => (
+                    <RadioChip
+                      key={option.value}
+                      name="asset-kind"
+                      value={option.value}
+                      checked={kind === option.value}
+                      onSelect={() => setKind(option.value)}
+                    >
+                      {option.label}
+                    </RadioChip>
+                  ))}
+                </div>
+              </fieldset>
               <MoneyField
                 id="asset-value"
                 label="Valor atual"

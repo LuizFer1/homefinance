@@ -722,6 +722,8 @@ export function App({
             onEditAsset={(asset) => setAssetSheet({ editing: asset })}
             onNewDebt={() => setDebtSheet({ editing: null })}
             onEditDebt={(debt) => setDebtSheet({ editing: debt })}
+            onSwitchBook={handleSwitchBook}
+            businessName={business?.name ?? null}
           />
         )}
 
