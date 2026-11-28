@@ -667,7 +667,12 @@ export function App({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <PrivacyToggle />
+        {/* O Início leva o olho no próprio cabeçalho; nas demais abas ele fica no topo. */}
+        {currentScreen !== "inicio" && (
+          <div class="flex justify-end">
+            <PrivacyToggle />
+          </div>
+        )}
 
         {update.ready.value && <UpdateBanner onApply={update.apply} />}
 
@@ -807,12 +812,11 @@ export function App({
       */}
       <nav
         aria-label="Seções"
-        class="fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--color-bg)_80%,transparent),var(--color-bg)_45%)]
+        class="fixed inset-x-0 bottom-0 z-10 border-t border-divider bg-surface
           pb-[max(1.125rem,env(safe-area-inset-bottom))]"
       >
-        <div aria-hidden="true" class="hf-rule-both absolute inset-x-0 top-0" />
         <div
-          class={`mx-auto grid h-[var(--hf-nav-h)] w-full max-w-md px-3 ${
+          class={`mx-auto grid h-[var(--hf-nav-h)] w-full max-w-md px-1.5 ${
             tabs.length === 5 ? "grid-cols-5" : "grid-cols-4"
           }`}
         >
@@ -824,16 +828,17 @@ export function App({
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => goToScreen(id)}
-                class={`hf-press relative flex flex-col items-center justify-center gap-[3px]
-                  text-[11px] font-medium ${active ? "text-accent-300" : "text-fg/55"}`}
+                class={`hf-press flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${
+                  active ? "font-semibold text-fg" : "font-medium text-muted"
+                }`}
               >
                 <span
-                  aria-hidden="true"
-                  class={`absolute top-0 h-0.5 w-[22px] rounded-full transition-colors duration-200 ${
-                    active ? "bg-accent shadow-[0_0_12px_var(--color-accent)]" : "bg-transparent"
+                  class={`grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ${
+                    active ? "bg-accent-900 text-accent" : "bg-transparent"
                   }`}
-                />
-                <Icon name={icon} size={24} weight={active ? "fill" : "regular"} />
+                >
+                  <Icon name={icon} size={22} weight={active ? "fill" : "regular"} />
+                </span>
                 {label}
               </button>
             );

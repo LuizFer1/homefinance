@@ -192,7 +192,7 @@ describe("App", () => {
     const update = { ...stores.update, ready: signal(true), apply };
     render(<App {...stores} update={update} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    await waitFor(() => expect(screen.getByText("Nova versão disponível.")).toBeDefined());
+    await waitFor(() => expect(screen.getByText("Nova versão disponível")).toBeDefined());
     expect(apply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
     expect(apply).toHaveBeenCalledTimes(1);
@@ -1424,15 +1424,15 @@ describe("conta comercial", () => {
     await waitFor(() => expect(screen.getByTestId("total-balance")).toBeDefined());
   }
 
-  it("na conta pessoal o botão é a loja, ao lado do avatar, e não há filete", async () => {
+  it("na conta pessoal o chip é a casa, depois do avatar, e não há filete", async () => {
     render(
       <App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} theme={fakeTheme()} />,
     );
     await esperarHome();
 
     const botao = paraComercial();
-    expect(within(botao).getByTestId("icon-storefront")).toBeDefined();
-    expect(botao.nextElementSibling).toBe(screen.getByRole("button", { name: "Editar perfil" }));
+    expect(within(botao).getByTestId("icon-house")).toBeDefined();
+    expect(botao.textContent).toContain("Pessoal");
     expect(screen.queryByTestId("business-accent")).toBeNull();
     expect(screen.queryByTestId("business-title")).toBeNull();
   });
@@ -1471,10 +1471,8 @@ describe("conta comercial", () => {
     // Cabeçalho da comercial: nome do negócio no lugar da saudação, filete e botão de volta.
     expect((await screen.findByTestId("business-title")).textContent).toBe("Padaria do Zé");
     expect(screen.queryByText(/Bom dia/)).toBeNull();
-    expect(paraPessoal().nextElementSibling).toBe(
-      screen.getByRole("button", { name: "Editar perfil" }),
-    );
-    expect(within(paraPessoal()).getByTestId("icon-user")).toBeDefined();
+    expect(paraPessoal().textContent).toContain("Padaria do Zé");
+    expect(within(paraPessoal()).getByTestId("icon-storefront")).toBeDefined();
     expect(screen.getByTestId("business-accent").getAttribute("style")).toContain(
       "--color-tag-violet",
     );

@@ -15,6 +15,7 @@ import { availableBalance, savedInMonth } from "../../domain/reserves/balances";
 import { BookSwitchButton } from "../books/book-switch";
 import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
+import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
 import { periodLabel } from "../recurrence/adjust-sheet";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
@@ -360,32 +361,40 @@ export function HomePage({
 
   return (
     <>
-      <header class="flex items-center justify-between gap-2">
-        {book === "business" && businessName !== null ? (
-          <h1 data-testid="business-title" class="min-w-0 truncate text-sm font-medium text-fg/85">
-            {businessName}
-          </h1>
-        ) : (
-          <h1 class="min-w-0 truncate text-sm text-fg/65">{greetingFor(hour, profile?.name)}</h1>
+      {/*
+        Avatar de 48px, saudação e chip de conta empilhados, olho de 44px à direita
+        (decisão 9: sem FAB nem tema aqui). A troca de conta não depende do perfil:
+        sem ele a pessoa ainda precisa voltar.
+      */}
+      <header class="flex items-center gap-3">
+        {profile !== null && (
+          <button
+            type="button"
+            aria-label="Editar perfil"
+            onClick={onOpenProfile}
+            class="hf-press shrink-0 rounded-full"
+          >
+            <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={48} />
+          </button>
         )}
-        {/*
-          Troca de conta e avatar juntos, nesta ordem, nas duas contas: o botão fica no
-          mesmo lugar, e o avatar (36px) não encolhe o alvo de toque do botão (44px).
-          O botão não depende do perfil: sem ele a pessoa ainda precisa voltar.
-        */}
-        <div class="flex shrink-0 items-center gap-1">
-          {onSwitchBook !== undefined && <BookSwitchButton book={book} onSwitch={onSwitchBook} />}
-          {profile !== null && (
-            <button
-              type="button"
-              aria-label="Editar perfil"
-              onClick={onOpenProfile}
-              class="hf-press shrink-0 rounded-full"
+        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+          {book === "business" && businessName !== null ? (
+            <h1
+              data-testid="business-title"
+              class="min-w-0 truncate text-xl leading-tight font-bold tracking-[-0.01em]"
             >
-              <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={36} />
-            </button>
+              {businessName}
+            </h1>
+          ) : (
+            <h1 class="min-w-0 truncate text-xl leading-tight font-bold tracking-[-0.01em]">
+              {greetingFor(hour, profile?.name)}
+            </h1>
+          )}
+          {onSwitchBook !== undefined && (
+            <BookSwitchButton book={book} onSwitch={onSwitchBook} businessName={businessName} />
           )}
         </div>
+        <PrivacyToggle />
       </header>
 
       <p class="hf-label mt-5">Saldo total</p>
