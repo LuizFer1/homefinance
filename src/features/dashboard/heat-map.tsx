@@ -11,12 +11,11 @@ export interface HeatMapProps {
 }
 
 /**
- * Porcentagem de `--color-expense` por degrau (índice = nível). O teto é 56%, e
- * não 100%: o texto da célula fica em `fg` nos dois temas, então o fundo mais
- * forte precisa deixar esse texto legível. Misturar o token com transparente
- * herda os dois temas sem hex novo.
+ * Porcentagem de `--color-expense` por degrau (índice = nível), misturada com
+ * `surface-2`: o fundo da célula vazia é o mesmo, então o mapa herda os dois temas
+ * sem hex novo. O dia de pico (100%) é o único que chega à cor cheia.
  */
-const MIX = [0, 14, 28, 42, 56] as const;
+const MIX = [0, 16, 34, 56, 78] as const;
 
 /**
  * Calendário do mês com a saída de cada dia, em passos discretos de cor.
@@ -36,16 +35,21 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
 
   return (
     <div class="mt-4">
-      <div aria-hidden="true" class="grid grid-cols-7 gap-1 text-center text-xs text-muted">
+      <div
+        aria-hidden="true"
+        class="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-muted"
+      >
         {WEEKDAYS.map((letter, index) => (
           <span key={index}>{letter}</span>
         ))}
       </div>
-      <div class="mt-1 grid grid-cols-7 gap-1">
+      <div class="mt-1.5 grid grid-cols-7 gap-1.5">
         {shown.map((cell) => {
           if (!cell.inMonth) return <span key={cell.date} aria-hidden="true" />;
           const amount = daily.byDay[cell.day - 1] ?? 0;
           const level = heatLevel(amount, daily.maxMinor);
+          const peak = amount > 0 && amount === daily.maxMinor;
+          const mix = peak ? 100 : MIX[level];
           return (
             <button
               key={cell.date}
@@ -54,23 +58,27 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
               data-level={level}
               aria-label={`Dia ${cell.day}: ${amount === 0 ? "sem saída" : `saída de ${brl(amount)}`}`}
               onClick={() => onPickDay(cell.date)}
-              class={`hf-press flex aspect-square min-w-0 flex-col items-center justify-center rounded-md ${
-                level === 0 ? "bg-fg/[0.05]" : ""
-              } ${cell.date === today ? "outline-2 -outline-offset-2 outline-accent" : ""}`}
+              class={`hf-press flex h-[58px] min-w-0 flex-col items-center justify-center rounded-[14px] ${
+                level === 0 ? "bg-surface-2" : ""
+              } ${level >= 4 ? "text-on-highlight" : ""} ${
+                cell.date === today
+                  ? "shadow-[0_0_0_2px_var(--color-bg),0_0_0_4px_var(--color-accent)]"
+                  : ""
+              }`}
               style={
                 level === 0
                   ? undefined
                   : {
-                      backgroundColor: `color-mix(in oklch, var(--color-expense) ${MIX[level]}%, transparent)`,
+                      backgroundColor: `color-mix(in srgb, var(--color-expense) ${mix}%, var(--color-surface-2))`,
                     }
               }
             >
-              <span aria-hidden="true" class="hf-num text-xs leading-none text-muted">
+              <span aria-hidden="true" class="hf-num text-[15px] leading-none font-bold">
                 {cell.day}
               </span>
               <span
                 aria-hidden="true"
-                class="hf-num mt-1 max-w-full truncate text-xs leading-none font-medium"
+                class="hf-num mt-1 max-w-full truncate text-[11px] leading-none font-medium opacity-80"
               >
                 {amount === 0 ? "" : shortBRL(amount)}
               </span>
