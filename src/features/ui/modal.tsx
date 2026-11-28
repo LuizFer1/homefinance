@@ -83,7 +83,6 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
     >
       <div
         class="max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-surface px-5
-          pb-[max(1.5rem,env(safe-area-inset-bottom))]
           shadow-[inset_0_0_0_1px_var(--color-divider),var(--hf-shadow)]"
       >
         <div
@@ -98,6 +97,9 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
           <span class="h-[5px] w-10 rounded-full bg-surface-3" />
         </div>
         {children}
+        {/* Espaçador, e não `pb` no container: o sticky do rodapé só anda dentro da caixa de
+            conteúdo do pai, então o padding o deixaria 24px acima da base. */}
+        <div aria-hidden="true" class="h-[max(1.5rem,env(safe-area-inset-bottom))]" />
       </div>
     </dialog>
   );
@@ -132,12 +134,15 @@ export function SheetHeader({ title, onClose, actions }: SheetHeaderProps) {
 /**
  * Rodapé fixo do sheet em etapas: Voltar e a ação principal.
  *
- * Gruda na base do sheet que rola (`sticky bottom-0`), com o mesmo fundo e uma
+ * Gruda na base do sheet que rola (`sticky bottom-0`), com margem negativa que sobrepõe o espaçador final do sheet, com o mesmo fundo e uma
  * linha `divider` em cima, para o conteúdo passar por baixo sem vazar.
  */
 export function SheetFooter({ children }: { children: ComponentChildren }) {
   return (
-    <div class="sticky bottom-0 z-10 -mx-5 mt-4 flex gap-2.5 border-t border-divider bg-surface px-5 pt-3 pb-1">
+    <div
+      class="sticky bottom-0 z-10 -mx-5 mt-4 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex gap-2.5
+        border-t border-divider bg-surface px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+    >
       {children}
     </div>
   );
