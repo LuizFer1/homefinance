@@ -11,21 +11,21 @@ import { Icon } from "../icons/icon";
  * opacidade, porque um acento a 45% sobre o claro lia como "carregando".
  */
 const BASE =
-  "hf-press inline-flex min-w-0 items-center justify-center gap-2 rounded-full font-semibold " +
+  "hf-press inline-flex min-w-0 items-center justify-center rounded-full font-semibold " +
   "disabled:pointer-events-none ";
 
 export const PRIMARY =
-  `${BASE}h-[52px] bg-highlight px-6 text-base text-on-highlight ` +
+  `${BASE}gap-2 h-[52px] bg-highlight px-6 text-base text-on-highlight ` +
   "active:bg-[color-mix(in_srgb,var(--color-highlight)_90%,var(--color-black))] " +
   "disabled:bg-surface-2 disabled:text-muted/60";
 
 export const SECONDARY =
-  `${BASE}h-[52px] bg-surface-2 px-[22px] text-base text-fg ` +
+  `${BASE}gap-2 h-[52px] bg-surface-2 px-[22px] text-base text-fg ` +
   "active:bg-surface-3 disabled:text-muted/60";
 
 /** Contorno: acao de menor peso ao lado de um primario (44px, texto 14). */
 export const OUTLINE =
-  `${BASE}h-11 border border-divider px-4 text-sm text-fg ` +
+  `${BASE}gap-2 h-11 border border-divider px-4 text-sm text-fg ` +
   "active:bg-fg/[0.08] disabled:text-muted/60";
 
 /** Pequeno: dentro de linha ou card, onde 52px empurraria o layout (36px, 44 de largura minima). */
@@ -38,7 +38,7 @@ export const SMALL =
  * botao usa `danger-fg`; `expense-fg` no claro tem contraste baixo.
  */
 export const DANGER =
-  `${BASE}h-[52px] bg-danger px-6 text-base text-on-danger ` +
+  `${BASE}gap-2 h-[52px] bg-danger px-6 text-base text-on-danger ` +
   "active:bg-[color-mix(in_srgb,var(--color-danger)_90%,var(--color-black))] " +
   "disabled:bg-surface-2 disabled:text-muted/60";
 

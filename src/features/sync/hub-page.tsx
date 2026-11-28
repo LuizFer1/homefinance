@@ -229,8 +229,8 @@ function PairedCard({ sync }: { sync: SyncStore }) {
               Cancelar
             </Button>
             <Button
-              variant="outline"
-              class="flex-1 border-danger text-danger-fg"
+              variant="danger"
+              class="flex-1"
               onClick={() => void sync.unpair().catch(ignoreHandled)}
             >
               Desconectar
