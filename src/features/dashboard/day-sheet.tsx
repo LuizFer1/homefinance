@@ -44,9 +44,14 @@ export function DaySheet({
         <p class="mt-4 text-sm text-muted">Nenhuma saída neste dia.</p>
       ) : (
         <>
-          <p class="mt-1 text-sm text-muted">
-            {items.length} {items.length === 1 ? "saída" : "saídas"} · {brl(total)}
-          </p>
+          <p class="mt-1 text-sm text-muted">Detalhe do dia</p>
+          <div class="mt-4 rounded-2xl bg-surface-2 px-3.5 py-3">
+            <p class="text-xs text-muted">Saiu</p>
+            <p class="hf-num mt-1 text-lg font-semibold">{brl(total)}</p>
+            <p class="text-xs text-muted">
+              {items.length} {items.length === 1 ? "saída" : "saídas"}
+            </p>
+          </div>
           <TransactionList
             items={items}
             state={state}
