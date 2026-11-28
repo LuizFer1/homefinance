@@ -151,8 +151,8 @@ export function SummaryCard({
   const shownForecast = isCurrent ? forecast : null;
 
   return (
-    <section aria-label="Saldo do mês" class="rounded-lg bg-surface p-4">
-      <h3 class="text-sm text-fg/60">Saldo do mês</h3>
+    <section aria-label="Saldo do mês" class="rounded-[24px] bg-surface p-5">
+      <h3 class="text-base font-semibold">Saldo do mês</h3>
       <p class="mt-2">
         <Money
           minor={summary.balanceMinor}
@@ -244,7 +244,7 @@ export function SummaryCard({
               <span class="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  class="w-3 border-t-[1.5px] border-dashed border-neutral-600"
+                  class="w-3 border-t-[1.5px] border-dashed border-chart-neutral"
                 />
                 seu normal
               </span>

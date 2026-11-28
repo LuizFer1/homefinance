@@ -97,7 +97,7 @@ function EmptyDashboard({ month, onGoHome }: { month: string; onGoHome?: () => v
         vai o dinheiro.
       </p>
       {onGoHome !== undefined && (
-        <Button class="mt-6 h-11 px-5 text-sm" icon="arrow-right" onClick={onGoHome}>
+        <Button class="mt-6" variant="small" icon="arrow-right" onClick={onGoHome}>
           Ir para Início
         </Button>
       )}
@@ -243,7 +243,7 @@ export function DashboardPage({
               : undefined
           }
         >
-          <div class="rounded-lg bg-surface p-4">
+          <div class="rounded-[24px] bg-surface p-5">
             {categories.length === 0 ? (
               <p class="text-sm text-fg/55">Nenhuma despesa em {label}</p>
             ) : (
@@ -277,9 +277,9 @@ export function DashboardPage({
           <Block title="O que vem">
             {showFree && <FreeMoneyCard free={free} />}
             {upcomingCount > 0 && (
-              <section aria-label="Próximas saídas" class="rounded-lg bg-surface px-4 py-2">
+              <section aria-label="Próximas saídas" class="rounded-[24px] bg-surface px-5 py-3">
                 <div class="flex min-h-9 items-center justify-between gap-3">
-                  <h3 class="text-sm text-fg/60">Próximas saídas</h3>
+                  <h3 class="text-base font-semibold">Próximas saídas</h3>
                   <span class="text-xs text-fg/55">próximos {UPCOMING_DAYS} dias</span>
                 </div>
                 <UpcomingList

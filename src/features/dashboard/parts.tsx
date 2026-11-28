@@ -23,8 +23,8 @@ export function Block({ title, aside, children }: BlockProps) {
   return (
     <section aria-label={title}>
       <div class="flex items-baseline justify-between gap-3">
-        <h2 class="text-base font-medium">{title}</h2>
-        {aside !== undefined && <span class="text-xs text-fg/55">{aside}</span>}
+        <h2 class="text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">{title}</h2>
+        {aside !== undefined && <span class="text-xs text-muted">{aside}</span>}
       </div>
       <div class="mt-3 space-y-3">{children}</div>
     </section>

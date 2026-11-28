@@ -20,8 +20,8 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
   const percent = committedPercent(free);
 
   return (
-    <section aria-label="Dinheiro livre mês que vem" class="rounded-lg bg-surface p-4">
-      <h3 class="text-sm text-fg/60">Livre em {monthWord(free.month)}</h3>
+    <section aria-label="Dinheiro livre mês que vem" class="rounded-[24px] bg-surface p-5">
+      <h3 class="text-base font-semibold">Livre em {monthWord(free.month)}</h3>
       <p class="mt-2 flex flex-wrap items-baseline gap-x-2">
         {free.estimated && (
           <>
@@ -48,7 +48,7 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
       >
         <div class="h-full overflow-hidden rounded-full bg-neutral-800">
           <span
-            class="block h-full rounded-full bg-neutral-500"
+            class="block h-full rounded-full bg-chart-neutral"
             style={{ width: `${committed * 100}%` }}
           />
         </div>

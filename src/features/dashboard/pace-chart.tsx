@@ -73,7 +73,7 @@ export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }:
           <path
             d={line(pace.normal)}
             fill="none"
-            stroke="var(--color-neutral-600)"
+            stroke="var(--color-chart-neutral)"
             stroke-width="1.5"
             stroke-dasharray="4 4"
           />
@@ -108,7 +108,7 @@ export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }:
             x2={lastX}
             y1={PAD_TOP - 6}
             y2={H - PAD_BOTTOM}
-            stroke="var(--color-neutral-600)"
+            stroke="var(--color-chart-neutral)"
             stroke-width="1"
             stroke-dasharray="1 3"
           />

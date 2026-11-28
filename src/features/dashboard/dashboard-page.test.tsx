@@ -701,7 +701,7 @@ describe("DashboardPage", () => {
       expect(warning.getByText("83% da meta").className).not.toContain("text-expense-fg");
       expect(warning.getByTestId("category-fill").className).toContain("bg-warning");
       // Sem meta: barra neutra, sem traço, e a legenda é a fatia do total.
-      expect(plain.getByTestId("category-fill").className).toContain("bg-neutral-500");
+      expect(plain.getByTestId("category-fill").className).toContain("bg-chart-neutral");
       expect(plain.queryByTestId("category-limit")).toBeNull();
       expect(plain.queryByRole("progressbar")).toBeNull();
       expect(plain.getByText("25%")).toBeDefined();

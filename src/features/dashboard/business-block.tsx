@@ -61,8 +61,8 @@ function SectionTitle({ title, testId }: { title: string; testId: string }) {
 export function BusinessBlock({ month, capital, debtMinor }: BusinessBlockProps) {
   return (
     <Block title="Negócio">
-      <section aria-label="Resultado e patrimônio do negócio" class="rounded-lg bg-surface p-4">
-        <h3 class="text-sm text-fg/60">Resultado do mês</h3>
+      <section aria-label="Resultado e patrimônio do negócio" class="rounded-[24px] bg-surface p-5">
+        <h3 class="text-base font-semibold">Resultado do mês</h3>
         <p class="mt-2">
           <Money
             minor={month.balanceMinor}
