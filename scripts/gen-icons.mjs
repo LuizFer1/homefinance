@@ -58,6 +58,7 @@ const REGULAR = [
   "database",
   "arrow-right",
   "arrows-clockwise",
+  "arrows-split",
   "arrow-up-right",
   "arrow-down-left",
   "calendar-check",
