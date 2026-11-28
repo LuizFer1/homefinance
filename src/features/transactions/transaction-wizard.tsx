@@ -39,7 +39,7 @@ import { Button } from "../ui/button";
 import { chipDate, DateButton, DateChips } from "../ui/date-field";
 import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetHeader } from "../ui/modal";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
@@ -103,10 +103,14 @@ export interface TransactionWizardProps {
 const CREATE_STEPS = ["Dados", "Categoria", "Pagamento", "Repetir"] as const;
 const EDIT_STEPS = ["Dados", "Categoria", "Pagamento"] as const;
 
+// Sem `tone`: na prancha o segmentado de tipo usa o mesmo realce `accent` dos outros.
 const KINDS = [
-  { value: "expense", label: "Despesa", tone: "expense" },
-  { value: "income", label: "Receita", tone: "income" },
+  { value: "expense", label: "Despesa" },
+  { value: "income", label: "Receita" },
 ] as const;
+
+/** Título do sheet por etapa, como nas pranchas (a criação tem a quarta, "Repetição"). */
+const STEP_TITLES = ["Novo lançamento", "Categoria", "Pagamento", "Repetição"] as const;
 
 /**
  * Um segmento e não dois toggles: "parcelado" e "repete" juntos permitiriam
@@ -266,22 +270,17 @@ export function TransactionWizard({
   const suggestionChip =
     suggestedCategory === null ? null : (
       <div
-        class="mt-4 flex items-center gap-2.5 rounded-lg bg-bg px-3 py-2"
+        class="flex items-center gap-2.5 rounded-2xl bg-surface-2 px-3.5 py-3"
         data-testid="category-suggestion"
       >
-        <IconTile
-          icon={suggestedCategory.icon}
-          color={suggestedCategory.color}
-          size={26}
-          iconSize={15}
-        />
-        <p class="min-w-0 flex-1 truncate text-[13px] text-fg/70">
-          Sugestão: <span class="font-medium text-fg">{suggestedCategory.name}</span>
+        <Icon name="sparkle" size={16} class="shrink-0 text-accent" />
+        <p class="min-w-0 flex-1 text-sm">
+          Sugestão: <span class="font-semibold">{suggestedCategory.name}</span>
         </p>
         <button
           type="button"
           onClick={() => setCategoryId(suggestedCategory.id)}
-          class="hf-press rounded-md px-2 py-1 text-[13px] font-medium text-accent-300"
+          class="hf-press rounded-md px-2 py-1 text-[13px] font-semibold text-accent"
         >
           Usar
         </button>
@@ -289,7 +288,7 @@ export function TransactionWizard({
           type="button"
           aria-label="Dispensar sugestão"
           onClick={() => setDismissedSuggestion(suggestedCategory.id)}
-          class="hf-press grid size-7 place-items-center rounded-md text-fg/55"
+          class="hf-press grid size-7 place-items-center rounded-md text-muted"
         >
           <Icon name="x" size={14} />
         </button>
@@ -410,12 +409,6 @@ export function TransactionWizard({
   const isLast = step === steps.length - 1;
   const signed = signedBRL(kind === "expense" ? -amountMinor : amountMinor, "always");
   const dateWord = occurredOn === today ? "Hoje" : chipDate(occurredOn, today);
-  const toneDot = (
-    <span
-      aria-hidden="true"
-      class={`size-2 shrink-0 rounded-full ${kind === "expense" ? "bg-expense" : "bg-income"}`}
-    />
-  );
   const amountTone = kind === "income" ? "text-income-fg" : "";
 
   if (pending !== null) {
@@ -445,7 +438,7 @@ export function TransactionWizard({
   return (
     <form onSubmit={handleSubmit} class="flex flex-col">
       <SheetHeader
-        title={editing === null ? "Novo lançamento" : "Editar lançamento"}
+        title={editing === null ? (STEP_TITLES[step] ?? STEP_TITLES[0]) : "Editar lançamento"}
         onClose={onCancel}
         actions={
           editing !== null && onDelete !== undefined ? (
@@ -479,38 +472,32 @@ export function TransactionWizard({
       <div key={step} data-dir={dir} class="hf-step mt-5">
         {step === 0 && (
           <>
-            <Segmented
-              name="kind"
-              legend="Tipo"
-              variant="pill"
-              options={KINDS}
-              value={kind}
-              onChange={setKind}
-            />
+            <Segmented name="kind" legend="Tipo" options={KINDS} value={kind} onChange={setKind} />
 
             {/*
               Com o calendário aberto, valor e descrição encolhem para uma linha
               de duas colunas: o sheet não pode passar da tela e empurrar o
               "Continuar" para fora do alcance.
             */}
-            <div class={calendarOpen ? "mt-5 grid grid-cols-2 gap-3" : "mt-6"}>
-              <div>
+            <div class={calendarOpen ? "mt-5 grid grid-cols-2 items-end gap-3" : "mt-4"}>
+              <div class={calendarOpen ? "" : "py-2.5 text-center"}>
                 <label class={LABEL} for="amount">
                   Valor
                 </label>
                 <div
-                  class="mt-1.5 flex items-baseline gap-1.5 border-b border-divider pb-1.5
-                    transition-colors duration-150 focus-within:border-accent"
+                  class={`mt-1.5 flex items-baseline gap-0.5 ${calendarOpen ? "" : "justify-center"}`}
                 >
                   <span
                     aria-hidden="true"
-                    class={calendarOpen ? "text-sm text-fg/55" : "text-xl text-fg/55"}
+                    class={`font-medium text-muted ${calendarOpen ? "text-base" : "text-[29px]"}`}
                   >
                     R$
                   </span>
                   {/*
                     `inputMode="numeric"` e não `"decimal"`: a vírgula deixou de
                     existir para quem digita — a máscara põe os centavos sozinha.
+                    A largura acompanha o texto (em `ch`) para o "R$" ficar colado
+                    ao número e o conjunto centralizado.
                   */}
                   <input
                     id="amount"
@@ -521,36 +508,41 @@ export function TransactionWizard({
                     placeholder="0,00"
                     value={maskDigits(amount)}
                     onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-                    class={`hf-num w-full min-w-0 bg-transparent font-medium tracking-[-0.02em]
-                      outline-none placeholder:text-fg/30 focus-visible:outline-none ${amountTone} ${
-                        calendarOpen ? "text-2xl" : "text-[40px] leading-tight"
-                      }`}
+                    style={{ width: `${Math.max(4, maskDigits(amount).length) + 0.5}ch` }}
+                    class={`hf-num min-w-0 max-w-full bg-transparent font-bold tracking-[-0.03em]
+                      caret-accent outline-none placeholder:text-muted focus-visible:outline-none ${amountTone} ${
+                        calendarOpen ? "text-3xl" : "text-[48px] leading-[1.1]"
+                      } ${calendarOpen ? "" : "text-center"}`}
                   />
                 </div>
               </div>
 
-              <div class={calendarOpen ? "" : "mt-5"}>
-                <label class={LABEL} for="description">
+              <div class={calendarOpen ? "" : "mt-4"}>
+                <label class={`${LABEL} mb-2`} for="description">
                   Descrição
                 </label>
-                <input
-                  id="description"
-                  name="description"
-                  type="text"
-                  autocomplete="off"
-                  placeholder="Mercado, aluguel, salário..."
-                  class={
-                    calendarOpen
-                      ? "mt-1.5 w-full min-w-0 border-b border-divider bg-transparent pb-1.5 text-2xl outline-none focus:border-accent focus-visible:outline-none"
-                      : `${FIELD_SHEET} mt-2`
-                  }
-                  value={description}
-                  onInput={(event) => setDescription(event.currentTarget.value)}
-                />
+                <div
+                  class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
+                    shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
+                    focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
+                >
+                  <Icon name="pencil-simple" size={18} class="text-muted" />
+                  <input
+                    id="description"
+                    name="description"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Mercado, aluguel, salário..."
+                    class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
+                      placeholder:text-muted focus-visible:outline-none"
+                    value={description}
+                    onInput={(event) => setDescription(event.currentTarget.value)}
+                  />
+                </div>
               </div>
             </div>
 
-            {!calendarOpen && suggestionChip}
+            {!calendarOpen && suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
 
             <div class="mt-5">
               <DateChips
@@ -591,7 +583,7 @@ export function TransactionWizard({
                       type="button"
                       onClick={onAdjustSeries}
                       class="hf-press inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5
-                        text-[13px] font-medium text-accent-300 hover:bg-fg/[0.06]"
+                        text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
                     >
                       <Icon name="trend-up" size={14} />
                       Reajustar série
@@ -602,7 +594,7 @@ export function TransactionWizard({
                       type="button"
                       onClick={onMakeVariable}
                       class="hf-press inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5
-                        text-[13px] font-medium text-accent-300 hover:bg-fg/[0.06]"
+                        text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
                     >
                       <Icon name="wave-sine" size={14} />
                       Tornar valor variável
@@ -616,12 +608,6 @@ export function TransactionWizard({
         {canConfigureRecurrence && step === recurrenceStep && (
           <fieldset>
             <legend class="sr-only">Recorrência</legend>
-            <SummaryChip
-              leading={toneDot}
-              title={trimmed}
-              context={dateWord}
-              trailing={<span class={amountTone}>{signed}</span>}
-            />
 
             <div class="mt-4">
               <Segmented
@@ -699,7 +685,7 @@ export function TransactionWizard({
                           <Icon
                             name="caret-down"
                             size={16}
-                            class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-fg/55"
+                            class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
                           />
                         </div>
                       </div>
@@ -712,12 +698,12 @@ export function TransactionWizard({
                       Stepper em vez do teclado: o valor quase sempre anda um ou
                       dois dias a partir da data do lançamento.
                     */}
-                        <div class="mt-2 flex h-12 items-center rounded-lg border border-divider bg-bg">
+                        <div class="mt-2 flex h-12 items-center rounded-lg border border-divider bg-surface-2">
                           <button
                             type="button"
                             aria-label="Diminuir dia"
                             onClick={() => setScheduleN(Math.max(1, clampedN - 1))}
-                            class="hf-press grid h-full w-10 place-items-center text-fg/70"
+                            class="hf-press grid h-full w-10 place-items-center text-muted"
                           >
                             <Icon name="minus" size={16} />
                           </button>
@@ -738,7 +724,7 @@ export function TransactionWizard({
                             type="button"
                             aria-label="Aumentar dia"
                             onClick={() => setScheduleN(Math.min(31, clampedN + 1))}
-                            class="hf-press grid h-full w-10 place-items-center text-fg/70"
+                            class="hf-press grid h-full w-10 place-items-center text-muted"
                           >
                             <Icon name="plus" size={16} />
                           </button>
@@ -753,7 +739,7 @@ export function TransactionWizard({
                   </div>
                 )}
 
-                <div class="rounded-lg bg-bg px-4 py-3">
+                <div class="rounded-2xl bg-surface-2 px-4 py-3">
                   <Toggle
                     label={VARIABLE_COPY[frequency].label}
                     hint={
@@ -764,7 +750,7 @@ export function TransactionWizard({
                   />
                 </div>
 
-                <div class="rounded-lg bg-bg px-4 py-3">
+                <div class="rounded-2xl bg-surface-2 px-4 py-3">
                   <Toggle label="Tem data final" checked={hasEnd} onChange={setHasEnd} />
                   {hasEnd && (
                     <div key="recurrence-end" class="hf-disclose mt-3 pb-1">
@@ -794,12 +780,12 @@ export function TransactionWizard({
                     ).map((date) => (
                       <span
                         key={date}
-                        class="hf-num rounded-md bg-bg px-2.5 py-1.5 text-[13px] text-fg/75"
+                        class="hf-num rounded-md bg-surface-2 px-2.5 py-1.5 text-[13px] text-muted"
                       >
                         {dayMonth(date)}
                       </span>
                     ))}
-                    <span class="px-1 py-1.5 text-[13px] text-fg/45">…</span>
+                    <span class="px-1 py-1.5 text-[13px] text-muted">…</span>
                   </div>
                 </div>
               </div>
@@ -809,34 +795,29 @@ export function TransactionWizard({
 
         {step === categoryStep && (
           <fieldset>
-            <SummaryChip
-              leading={toneDot}
-              title={trimmed}
-              context={dateWord}
-              trailing={<span class={amountTone}>{signed}</span>}
-            />
+            {suggestionChip}
 
-            <div class="mt-5 flex items-center justify-between">
+            <div
+              class={`${suggestionChip === null ? "" : "mt-4"} flex items-center justify-between`}
+            >
               <legend class={LABEL}>Categoria</legend>
               {onManageCategories !== undefined && (
                 <button
                   type="button"
                   onClick={onManageCategories}
-                  class="hf-press text-[13px] font-medium text-accent-300"
+                  class="hf-press text-[13px] font-semibold text-accent"
                 >
                   Gerenciar
                 </button>
               )}
             </div>
 
-            {suggestionChip}
-
             {categories.length === 0 && !categoryIsDead ? (
-              <p class="mt-2 rounded-lg bg-bg px-3.5 py-3 text-sm text-fg/60">
+              <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
                 Nenhuma categoria ainda. Cadastre em Categorias.
               </p>
             ) : (
-              <div class="mt-2 grid grid-cols-3 gap-2">
+              <div class="mt-2 grid grid-cols-4 gap-2">
                 <CategoryTile
                   name="Sem categoria"
                   icon="prohibit"
@@ -867,25 +848,39 @@ export function TransactionWizard({
                   <button
                     type="button"
                     onClick={onManageCategories}
-                    class="hf-press flex h-20 flex-col items-center justify-center gap-1.5 rounded-lg
-                      border border-dashed border-neutral-700 text-[12.5px] font-medium text-fg/60"
+                    class="hf-press flex min-w-0 flex-col items-center gap-1.5 px-1 py-3 text-xs
+                      font-semibold text-muted"
                   >
-                    <Icon name="plus" size={18} />
+                    <span
+                      aria-hidden="true"
+                      class="grid size-10 place-items-center rounded-full border border-dashed border-muted"
+                    >
+                      <Icon name="plus" size={18} />
+                    </span>
                     Nova
                   </button>
                 )}
               </div>
             )}
+
+            {/* O resumo do que já foi digitado: a prancha o põe sob a grade. */}
+            <p class="mt-4 flex items-center gap-2 text-[13px] text-muted">
+              <Icon name="info" size={16} />
+              <span class="min-w-0 truncate">
+                {kind === "income" ? "Receita de" : "Despesa de"}{" "}
+                <span class="hf-num font-bold text-fg">{brl(amountMinor)}</span> ·{" "}
+                <span>{trimmed}</span>
+              </span>
+            </p>
           </fieldset>
         )}
 
         {step === paymentStep && (
           <>
+            {/* Resumo da categoria escolhida: é o que confirma, nesta etapa, o que foi decidido na anterior. */}
             <SummaryChip
               leading={
-                chosenCategory === null ? (
-                  toneDot
-                ) : (
+                chosenCategory === null ? undefined : (
                   <IconTile
                     icon={chosenCategory.icon}
                     color={chosenCategory.color}
@@ -902,11 +897,11 @@ export function TransactionWizard({
             <fieldset class="mt-5">
               <legend class={LABEL}>Forma de pagamento</legend>
               {paymentMethods.length === 0 && !methodIsDead ? (
-                <p class="mt-2 rounded-lg bg-bg px-3.5 py-3 text-sm text-fg/60">
+                <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
                   Nenhuma forma de pagamento ainda. Cadastre em Pagamentos.
                 </p>
               ) : (
-                <div class="mt-2 overflow-hidden rounded-lg bg-bg">
+                <div class="mt-1">
                   <MethodRow
                     first
                     name="Sem forma de pagamento"
@@ -963,14 +958,14 @@ export function TransactionWizard({
                   <label class={LABEL} for="cashback">
                     Cashback
                   </label>
-                  <span class="rounded bg-accent-900 px-1.5 py-0.5 text-[10px] font-medium text-accent-300">
+                  <span class="rounded bg-accent-900 px-1.5 py-0.5 text-[10px] font-semibold text-accent-200">
                     {CASHBACK_SOURCE[selectedMethod?.kind ?? ""] ?? ""}
                   </span>
                 </div>
                 <div class="relative mt-2">
                   <span
                     aria-hidden="true"
-                    class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-fg/55"
+                    class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted"
                   >
                     R$
                   </span>
@@ -994,7 +989,7 @@ export function TransactionWizard({
       </div>
 
       {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-expense-fg">
+        <p role="alert" class="mt-4 text-sm text-danger-fg">
           {problem}
         </p>
       )}
@@ -1008,7 +1003,7 @@ export function TransactionWizard({
         depois do handler, o clique em "Continuar" gravava o lançamento em vez
         de avançar.
       */}
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+      <SheetFooter>
         {step > 0 && (
           <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
             Voltar
@@ -1035,7 +1030,7 @@ export function TransactionWizard({
             Continuar
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </form>
   );
 }
@@ -1071,13 +1066,13 @@ function InstallmentFields({ count, text, max, split, firstOn, onText }: Install
           Em quantas vezes
         </label>
         {/* Stepper como o do dia: o número quase sempre anda pouco a partir de 2. */}
-        <div class="mt-2 flex h-12 items-center rounded-lg border border-divider bg-bg">
+        <div class="mt-2 flex h-12 items-center rounded-lg border border-divider bg-surface-2">
           <button
             type="button"
             aria-label="Menos parcelas"
             disabled={count <= MIN_INSTALLMENTS}
             onClick={() => onText(String(Math.max(MIN_INSTALLMENTS, count - 1)))}
-            class="hf-press grid h-full w-12 place-items-center text-fg/70 disabled:opacity-40"
+            class="hf-press grid h-full w-12 place-items-center text-muted disabled:opacity-40"
           >
             <Icon name="minus" size={16} />
           </button>
@@ -1099,14 +1094,14 @@ function InstallmentFields({ count, text, max, split, firstOn, onText }: Install
             aria-label="Mais parcelas"
             disabled={count >= max}
             onClick={() => onText(String(Math.min(max, count + 1)))}
-            class="hf-press grid h-full w-12 place-items-center text-fg/70 disabled:opacity-40"
+            class="hf-press grid h-full w-12 place-items-center text-muted disabled:opacity-40"
           >
             <Icon name="plus" size={16} />
           </button>
         </div>
       </div>
 
-      <div class="rounded-lg bg-bg px-4 py-3" data-testid="installment-preview">
+      <div class="rounded-2xl bg-surface-2 px-4 py-3" data-testid="installment-preview">
         <p class="hf-num text-[15px] font-medium">
           {count}x de {brl(split.amountMinor)}
         </p>
@@ -1121,12 +1116,15 @@ function InstallmentFields({ count, text, max, split, firstOn, onText }: Install
         <span class={LABEL}>Parcelas</span>
         <div class="mt-2 flex flex-wrap gap-1.5">
           {dates.map((date) => (
-            <span key={date} class="hf-num rounded-md bg-bg px-2.5 py-1.5 text-[13px] text-fg/75">
+            <span
+              key={date}
+              class="hf-num rounded-md bg-surface-2 px-2.5 py-1.5 text-[13px] text-muted"
+            >
               {dayMonth(date)}
             </span>
           ))}
           {count > dates.length && (
-            <span class="px-1 py-1.5 text-[13px] text-fg/45">
+            <span class="px-1 py-1.5 text-[13px] text-muted">
               … última em {dayMonth(last)} de {last.slice(0, 4)}
             </span>
           )}
