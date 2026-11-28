@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { PrepareResult } from "./data/import";
 import { listBudgets } from "./domain/budgets/list";
@@ -26,7 +25,7 @@ import { AssetSheet } from "./features/assets/asset-sheet";
 import type { AssetsStore } from "./features/assets/store";
 import { BusinessWizard } from "./features/books/business-wizard";
 import type { BooksStore } from "./features/books/store";
-import { BrandMark } from "./features/brand/brand-mark";
+import { DatabaseErrorScreen, LoadingScreen } from "./features/boot/boot-screens";
 import { BudgetsPage } from "./features/budgets/budgets-page";
 import type { BudgetsStore } from "./features/budgets/store";
 import { BusinessPage } from "./features/business/business-page";
@@ -183,14 +182,6 @@ const RESERVE_LIST: ReserveView = { kind: "list" };
 function reserveSheetTitle(sheet: ReserveSheet | null): string {
   if (sheet?.kind === "withdraw") return sheet.editing === null ? "Retirar" : "Editar retirada";
   return sheet?.editing ? "Editar guardado" : "Guardar";
-}
-
-function Shell({ children }: { children: ComponentChildren }) {
-  return (
-    <div class={SHELL}>
-      <main class="mx-auto w-full max-w-md px-5 py-16">{children}</main>
-    </div>
-  );
 }
 
 export function App({
@@ -402,23 +393,15 @@ export function App({
     onChange: goToScreen,
   });
 
-  if (session.status.value === "loading") {
-    return (
-      <Shell>
-        <BrandMark size={44} />
-        <p class="mt-4 text-fg/55">Carregando...</p>
-      </Shell>
-    );
-  }
+  if (session.status.value === "loading") return <LoadingScreen />;
 
   if (session.status.value === "error") {
     return (
-      <Shell>
-        <BrandMark size={44} />
-        <p role="alert" class="mt-4 rounded-lg bg-expense/10 p-4 text-sm text-expense-fg">
-          Não foi possível abrir o armazenamento local: {session.error.value}
-        </p>
-      </Shell>
+      <DatabaseErrorScreen
+        message={session.error.value}
+        // Recarregar refaz a abertura do zero, inclusive o pedido de armazenamento.
+        onRetry={() => window.location.reload()}
+      />
     );
   }
 
@@ -427,7 +410,8 @@ export function App({
   // baixo dele.
   if (onboarding.needsOnboarding.value) {
     return (
-      <div class={SHELL}>
+      // Sem o brilho de fundo do `SHELL`: a prancha do primeiro uso é chapada.
+      <div class="min-h-dvh bg-bg text-fg">
         <OnboardingWizard onComplete={onboarding.complete} processFile={processFile} />
       </div>
     );

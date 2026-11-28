@@ -19,6 +19,7 @@ import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
 import { periodLabel } from "../recurrence/adjust-sheet";
+import { DashedTile } from "../transactions/pick-parts";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
 import { BudgetBar } from "../ui/budget-bar";
@@ -442,13 +443,7 @@ export function HomePage({
           class="hf-press mt-3 flex w-full items-center gap-3 rounded-[20px] bg-surface px-4 py-3.5 text-left
             shadow-[var(--hf-card-ring)]"
         >
-          <span
-            aria-hidden="true"
-            class="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed
-              border-muted text-muted"
-          >
-            <Icon name="tag" size={18} />
-          </span>
+          <DashedTile />
           <span class="min-w-0 flex-1 text-[15px] font-semibold">
             <span class="hf-num">{pendingCategory}</span> sem categoria
           </span>

@@ -158,8 +158,8 @@ function Row({
           <span class="block truncate text-[15px] font-medium">{item.description}</span>
           {/*
             Selos e meta na mesma linha, como "Transferência" na prancha: o
-            título fica com a largura toda. Sem categoria nem forma a meta some:
-            "Sem categoria · Sem forma" em toda linha seria ruído.
+            título fica com a largura toda. Sem categoria a meta abre com o aviso,
+            e a forma de pagamento entra só se existir.
           */}
           {(unclassified || item.estimated === true || reportState !== null || detail !== "") && (
             <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
@@ -260,7 +260,7 @@ export function TransactionList({
 
   if (flat) {
     return (
-      <ul aria-label="Lançamentos" class="mt-2">
+      <ul aria-label="Lançamentos" class="mt-2 px-1">
         {items.map((item) => (
           <Row
             key={item.id}

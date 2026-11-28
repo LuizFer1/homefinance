@@ -390,9 +390,7 @@ describe("App", () => {
     vi.spyOn(broken.meta, "get").mockRejectedValue(new Error("IndexedDB indisponível"));
     render(<App {...buildStores(broken)} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toContain("IndexedDB indisponível"),
-    );
+    await waitFor(() => expect(screen.getByText(/IndexedDB indisponível/)).toBeDefined());
   });
 });
 
