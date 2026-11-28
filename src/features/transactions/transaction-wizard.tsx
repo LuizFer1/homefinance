@@ -406,6 +406,16 @@ export function TransactionWizard({
   }
 
   const isLast = step === steps.length - 1;
+  const upcoming = nextOccurrences(
+    {
+      startOn: occurredOn,
+      frequency,
+      scheduleType,
+      scheduleN: clampedN,
+      endOn: hasEnd ? endOn : null,
+    },
+    4,
+  );
   const amountTone = kind === "income" ? "text-income-fg" : "";
 
   if (pending !== null) {
@@ -772,26 +782,21 @@ export function TransactionWizard({
 
                 <div>
                   <span class={LABEL}>Próximas vezes</span>
-                  <ul class="mt-1">
-                    {nextOccurrences(
-                      {
-                        startOn: occurredOn,
-                        frequency,
-                        scheduleType,
-                        scheduleN: clampedN,
-                        endOn: hasEnd ? endOn : null,
-                      },
-                      4,
-                    ).map((date) => (
-                      <li
-                        key={date}
-                        class="flex justify-between border-b border-divider py-2 text-sm"
-                      >
-                        <span class="hf-num">{dayMonth(date)}</span>
-                        {!variable && <span class="hf-num font-medium">{brl(amountMinor)}</span>}
-                      </li>
-                    ))}
-                  </ul>
+                  {upcoming.length === 0 ? (
+                    <p class={HINT}>Nenhuma antes da data final.</p>
+                  ) : (
+                    <ul class="mt-1">
+                      {upcoming.map((date) => (
+                        <li
+                          key={date}
+                          class="flex justify-between border-b border-divider py-2 text-sm"
+                        >
+                          <span class="hf-num">{dayMonth(date)}</span>
+                          {!variable && <span class="hf-num font-medium">{brl(amountMinor)}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </div>
             )}

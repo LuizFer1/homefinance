@@ -264,7 +264,10 @@ export function MigrationSheet({
                     entram na fatura dele. Estes lançamentos estão em cartões sem esses dados: diga
                     a qual cartão eles pertencem.
                   </p>
-                  <ul aria-label="Cartões por completar" class="mt-3">
+                  <ul
+                    aria-label="Cartões por completar"
+                    class="mt-3 overflow-hidden rounded-lg bg-bg"
+                  >
                     {groups.map((group) => (
                       <li
                         key={group.source.id}
@@ -419,7 +422,7 @@ function GroupStep({
         {countLabel(group.transactions.length)} de “{group.source.name}” ·{" "}
         <span class="hf-num">{brl(group.netMinor)}</span>
       </p>
-      <div class="mt-3 overflow-hidden rounded-lg bg-bg">
+      <div class="mt-3">
         {cards.map((card, position) => (
           <MethodRow
             key={card.id}
