@@ -45,6 +45,11 @@ export function visibleRows(rows: CategoryRow[]): CategoryRow[] {
   );
 }
 
+const PERCENT = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
 /** Uma cor só para todas: o tile já identifica a categoria; a cor da barra é estado. */
 const FILL: Record<BudgetLevel, string> = {
   ok: "bg-chart-neutral",
@@ -71,7 +76,16 @@ const FILL: Record<BudgetLevel, string> = {
  * porcentagem, nunca reais, para o leitor de tela não ler o que "Ocultar
  * valores" esconde.
  */
-export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleMinor: number }) {
+export function CategoryRows({
+  rows,
+  scaleMinor,
+  variant = "card",
+}: {
+  rows: CategoryRow[];
+  scaleMinor: number;
+  /** `list` é a lista inteira do sheet: sem barra, com a fatia e a meta na linha de baixo. */
+  variant?: "card" | "list";
+}) {
   const scale =
     scaleMinor > 0
       ? scaleMinor
@@ -106,7 +120,22 @@ export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleM
                     </span>
                   )}
                 </span>
-                {budget !== null && (
+                {variant === "list" && (
+                  <span class="hf-num block text-xs text-muted">
+                    {PERCENT.format(row.share * 100)}% do mês
+                    {budget !== null && (
+                      <>
+                        {" · "}
+                        <span
+                          class={`font-semibold ${budget.level === "ok" ? "" : "text-warning"}`}
+                        >
+                          {used}% da meta
+                        </span>
+                      </>
+                    )}
+                  </span>
+                )}
+                {variant === "card" && budget !== null && (
                   <span
                     class={`hf-num block text-xs font-semibold ${
                       budget.level === "ok" ? "text-muted" : "text-warning"
@@ -118,42 +147,48 @@ export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleM
               </span>
               <span class="text-right">
                 <span class="hf-num block text-[15px] font-semibold">{brl(row.amountMinor)}</span>
-                <span class="hf-num block text-xs text-muted">{Math.round(row.share * 100)}%</span>
+                {variant === "card" && (
+                  <span class="hf-num block text-xs text-muted">
+                    {Math.round(row.share * 100)}%
+                  </span>
+                )}
               </span>
             </div>
-            <div
-              class="relative mt-1 ml-12 h-3"
-              {...(budget === null
-                ? { "aria-hidden": true }
-                : {
-                    role: "progressbar",
-                    "aria-label": `Meta de ${row.name}`,
-                    "aria-valuemin": 0,
-                    "aria-valuemax": 100,
-                    "aria-valuenow": Math.min(100, used),
-                    "aria-valuetext":
-                      budget.level === "over"
-                        ? `Meta estourada: ${used}% usado`
-                        : `${used}% da meta usada`,
-                  })}
-            >
-              <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">
-                <div
-                  data-testid="category-fill"
-                  class={`h-full rounded-full ${FILL[budget?.level ?? "ok"]}`}
-                  // Piso de 2%: uma categoria pequena ao lado de uma grande sumiria da barra.
-                  style={{ width: `${Math.max(2, percentOf(row.amountMinor))}%` }}
-                />
+            {variant === "card" && (
+              <div
+                class="relative mt-1 ml-12 h-3"
+                {...(budget === null
+                  ? { "aria-hidden": true }
+                  : {
+                      role: "progressbar",
+                      "aria-label": `Meta de ${row.name}`,
+                      "aria-valuemin": 0,
+                      "aria-valuemax": 100,
+                      "aria-valuenow": Math.min(100, used),
+                      "aria-valuetext":
+                        budget.level === "over"
+                          ? `Meta estourada: ${used}% usado`
+                          : `${used}% da meta usada`,
+                    })}
+              >
+                <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">
+                  <div
+                    data-testid="category-fill"
+                    class={`h-full rounded-full ${FILL[budget?.level ?? "ok"]}`}
+                    // Piso de 2%: uma categoria pequena ao lado de uma grande sumiria da barra.
+                    style={{ width: `${Math.max(2, percentOf(row.amountMinor))}%` }}
+                  />
+                </div>
+                {budget !== null && (
+                  <span
+                    data-testid="category-limit"
+                    aria-hidden="true"
+                    class="absolute inset-y-0 -translate-x-1/2 border-l-2 border-dotted border-fg/80"
+                    style={{ left: `${percentOf(budget.limitMinor)}%` }}
+                  />
+                )}
               </div>
-              {budget !== null && (
-                <span
-                  data-testid="category-limit"
-                  aria-hidden="true"
-                  class="absolute inset-y-0 -translate-x-1/2 border-l-2 border-dotted border-fg/80"
-                  style={{ left: `${percentOf(budget.limitMinor)}%` }}
-                />
-              )}
-            </div>
+            )}
           </li>
         );
       })}

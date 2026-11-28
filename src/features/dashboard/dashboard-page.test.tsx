@@ -750,15 +750,15 @@ describe("DashboardPage", () => {
       expect(widthOf("E")).toBe("2%");
     });
 
-    it("o sheet de todas as categorias usa a mesma escala do bloco", () => {
+    it("o sheet de todas as categorias lista todas, com a fatia do mês e sem barra", () => {
       render(<DashboardPage items={spend} state={withSalary(100_000)} today={TODAY} />);
 
       tap("Ver todas as 7");
-      const sheet = openSheet("Todas as categorias") as HTMLElement;
-      // Com a escala antiga, A viraria 100% nos dois; com a renda, 7% nos dois.
-      expect(widthOf("A", sheet)).toBe("7%");
-      expect(widthOf("G", sheet)).toBe("2%");
-      expect(widthOf("A")).toBe("7%");
+      const sheet = within(openSheet("Todas as categorias") as HTMLElement);
+      // A prancha não desenha barra na lista inteira: a fatia vem escrita na linha.
+      expect(sheet.queryAllByTestId("category-fill")).toHaveLength(0);
+      expect(sheet.getByTestId("category-row-A").textContent).toMatch(/% do mês/u);
+      expect(sheet.getByTestId("category-row-G")).toBeDefined();
     });
 
     it("a escala é a entrada recorrente do mês selecionado, não a de hoje", () => {

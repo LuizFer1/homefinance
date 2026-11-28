@@ -375,10 +375,12 @@ export function DashboardPage({
       <ListSheet
         open={sheet === "categories"}
         title="Todas as categorias"
-        note={label}
+        note={`${monthWord(month)[0]?.toLocaleUpperCase("pt-BR")}${monthWord(month).slice(1)} · ${brl(
+          comparison.current.expenseMinor,
+        )} em ${categories.length} ${categories.length === 1 ? "categoria" : "categorias"}`}
         onClose={close("categories")}
       >
-        <CategoryRows rows={categories} scaleMinor={categoryScale} />
+        <CategoryRows rows={categories} scaleMinor={categoryScale} variant="list" />
       </ListSheet>
       <ListSheet
         open={sheet === "upcoming"}
