@@ -3,11 +3,13 @@ import { cardCycleText } from "../../domain/cards/card";
 import type { PaymentMethod, PaymentMethodDraft } from "../../domain/model/payment-method";
 import type { ColorToken } from "../../domain/model/tokens";
 import { Icon } from "../icons/icon";
+import { IconField } from "../registry/icon-field";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
-import { SheetHeader } from "../ui/modal";
+import { HINT, LABEL } from "../ui/field";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { CardFields, type CardFieldsValue, cardFieldsProblem, parseCardDay } from "./card-fields";
@@ -140,34 +142,16 @@ export function QuickCardSheet({
 
   return (
     <form onSubmit={(event) => void handleSubmit(event)} class="flex flex-col">
-      <SheetHeader title="Novo cartão de crédito" onClose={onCancel} />
+      <SheetHeader title="Novo cartão de crédito" subtitle={current} onClose={onCancel} />
 
-      <div class="mt-5">
-        <Progress steps={STEPS} current={step} maxReachable={maxReachable} onGo={goTo} />
-      </div>
-
-      <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{current}</h3>
-        <div class="flex gap-1">
-          <button
-            type="button"
-            aria-label="Etapa anterior"
-            disabled={step === 0}
-            onClick={() => goTo(step - 1)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-left" size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Próxima etapa"
-            disabled={step >= maxReachable}
-            onClick={() => goTo(step + 1)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-right" size={18} />
-          </button>
-        </div>
+      <div class="mt-2.5">
+        <Progress
+          steps={STEPS}
+          current={step}
+          maxReachable={maxReachable}
+          onGo={goTo}
+          aside={<StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />}
+        />
       </div>
 
       <div
@@ -179,7 +163,7 @@ export function QuickCardSheet({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-2">
+        <div key={step} data-dir={dir} class="hf-step mt-4">
           {step === 0 && <CardFields idPrefix="quick-card" value={card} onChange={setCard} />}
 
           {step === 1 && (
@@ -187,17 +171,18 @@ export function QuickCardSheet({
               <label class={LABEL} for="quick-card-name">
                 Nome
               </label>
-              <input
+              <IconField
                 id="quick-card-name"
+                icon="credit-card"
                 type="text"
                 autocomplete="off"
                 placeholder={bank}
-                class={`${FIELD_SHEET} mt-2`}
+                class="mt-2"
                 value={name}
                 onInput={(event) => setName(event.currentTarget.value)}
               />
               <p class={HINT}>Em branco, vale o banco ({bank}).</p>
-              <p class={`${LABEL} mt-5`}>Cor do cartão</p>
+              <p class={`${LABEL} mt-4`}>Cor do cartão</p>
               <Swatches
                 name="quick-card-color"
                 legend="Cor do cartão"
@@ -210,13 +195,13 @@ export function QuickCardSheet({
           )}
 
           {step === 2 && (
-            <div class="flex min-h-16 items-center gap-3 rounded-lg bg-bg px-3.5">
-              <CardMark color={color} size={38} />
+            <div class="flex min-h-16 items-center gap-3 rounded-[18px] bg-surface-2 px-3.5">
+              <CardMark color={color} size={40} />
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-[15px] font-medium">{effectiveName}</span>
                 <span
                   data-testid="quick-card-preview"
-                  class="mt-1 block truncate text-xs text-fg/55"
+                  class="mt-0.5 block truncate text-[13px] text-muted"
                 >
                   {bank !== effectiveName ? `${bank} · ` : ""}
                   {cycle}
@@ -228,13 +213,13 @@ export function QuickCardSheet({
       </div>
 
       {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-expense-fg">
+        <p role="alert" class="mt-4 text-sm text-danger-fg">
           {problem}
         </p>
       )}
 
       {/* `key` distintas: ver o comentário do RegistryWizard sobre o clique que submetia cedo. */}
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+      <SheetFooter>
         <Button
           key="voltar"
           variant="secondary"
@@ -243,34 +228,54 @@ export function QuickCardSheet({
           {step === 0 ? "Cancelar" : "Voltar"}
         </Button>
         {isLast ? (
-          <Button
-            key="salvar"
-            type="submit"
-            icon="check"
-            iconSide="left"
-            class="flex-1"
-            disabled={saving}
-          >
+          <Button key="salvar" type="submit" class="flex-1" disabled={saving}>
             Salvar cartão
           </Button>
         ) : (
-          <Button key="avancar" icon="arrow-right" class="flex-1" onClick={() => goTo(step + 1)}>
+          <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>
             Continuar
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </form>
   );
 }
 
-/** Atalho para o sheet, no mesmo lugar onde se escolhe a forma de pagamento. */
+/**
+ * Atalho para o sheet, no mesmo lugar onde se escolhe a forma de pagamento.
+ *
+ * `row` é a linha ao fim da lista de cartões (quadrado tracejado de 36px e rótulo em
+ * `accent`); o padrão é o botão tracejado dos seletores de lançamento e importação.
+ */
 export function NewCardButton({
   onClick,
+  variant = "button",
   class: className = "",
 }: {
   onClick: () => void;
+  variant?: "button" | "row";
   class?: string;
 }) {
+  if (variant === "row") {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        class={`hf-press flex min-h-14 w-full items-center gap-3 px-4 text-left text-[15px]
+          font-semibold text-accent ${className}`.trim()}
+      >
+        <span
+          aria-hidden="true"
+          class="grid size-9 shrink-0 place-items-center rounded-xl border-[1.5px] border-dashed
+            border-accent"
+        >
+          <Icon name="plus" size={18} />
+        </span>
+        Novo cartão de crédito
+      </button>
+    );
+  }
+
   return (
     <button
       type="button"
