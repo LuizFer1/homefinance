@@ -9,6 +9,7 @@ import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { LABEL } from "../ui/field";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 
@@ -42,11 +43,11 @@ function Radio({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden="true"
-      class={`grid size-6 shrink-0 place-items-center rounded-full border-2 ${
+      class={`grid size-[22px] shrink-0 place-items-center rounded-full border-2 ${
         on ? "border-accent" : "border-muted"
       }`}
     >
-      {on && <span class="size-3 rounded-full bg-accent" />}
+      {on && <span class="size-2.5 rounded-full bg-accent" />}
     </span>
   );
 }
@@ -145,7 +146,7 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
     >
       {step === 0 && (
         <div class="mb-[22px] flex items-center gap-2.5">
-          <BrandMark size={40} />
+          <BrandMark size={44} />
           <span class="text-[22px] tracking-[-0.015em]">
             <b class="font-bold">Home</b>
             <span class="font-normal">Finance</span>
@@ -153,10 +154,16 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
         </div>
       )}
 
-      <Progress steps={STEPS} current={step} maxReachable={maxReachable} onGo={goTo} />
+      <Progress
+        steps={STEPS}
+        current={step}
+        maxReachable={maxReachable}
+        onGo={goTo}
+        aside={<StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />}
+      />
 
       <div
-        class="touch-pan-y"
+        class="flex-1 touch-pan-y"
         onPointerDown={swipe.onPointerDown}
         onPointerMove={swipe.onPointerMove}
         onPointerUp={swipe.onPointerUp}
@@ -178,9 +185,10 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                 </label>
                 <div
                   class="mt-2 flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
-                    shadow-[inset_0_0_0_2px_var(--color-accent)]"
+                    shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
+                    focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
                 >
-                  <Icon name="pencil-simple" size={18} class="shrink-0 text-muted" />
+                  <Icon name="pencil-simple" size={20} class="shrink-0 text-muted" />
                   <input
                     id="onboarding-name"
                     name="name"
@@ -196,7 +204,7 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
               </div>
 
               <div class={`${NOTE} mt-[22px]`}>
-                <Icon name="lock-simple" size={18} class="mt-0.5 shrink-0 text-accent" />
+                <Icon name="lock-simple" size={20} class="mt-0.5 shrink-0 text-accent" />
                 <p>
                   <b class="font-semibold text-fg">Fica só neste aparelho.</b> Sem conta, sem e-mail
                   e sem senha. Você pode mudar depois.
@@ -229,7 +237,7 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
               />
 
               <div class={`${NOTE} mt-[22px]`}>
-                <Icon name="users" size={18} class="mt-0.5 shrink-0 text-accent" />
+                <Icon name="users" size={20} class="mt-0.5 shrink-0 text-accent" />
                 <p>
                   Cada pessoa da casa tem a sua cor. Se ela já estiver em uso, você escolhe outra ao
                   parear com o hub.
@@ -286,12 +294,6 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                   />
                 </label>
               </div>
-
-              {avatar !== null && (
-                <Button variant="outline" class="mt-3" onClick={() => setAvatar(null)}>
-                  Remover foto
-                </Button>
-              )}
             </div>
           )}
         </div>

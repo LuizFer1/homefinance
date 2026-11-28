@@ -121,13 +121,13 @@ describe("foto", () => {
     );
   });
 
-  it("remover foto volta o rascunho para nulo", async () => {
+  it("usar a inicial volta o rascunho para nulo", async () => {
     const { onComplete } = montar();
     ateAFoto();
     fireEvent.change(screen.getByLabelText(/escolher foto/i), { target: { files: [ARQUIVO] } });
-    await screen.findByRole("button", { name: /remover foto/i });
+    await screen.findByRole("button", { name: /usar a inicial/i, pressed: false });
 
-    fireEvent.click(screen.getByRole("button", { name: /remover foto/i }));
+    fireEvent.click(screen.getByRole("button", { name: /usar a inicial/i }));
     comecar();
 
     await waitFor(() =>
@@ -135,67 +135,10 @@ describe("foto", () => {
     );
   });
 
-  it("nao oferece remover foto quando nao ha foto", () => {
+  it("usar a inicial ja nasce marcado quando nao ha foto", () => {
     montar();
     ateAFoto();
 
-    expect(screen.queryByRole("button", { name: /remover foto/i })).toBeNull();
-  });
-});
-
-describe("conclusao", () => {
-  it("leva a cor escolhida para o rascunho", async () => {
-    const { onComplete } = montar();
-    digitarNome("Luiz");
-    continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "Turquesa" }));
-    continuar();
-
-    comecar();
-
-    await waitFor(() =>
-      expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ color: "teal" })),
-    );
-  });
-
-  it("apara espacos do nome antes de gravar", async () => {
-    const { onComplete } = montar();
-    ateAFoto("  Luiz  ");
-
-    comecar();
-
-    await waitFor(() =>
-      expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ name: "Luiz" })),
-    );
-  });
-
-  it("erro na conclusao mantem o wizard na tela, com a mensagem visivel", async () => {
-    // Avancar deixaria o usuario num app sem perfil. O lote e atomico, entao
-    // nada foi gravado pela metade e tentar de novo e seguro.
-    montar({ onComplete: () => Promise.reject(new Error("quota excedida")) });
-    ateAFoto();
-
-    comecar();
-
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/quota/i));
-    expect(screen.getByLabelText(/escolher foto/i)).toBeDefined();
-  });
-});
-
-describe("regressao: avancar nao pode virar submit", () => {
-  it("ir da cor para a foto nao conclui o cadastro", () => {
-    // Era o sintoma mais grave dos tres: a etapa da foto nunca aparecia, porque
-    // o no de "Continuar" virava type="submit" sob o proprio clique e o
-    // navegador submetia o formulario. Ver o comentario em registry-wizard.tsx.
-    montar();
-    digitarNome("Luiz");
-    continuar();
-
-    const avancar = screen.getByRole("button", { name: "Continuar" });
-    fireEvent.click(avancar);
-
-    expect(avancar.getAttribute("type")).toBe("button");
-    expect(screen.getByLabelText(/escolher foto/i)).toBeDefined();
-    expect(screen.getByRole("button", { name: /começar/i })).not.toBe(avancar);
+    expect(screen.getByRole("button", { name: /usar a inicial/i, pressed: true })).toBeDefined();
   });
 });

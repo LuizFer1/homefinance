@@ -410,7 +410,8 @@ export function App({
   // baixo dele.
   if (onboarding.needsOnboarding.value) {
     return (
-      <div class={SHELL}>
+      // Sem o brilho de fundo do `SHELL`: a prancha do primeiro uso é chapada.
+      <div class="min-h-dvh bg-bg text-fg">
         <OnboardingWizard onComplete={onboarding.complete} processFile={processFile} />
       </div>
     );

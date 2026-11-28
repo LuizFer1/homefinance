@@ -19,14 +19,14 @@ function Wordmark({ size }: { size: number }) {
   );
 }
 
-/** "Abrindo seus dados...": a barra é fixa, porque abrir o banco não tem percentual. */
+/** "Abrindo seus dados…": a barra é fixa, porque abrir o banco não tem percentual. */
 export function LoadingScreen() {
   return (
     <main
       class="relative flex min-h-dvh flex-col items-center justify-center gap-5 bg-bg px-10
         text-fg"
     >
-      <BrandMark size={64} />
+      <BrandMark size={88} />
       <Wordmark size={26} />
       <div
         role="progressbar"
@@ -67,7 +67,7 @@ export function DatabaseErrorScreen({ message, onRetry }: DatabaseErrorScreenPro
     >
       <span
         aria-hidden="true"
-        class="grid size-[72px] place-items-center rounded-full bg-danger/16 text-danger-fg"
+        class="grid size-[72px] place-items-center rounded-full bg-danger/16 text-danger"
       >
         <Icon name="database" size={32} />
       </span>
@@ -75,17 +75,14 @@ export function DatabaseErrorScreen({ message, onRetry }: DatabaseErrorScreenPro
       <h1 class="mt-5 text-[28px] leading-[1.15] font-bold tracking-[-0.02em]">
         Não deu para abrir seus dados
       </h1>
-      <p class="mt-2.5 text-[15px] text-muted">
+      <p role="alert" class="mt-2.5 text-[15px] text-muted">
         O banco de dados deste celular não respondeu.{" "}
         <b class="font-semibold text-fg">Nada foi apagado.</b> Muitas vezes é falta de espaço:
         libere um pouco e tente de novo.
       </p>
 
       {message !== null && message !== "" && (
-        <div
-          role="alert"
-          class="mt-5 rounded-2xl bg-surface px-4 py-3.5 shadow-[var(--hf-card-ring)]"
-        >
+        <div class="mt-5 rounded-2xl bg-surface px-4 py-3.5 shadow-[var(--hf-card-ring)]">
           <p class="text-sm font-semibold">Detalhes do erro</p>
           <p class="mt-2.5 font-mono text-[13px] leading-normal break-words text-muted">
             {message}
