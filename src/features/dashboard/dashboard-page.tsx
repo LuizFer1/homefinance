@@ -168,6 +168,7 @@ export function DashboardPage({
       month={monthComparison(items, month).current}
       capital={capitalByKind(Object.values(state.assets))}
       debtMinor={debtTotal(Object.values(state.debts))}
+      monthName={monthWord(month)}
     />
   ) : null;
 

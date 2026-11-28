@@ -1237,7 +1237,7 @@ describe("DashboardPage: bloco Negócio", () => {
     const block = within(screen.getByRole("region", { name: "Resultado e patrimônio do negócio" }));
     expect(block.getByTestId("business-capital-today").textContent).toBe("hoje");
     expect(block.getByTestId("business-debt-today").textContent).toBe("hoje");
-    expect(block.getByRole("heading", { name: "Resultado do mês" })).toBeDefined();
+    expect(block.getByRole("heading", { name: /^Resultado de / })).toBeDefined();
 
     // Em julho o resultado muda; capital e dívidas, não (são de hoje).
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
