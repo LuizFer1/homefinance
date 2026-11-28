@@ -49,11 +49,11 @@ export function BarChart({ data }: BarChartProps) {
         })}
       </div>
       <div class="hf-rule-both mt-0" aria-hidden="true" />
-      <div class="mt-2 flex justify-between px-1 text-xs text-fg/50">
+      <div class="mt-2 flex justify-between px-1 text-xs text-muted">
         {data.map((item, index) => (
           <span
             key={item.month}
-            class={`w-7 text-center ${index === data.length - 1 ? "font-medium text-fg/80" : ""}`}
+            class={`w-7 text-center ${index === data.length - 1 ? "font-medium text-muted" : ""}`}
           >
             {monthLabelShort(item.month)}
           </span>

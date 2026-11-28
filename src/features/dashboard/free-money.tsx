@@ -36,7 +36,7 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
           class={free.freeMinor < 0 ? "text-expense-fg" : ""}
         />
         {free.incomeMinor > 0 && (
-          <span data-testid="free-money-of" class="hf-num text-sm text-fg/55">
+          <span data-testid="free-money-of" class="hf-num text-sm text-muted">
             de {brl(free.incomeMinor)}
           </span>
         )}
@@ -46,7 +46,7 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
         aria-label={`${Math.round(committed * 100)}% das entradas recorrentes já comprometidos`}
         class="relative mt-4 h-2"
       >
-        <div class="h-full overflow-hidden rounded-full bg-neutral-800">
+        <div class="h-full overflow-hidden rounded-full bg-surface-2">
           <span
             class="block h-full rounded-full bg-chart-neutral"
             style={{ width: `${committed * 100}%` }}
@@ -63,21 +63,21 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
             />
           ))}
       </div>
-      <p data-testid="free-money-expense" class="hf-num mt-2 text-xs text-fg/55">
+      <p data-testid="free-money-expense" class="hf-num mt-2 text-xs text-muted">
         {brl(free.expenseMinor)} já comprometido
         {percent !== null && ` · ${percent}% da renda fixa`}
       </p>
       {percent === null ? (
-        <p class="mt-1 text-xs text-fg/55 text-pretty">
+        <p class="mt-1 text-xs text-muted text-pretty">
           Cadastre o salário como recorrente para ver quanto da renda já está comprometido
         </p>
       ) : (
-        <p class="mt-1 text-xs text-fg/55 text-pretty">
+        <p class="mt-1 text-xs text-muted text-pretty">
           Até 50% há folga; acima de 70% qualquer imprevisto aperta
         </p>
       )}
       {free.estimated && (
-        <p class="mt-1 text-xs text-fg/55 text-pretty">
+        <p class="mt-1 text-xs text-muted text-pretty">
           Inclui a estimativa de contas com valor variável
         </p>
       )}

@@ -31,17 +31,17 @@ export function HistorySheet({ open, bars, average, onClose }: HistorySheetProps
   return (
     <ListSheet open={open} title="Últimos 6 meses" onClose={onClose}>
       {empty ? (
-        <p class="text-sm text-fg/55">Sem movimento nos últimos seis meses</p>
+        <p class="text-sm text-muted">Sem movimento nos últimos seis meses</p>
       ) : (
         <>
-          <p class="text-sm text-fg/70 text-pretty">
+          <p class="text-sm text-muted text-pretty">
             {average === null
               ? "Ainda não há mês fechado"
               : `${average.averageMinor < 0 ? "Faltou" : "Sobrou"} em média ${wholeBRL(
                   Math.abs(average.averageMinor),
                 )} por mês nos meses fechados`}
           </p>
-          <p class="mt-2 flex items-center gap-4 text-xs text-fg/55">
+          <p class="mt-2 flex items-center gap-4 text-xs text-muted">
             <span class="flex items-center gap-2">
               <span aria-hidden="true" class="size-2 rounded-full bg-income" />
               receita

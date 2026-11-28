@@ -41,10 +41,10 @@ export function DaySheet({
     <Modal open={date !== null} title={title} onClose={onClose}>
       <SheetHeader title={title} onClose={onClose} />
       {items.length === 0 ? (
-        <p class="mt-4 text-sm text-fg/60">Nenhuma saída neste dia.</p>
+        <p class="mt-4 text-sm text-muted">Nenhuma saída neste dia.</p>
       ) : (
         <>
-          <p class="mt-1 text-sm text-fg/60">
+          <p class="mt-1 text-sm text-muted">
             {items.length} {items.length === 1 ? "saída" : "saídas"} · {brl(total)}
           </p>
           <TransactionList

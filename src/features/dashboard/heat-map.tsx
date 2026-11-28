@@ -36,7 +36,7 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
 
   return (
     <div class="mt-4">
-      <div aria-hidden="true" class="grid grid-cols-7 gap-1 text-center text-xs text-fg/50">
+      <div aria-hidden="true" class="grid grid-cols-7 gap-1 text-center text-xs text-muted">
         {WEEKDAYS.map((letter, index) => (
           <span key={index}>{letter}</span>
         ))}
@@ -65,7 +65,7 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
                     }
               }
             >
-              <span aria-hidden="true" class="hf-num text-xs leading-none text-fg/70">
+              <span aria-hidden="true" class="hf-num text-xs leading-none text-muted">
                 {cell.day}
               </span>
               <span

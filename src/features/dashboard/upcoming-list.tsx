@@ -58,7 +58,7 @@ function InvoiceRow({
         <IconTile icon={invoice.icon} color={invoice.color} size={32} iconSize={16} />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-sm font-medium">Fatura {invoice.cardName}</span>
-          <span data-testid="invoice-when" class="block text-xs text-fg/55">
+          <span data-testid="invoice-when" class="block text-xs text-muted">
             vence {shortDate(invoice.dueOn, today)} · {inDaysText(today, invoice.dueOn)} ·{" "}
             {open ? "fatura aberta" : "fatura fechada"}
           </span>
@@ -68,7 +68,7 @@ function InvoiceRow({
           {brl(invoice.totalMinor)}
         </span>
       </div>
-      <p data-testid="invoice-note" class="mt-1 ml-11 text-xs text-fg/55 text-pretty">
+      <p data-testid="invoice-note" class="mt-1 ml-11 text-xs text-muted text-pretty">
         {invoice.incomePercent !== null && (
           <>
             <span class={heavy ? "font-medium text-warning" : ""}>
@@ -119,7 +119,7 @@ export function UpcomingList({ invoices = [], items, state, today }: UpcomingLis
             />
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium">{item.description}</span>
-              <span class="block text-xs text-fg/55">
+              <span class="block text-xs text-muted">
                 {shortDate(item.date, today)} · {inDaysText(today, item.date)}
               </span>
             </span>

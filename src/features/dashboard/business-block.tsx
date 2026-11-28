@@ -24,7 +24,7 @@ function Row({
 }) {
   return (
     <div class="flex items-baseline justify-between gap-3">
-      <dt class={strong ? "font-medium" : "text-fg/60"}>{label}</dt>
+      <dt class={strong ? "font-medium" : "text-muted"}>{label}</dt>
       <dd data-testid={testId} class="hf-num font-medium">
         {brl(minor)}
       </dd>
@@ -39,11 +39,11 @@ function Row({
  */
 function SectionTitle({ title, testId }: { title: string; testId: string }) {
   return (
-    <h4 class="mt-4 flex items-center gap-2 text-xs text-fg/55">
+    <h4 class="mt-4 flex items-center gap-2 text-xs text-muted">
       {title}
       <span
         data-testid={testId}
-        class="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] font-medium text-fg/70"
+        class="rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted"
       >
         hoje
       </span>
@@ -61,7 +61,10 @@ function SectionTitle({ title, testId }: { title: string; testId: string }) {
 export function BusinessBlock({ month, capital, debtMinor }: BusinessBlockProps) {
   return (
     <Block title="Negócio">
-      <section aria-label="Resultado e patrimônio do negócio" class="rounded-[24px] bg-surface p-5">
+      <section
+        aria-label="Resultado e patrimônio do negócio"
+        class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
+      >
         <h3 class="text-base font-semibold">Resultado do mês</h3>
         <p class="mt-2">
           <Money
@@ -73,7 +76,7 @@ export function BusinessBlock({ month, capital, debtMinor }: BusinessBlockProps)
         </p>
         <div class="mt-4 grid grid-cols-2 gap-3">
           <div>
-            <p class="flex items-center gap-2 text-xs text-fg/55">
+            <p class="flex items-center gap-2 text-xs text-muted">
               <span aria-hidden="true" class="size-2 rounded-full bg-income" />
               Receitas
             </p>
@@ -82,7 +85,7 @@ export function BusinessBlock({ month, capital, debtMinor }: BusinessBlockProps)
             </p>
           </div>
           <div>
-            <p class="flex items-center gap-2 text-xs text-fg/55">
+            <p class="flex items-center gap-2 text-xs text-muted">
               <span aria-hidden="true" class="size-2 rounded-full bg-expense" />
               Despesas
             </p>
@@ -118,7 +121,7 @@ export function BusinessBlock({ month, capital, debtMinor }: BusinessBlockProps)
         <dl class="mt-2 text-sm">
           <Row label="Dívidas totais" minor={debtMinor} testId="business-debt" strong />
         </dl>
-        <p class="mt-3 text-xs leading-normal text-fg/50 text-pretty">
+        <p class="mt-3 text-xs leading-normal text-muted text-pretty">
           Investimentos, estoque, equipamentos e dívidas não contam como receita nem despesa.
         </p>
       </section>

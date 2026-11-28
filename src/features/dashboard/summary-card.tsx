@@ -37,10 +37,10 @@ function RowButton({ label, onClick }: { label: string; onClick: () => void }) {
       type="button"
       onClick={onClick}
       class="hf-press flex min-h-11 w-full items-center justify-between gap-3 text-left text-sm
-        text-fg/80"
+        text-muted"
     >
       {label}
-      <Icon name="caret-right" size={16} class="text-fg/50" />
+      <Icon name="caret-right" size={16} class="text-muted" />
     </button>
   );
 }
@@ -83,7 +83,7 @@ function percentText(value: number): string {
  */
 function ForecastLine({ forecast }: { forecast: Forecast }) {
   const rounded = roundToTens(forecast.expectedSurplusMinor);
-  const tone = rounded < 0 ? "text-warning" : rounded > 0 ? "text-income-fg" : "text-fg/70";
+  const tone = rounded < 0 ? "text-warning" : rounded > 0 ? "text-income-fg" : "text-muted";
   return (
     <p data-testid="forecast-line" class={`mt-2 flex items-start gap-2 text-sm ${tone}`}>
       <Icon name={rounded < 0 ? "trend-down" : "trend-up"} size={16} class="mt-0.5 shrink-0" />
@@ -115,7 +115,7 @@ function ZeroBox({ forecast }: { forecast: Forecast }) {
             : "As contas que ainda vêm já passam do saldo do mês"}
         </p>
       )}
-      <p class={`text-xs text-fg/55 text-pretty ${allowance !== null ? "mt-1" : ""}`}>
+      <p class={`text-xs text-muted text-pretty ${allowance !== null ? "mt-1" : ""}`}>
         Sua média até aqui: ~{wholeBRL(forecast.casualDailyMinor)} por dia no gasto do dia a dia
         (avulso)
       </p>
@@ -151,7 +151,10 @@ export function SummaryCard({
   const shownForecast = isCurrent ? forecast : null;
 
   return (
-    <section aria-label="Saldo do mês" class="rounded-[24px] bg-surface p-5">
+    <section
+      aria-label="Saldo do mês"
+      class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
+    >
       <h3 class="text-base font-semibold">Saldo do mês</h3>
       <p class="mt-2">
         <Money
@@ -176,7 +179,7 @@ export function SummaryCard({
       {shownForecast !== null && <ForecastLine forecast={shownForecast} />}
       <div class="mt-4 grid grid-cols-2 gap-3">
         <div>
-          <p class="flex items-center gap-2 text-xs text-fg/55">
+          <p class="flex items-center gap-2 text-xs text-muted">
             <span aria-hidden="true" class="size-2 rounded-full bg-income" />
             Receitas
           </p>
@@ -185,7 +188,7 @@ export function SummaryCard({
           </p>
         </div>
         <div>
-          <p class="flex items-center gap-2 text-xs text-fg/55">
+          <p class="flex items-center gap-2 text-xs text-muted">
             <span aria-hidden="true" class="size-2 rounded-full bg-expense" />
             Despesas
           </p>
@@ -199,14 +202,14 @@ export function SummaryCard({
       </p>
       {/* Sem receita não há "% da renda": fica só o saldo. */}
       {rate !== null && (
-        <p data-testid="savings-rate" class="mt-3 text-sm text-fg/70 text-pretty">
+        <p data-testid="savings-rate" class="mt-3 text-sm text-muted text-pretty">
           Taxa de poupança <strong class="hf-num font-medium text-fg">{percentText(rate)}</strong>{" "}
           {isCurrent ? "até agora" : "no mês"}
-          <span class="text-fg/55"> · alvo: {SAVINGS_TARGET_PERCENT}% da renda</span>
+          <span class="text-muted"> · alvo: {SAVINGS_TARGET_PERCENT}% da renda</span>
         </p>
       )}
       {rate !== null && shownForecast?.expectedSavingsRate != null && (
-        <p data-testid="savings-pace" class="mt-1 text-xs text-fg/55">
+        <p data-testid="savings-pace" class="mt-1 text-xs text-muted">
           No ritmo atual, ~{percentText(shownForecast.expectedSavingsRate)}
         </p>
       )}
@@ -215,7 +218,7 @@ export function SummaryCard({
         linha só diz para onde foi (ou de onde veio) uma parte; líquido zero some.
       */}
       {savedMinor !== 0 && (
-        <p data-testid="reserves-line" class="hf-num mt-1 text-xs text-fg/55 text-pretty">
+        <p data-testid="reserves-line" class="hf-num mt-1 text-xs text-muted text-pretty">
           {compactBRL(Math.abs(savedMinor))}{" "}
           {savedMinor < 0 ? "saíram das reservas" : "foram para reservas"}{" "}
           {isCurrent ? "neste mês" : "no mês"}
@@ -226,7 +229,7 @@ export function SummaryCard({
       {hasExpense && (
         <>
           <div aria-hidden="true" class="hf-rule mt-4" />
-          <p data-testid="pace-sentence" class="mt-4 text-sm leading-normal text-fg/70 text-pretty">
+          <p data-testid="pace-sentence" class="mt-4 text-sm leading-normal text-muted text-pretty">
             {brl(pace.spentMinor)} {isCurrent ? `até o dia ${pace.cutoff}` : "no mês"}
             {pace.changePercent !== null && (
               <>
@@ -235,7 +238,7 @@ export function SummaryCard({
               </>
             )}
           </p>
-          <p class="mt-2 flex items-center gap-4 text-xs text-fg/55">
+          <p class="mt-2 flex items-center gap-4 text-xs text-muted">
             <span class="flex items-center gap-2">
               <span aria-hidden="true" class="h-0.5 w-3 rounded-full bg-accent" />
               {monthLabelShort(month)}
@@ -279,7 +282,7 @@ export function SummaryCard({
         a tela para dizer que não aconteceu nada.
       */}
       {cashback.totalMinor > 0 && (
-        <p data-testid="cashback-line" class="hf-num mt-2 text-xs text-fg/55 text-pretty">
+        <p data-testid="cashback-line" class="hf-num mt-2 text-xs text-muted text-pretty">
           {brl(cashback.totalMinor)} de cashback
           {cashback.purchases > 0 &&
             ` · ${cashback.purchases} ${

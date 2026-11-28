@@ -119,7 +119,7 @@ export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleM
                           : `${used}% da meta usada`,
                     })}
               >
-                <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-neutral-800">
+                <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">
                   <div
                     data-testid="category-fill"
                     class={`h-full rounded-full ${FILL[budget?.level ?? "ok"]}`}
@@ -139,7 +139,7 @@ export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleM
               {/* Largura fixa: com legendas de tamanhos diferentes as barras perderiam a escala comum. */}
               <span
                 class={`hf-num w-24 shrink-0 text-right text-xs ${
-                  budget?.level === "over" ? "text-expense-fg" : "text-fg/55"
+                  budget?.level === "over" ? "text-expense-fg" : "text-muted"
                 }`}
               >
                 {budget === null ? `${Math.round(row.share * 100)}%` : `${used}% da meta`}

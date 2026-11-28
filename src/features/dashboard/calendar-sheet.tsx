@@ -27,20 +27,20 @@ export function CalendarSheet({
     <ListSheet open={open} title="Saídas por dia" note={monthLabelLong(month)} onClose={onClose}>
       <div class="grid grid-cols-3 gap-3">
         <div>
-          <p class="text-xs text-fg/55">Média por dia</p>
+          <p class="text-xs text-muted">Média por dia</p>
           <p data-testid="heat-average" class="hf-num mt-1 text-base font-medium">
             {wholeBRL(daily.averageMinor)}
           </p>
         </div>
         <div>
-          <p class="text-xs text-fg/55">Maior dia</p>
+          <p class="text-xs text-muted">Maior dia</p>
           <p data-testid="heat-peak" class="hf-num mt-1 text-base font-medium">
             {wholeBRL(daily.maxMinor)}
           </p>
-          {daily.peakDay !== null && <p class="hf-num text-xs text-fg/55">dia {daily.peakDay}</p>}
+          {daily.peakDay !== null && <p class="hf-num text-xs text-muted">dia {daily.peakDay}</p>}
         </div>
         <div>
-          <p class="text-xs text-fg/55">Dias sem saída</p>
+          <p class="text-xs text-muted">Dias sem saída</p>
           <p data-testid="heat-empty" class="hf-num mt-1 text-base font-medium">
             {daily.emptyDays}
           </p>

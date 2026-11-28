@@ -92,7 +92,7 @@ function EmptyDashboard({ month, onGoHome }: { month: string; onGoHome?: () => v
       </div>
       <div aria-hidden="true" class="hf-rule-both" />
       <h2 class="mt-8 text-xl font-medium">O resumo de {monthWord(month)} aparece aqui</h2>
-      <p class="mt-2 max-w-80 text-sm leading-normal text-fg/62 text-pretty">
+      <p class="mt-2 max-w-80 text-sm leading-normal text-muted text-pretty">
         Registre o primeiro lançamento em Início para ver saldo do mês, ritmo de gastos e para onde
         vai o dinheiro.
       </p>
@@ -218,7 +218,7 @@ export function DashboardPage({
       {/* O seletor já diz o mês; a forma por extenso fica para o leitor de tela. */}
       <p class="sr-only">{label}</p>
 
-      <div class="mt-5 space-y-8">
+      <div class="mt-5 space-y-7">
         {businessBlock}
 
         <Block title="Como estou">
@@ -243,13 +243,13 @@ export function DashboardPage({
               : undefined
           }
         >
-          <div class="rounded-[24px] bg-surface p-5">
+          <div class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]">
             {categories.length === 0 ? (
-              <p class="text-sm text-fg/55">Nenhuma despesa em {label}</p>
+              <p class="text-sm text-muted">Nenhuma despesa em {label}</p>
             ) : (
               <>
                 {/* Reais inteiros: é leitura de proporção, não conferência de centavo. */}
-                <p data-testid="fixed-variable" class="hf-num mb-3 text-xs text-fg/55">
+                <p data-testid="fixed-variable" class="hf-num mb-3 text-xs text-muted">
                   {wholeBRL(split.fixedMinor)} fixos · {wholeBRL(split.variableMinor)} variáveis
                 </p>
                 <CategoryRows rows={shown} scaleMinor={categoryScale} />
@@ -277,10 +277,13 @@ export function DashboardPage({
           <Block title="O que vem">
             {showFree && <FreeMoneyCard free={free} />}
             {upcomingCount > 0 && (
-              <section aria-label="Próximas saídas" class="rounded-[24px] bg-surface px-5 py-3">
+              <section
+                aria-label="Próximas saídas"
+                class="rounded-[24px] bg-surface px-5 py-3 shadow-[var(--hf-card-ring)]"
+              >
                 <div class="flex min-h-9 items-center justify-between gap-3">
                   <h3 class="text-base font-semibold">Próximas saídas</h3>
-                  <span class="text-xs text-fg/55">próximos {UPCOMING_DAYS} dias</span>
+                  <span class="text-xs text-muted">próximos {UPCOMING_DAYS} dias</span>
                 </div>
                 <UpcomingList
                   invoices={previewInvoices}

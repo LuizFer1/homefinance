@@ -26,7 +26,7 @@ export function Block({ title, aside, children }: BlockProps) {
         <h2 class="text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">{title}</h2>
         {aside !== undefined && <span class="text-xs text-muted">{aside}</span>}
       </div>
-      <div class="mt-3 space-y-3">{children}</div>
+      <div class="mt-4 space-y-4">{children}</div>
     </section>
   );
 }

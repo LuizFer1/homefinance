@@ -27,7 +27,7 @@ export function ListSheet({ open, title, note, onClose, children }: ListSheetPro
       <SheetHeader title={title} onClose={onClose} />
       {open && (
         <>
-          {note !== undefined && <p class="mt-1 text-sm text-fg/60">{note}</p>}
+          {note !== undefined && <p class="mt-1 text-sm text-muted">{note}</p>}
           <div class="mt-4">{children}</div>
         </>
       )}
