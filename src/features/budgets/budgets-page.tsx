@@ -194,13 +194,20 @@ function UnbudgetedRow({
 
   return (
     <li class="relative flex min-h-16 items-center gap-3 px-4">
-      <IconTile
-        shape="circle"
-        icon={category?.icon ?? "tag"}
-        color={category?.color ?? null}
-        size={36}
-        iconSize={18}
-      />
+      {category === null ? (
+        // Sem categoria não é uma categoria: tile tracejado, sem cor de paleta.
+        <span class="grid size-9 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted bg-transparent text-muted">
+          <Icon name="tag" size={18} />
+        </span>
+      ) : (
+        <IconTile
+          shape="circle"
+          icon={category.icon ?? "tag"}
+          color={category.color ?? null}
+          size={36}
+          iconSize={18}
+        />
+      )}
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[15px] font-medium">{name}</span>
         <span class="hf-num block truncate text-[13px] text-muted">
