@@ -29,7 +29,8 @@
  * Paleta Grafite: cinza puro e acento dourado, sobre a estrutura do Nocturne
  * (handoff do redesign). A tabela de cores, com as contas de contraste, mora na
  * spec da paleta (docs/mobile/specs/2026-11-19-paleta-grafite-design.md, fora do
- * repo); o hub copia os mesmos hex, entao valor novo entra la primeiro.
+ * repo); o hub copia os mesmos hex, entao valor novo entra la primeiro. Os
+ * tokens do redesign de 2026-11-28 ainda nao estao no hub, por decisao do dono.
  *
  * `--color-*: initial` apaga a paleta padrao do Tailwind: com ela viva, um
  * `bg-red-500` perdido passaria no review e furaria a regra de que cor aqui so
@@ -42,7 +43,8 @@
  * O bloco do `@theme` e o tema CLARO, derivado das rampas do escuro invertidas:
  * o design so desenhou o escuro. Os neutros sao cinza puro na mesma luminosidade
  * OKLCH da rampa antiga, entao todo contraste de cinza ficou como era; so saiu o
- * tom azulado. `accent-900` continua querendo dizer "fundo de
+ * tom azulado. Ressalva: os tokens novos (surface-2, muted, danger...) vem
+ * tambem da prancha clara do redesign, nao so da derivacao. `accent-900` continua querendo dizer "fundo de
  * item selecionado" e `accent-300` "texto sobre acento" nos dois temas — o
  * papel e o mesmo, o valor e que troca de ponta.
  */
@@ -104,11 +106,15 @@
   --color-neutral-800: #e4e4e4;
   --color-neutral-900: #eeeeee;
 
-  /* Receita e despesa: base (barras, pontos) e -fg (texto e icone). */
-  --color-income: oklch(0.64 0.13 158);
-  --color-income-fg: oklch(0.52 0.12 158);
-  --color-expense: oklch(0.64 0.16 22);
-  --color-expense-fg: oklch(0.54 0.17 22);
+  /*
+   * Receita e despesa: valores de --in/--out do redesign. Base (barras, pontos)
+   * e -fg (texto e icone) sao iguais porque a prancha usa uma cor so para texto
+   * e preenchimento.
+   */
+  --color-income: #17663a;
+  --color-income-fg: #17663a;
+  --color-expense: #d0564a;
+  --color-expense-fg: #d0564a;
 
   /*
    * Paleta de categoria e da pessoa: 12 tokens de nome fixo, gravados na linha.
@@ -178,10 +184,10 @@
   --color-neutral-700: #5e5e5e;
   --color-neutral-800: #3d3d3d;
   --color-neutral-900: #2a2a2a;
-  --color-income: oklch(0.8 0.12 158);
-  --color-income-fg: oklch(0.82 0.12 158);
-  --color-expense: oklch(0.74 0.13 22);
-  --color-expense-fg: oklch(0.78 0.12 22);
+  --color-income: #8fd3a8;
+  --color-income-fg: #8fd3a8;
+  --color-expense: #e8806f;
+  --color-expense-fg: #e8806f;
   --color-tag-slate: #b2b6ca;
   --color-tag-rose: oklch(0.76 0.11 10);
   --color-tag-red: oklch(0.76 0.11 32);
@@ -231,10 +237,10 @@
     --color-neutral-700: #5e5e5e;
     --color-neutral-800: #3d3d3d;
     --color-neutral-900: #2a2a2a;
-    --color-income: oklch(0.8 0.12 158);
-    --color-income-fg: oklch(0.82 0.12 158);
-    --color-expense: oklch(0.74 0.13 22);
-    --color-expense-fg: oklch(0.78 0.12 22);
+    --color-income: #8fd3a8;
+    --color-income-fg: #8fd3a8;
+    --color-expense: #e8806f;
+    --color-expense-fg: #e8806f;
     --color-tag-slate: #b2b6ca;
     --color-tag-rose: oklch(0.76 0.11 10);
     --color-tag-red: oklch(0.76 0.11 32);
@@ -271,9 +277,9 @@
 }
 
 /*
- * Escuro das variaveis acima. `:root[...]` (e nao so `[data-theme]`) porque o
- * bloco `:root` de cima vem depois no arquivo e, com a mesma especificidade,
- * venceria o escuro.
+ * Bloco proprio, e nao dentro do [data-theme] acima: la o :root seguinte, de
+ * mesma especificidade, venceria por vir depois. :root[...] sobe a
+ * especificidade e deixa a regra imune a ordem.
  */
 :root[data-theme="hf-dark"] {
   --hf-card-ring: none;
