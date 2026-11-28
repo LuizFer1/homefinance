@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { IconTile } from "../ui/tile";
+import { SettingsTile } from "../settings/settings-tile";
 import type { CheckResult, UpdateStore } from "./store";
 
 type Status = "idle" | "checking" | Exclude<CheckResult, "skipped" | "ready">;
@@ -42,11 +42,11 @@ export function UpdateSection({ update }: { update: UpdateStore }) {
       : MESSAGES[status];
 
   return (
-    <div class="relative flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left">
-      <IconTile icon="arrows-clockwise" color={null} size={36} iconSize={18} />
+    <div class="relative flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left">
+      <SettingsTile icon="arrows-clockwise" />
       <span class="min-w-0 flex-1">
-        <span class="block text-[15px]">Atualização</span>
-        <span role="status" class="mt-0.5 block text-xs leading-snug text-fg/55">
+        <span class="block text-[15px] font-medium">Atualização</span>
+        <span role="status" class="mt-0.5 block text-[13px] leading-snug text-muted">
           {message}
         </span>
       </span>
@@ -54,7 +54,7 @@ export function UpdateSection({ update }: { update: UpdateStore }) {
         <button
           type="button"
           onClick={update.apply}
-          class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-medium text-accent-300
+          class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-accent
             hover:bg-accent/15"
         >
           Atualizar
@@ -64,7 +64,7 @@ export function UpdateSection({ update }: { update: UpdateStore }) {
           type="button"
           onClick={handleCheck}
           disabled={status === "checking" || status === "installing"}
-          class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-medium text-accent-300
+          class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-accent
             hover:bg-accent/15 disabled:pointer-events-none disabled:opacity-45"
         >
           {status === "checking" ? "Verificando…" : "Verificar"}

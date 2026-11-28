@@ -13,12 +13,12 @@ import type { SyncStore } from "../sync/store";
 import { ThemeToggle, type ThemeToggleProps } from "../theme/theme-toggle";
 import { Modal, SheetHeader } from "../ui/modal";
 import { PageHeader } from "../ui/page-header";
-import { IconTile } from "../ui/tile";
 import type { UpdateStore } from "../update/store";
 import { UpdateSection } from "../update/update-section";
 import { ExportSheet } from "./export-sheet";
 import { ImportSheet } from "./import-sheet";
 import { ResetSection } from "./reset-section";
+import { SettingsTile } from "./settings-tile";
 
 export type SettingsSection =
   | "category"
@@ -53,8 +53,13 @@ export interface SettingsPageProps {
   sync: SyncStore;
 }
 
-const ROW = "relative flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left";
+const ROW = "relative flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left";
 const TAPPABLE = `hf-press ${ROW} hover:bg-fg/[0.04]`;
+const TITLE = "block text-[15px] font-medium";
+const SUB = "mt-0.5 block text-[13px] leading-snug text-muted";
+const COUNT = "hf-num whitespace-nowrap text-sm text-muted";
+/** Rótulo de grupo da prancha: 13/600, caixa alta, 0.06em, `muted`, recuado 4px. */
+const LABEL_CLASS = "mx-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase";
 
 function Group({
   label,
@@ -62,19 +67,16 @@ function Group({
   children,
 }: {
   label: string;
-  /** Zona de risco: rótulo e card na cor de despesa. */
+  /** Zona de risco: só o rótulo vai para `danger-fg`; o card é igual ao dos outros grupos. */
   danger?: boolean;
   children: ComponentChildren;
 }) {
   return (
-    <section aria-label={label} class="mt-6">
-      <h2 class={`hf-label ${danger ? "text-expense-fg!" : ""}`}>{label}</h2>
+    <section aria-label={label} class="mt-5">
+      <h2 class={`${LABEL_CLASS} ${danger ? "text-danger-fg" : ""}`}>{label}</h2>
       <div
-        class={`mt-2.5 overflow-hidden rounded-lg ${
-          danger
-            ? "bg-expense/[0.06] shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-expense)_35%,transparent)]"
-            : "bg-surface"
-        }`}
+        class="mt-2.5 divide-y divide-divider overflow-hidden rounded-[20px] bg-surface
+          shadow-[var(--hf-card-ring)]"
       >
         {children}
       </div>
@@ -82,13 +84,8 @@ function Group({
   );
 }
 
-/** Régua entre linhas do card, recuada até o texto e esmaecendo à direita. */
-function Divider() {
-  return <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-[64px]" />;
-}
-
 function Chevron() {
-  return <Icon name="caret-right" size={16} class="text-fg/40" />;
+  return <Icon name="caret-right" size={18} class="shrink-0 text-muted" />;
 }
 
 /**
@@ -137,57 +134,55 @@ export function SettingsPage({
         <button
           type="button"
           onClick={() => onOpen("profile")}
-          class="hf-press mt-6 flex w-full items-center gap-3.5 rounded-lg bg-surface p-4 text-left
-            hover:bg-fg/[0.04]"
+          class="hf-press mt-5 flex w-full items-center gap-3.5 rounded-[20px] bg-surface p-4 text-left
+            shadow-[var(--hf-card-ring)] hover:bg-fg/[0.04]"
         >
-          <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={48} />
+          <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={56} />
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-base font-medium">{profile.name}</span>
-            <span class="mt-0.5 flex items-center gap-1.5 text-xs text-fg/55">
+            <span class="block truncate text-lg font-bold">{profile.name}</span>
+            <span class="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
               <span
                 aria-hidden="true"
-                class="size-1.5 rounded-full"
+                class="size-3 rounded-full"
                 style={{ backgroundColor: cssVarForToken(profile.color) }}
               />
               {colorName(profile.color)} · nome, cor e foto
             </span>
           </span>
-          <Chevron />
+          <span class="text-sm font-semibold text-accent">Editar</span>
+          <Icon name="caret-right" size={18} class="shrink-0 text-accent" />
         </button>
       )}
 
       <Group label="Cadastros">
         <button type="button" class={TAPPABLE} onClick={() => onOpen("category")}>
-          <IconTile icon="tag" color={null} size={36} iconSize={18} />
-          <span class="min-w-0 flex-1 text-[15px]">Categorias</span>
-          <span class="hf-num text-sm text-fg/50">{categoryCount}</span>
+          <SettingsTile icon="tag" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Categorias</span>
+          <span class={COUNT}>{categoryCount}</span>
           <Chevron />
         </button>
         <button type="button" class={TAPPABLE} onClick={() => onOpen("paymentMethod")}>
-          <Divider />
-          <IconTile icon="wallet" color={null} size={36} iconSize={18} />
-          <span class="min-w-0 flex-1 text-[15px]">Formas de pagamento</span>
-          <span class="hf-num text-sm text-fg/50">{paymentMethodCount}</span>
+          <SettingsTile icon="wallet" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Formas de pagamento</span>
+          <span class={COUNT}>{paymentMethodCount}</span>
           <Chevron />
         </button>
         <button type="button" class={TAPPABLE} onClick={() => onOpen("invoices")}>
-          <Divider />
-          <IconTile icon="credit-card" color={null} size={36} iconSize={18} />
-          <span class="min-w-0 flex-1 text-[15px]">Faturas dos cartões</span>
-          <span class="hf-num text-sm text-fg/50">{cardCount}</span>
+          <SettingsTile icon="credit-card" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Faturas dos cartões</span>
+          <span class={COUNT}>{cardCount}</span>
           <Chevron />
         </button>
         <button type="button" class={TAPPABLE} onClick={() => onOpen("budget")}>
-          <Divider />
-          <IconTile icon="target" color={null} size={36} iconSize={18} />
-          <span class="min-w-0 flex-1 text-[15px]">Orçamento por categoria</span>
-          <span class="hf-num text-sm text-fg/50">{budgetCount}</span>
+          <SettingsTile icon="target" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Orçamento por categoria</span>
+          <span class={COUNT}>{budgetCount}</span>
           <Chevron />
         </button>
       </Group>
 
-      <section aria-label="Aparência" class="mt-6">
-        <h2 class="hf-label">Aparência</h2>
+      <section aria-label="Aparência" class="mt-5">
+        <h2 class={LABEL_CLASS}>Aparência</h2>
         <div class="mt-2.5">
           <ThemeToggle storage={theme.storage} doc={theme.doc} />
         </div>
@@ -195,31 +190,22 @@ export function SettingsPage({
 
       <Group label="Seus dados">
         <div class={ROW}>
-          <span
-            aria-hidden="true"
-            class="grid size-9 shrink-0 place-items-center rounded-lg text-accent-300
-              shadow-[inset_0_0_0_1px_var(--color-accent)]"
-          >
-            <Icon name="device-mobile" size={18} />
-          </span>
+          <SettingsTile icon="device-mobile" />
           <span class="min-w-0 flex-1">
-            <span class="block text-[15px]">Guardados neste aparelho</span>
-            <span class="mt-0.5 block text-xs leading-snug text-fg/55">
-              Funciona sem internet e não depende de nenhuma conta.
-            </span>
+            <span class={TITLE}>Guardados neste aparelho</span>
+            <span class={SUB}>Funciona sem internet e não depende de nenhuma conta.</span>
           </span>
         </div>
         <div class={ROW}>
-          <Divider />
           <button
             type="button"
-            class="hf-press flex min-w-0 flex-1 items-center gap-3 text-left"
+            class="hf-press flex min-w-0 flex-1 items-center gap-3.5 text-left"
             onClick={() => onOpen("hub")}
           >
-            <IconTile icon="arrows-clockwise" color={null} size={36} iconSize={18} />
+            <SettingsTile icon="arrows-clockwise" />
             <span class="min-w-0 flex-1">
-              <span class="block text-[15px]">Sincronizar com o hub</span>
-              <span role="status" class="mt-0.5 block text-xs leading-snug text-fg/55">
+              <span class={TITLE}>Sincronizar com o hub</span>
+              <span role="status" class={SUB}>
                 {hubStatus}
               </span>
             </span>
@@ -230,7 +216,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => void sync.sync().catch(ignoreHandled)}
-              class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-medium text-accent-300
+              class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-accent
                 hover:bg-accent/15"
             >
               Sincronizar
@@ -238,24 +224,18 @@ export function SettingsPage({
           )}
         </div>
         <button type="button" class={TAPPABLE} onClick={() => setExporting(true)}>
-          <Divider />
-          <IconTile icon="download-simple" color={null} size={36} iconSize={18} />
+          <SettingsTile icon="download-simple" />
           <span class="min-w-0 flex-1">
-            <span class="block text-[15px]">Exportar</span>
-            <span class="mt-0.5 block text-xs leading-snug text-fg/55">
-              Baixa uma cópia dos seus dados em arquivo, sem internet.
-            </span>
+            <span class={TITLE}>Exportar</span>
+            <span class={SUB}>Baixa uma cópia dos seus dados em arquivo, sem internet.</span>
           </span>
           <Chevron />
         </button>
         <button type="button" class={TAPPABLE} onClick={() => setImporting(true)}>
-          <Divider />
-          <IconTile icon="upload-simple" color={null} size={36} iconSize={18} />
+          <SettingsTile icon="upload-simple" />
           <span class="min-w-0 flex-1">
-            <span class="block text-[15px]">Importar</span>
-            <span class="mt-0.5 block text-xs leading-snug text-fg/55">
-              Restaura um arquivo exportado, sem apagar o que já está aqui.
-            </span>
+            <span class={TITLE}>Importar</span>
+            <span class={SUB}>Restaura um arquivo exportado, sem apagar o que já está aqui.</span>
           </span>
           <Chevron />
         </button>
@@ -263,19 +243,14 @@ export function SettingsPage({
 
       <Group label="Aplicativo">
         <button type="button" class={TAPPABLE} onClick={() => onOpen("help")}>
-          <IconTile icon="book-open" color={null} size={36} iconSize={18} />
+          <SettingsTile icon="book-open" />
           <span class="min-w-0 flex-1">
-            <span class="block text-[15px]">Ajuda</span>
-            <span class="mt-0.5 block text-xs leading-snug text-fg/55">
-              Perguntas e respostas, com busca. Funciona sem internet.
-            </span>
+            <span class={TITLE}>Ajuda</span>
+            <span class={SUB}>Perguntas e respostas, com busca. Funciona sem internet.</span>
           </span>
           <Chevron />
         </button>
-        <div class="relative">
-          <Divider />
-          <UpdateSection update={update} />
-        </div>
+        <UpdateSection update={update} />
       </Group>
 
       {/*
@@ -285,17 +260,10 @@ export function SettingsPage({
       */}
       <Group label="Zona de risco" danger>
         <button type="button" class={TAPPABLE} onClick={() => setResetting(true)}>
-          <span
-            aria-hidden="true"
-            class="grid size-9 shrink-0 place-items-center rounded-lg bg-expense/[0.12] text-expense-fg"
-          >
-            <Icon name="warning" size={18} />
-          </span>
+          <SettingsTile icon="trash" danger />
           <span class="min-w-0 flex-1">
-            <span class="block text-[15px] text-expense-fg">Resetar conta</span>
-            <span class="mt-0.5 block text-xs text-fg/55">
-              Apaga tudo deste aparelho. Pede confirmação.
-            </span>
+            <span class={`${TITLE} text-danger-fg`}>Resetar conta</span>
+            <span class={SUB}>Apaga tudo deste aparelho. Pede confirmação.</span>
           </span>
           <Chevron />
         </button>

@@ -136,16 +136,16 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
       >
         <div key={step} data-dir={dir} class="hf-step mt-2">
           {step === "Aviso" && (
-            <div class="rounded-lg bg-bg px-3.5 py-3.5">
+            <div class="rounded-2xl bg-surface-2 px-4 py-3.5">
               <p class="flex items-center gap-2 text-[15px] font-medium">
-                <Icon name="warning" size={18} class="text-fg/70" />
+                <Icon name="lock-simple" size={18} class="text-muted" />
                 <span>O arquivo não é protegido</span>
               </p>
-              <p class="mt-2 text-sm leading-normal text-fg/70 text-pretty">
+              <p class="mt-2 text-sm leading-normal text-muted text-pretty">
                 Ele é um texto simples com todos os seus valores, descrições e categorias. Quem
                 abrir o arquivo lê tudo. Guarde-o onde só você acessa.
               </p>
-              <p class="mt-2 text-sm leading-normal text-fg/70 text-pretty">
+              <p class="mt-2 text-sm leading-normal text-muted text-pretty">
                 Nada sai pela internet: o arquivo é montado neste aparelho e vai direto para a sua
                 pasta de downloads. As credenciais do hub não entram nele.
               </p>
@@ -154,27 +154,27 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
 
           {step === "Arquivo" && (
             <>
-              <div class="rounded-lg bg-bg px-3.5 py-3">
-                <p class="break-all text-[15px] font-medium">{fileName}</p>
+              <div class="rounded-2xl bg-surface-2 px-4 py-3">
+                <p class="break-all text-[15px] font-semibold">{fileName}</p>
                 <p class={HINT}>Inclui também o que você apagou, para uma restauração futura.</p>
               </div>
-              <ul aria-label="Conteúdo" class="mt-3 overflow-hidden rounded-lg bg-bg">
+              <ul aria-label="Conteúdo" class="mt-3 overflow-hidden rounded-2xl bg-surface-2">
                 {counts.length === 0 ? (
-                  <li class="px-3.5 py-3 text-sm text-fg/60">Ainda não há dados neste aparelho.</li>
+                  <li class="px-4 py-3 text-sm text-muted">Ainda não há dados neste aparelho.</li>
                 ) : (
                   counts.map((item) => (
                     <li
                       key={item.table}
-                      class="flex min-h-11 items-center gap-3 border-b border-divider px-3.5 py-2 last:border-b-0"
+                      class="flex min-h-11 items-center gap-3 border-b border-divider px-4 py-2 last:border-b-0"
                     >
                       <span class="min-w-0 flex-1 text-[15px]">{TABLE_LABELS[item.table]}</span>
-                      <span class="hf-num text-sm text-fg/60">{item.count}</span>
+                      <span class="hf-num text-sm font-bold">{item.count}</span>
                     </li>
                   ))
                 )}
               </ul>
               {problem !== null && (
-                <p role="alert" class="mt-4 text-sm text-expense-fg">
+                <p role="alert" class="mt-4 text-sm text-danger-fg">
                   {problem}
                 </p>
               )}
@@ -188,7 +188,7 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
         </div>
       </div>
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 border-t border-divider bg-surface px-5 pt-3">
         <Button
           variant="secondary"
           onClick={() => (index === 0 ? onClose() : goTo(STEPS[index - 1] ?? step))}

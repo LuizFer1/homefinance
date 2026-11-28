@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
-import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
+import { Button } from "../ui/button";
 import { FIELD_DANGER, LABEL } from "../ui/field";
 
 export interface ResetSectionProps {
@@ -38,7 +38,7 @@ export function ResetSection({ onReset }: ResetSectionProps) {
 
   return (
     <div class="mt-4">
-      <p class="text-[15px] leading-normal text-fg/70 text-pretty">
+      <p class="text-[15px] leading-normal text-pretty">
         Apaga o perfil, os lançamentos, as categorias e as formas de pagamento deste aparelho. Não
         há como desfazer.
       </p>
@@ -57,20 +57,19 @@ export function ResetSection({ onReset }: ResetSectionProps) {
         onInput={(event) => setTyped(event.currentTarget.value)}
       />
 
-      <button
-        type="button"
+      <Button
+        variant="danger"
+        icon="warning"
+        iconSide="left"
         disabled={!armed}
         onClick={handleReset}
-        class="hf-press mt-5 flex h-[52px] w-full items-center justify-center gap-2 rounded-lg border
-          border-expense bg-expense/10 text-[15px] font-medium text-expense-fg hover:bg-expense/20
-          disabled:cursor-not-allowed disabled:opacity-45"
+        class="mt-5 w-full"
       >
-        <Icon name="warning" size={18} />
         Resetar conta
-      </button>
+      </Button>
 
       {problem !== null && (
-        <p role="alert" class="mt-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
+        <p role="alert" class="mt-4 rounded-2xl bg-danger/10 p-3 text-sm text-danger-fg">
           Não foi possível apagar os dados: {problem}
         </p>
       )}
