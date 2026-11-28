@@ -19,7 +19,7 @@ import { adjustmentsOf, amountFor } from "../../domain/recurrence/adjustments";
 import { periodOf, previousPeriod } from "../../domain/recurrence/schedule";
 import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
@@ -159,7 +159,7 @@ export function AdjustSheet({
             placeholder="0,00"
             value={maskDigits(amount)}
             onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-            class={`${FIELD_SHEET} hf-num mt-2`}
+            class={`${FIELD_PAGE} hf-num mt-2`}
           />
         </div>
       ) : (
@@ -179,7 +179,7 @@ export function AdjustSheet({
             placeholder="12,5"
             value={percent}
             onInput={(event) => setPercent(event.currentTarget.value)}
-            class={`${FIELD_SHEET} hf-num mt-2`}
+            class={`${FIELD_PAGE} hf-num mt-2`}
           />
           <p class={HINT}>Para reduzir, informe o valor novo.</p>
         </div>
@@ -240,6 +240,7 @@ export function AdjustSheet({
         <Button
           class="flex-1"
           icon="check"
+          iconSide="left"
           disabled={plan === null}
           onClick={() => onConfirm({ recurrenceId: series.id, fromPeriod, amountMinor: nextMinor })}
         >

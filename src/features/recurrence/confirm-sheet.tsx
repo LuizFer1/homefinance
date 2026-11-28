@@ -3,6 +3,7 @@ import type { Transaction } from "../../domain/model/transaction";
 import { digitsOf, MAX_MINOR, maskDigits, minorOf } from "../../domain/money/mask";
 import { Button } from "../ui/button";
 import { DateButton } from "../ui/date-field";
+import { HINT, LABEL } from "../ui/field";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { periodLabel } from "./adjust-sheet";
@@ -29,6 +30,7 @@ export function ConfirmSheet({ record, today, onConfirm, onClose }: ConfirmSheet
   const valid = amountMinor > 0 && amountMinor <= MAX_MINOR;
 
   const shown = maskDigits(amount);
+  const SIZE = shown.length > 9 ? "text-[32px]" : "text-[44px]";
 
   return (
     <div class="flex flex-col">
@@ -42,27 +44,37 @@ export function ConfirmSheet({ record, today, onConfirm, onClose }: ConfirmSheet
       {/* Valor em destaque, centralizado como na prancha: o campo é o mesmo input de
           antes, só sem caixa; "R$" a 0.6em e muted, número em 700 e centavos no tamanho cheio. */}
       <div class="mt-5 text-center">
-        <label class="text-[13px] font-semibold text-muted" for="confirm-amount">
+        <label class={LABEL} for="confirm-amount">
           Valor real
         </label>
-        <div class="mt-1.5 flex items-center justify-center gap-2">
-          <span aria-hidden="true" class="text-[26px] leading-none font-medium text-muted">
+        <div class="mt-1.5 flex items-baseline justify-center gap-2.5">
+          <span aria-hidden="true" class="text-[26px] font-medium text-muted">
             R$
           </span>
-          <input
-            id="confirm-amount"
-            type="text"
-            inputMode="numeric"
-            autocomplete="off"
-            placeholder="0,00"
-            value={shown}
-            onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-            style={{ width: `${Math.max(shown.length, 4) + 1}ch` }}
-            class="hf-num max-w-full min-w-0 bg-transparent p-0 text-center text-[44px] leading-[1.1]
-              font-bold tracking-[-0.03em] text-fg caret-accent outline-none placeholder:text-muted/60"
-          />
+          {/* Espelho invisível na mesma célula: o input ganha a largura do texto sem `style`. */}
+          <span class="inline-grid max-w-full min-w-0">
+            <span
+              aria-hidden="true"
+              class={`hf-num invisible col-start-1 row-start-1 pr-0.5 leading-[1.1] font-bold
+                tracking-[-0.03em] whitespace-pre ${SIZE}`}
+            >
+              {shown || "0,00"}
+            </span>
+            <input
+              id="confirm-amount"
+              type="text"
+              inputMode="numeric"
+              autocomplete="off"
+              placeholder="0,00"
+              value={shown}
+              onInput={(event) => setAmount(digitsOf(event.currentTarget))}
+              class={`hf-num col-start-1 row-start-1 w-0 min-w-full bg-transparent p-0 text-center
+                leading-[1.1] font-bold tracking-[-0.03em] text-fg caret-accent outline-none
+                placeholder:text-muted ${SIZE}`}
+            />
+          </span>
         </div>
-        <p class="mt-2 text-[13px] text-muted">Entra na média das próximas estimativas.</p>
+        <p class={HINT}>Entra na média das próximas estimativas.</p>
       </div>
 
       <div class="mt-5">
@@ -82,6 +94,7 @@ export function ConfirmSheet({ record, today, onConfirm, onClose }: ConfirmSheet
         <Button
           class="flex-1"
           icon="check"
+          iconSide="left"
           disabled={!valid}
           onClick={() => onConfirm({ amountMinor, occurredOn })}
         >
