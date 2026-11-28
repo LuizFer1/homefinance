@@ -160,13 +160,16 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
         </div>
       )}
 
-      <Progress
-        steps={STEPS}
-        current={step}
-        maxReachable={maxReachable}
-        onGo={goTo}
-        aside={<StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />}
-      />
+      {/* Os carets de 36px engordariam a linha de 18px: a margem negativa devolve o recuo da prancha. */}
+      <div class="-my-2">
+        <Progress
+          steps={STEPS}
+          current={step}
+          maxReachable={maxReachable}
+          onGo={goTo}
+          aside={<StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />}
+        />
+      </div>
 
       <div
         class="flex-1 touch-pan-y"
