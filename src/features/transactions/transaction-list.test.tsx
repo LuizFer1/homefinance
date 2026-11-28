@@ -227,12 +227,11 @@ describe("rotulos de categoria, forma de pagamento e cashback", () => {
     expect(screen.getByText(/de volta/)).toBeDefined();
   });
 
-  it("sem categoria nem forma, a meta fica so com o icone", () => {
-    // "Sem categoria - Sem forma de pagamento" em toda linha seria ruido
-    // constante e empurraria o valor, que e o dado que importa.
+  it("sem categoria, a meta abre com o aviso em destaque, sem inventar forma", () => {
     comAtributos({ categoryId: null, paymentMethodId: null, cashbackMinor: null });
 
-    expect(screen.queryByText(/Sem categoria/)).toBeNull();
+    expect(screen.getByText("Sem categoria").className).toContain("text-warning-fg");
+    expect(screen.queryByText(/Sem forma/)).toBeNull();
     expect(screen.queryByText(/de volta/)).toBeNull();
   });
 });
@@ -399,16 +398,11 @@ describe("ancora visual da linha", () => {
     expect(screen.getByTestId("icon-utensils")).toBeDefined();
   });
 
-  it("sem categoria, cai no icone do tipo do lancamento", () => {
-    // E a unica coisa que se sabe do lancamento sem categoria, e sao os mesmos
-    // dois icones que a fila de acoes rapidas usa para criar cada tipo.
+  it("sem categoria, o tile e pontilhado, com o icone de etiqueta", () => {
     comCategoria({ categoryId: null, kind: "expense" });
-    expect(screen.getByTestId("icon-receipt")).toBeDefined();
 
-    cleanup();
-
-    comCategoria({ categoryId: null, kind: "income" });
-    expect(screen.getByTestId("icon-banknote")).toBeDefined();
+    const tile = screen.getByTestId("icon-tag").parentElement;
+    expect(tile?.className).toContain("border-dashed");
   });
 
   it("categoria apagada nao empresta seu icone nem sua cor", () => {

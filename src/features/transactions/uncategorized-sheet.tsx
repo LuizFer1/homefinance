@@ -5,7 +5,6 @@ import type { Transaction } from "../../domain/model/transaction";
 import { dayMonth } from "../../domain/projections/periods";
 import { listCategories, listTransactions } from "../../domain/projections/selectors";
 import { suggestionsFor, uncategorized } from "../../domain/projections/uncategorized";
-import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
@@ -13,7 +12,7 @@ import { SheetFooter, SheetHeader } from "../ui/modal";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { SummaryChip } from "../ui/summary-chip";
-import { CategoryChip, CheckMark, CircleTile } from "./pick-parts";
+import { CategoryChip, CheckMark, CircleTile, DashedTile } from "./pick-parts";
 
 const STEPS = ["Lançamentos", "Categoria", "Prévia"] as const;
 
@@ -159,14 +158,7 @@ export function UncategorizedSheet({ state, onApply, onClose }: UncategorizedShe
                             class="sr-only"
                           />
                           <CheckMark checked={picked.has(item.id)} />
-                          {/* Pontilhado: ainda sem categoria, como na prancha. */}
-                          <span
-                            aria-hidden="true"
-                            class="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px]
-                              border-dashed border-muted text-muted"
-                          >
-                            <Icon name="tag" size={18} />
-                          </span>
+                          <DashedTile />
                           <span class="min-w-0 flex-1">
                             <span class="block truncate text-[15px] font-medium">
                               {item.description}

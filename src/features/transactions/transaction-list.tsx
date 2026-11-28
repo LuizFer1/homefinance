@@ -1,3 +1,4 @@
+import { useId } from "preact/hooks";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import { FREQUENCY_LABELS, type RecurrenceFrequency } from "../../domain/model/recurrence";
@@ -16,7 +17,8 @@ import {
 import { Icon } from "../icons/icon";
 import { Button } from "../ui/button";
 import { brl, signedBRL } from "../ui/money";
-import { AuthorBadge, CircleTile } from "./pick-parts";
+import { IconTile } from "../ui/tile";
+import { AuthorBadge, DashedTile } from "./pick-parts";
 
 export interface TransactionListProps {
   /** Já filtrados e ordenados por `listTransactions`. */
@@ -30,6 +32,11 @@ export interface TransactionListProps {
   onEdit: (record: Transaction) => void;
   /** Abre o novo lançamento. Sem ele, o estado vazio não mostra o botão. */
   onCompose?: () => void;
+  /**
+   * Linhas planas de uma só lista, sem título por dia nem cartão: para dentro de
+   * um sheet que já é o cartão (detalhe do dia).
+   */
+  flat?: boolean;
 }
 
 /**
@@ -42,6 +49,7 @@ function fallbackIcon(kind: Transaction["kind"]): string {
   return kind === "income" ? "banknote" : "receipt";
 }
 
+/** Meta da linha. "Sem categoria" não entra: a linha o destaca à parte, em alerta. */
 function metadata(state: AppState, item: Transaction): string {
   return [
     item.categoryId !== null ? resolveCategoryName(state, item.categoryId) : null,
@@ -107,6 +115,8 @@ function Row({
   const income = item.kind === "income";
   const reportState =
     item.reportState === "transfer" || item.reportState === "hidden" ? item.reportState : null;
+  const authorId = useId();
+  const unclassified = item.categoryId === null;
 
   return (
     /*
@@ -118,6 +128,7 @@ function Row({
       <button
         type="button"
         aria-label={`Editar ${item.description}`}
+        aria-describedby={author !== null ? authorId : undefined}
         onClick={() => onEdit(item)}
         class="hf-press flex min-h-[68px] w-full items-center gap-3 py-3 text-left"
       >
@@ -126,10 +137,16 @@ function Row({
           apagada não empresta ícone nem cor: cai no ícone do tipo, neutro.
         */}
         <span class="relative block shrink-0">
-          <CircleTile
-            icon={category?.icon ?? fallbackIcon(item.kind)}
-            color={category?.color ?? NEUTRAL_TOKEN}
-          />
+          {unclassified ? (
+            <DashedTile />
+          ) : (
+            <IconTile
+              icon={category?.icon ?? fallbackIcon(item.kind)}
+              color={category?.color ?? NEUTRAL_TOKEN}
+              size={40}
+              shape="circle"
+            />
+          )}
           <AuthorBadge
             name={author?.name ?? "?"}
             color={author?.color ?? NEUTRAL_TOKEN}
@@ -144,17 +161,8 @@ function Row({
             título fica com a largura toda. Sem categoria nem forma a meta some:
             "Sem categoria · Sem forma" em toda linha seria ruído.
           */}
-          {(item.recurrenceId !== null ||
-            item.estimated === true ||
-            reportState !== null ||
-            detail !== "") && (
+          {(unclassified || item.estimated === true || reportState !== null || detail !== "") && (
             <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
-              {item.recurrenceId !== null && (
-                <span class={`${TAG} inline-flex items-center gap-1 bg-accent-900 text-accent-200`}>
-                  <Icon name="repeat" size={10} />
-                  {repeatLabel(state, item)}
-                </span>
-              )}
               {item.estimated === true && (
                 <span class={`${TAG} bg-surface-3 text-muted`}>Estimado</span>
               )}
@@ -163,7 +171,17 @@ function Row({
                   {REPORT_STATE_LABELS[reportState]}
                 </span>
               )}
-              {detail !== "" && <span class="truncate">{detail}</span>}
+              {unclassified && (
+                <span class="shrink-0 whitespace-nowrap font-semibold text-warning-fg">
+                  Sem categoria
+                </span>
+              )}
+              {detail !== "" && (
+                <span class="truncate">
+                  {unclassified ? "· " : ""}
+                  {detail}
+                </span>
+              )}
             </span>
           )}
         </span>
@@ -184,13 +202,20 @@ function Row({
             )}
             {signedBRL(income ? item.amountMinor : -item.amountMinor, "always")}
           </span>
+          {item.recurrenceId !== null && (
+            <span class="inline-flex items-center gap-[3px] text-xs text-muted">
+              <Icon name="repeat" size={12} />
+              {repeatLabel(state, item)}
+            </span>
+          )}
           {/*
-            O selo é só a inicial e fica fora da árvore de acessibilidade: o nome
-            segue disponível ao leitor de tela. Sem autor (histórico antigo)
-            não há nome a mostrar.
+            O selo é só a inicial e fica fora da árvore de acessibilidade. O nome
+            vai num span escondido, ligado ao botão por `aria-describedby`: sem a
+            ligação ele seria texto solto, fora da descrição da linha. Sem autor
+            (histórico antigo) não há nome a mostrar.
           */}
           {author !== null && (
-            <span data-testid="author-name" class="sr-only">
+            <span id={authorId} data-testid="author-name" class="sr-only">
               {authorLabel(author, currentUserId)}
             </span>
           )}
@@ -207,6 +232,7 @@ export function TransactionList({
   currentUserId,
   onEdit,
   onCompose,
+  flat = false,
 }: TransactionListProps) {
   if (items.length === 0) {
     return (
@@ -219,7 +245,7 @@ export function TransactionList({
           aria-hidden="true"
           class="grid size-14 place-items-center rounded-full bg-accent-900 text-accent"
         >
-          <Icon name="receipt" size={26} />
+          <Icon name="receipt" size={24} />
         </span>
         <h2 class="text-lg font-bold">Nenhum lançamento ainda</h2>
         <p class="text-sm text-muted">Comece pelo que saiu hoje. Leva uns 10 segundos.</p>
@@ -229,6 +255,22 @@ export function TransactionList({
           </Button>
         )}
       </section>
+    );
+  }
+
+  if (flat) {
+    return (
+      <ul aria-label="Lançamentos" class="mt-2">
+        {items.map((item) => (
+          <Row
+            key={item.id}
+            item={item}
+            state={state}
+            currentUserId={currentUserId}
+            onEdit={onEdit}
+          />
+        ))}
+      </ul>
     );
   }
 

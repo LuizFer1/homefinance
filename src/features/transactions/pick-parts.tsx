@@ -1,13 +1,12 @@
-import { cssVarForToken, tileStyle } from "../colors/color-token";
+import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { initialsFor, isDisplayableAvatar } from "../profile/avatar-view";
+import { IconTile } from "../ui/tile";
 
 /**
- * Tile em círculo, com o ícone da categoria (`color` null = neutro).
- *
- * Local por enquanto: o `IconTile` compartilhado é quadrado, e o `shape="circle"`
- * (40px, rounded-full) chega com a T8. Depois do merge dela, isto vira
- * `<IconTile shape="circle" ... />`.
+ * Tile em círculo com o ícone da categoria. Colorido, é o `IconTile
+ * shape="circle"`; `color` null (opção "Todas", "Sem categoria") é o neutro da
+ * prancha, `surface-3`, e não o `fg/7%` dos Ajustes.
  */
 export function CircleTile({
   icon,
@@ -18,15 +17,30 @@ export function CircleTile({
   color: string | null;
   size?: number;
 }) {
+  if (color !== null) {
+    return <IconTile icon={icon} color={color} size={size} shape="circle" />;
+  }
+
   return (
     <span
       aria-hidden="true"
-      class={`grid shrink-0 place-items-center rounded-full ${
-        color === null ? "bg-surface-3 text-fg" : ""
-      }`}
-      style={{ width: size, height: size, ...(color === null ? {} : tileStyle(color)) }}
+      class="grid shrink-0 place-items-center rounded-full bg-surface-3 text-fg"
+      style={{ width: size, height: size }}
     >
       <Icon name={icon} size={Math.round(size * 0.5)} />
+    </span>
+  );
+}
+
+/** Tile pontilhado de quem ainda não tem categoria (o ícone `tag`, 18px). */
+export function DashedTile({ size = 40 }: { size?: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      class="grid shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted text-muted"
+      style={{ width: size, height: size }}
+    >
+      <Icon name="tag" size={18} />
     </span>
   );
 }

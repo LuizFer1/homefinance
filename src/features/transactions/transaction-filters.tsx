@@ -205,6 +205,28 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
           current={index}
           maxReachable={STEPS.length - 1}
           onGo={(i) => goTo(STEPS[i] ?? step)}
+          aside={
+            <>
+              <button
+                type="button"
+                aria-label="Etapa anterior"
+                disabled={index === 0}
+                onClick={() => goTo(STEPS[index - 1] ?? step)}
+                class="hf-press grid size-9 place-items-center rounded-full text-muted enabled:hover:bg-fg/[0.05] disabled:opacity-30"
+              >
+                <Icon name="caret-left" size={18} />
+              </button>
+              <button
+                type="button"
+                aria-label="Próxima etapa"
+                disabled={last}
+                onClick={() => goTo(STEPS[index + 1] ?? step)}
+                class="hf-press grid size-9 place-items-center rounded-full text-muted enabled:hover:bg-fg/[0.05] disabled:opacity-30"
+              >
+                <Icon name="caret-right" size={18} />
+              </button>
+            </>
+          }
         />
       </div>
 
@@ -258,7 +280,12 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
                           onChange={() => setDraft({ ...draft, userId: user.id })}
                           class="sr-only"
                         />
-                        <Avatar name={user.name} color={user.color} avatar={null} size={24} />
+                        <Avatar
+                          name={user.name}
+                          color={user.color}
+                          avatar={user.avatar}
+                          size={24}
+                        />
                         {user.name}
                       </label>
                     ))}
@@ -454,7 +481,7 @@ export function FilterBar({
         />
       </div>
 
-      {hasFilters(filters) && (
+      {chips.length > 0 && (
         <ul class="mt-3 flex flex-wrap items-center gap-2" aria-label="Filtros ativos">
           {chips.map((chip) => (
             <li key={chip.key}>
@@ -536,7 +563,7 @@ export function NothingFound({ onClear }: { onClear: () => void }) {
         aria-hidden="true"
         class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted"
       >
-        <Icon name="magnifying-glass" size={26} />
+        <Icon name="funnel" size={24} />
       </span>
       <h2 class="text-[17px] font-bold">Nenhum lançamento com esses filtros</h2>
       <p class="text-sm text-muted">Tente outro termo ou tire um dos filtros.</p>

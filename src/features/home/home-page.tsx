@@ -439,7 +439,7 @@ export function HomePage({
           type="button"
           onClick={onClassify}
           data-testid="uncategorized-counter"
-          class="hf-press mt-3 flex w-full items-center gap-3 rounded-[20px] bg-surface p-4 text-left
+          class="hf-press mt-3 flex w-full items-center gap-3 rounded-[20px] bg-surface px-4 py-3.5 text-left
             shadow-[var(--hf-card-ring)]"
         >
           <span
@@ -447,7 +447,7 @@ export function HomePage({
             class="grid size-10 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed
               border-muted text-muted"
           >
-            <Icon name="circle-dashed" size={20} />
+            <Icon name="tag" size={18} />
           </span>
           <span class="min-w-0 flex-1 text-[15px] font-semibold">
             <span class="hf-num">{pendingCategory}</span> sem categoria
@@ -469,7 +469,7 @@ export function HomePage({
         />
       )}
 
-      {filtering && <FilterSummary items={shown} />}
+      {filtering && shown.length > 0 && <FilterSummary items={shown} />}
 
       {filtering && shown.length === 0 ? (
         <NothingFound onClear={() => setFilters(NO_FILTERS)} />
