@@ -6,6 +6,7 @@ import type { AppState } from "../../domain/model/app-state";
 import { daysBetween, monthLabelShort, shortDate } from "../../domain/projections/periods";
 import type { UpcomingOccurrence } from "../../domain/recurrence/upcoming";
 import { brl, signedBRL } from "../ui/money";
+import { monthWord } from "./parts";
 
 /** Quantas saídas o bloco mostra antes do "Ver todas". */
 export const UPCOMING_PREVIEW = 3;
@@ -16,6 +17,8 @@ export interface UpcomingListProps {
   items: UpcomingOccurrence[];
   state: AppState;
   today: string;
+  /** No sheet da lista inteira: agrupa por mês e usa a pílula e a linha mais baixas. */
+  sheet?: boolean;
 }
 
 function inDaysText(today: string, date: string): string {
@@ -24,11 +27,11 @@ function inDaysText(today: string, date: string): string {
 }
 
 /** Pílula de data 44x48: a próxima saída em destaque (accent), as demais neutras. */
-function DatePill({ date, next }: { date: string; next: boolean }) {
+function DatePill({ date, next, sheet }: { date: string; next: boolean; sheet: boolean }) {
   return (
     <span
       aria-hidden="true"
-      class={`flex h-12 w-11 shrink-0 flex-col items-center justify-center rounded-xl ${
+      class={`flex ${sheet ? "h-11" : "h-12"} w-11 shrink-0 flex-col items-center justify-center rounded-xl ${
         next ? "bg-accent-900 text-accent-200" : "bg-surface-2"
       }`}
     >
@@ -60,19 +63,24 @@ function InvoiceRow({
   today,
   ruled,
   next,
+  sheet,
 }: {
   invoice: UpcomingInvoice;
   today: string;
   ruled: boolean;
   next: boolean;
+  sheet: boolean;
 }) {
   const open = invoice.status === "open";
   const heavy = invoice.incomePercent !== null && invoice.incomePercent > INVOICE_WARNING_PERCENT;
   return (
-    <li data-testid="upcoming-invoice" class="relative min-h-16 py-3">
+    <li
+      data-testid="upcoming-invoice"
+      class={`relative py-3 ${sheet ? "min-h-[54px]" : "min-h-16"}`}
+    >
       {ruled && <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-14" />}
       <div class="flex items-center gap-3">
-        <DatePill date={invoice.dueOn} next={next} />
+        <DatePill date={invoice.dueOn} next={next} sheet={sheet} />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[15px] font-medium">Fatura {invoice.cardName}</span>
           <span data-testid="invoice-when" class="block text-[13px] text-muted">
@@ -106,52 +114,82 @@ function InvoiceRow({
  * tudo é saída, o menos em toda linha não informava nada, e junto do til da
  * estimativa (`~−R$`) era lido como dois tis.
  */
-export function UpcomingList({ invoices = [], items, today }: UpcomingListProps) {
+export function UpcomingList({ invoices = [], items, today, sheet = false }: UpcomingListProps) {
+  type Entry =
+    | { kind: "invoice"; date: string; invoice: UpcomingInvoice }
+    | { kind: "item"; date: string; item: UpcomingOccurrence };
+  const entries: Entry[] = [
+    ...invoices.map((invoice): Entry => ({ kind: "invoice", date: invoice.dueOn, invoice })),
+    ...items.map((item): Entry => ({ kind: "item", date: item.date, item })),
+  ];
+  // No card as faturas vêm primeiro; no sheet a lista segue a data, para os grupos de mês.
+  if (sheet) entries.sort((a, b) => a.date.localeCompare(b.date));
+
   return (
     <ul>
-      {invoices.map((invoice, index) => (
-        <InvoiceRow
-          key={`${invoice.cardId}-${invoice.month}`}
-          invoice={invoice}
-          today={today}
-          ruled={index > 0}
-          next={index === 0}
-        />
-      ))}
-      {items.map((item, index) => {
+      {entries.map((entry, index) => {
+        const month = entry.date.slice(0, 7);
+        const header = sheet && month !== entries[index - 1]?.date.slice(0, 7);
+        const heading = header && (
+          <li
+            role="presentation"
+            class={`text-[13px] font-semibold text-muted ${index > 0 ? "pt-4" : ""} pb-1`}
+          >
+            {monthWord(month).replace(/^./u, (letter) => letter.toLocaleUpperCase("pt-BR"))}
+          </li>
+        );
+        if (entry.kind === "invoice") {
+          return (
+            <>
+              {heading}
+              <InvoiceRow
+                key={`${entry.invoice.cardId}-${entry.invoice.month}`}
+                invoice={entry.invoice}
+                today={today}
+                ruled={index > 0 && !header}
+                next={index === 0}
+                sheet={sheet}
+              />
+            </>
+          );
+        }
+        const item = entry.item;
         const income = item.kind === "income";
         return (
-          <li
-            key={`${item.recurrenceId}-${item.date}`}
-            class="relative flex min-h-16 items-center gap-3"
-          >
-            {index + invoices.length > 0 && (
-              <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-14" />
-            )}
-            <DatePill date={item.date} next={index + invoices.length === 0} />
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-[15px] font-medium">{item.description}</span>
-              <span class="block text-[13px] text-muted">
-                {shortDate(item.date, today)}
-                {item.estimated && (
-                  <>
-                    {" · "}
-                    <span class="font-semibold text-warning">a confirmar</span>
-                  </>
-                )}
+          <>
+            {heading}
+            <li
+              key={`${item.recurrenceId}-${item.date}`}
+              class={`relative flex items-center gap-3 ${sheet ? "min-h-[54px]" : "min-h-16"}`}
+            >
+              {index > 0 && !header && (
+                <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-14" />
+              )}
+              <DatePill date={item.date} next={index === 0} sheet={sheet} />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[15px] font-medium">{item.description}</span>
+                <span class="block text-[13px] text-muted">
+                  {shortDate(item.date, today)}
+                  {item.estimated && (
+                    <>
+                      {" · "}
+                      <span class="font-semibold text-warning">a confirmar</span>
+                    </>
+                  )}
+                </span>
               </span>
-            </span>
-            <span class="text-right">
-              <span
-                data-testid="upcoming-amount"
-                class={`hf-num block text-[15px] font-semibold ${income ? "text-income-fg" : ""}`}
-              >
-                {item.estimated && <Approx />}
-                {income ? signedBRL(item.amountMinor, "always") : brl(item.amountMinor)}
+              <span class="text-right">
+                <span
+                  data-testid="upcoming-amount"
+                  class={`hf-num block text-[15px] font-semibold ${income ? "text-income-fg" : ""}`}
+                >
+                  {item.estimated && <Approx />}
+                  {income ? signedBRL(item.amountMinor, "always") : brl(item.amountMinor)}
+                </span>
+                <span class="block text-xs text-muted">{inDaysText(today, item.date)}</span>
               </span>
-              <span class="block text-xs text-muted">{inDaysText(today, item.date)}</span>
-            </span>
-          </li>
+            </li>
+          </>
         );
       })}
     </ul>

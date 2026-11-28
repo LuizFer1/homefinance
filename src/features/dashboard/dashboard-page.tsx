@@ -388,7 +388,7 @@ export function DashboardPage({
         note={`próximos ${UPCOMING_DAYS} dias`}
         onClose={close("upcoming")}
       >
-        <UpcomingList invoices={invoices} items={upcoming} state={state} today={today} />
+        <UpcomingList invoices={invoices} items={upcoming} state={state} today={today} sheet />
       </ListSheet>
       <DaySheet
         date={pickedDay}
