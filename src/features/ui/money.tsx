@@ -85,7 +85,14 @@ export interface MoneyProps {
  * Valor grande (saldo, saldo do mês): número em peso 700, "R$" a 0.6em em
  * `muted` e centavos no tamanho cheio, como nas pranchas.
  */
-export function Money({ minor, signed = "auto", size, class: className = "", unitClass, testId }: MoneyProps) {
+export function Money({
+  minor,
+  signed = "auto",
+  size,
+  class: className = "",
+  unitClass,
+  testId,
+}: MoneyProps) {
   const { sign, whole, cents } = moneyParts(minor, signed);
   const hidden = hideValues.value;
   const unit = unitClass ?? (minor < 0 ? "" : "text-muted");
