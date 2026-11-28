@@ -20,14 +20,15 @@ export interface HubPageProps {
 // Alerta e erro usam `danger`: `expense` é a cor de despesa, não de falha.
 const ALERT = "mt-4 rounded-2xl bg-danger/10 p-3.5 text-sm leading-snug text-danger-fg";
 const LINK = "font-semibold text-accent underline underline-offset-2";
-const CARD = "rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]";
+const CARD = "bg-surface shadow-[var(--hf-card-ring)]";
 
-type Tone = "accent" | "ok" | "danger" | "neutral" | "node";
+type Tone = "accent" | "wifi" | "ok" | "danger" | "neutral" | "node";
 
 const TONES: Record<Tone, string> = {
   accent: "bg-accent/18 text-accent",
+  wifi: "bg-accent-900 text-accent",
   ok: "bg-income/18 text-income-fg",
-  danger: "bg-danger/15 text-danger-fg",
+  danger: "bg-danger/18 text-danger-fg",
   neutral: "bg-surface-2 text-muted",
   node: "bg-surface text-fg shadow-[var(--hf-card-ring)]",
 };
@@ -59,7 +60,7 @@ function Path() {
     <div aria-hidden="true" class="mt-5 flex items-start justify-between">
       {node("device-mobile", "Este celular", "node")}
       <span class="mt-8 h-px flex-1 border-t-2 border-dashed border-divider" />
-      {node("wifi-high", "Wi-Fi da casa", "accent")}
+      {node("wifi-high", "Wi-Fi da casa", "wifi")}
       <span class="mt-8 h-px flex-1 border-t-2 border-dashed border-divider" />
       {node("desktop", "HubFinance", "node")}
     </div>
@@ -182,9 +183,11 @@ function PairForm({
           type="text"
           autocomplete="one-time-code"
           autocapitalize="characters"
-          class="absolute inset-0 size-full cursor-text bg-transparent text-transparent caret-transparent outline-none"
+          class="absolute inset-0 size-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent text-base"
           value={token}
-          onInput={(event) => setToken(event.currentTarget.value)}
+          onInput={(event) =>
+            setToken(event.currentTarget.value.replace(/[-\s]/g, "").toUpperCase().slice(0, 6))
+          }
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
@@ -348,7 +351,7 @@ function PairedCard({ sync }: { sync: SyncStore }) {
         )}
       </div>
 
-      <dl class={`${CARD} mt-3 divide-y divide-divider px-4`}>
+      <dl class={`${CARD} mt-3 rounded-[20px] divide-y divide-divider px-4`}>
         <div class="flex min-h-[52px] items-center justify-between gap-4">
           <dt class="shrink-0 text-sm text-muted">Hub</dt>
           <dd class="min-w-0 truncate text-sm font-medium">{link.name}</dd>
