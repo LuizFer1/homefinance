@@ -76,7 +76,7 @@ export function CategoryTile({
         class="sr-only"
       />
       <ChoiceTile icon={icon} color={color} size={40} iconSize={20} round="full" />
-      <span class="max-w-full truncate">{name}</span>
+      <span class="line-clamp-2 max-w-full break-words text-center leading-tight">{name}</span>
     </label>
   );
 }

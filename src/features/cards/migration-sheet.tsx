@@ -264,10 +264,7 @@ export function MigrationSheet({
                     entram na fatura dele. Estes lançamentos estão em cartões sem esses dados: diga
                     a qual cartão eles pertencem.
                   </p>
-                  <ul
-                    aria-label="Cartões por completar"
-                    class="mt-3 overflow-hidden rounded-lg bg-bg"
-                  >
+                  <ul aria-label="Cartões por completar" class="mt-3">
                     {groups.map((group) => (
                       <li
                         key={group.source.id}

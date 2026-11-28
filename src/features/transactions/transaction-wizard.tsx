@@ -36,15 +36,14 @@ import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
 import { MiniAvatar } from "../profile/avatar-view";
 import { Button } from "../ui/button";
-import { chipDate, DateButton, DateChips } from "../ui/date-field";
+import { RadioChip } from "../ui/chip";
+import { DateButton, DateChips } from "../ui/date-field";
 import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { SheetFooter, SheetHeader } from "../ui/modal";
-import { brl, signedBRL } from "../ui/money";
+import { brl } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
-import { SummaryChip } from "../ui/summary-chip";
-import { IconTile } from "../ui/tile";
 import { Toggle } from "../ui/toggle";
 import { CategoryTile, MethodRow } from "./choice-tiles";
 import { type EditScope, SeriesScopeChoice, type SeriesScopeSummary } from "./series-scope-choice";
@@ -407,8 +406,6 @@ export function TransactionWizard({
   }
 
   const isLast = step === steps.length - 1;
-  const signed = signedBRL(kind === "expense" ? -amountMinor : amountMinor, "always");
-  const dateWord = occurredOn === today ? "Hoje" : chipDate(occurredOn, today);
   const amountTone = kind === "income" ? "text-income-fg" : "";
 
   if (pending !== null) {
@@ -479,13 +476,13 @@ export function TransactionWizard({
               de duas colunas: o sheet não pode passar da tela e empurrar o
               "Continuar" para fora do alcance.
             */}
-            <div class={calendarOpen ? "mt-5 grid grid-cols-2 items-end gap-3" : "mt-4"}>
+            <div class={calendarOpen ? "mt-5 grid grid-cols-2 items-start gap-3" : "mt-4"}>
               <div class={calendarOpen ? "" : "py-2.5 text-center"}>
                 <label class={LABEL} for="amount">
                   Valor
                 </label>
                 <div
-                  class={`mt-1.5 flex items-baseline gap-0.5 ${calendarOpen ? "" : "justify-center"}`}
+                  class={`flex gap-0.5 ${calendarOpen ? "mt-2 h-[52px] items-center" : "mt-1.5 items-baseline justify-center"}`}
                 >
                   <span
                     aria-hidden="true"
@@ -508,7 +505,7 @@ export function TransactionWizard({
                     placeholder="0,00"
                     value={maskDigits(amount)}
                     onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-                    style={{ width: `${Math.max(4, maskDigits(amount).length) + 0.5}ch` }}
+                    style={{ width: `${Math.max(4, maskDigits(amount).length)}ch` }}
                     class={`hf-num min-w-0 max-w-full bg-transparent font-bold tracking-[-0.03em]
                       caret-accent outline-none placeholder:text-muted focus-visible:outline-none ${amountTone} ${
                         calendarOpen ? "text-3xl" : "text-[48px] leading-[1.1]"
@@ -609,7 +606,7 @@ export function TransactionWizard({
           <fieldset>
             <legend class="sr-only">Recorrência</legend>
 
-            <div class="mt-4">
+            <div>
               <Segmented
                 name="repeat-mode"
                 legend="Repetir"
@@ -640,18 +637,20 @@ export function TransactionWizard({
               <div key="recurrence-fields" class="hf-disclose mt-5 space-y-5">
                 <div>
                   <p class={LABEL}>Frequência</p>
-                  <Segmented
-                    name="frequency"
-                    legend="Frequência"
-                    dense
-                    class="mt-2"
-                    options={OFFERED_FREQUENCIES.map((value) => ({
-                      value,
-                      label: FREQUENCY_LABELS[value],
-                    }))}
-                    value={frequency}
-                    onChange={setFrequency}
-                  />
+                  {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o flex dos chips no Safari */}
+                  <div role="group" aria-label="Frequência" class="mt-2 flex flex-wrap gap-2">
+                    {OFFERED_FREQUENCIES.map((value) => (
+                      <RadioChip
+                        key={value}
+                        name="frequency"
+                        value={value}
+                        checked={frequency === value}
+                        onSelect={() => setFrequency(value)}
+                      >
+                        {FREQUENCY_LABELS[value]}
+                      </RadioChip>
+                    ))}
+                  </div>
                 </div>
 
                 {isDayStep(frequency) ? (
@@ -698,7 +697,7 @@ export function TransactionWizard({
                       Stepper em vez do teclado: o valor quase sempre anda um ou
                       dois dias a partir da data do lançamento.
                     */}
-                        <div class="mt-2 flex h-12 items-center rounded-lg border border-divider bg-surface-2">
+                        <div class="mt-2 flex h-12 items-center rounded-[18px] border border-divider bg-surface-2">
                           <button
                             type="button"
                             aria-label="Diminuir dia"
@@ -739,7 +738,7 @@ export function TransactionWizard({
                   </div>
                 )}
 
-                <div class="rounded-2xl bg-surface-2 px-4 py-3">
+                <div class="rounded-[18px] bg-surface-2 px-4 py-3">
                   <Toggle
                     label={VARIABLE_COPY[frequency].label}
                     hint={
@@ -750,10 +749,16 @@ export function TransactionWizard({
                   />
                 </div>
 
-                <div class="rounded-2xl bg-surface-2 px-4 py-3">
-                  <Toggle label="Tem data final" checked={hasEnd} onChange={setHasEnd} />
+                <fieldset>
+                  <legend class={LABEL}>Termina</legend>
+                  <EndOption checked={!hasEnd} onSelect={() => setHasEnd(false)}>
+                    Sem data final
+                  </EndOption>
+                  <EndOption checked={hasEnd} onSelect={() => setHasEnd(true)}>
+                    Em uma data
+                  </EndOption>
                   {hasEnd && (
-                    <div key="recurrence-end" class="hf-disclose mt-3 pb-1">
+                    <div key="recurrence-end" class="hf-disclose mt-1 pb-1">
                       <DateButton
                         id="recurrence-end"
                         label="Termina em"
@@ -763,11 +768,11 @@ export function TransactionWizard({
                       />
                     </div>
                   )}
-                </div>
+                </fieldset>
 
                 <div>
                   <span class={LABEL}>Próximas vezes</span>
-                  <div class="mt-2 flex flex-wrap gap-1.5">
+                  <ul class="mt-1">
                     {nextOccurrences(
                       {
                         startOn: occurredOn,
@@ -778,15 +783,15 @@ export function TransactionWizard({
                       },
                       4,
                     ).map((date) => (
-                      <span
+                      <li
                         key={date}
-                        class="hf-num rounded-md bg-surface-2 px-2.5 py-1.5 text-[13px] text-muted"
+                        class="flex justify-between border-b border-divider py-2 text-sm"
                       >
-                        {dayMonth(date)}
-                      </span>
+                        <span class="hf-num">{dayMonth(date)}</span>
+                        {!variable && <span class="hf-num font-medium">{brl(amountMinor)}</span>}
+                      </li>
                     ))}
-                    <span class="px-1 py-1.5 text-[13px] text-muted">…</span>
-                  </div>
+                  </ul>
                 </div>
               </div>
             )}
@@ -877,24 +882,17 @@ export function TransactionWizard({
 
         {step === paymentStep && (
           <>
-            {/* Resumo da categoria escolhida: é o que confirma, nesta etapa, o que foi decidido na anterior. */}
-            <SummaryChip
-              leading={
-                chosenCategory === null ? undefined : (
-                  <IconTile
-                    icon={chosenCategory.icon}
-                    color={chosenCategory.color}
-                    size={22}
-                    iconSize={13}
-                  />
-                )
-              }
-              title={trimmed}
-              context={chosenCategory?.name ?? dateWord}
-              trailing={<span class={amountTone}>{signed}</span>}
-            />
+            {/* O que foi decidido na etapa anterior, no mesmo registro da linha da etapa 2. */}
+            <p class="flex items-center gap-2 text-[13px] text-muted">
+              <Icon name="info" size={16} />
+              <span class="min-w-0 truncate">
+                <span>{chosenCategory?.name ?? "Sem categoria"}</span> ·{" "}
+                <span class="hf-num font-bold text-fg">{brl(amountMinor)}</span> ·{" "}
+                <span>{trimmed}</span>
+              </span>
+            </p>
 
-            <fieldset class="mt-5">
+            <fieldset class="mt-4">
               <legend class={LABEL}>Forma de pagamento</legend>
               {paymentMethods.length === 0 && !methodIsDead ? (
                 <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
@@ -1026,7 +1024,7 @@ export function TransactionWizard({
                   : "Adicionar despesa"}
           </Button>
         ) : (
-          <Button key="avancar" icon="arrow-right" class="flex-1" onClick={() => goTo(step + 1)}>
+          <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>
             Continuar
           </Button>
         )}
@@ -1066,7 +1064,7 @@ function InstallmentFields({ count, text, max, split, firstOn, onText }: Install
           Em quantas vezes
         </label>
         {/* Stepper como o do dia: o número quase sempre anda pouco a partir de 2. */}
-        <div class="mt-2 flex h-12 items-center rounded-lg border border-divider bg-surface-2">
+        <div class="mt-2 flex h-12 items-center rounded-[18px] border border-divider bg-surface-2">
           <button
             type="button"
             aria-label="Menos parcelas"
@@ -1131,5 +1129,42 @@ function InstallmentFields({ count, text, max, split, firstOn, onText }: Install
         </div>
       </div>
     </div>
+  );
+}
+
+/** Rádio de "Termina": linha de 48px com o anel da prancha; o rádio nativo fica escondido. */
+function EndOption({
+  checked,
+  onSelect,
+  children,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  children: string;
+}) {
+  return (
+    <label
+      class="flex min-h-12 cursor-pointer items-center gap-3 has-[:focus-visible]:outline-2
+        has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+    >
+      <input
+        type="radio"
+        name="end-mode"
+        value={children}
+        checked={checked}
+        onChange={onSelect}
+        class="sr-only"
+      />
+      <span
+        aria-hidden="true"
+        class="size-[22px] shrink-0 rounded-full"
+        style={{
+          boxShadow: checked
+            ? "inset 0 0 0 2px var(--color-accent), inset 0 0 0 6px var(--color-surface), inset 0 0 0 11px var(--color-accent)"
+            : "inset 0 0 0 2px var(--color-muted)",
+        }}
+      />
+      <span class="flex-1 text-[15px]">{children}</span>
+    </label>
   );
 }

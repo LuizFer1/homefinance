@@ -238,7 +238,7 @@ export function FilterSheet({ state, filters, onChange, onClose }: FilterSheetPr
           {step === "Pagamento" && (
             <fieldset>
               <legend class="sr-only">Forma de pagamento</legend>
-              <div class="mt-2 overflow-hidden rounded-lg bg-bg">
+              <div class="mt-2">
                 <MethodRow
                   first
                   group="filter-payment"
