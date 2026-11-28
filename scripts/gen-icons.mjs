@@ -110,6 +110,9 @@ const REGULAR = [
   "arrow-up",
   "sparkle",
   "pencil-simple",
+  // Primeiro uso e erro do banco.
+  "users",
+  "arrow-clockwise",
   // Exportação.
   "download-simple",
   "upload-simple",

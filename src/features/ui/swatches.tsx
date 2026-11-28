@@ -12,6 +12,8 @@ export interface SwatchesProps {
    * 0 0 0 5px <cor>`: sem o fundo certo, o vão entre a bola e o anel some.
    */
   surface?: "bg" | "surface";
+  /** Nome da cor sob cada bola (12px), como no onboarding. */
+  labels?: boolean;
   class?: string;
 }
 
@@ -27,6 +29,7 @@ export function Swatches({
   value,
   onChange,
   surface = "bg",
+  labels = false,
   class: className = "",
 }: SwatchesProps) {
   const gap = `var(--color-${surface})`;
@@ -42,24 +45,36 @@ export function Swatches({
           return (
             <label
               key={token}
-              class="hf-press grid size-11 cursor-pointer place-items-center rounded-full
+              class="hf-press flex cursor-pointer flex-col items-center gap-1.5 rounded-full
                 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4
                 has-[:focus-visible]:outline-accent"
-              style={{
-                backgroundColor: color,
-                boxShadow: on ? `0 0 0 3px ${gap}, 0 0 0 5px ${color}` : undefined,
-              }}
             >
-              <input
-                type="radio"
-                name={name}
-                value={token}
-                aria-label={COLOR_NAMES[token]}
-                checked={on}
-                onChange={() => onChange(token)}
-                class="sr-only"
-              />
-              {on && <Icon name="check" size={18} class="text-bg" />}
+              <span
+                class="grid size-11 place-items-center rounded-full"
+                style={{
+                  backgroundColor: color,
+                  boxShadow: on ? `0 0 0 3px ${gap}, 0 0 0 5px ${color}` : undefined,
+                }}
+              >
+                <input
+                  type="radio"
+                  name={name}
+                  value={token}
+                  aria-label={COLOR_NAMES[token]}
+                  checked={on}
+                  onChange={() => onChange(token)}
+                  class="sr-only"
+                />
+                {on && <Icon name="check" size={18} class="text-bg" />}
+              </span>
+              {labels && (
+                <span
+                  aria-hidden="true"
+                  class={`text-xs ${on ? "font-semibold text-fg" : "font-medium text-muted"}`}
+                >
+                  {COLOR_NAMES[token]}
+                </span>
+              )}
             </label>
           );
         })}
