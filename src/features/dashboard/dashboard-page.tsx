@@ -140,24 +140,21 @@ export function DashboardPage({
   const [pickedDay, setPickedDay] = useState<string | null>(null);
 
   const header = (
-    <PageHeader
-      title="Resumo"
-      action={
-        <>
-          <MonthPicker month={month} current={current} onChange={setMonth} />
-          <button
-            type="button"
-            aria-label="Histórico dos meses"
-            onClick={() => setSheet("history")}
-            class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg
-              shadow-[var(--hf-card-ring)]"
-          >
-            <Icon name="clock-counter-clockwise" size={20} />
-          </button>
-          <PrivacyToggle />
-        </>
-      }
-    />
+    <>
+      <PageHeader title="Resumo" action={<PrivacyToggle />} />
+      <div class="mt-3 flex items-center justify-between gap-2">
+        <MonthPicker month={month} current={current} onChange={setMonth} />
+        <button
+          type="button"
+          aria-label="Histórico dos meses"
+          onClick={() => setSheet("history")}
+          class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg
+            shadow-[var(--hf-card-ring)]"
+        >
+          <Icon name="clock-counter-clockwise" size={20} />
+        </button>
+      </div>
+    </>
   );
 
   // Antes do vazio: um negócio com bens e dívidas e nenhum lançamento ainda precisa

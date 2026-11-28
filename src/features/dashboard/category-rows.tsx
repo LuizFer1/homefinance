@@ -114,12 +114,12 @@ export function CategoryRows({
                     Seta e texto, sem cor nova na barra: a cor da barra fica para a meta. Só
                     a porcentagem, para "Ocultar valores" não ter o que esconder aqui.
                   */}
-                  {row.aboveNormal !== null && (
-                    <span data-testid="above-normal" class="ml-2 text-xs font-normal text-warning">
-                      ↑ {row.aboveNormal.changePercent}% do normal
-                    </span>
-                  )}
                 </span>
+                {row.aboveNormal !== null && (
+                  <span data-testid="above-normal" class="block text-xs text-warning">
+                    ↑ {row.aboveNormal.changePercent}% do normal
+                  </span>
+                )}
                 {variant === "list" && (
                   <span class="hf-num block text-xs text-muted">
                     {PERCENT.format(row.share * 100)}% do mês
