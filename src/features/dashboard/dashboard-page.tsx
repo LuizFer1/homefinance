@@ -23,20 +23,21 @@ import {
 import { lastMonths, monthLabelLong, monthOf } from "../../domain/projections/periods";
 import { upcomingRecurrences } from "../../domain/recurrence/upcoming";
 import { savedInMonth } from "../../domain/reserves/balances";
+import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Button } from "../ui/button";
-import { wholeBRL } from "../ui/money";
+import { brl, wholeBRL } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
 import { BusinessBlock } from "./business-block";
 import { CalendarSheet } from "./calendar-sheet";
-import { CategoryRows, visibleRows, withBudgets } from "./category-rows";
+import { CategoryRows, CategoryStack, visibleRows, withBudgets } from "./category-rows";
 import { DaySheet } from "./day-sheet";
 import { FreeMoneyCard } from "./free-money";
 import { HistorySheet } from "./history-sheet";
 import { ListSheet } from "./list-sheet";
-import { Block, monthWord, TextLink } from "./parts";
-import { SummaryCard } from "./summary-card";
+import { Block, monthWord } from "./parts";
+import { CardHeader, SummaryCard } from "./summary-card";
 import { UPCOMING_PREVIEW, UpcomingList } from "./upcoming-list";
 
 export interface DashboardPageProps {
@@ -70,6 +71,14 @@ export interface DashboardPageProps {
 const HISTORY_MONTHS = 6;
 /** Janela dos "Recorrentes a caminho". */
 const UPCOMING_DAYS = 30;
+
+/** "Transporte e Lazer passaram da meta do mês." — só as que estouraram. */
+function overBudgetText(rows: { name: string }[]): string {
+  const names = rows.map((row) => row.name);
+  const list =
+    names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+  return `${list} ${names.length === 1 ? "passou" : "passaram"} da meta do mês.`;
+}
 
 /** Os sheets de consulta. O do dia fica à parte: ele guarda qual dia, não só "aberto". */
 type Sheet = "calendar" | "history" | "categories" | "upcoming";
@@ -136,6 +145,15 @@ export function DashboardPage({
       action={
         <>
           <MonthPicker month={month} current={current} onChange={setMonth} />
+          <button
+            type="button"
+            aria-label="Histórico dos meses"
+            onClick={() => setSheet("history")}
+            class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg
+              shadow-[var(--hf-card-ring)]"
+          >
+            <Icon name="clock-counter-clockwise" size={20} />
+          </button>
           <PrivacyToggle />
         </>
       }
@@ -177,6 +195,7 @@ export function DashboardPage({
   );
   const split = fixedVariable(items, state, month);
   const shown = visibleRows(categories);
+  const overBudget = categories.filter((row) => row.budget?.level === "over");
   // Do mês do seletor, não de hoje: a barra de agosto mede contra a renda fixa de agosto.
   const categoryScale = recurringMonth(state, month).incomeMinor;
   const bars = monthlyTotals(items, lastMonths(`${month}-01`, HISTORY_MONTHS));
@@ -243,34 +262,61 @@ export function DashboardPage({
               : undefined
           }
         >
-          <div class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]">
+          <section
+            aria-label="Gastos por categoria"
+            class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
+          >
+            <CardHeader icon="chart-pie-slice" title="Gastos por categoria">
+              {categories.length > 0 && (
+                <span class="hf-num text-[13px] font-medium text-muted">
+                  {brl(comparison.current.expenseMinor)}
+                </span>
+              )}
+            </CardHeader>
             {categories.length === 0 ? (
-              <p class="text-sm text-muted">Nenhuma despesa em {label}</p>
+              <p class="mt-4 text-sm text-muted">Nenhuma despesa em {label}</p>
             ) : (
               <>
+                <div class="mt-4">
+                  <CategoryStack rows={categories} />
+                </div>
                 {/* Reais inteiros: é leitura de proporção, não conferência de centavo. */}
-                <p data-testid="fixed-variable" class="hf-num mb-3 text-xs text-muted">
+                <p data-testid="fixed-variable" class="hf-num mt-3 text-xs text-muted">
                   {wholeBRL(split.fixedMinor)} fixos · {wholeBRL(split.variableMinor)} variáveis
                 </p>
-                <CategoryRows rows={shown} scaleMinor={categoryScale} />
+                <div class="mt-1">
+                  <CategoryRows rows={shown} scaleMinor={categoryScale} />
+                </div>
+                {overBudget.length > 0 && (
+                  <p
+                    data-testid="over-budget-notice"
+                    class="mt-3 flex items-start gap-3 rounded-2xl bg-warning/12 p-3.5 text-sm
+                      text-pretty"
+                  >
+                    <Icon name="warning" size={20} class="mt-0.5 shrink-0 text-warning" />
+                    {overBudgetText(overBudget)}
+                  </p>
+                )}
               </>
             )}
             {(categories.length > shown.length ||
               (onOpenBudgets !== undefined && budgets.length > 0)) && (
-              <div class="mt-2 -mb-2 flex items-center justify-between gap-3">
+              <div class="mt-4 grid grid-cols-2 gap-2.5">
                 {categories.length > shown.length ? (
-                  <TextLink caret onClick={() => setSheet("categories")}>
+                  <Button variant="outline" onClick={() => setSheet("categories")}>
                     Ver todas as {categories.length}
-                  </TextLink>
+                  </Button>
                 ) : (
                   <span />
                 )}
                 {onOpenBudgets !== undefined && budgets.length > 0 && (
-                  <TextLink onClick={onOpenBudgets}>Ver orçamento</TextLink>
+                  <Button variant="outline" onClick={onOpenBudgets}>
+                    Ver orçamento
+                  </Button>
                 )}
               </div>
             )}
-          </div>
+          </section>
         </Block>
 
         {(showFree || upcomingCount > 0) && (
@@ -279,12 +325,11 @@ export function DashboardPage({
             {upcomingCount > 0 && (
               <section
                 aria-label="Próximas saídas"
-                class="rounded-[24px] bg-surface px-5 py-3 shadow-[var(--hf-card-ring)]"
+                class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
               >
-                <div class="flex min-h-9 items-center justify-between gap-3">
-                  <h3 class="text-base font-semibold">Próximas saídas</h3>
-                  <span class="text-xs text-muted">próximos {UPCOMING_DAYS} dias</span>
-                </div>
+                <CardHeader icon="calendar-blank" title="Próximas saídas">
+                  <span class="text-[13px] text-muted">próximos {UPCOMING_DAYS} dias</span>
+                </CardHeader>
                 <UpcomingList
                   invoices={previewInvoices}
                   items={previewItems}
@@ -292,9 +337,13 @@ export function DashboardPage({
                   today={today}
                 />
                 {upcomingCount > UPCOMING_PREVIEW && (
-                  <TextLink caret onClick={() => setSheet("upcoming")}>
+                  <Button
+                    variant="outline"
+                    class="mt-2 w-full"
+                    onClick={() => setSheet("upcoming")}
+                  >
                     Ver todas as {upcomingCount}
-                  </TextLink>
+                  </Button>
                 )}
               </section>
             )}
