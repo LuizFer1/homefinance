@@ -369,6 +369,7 @@ export function DashboardPage({
         open={sheet === "history"}
         bars={bars}
         average={surplus}
+        partialMonth={isCurrent ? month : undefined}
         onClose={close("history")}
       />
       <ListSheet
