@@ -71,6 +71,9 @@
   --color-danger: #b5473c;
   --color-danger-fg: #a13d33;
   --color-on-danger: #ffffff;
+  --color-highlight: #dbc276;
+  --color-on-highlight: #202020;
+  --color-warning-fg: #7a4200;
   /* Fatia "sem categoria"/restante nos graficos: neutra, sem competir com as tags. */
   --color-chart-neutral: #c8c8c8;
   --color-fg: #202020;
@@ -167,6 +170,9 @@
   --color-danger: #e8806f;
   --color-danger-fg: #e8806f;
   --color-on-danger: #131313;
+  --color-highlight: #e2c15a;
+  --color-on-highlight: #131313;
+  --color-warning-fg: #f2994a;
   --color-chart-neutral: #5b5b5b;
   --color-fg: #f2f2f2;
   --color-divider: color-mix(in srgb, #f2f2f2 10%, transparent);
@@ -223,6 +229,9 @@
     --color-danger: #e8806f;
     --color-danger-fg: #e8806f;
     --color-on-danger: #131313;
+  --color-highlight: #e2c15a;
+  --color-on-highlight: #131313;
+  --color-warning-fg: #f2994a;
     --color-chart-neutral: #5b5b5b;
     --color-fg: #f2f2f2;
     --color-divider: color-mix(in srgb, #f2f2f2 10%, transparent);
