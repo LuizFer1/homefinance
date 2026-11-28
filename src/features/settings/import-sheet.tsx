@@ -238,7 +238,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                         class="min-h-9 border-b border-divider px-4 py-1.5 last:border-b-0"
                       >
                         <p class="text-sm text-muted">{TABLE_LABELS[table]}</p>
-                        <p class="hf-num mt-0.5 text-sm font-bold">
+                        <p class="hf-num mt-0.5 text-xs text-muted">
                           {c.created} novas · {c.updated} atualizadas · {c.deleted} apagadas ·{" "}
                           {c.ignored} ignoradas
                         </p>

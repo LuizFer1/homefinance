@@ -273,6 +273,9 @@ export function SettingsPage({
 
       <div class="mt-3 flex flex-col items-center gap-2 pt-3 text-muted">
         <BrandMark size={40} />
+        <p class="text-[15px] text-fg">
+          <b class="font-bold">Home</b>Finance
+        </p>
         <p class="text-xs">Seus dados ficam neste aparelho.</p>
       </div>
 

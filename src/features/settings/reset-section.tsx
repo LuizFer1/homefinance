@@ -48,7 +48,7 @@ export function ResetSection({ onReset, onClose }: ResetSectionProps) {
         <Icon name="warning" size={28} />
       </span>
 
-      <p class="mt-5 text-[15px] leading-normal text-pretty">
+      <p class="mt-4 text-[15px] leading-normal text-pretty">
         Apaga o perfil, os lançamentos, as categorias e as formas de pagamento deste aparelho. Não
         há como desfazer.
       </p>
