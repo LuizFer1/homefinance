@@ -1,12 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
-import { LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetHeader } from "../ui/modal";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 
 export interface StepSheetProps {
@@ -126,31 +125,13 @@ export function StepSheet({
       />
 
       <div class="mt-5">
-        <Progress steps={steps} current={index} maxReachable={maxReachable} onGo={(i) => goTo(i)} />
-      </div>
-
-      <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{step}</h3>
-        <div class="flex gap-1">
-          <button
-            type="button"
-            aria-label="Etapa anterior"
-            disabled={index === 0}
-            onClick={() => goTo(index - 1)}
-            class="hf-press grid size-11 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-left" size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Próxima etapa"
-            disabled={index >= last}
-            onClick={() => goTo(index + 1)}
-            class="hf-press grid size-11 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-right" size={18} />
-          </button>
-        </div>
+        <Progress
+          steps={steps}
+          current={index}
+          maxReachable={maxReachable}
+          onGo={(i) => goTo(i)}
+          aside={<StepCarets current={index} maxReachable={maxReachable} onGo={goTo} />}
+        />
       </div>
 
       <div
@@ -165,7 +146,7 @@ export function StepSheet({
         <form
           key={step}
           data-dir={dir}
-          class="hf-step mt-2"
+          class="hf-step mt-5"
           onSubmit={(event) => {
             event.preventDefault();
             if (index < last) goTo(index + 1);
@@ -178,12 +159,21 @@ export function StepSheet({
       </div>
 
       {shown !== null && (
-        <p role="alert" class="mt-4 text-sm text-expense-fg">
+        <p role="alert" class="mt-4 text-sm text-danger-fg">
           {shown}
         </p>
       )}
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+      <SheetFooter>
+        {index === 0 ? (
+          <Button key="cancelar" variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+        ) : (
+          <Button key="voltar" variant="secondary" onClick={() => goTo(index - 1)}>
+            Voltar
+          </Button>
+        )}
         {index === last ? (
           <Button
             key="salvar"
@@ -196,11 +186,11 @@ export function StepSheet({
             {finishLabel}
           </Button>
         ) : (
-          <Button key="continuar" icon="arrow-right" class="flex-1" onClick={() => goTo(index + 1)}>
+          <Button key="continuar" class="flex-1" onClick={() => goTo(index + 1)}>
             Continuar
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </div>
   );
 }

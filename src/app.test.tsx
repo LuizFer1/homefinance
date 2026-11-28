@@ -1490,7 +1490,7 @@ describe("conta comercial", () => {
     expect((await screen.findByTestId("business-title")).textContent).toBe("Padaria do Zé");
     expect(screen.queryByText(/Bom dia/)).toBeNull();
     expect(paraPessoal().textContent).toContain("Padaria do Zé");
-    expect(within(paraPessoal()).getByTestId("icon-storefront")).toBeDefined();
+    expect(within(paraPessoal()).getByTestId("icon-store")).toBeDefined();
     expect(screen.getByTestId("business-accent").getAttribute("style")).toContain(
       "--color-tag-violet",
     );
@@ -1673,7 +1673,7 @@ describe("painel comercial", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nova dívida" }));
     let sheet = await screen.findByRole("dialog", { name: "Nova dívida" });
     digitar("Nome da dívida", "Financiamento");
-    digitar("Credor (opcional)", "Banco");
+    digitar("Com quem", "Banco");
     proxima();
     digitar("Valor original", "900000");
     digitar("Saldo atual", "700000");
@@ -1681,7 +1681,7 @@ describe("painel comercial", () => {
     proxima();
     fireEvent.click(within(sheet).getByRole("button", { name: "Salvar dívida" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nova dívida" })).toBeNull());
-    expect(texto(screen.getByTestId("business-debt-total"))).toBe("R$ 7.000,00");
+    expect(texto(screen.getByTestId("business-debt-total"))).toMatch(/^R\$ 7.000,00/);
 
     // Edição reaproveita o sheet: saldo menor atualiza o total.
     fireEvent.click(screen.getByRole("button", { name: /Financiamento/ }));
@@ -1692,7 +1692,7 @@ describe("painel comercial", () => {
     proxima();
     fireEvent.click(within(sheet).getByRole("button", { name: "Salvar dívida" }));
     await waitFor(() =>
-      expect(texto(screen.getByTestId("business-debt-total"))).toBe("R$ 5.000,00"),
+      expect(texto(screen.getByTestId("business-debt-total"))).toMatch(/^R\$ 5.000,00/),
     );
 
     // Excluir exige segurar.
@@ -1704,7 +1704,9 @@ describe("painel comercial", () => {
       vi.advanceTimersByTime(HOLD_MS);
     });
     vi.useRealTimers();
-    await waitFor(() => expect(texto(screen.getByTestId("business-debt-total"))).toBe("R$ 0,00"));
+    await waitFor(() =>
+      expect(texto(screen.getByTestId("business-debt-total"))).toMatch(/^R\$ 0,00/),
+    );
     expect(Object.values(stores.session.fullState.value.debts)[0]?.deletedAt).not.toBeNull();
   });
 

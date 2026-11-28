@@ -680,6 +680,7 @@ export function App({
             key={activeBook}
             book={activeBook}
             businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
             onSwitchBook={handleSwitchBook}
             banner={update.ready.value && <UpdateBanner onApply={update.apply} />}
             items={items}
@@ -706,6 +707,9 @@ export function App({
             onEditAsset={(asset) => setAssetSheet({ editing: asset })}
             onNewDebt={() => setDebtSheet({ editing: null })}
             onEditDebt={(debt) => setDebtSheet({ editing: debt })}
+            onSwitchBook={handleSwitchBook}
+            businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
           />
         )}
 
