@@ -73,8 +73,8 @@ export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }:
           <path
             d={line(pace.normal)}
             fill="none"
-            stroke="var(--color-chart-neutral)"
-            stroke-width="1.5"
+            stroke="var(--color-muted)"
+            stroke-width="2"
             stroke-dasharray="4 4"
           />
         )}
@@ -96,7 +96,7 @@ export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }:
               d={currentPath}
               fill="none"
               stroke="var(--color-accent)"
-              stroke-width="2"
+              stroke-width="2.5"
               stroke-linejoin="round"
               stroke-linecap="round"
             />
@@ -108,21 +108,20 @@ export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }:
             x2={lastX}
             y1={PAD_TOP - 6}
             y2={H - PAD_BOTTOM}
-            stroke="var(--color-chart-neutral)"
+            stroke="var(--color-muted)"
             stroke-width="1"
-            stroke-dasharray="1 3"
+            opacity="0.5"
           />
         )}
         {pace.cutoff > 0 && (
-          <>
-            <circle
-              cx={lastX}
-              cy={lastY}
-              r="8"
-              fill="color-mix(in srgb, var(--color-accent-200) 25%, transparent)"
-            />
-            <circle cx={lastX} cy={lastY} r="3.5" fill="var(--color-accent-200)" />
-          </>
+          <circle
+            cx={lastX}
+            cy={lastY}
+            r="5"
+            fill="var(--color-accent)"
+            stroke="var(--color-surface)"
+            stroke-width="2.5"
+          />
         )}
       </svg>
       {/* Eixo em HTML, não em <text>: herda a fonte e o tamanho sem escalar com o SVG. */}
