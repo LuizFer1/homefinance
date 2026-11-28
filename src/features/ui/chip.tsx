@@ -10,7 +10,7 @@ import { Icon } from "../icons/icon";
  */
 export function chipClass(on: boolean): string {
   return (
-    "hf-press inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full " +
+    "hf-press relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full " +
     "px-3.5 text-sm font-semibold has-[:focus-visible]:outline-2 " +
     "has-[:focus-visible]:outline-accent " +
     (on
