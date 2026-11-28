@@ -135,7 +135,7 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
               aria-current={isToday ? "date" : undefined}
               aria-pressed={selected}
               onClick={() => onChange(cell.date)}
-              class={`hf-press hf-num grid size-11 place-items-center justify-self-center rounded-full text-[15px] ${
+              class={`hf-press hf-num grid aspect-square w-full max-w-11 place-items-center justify-self-center rounded-full text-[15px] ${
                 selected
                   ? "bg-highlight font-bold text-on-highlight"
                   : `${cell.inMonth ? "text-fg" : "text-muted/50"} ${

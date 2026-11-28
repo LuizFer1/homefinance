@@ -18,21 +18,22 @@ export const LABEL = "block text-[13px] font-semibold text-muted";
  * `surface-2` nos dois); seguem separados para os chamadores não mudarem.
  * Fonte de 16px: abaixo disso o Safari dá zoom ao focar.
  */
-const BASE =
+const FIELD_START =
   "min-h-[52px] w-full rounded-2xl bg-surface-2 px-4 text-base font-medium text-fg outline-none " +
   "shadow-[inset_0_0_0_1px_var(--color-divider)] placeholder:text-muted " +
-  "transition-shadow duration-150 focus:shadow-[inset_0_0_0_2px_var(--color-accent)] " +
-  "aria-invalid:shadow-[inset_0_0_0_2px_var(--color-danger)] focus-visible:outline-none";
+  "transition-shadow duration-150 ";
+const FIELD_END =
+  " aria-invalid:shadow-[inset_0_0_0_2px_var(--color-danger)] focus-visible:outline-none";
+const FOCUS_ACCENT = "focus:shadow-[inset_0_0_0_2px_var(--color-accent)]";
+const FOCUS_DANGER = "focus:shadow-[inset_0_0_0_2px_var(--color-danger)]";
+const BASE = FIELD_START + FOCUS_ACCENT + FIELD_END;
 
 export const FIELD_PAGE = BASE;
 /** @deprecated igual a `FIELD_PAGE`; use `FIELD_PAGE`. */
 export const FIELD_SHEET = BASE;
 
 /** Campo de ação destrutiva (reset): o foco vira `danger`. */
-export const FIELD_DANGER = BASE.replace(
-  "focus:shadow-[inset_0_0_0_2px_var(--color-accent)]",
-  "focus:shadow-[inset_0_0_0_2px_var(--color-danger)]",
-);
+export const FIELD_DANGER = FIELD_START + FOCUS_DANGER + FIELD_END;
 
 /** Mensagem de erro sob o campo (13px, `danger-fg`). */
 export const FIELD_ERROR = "mt-1.5 flex items-center gap-1.5 text-[13px] text-danger-fg";

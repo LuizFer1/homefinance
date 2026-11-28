@@ -6,11 +6,11 @@ export interface ProgressProps {
   /** Maior etapa alcançável. Bloqueia avanço enquanto a etapa 1 não é válida. */
   maxReachable: number;
   onGo: (index: number) => void;
-  /** Substitui o "Próximo: …" da direita (a edição mostra quem criou). */
+  /** Texto à direita de "N de M" (a edição mostra quem criou). */
   aside?: ComponentChildren;
   /**
-   * `detail` mostra a linha "Etapa · passo X de N"; `count` só "X de N" à
-   * direita dos segmentos (onboarding).
+   * @deprecated sem efeito desde a prancha: as duas variantes são iguais
+   * (segmentos e "N de M"). Mantida só para os chamadores antigos compilarem.
    */
   variant?: "detail" | "count";
 }
@@ -70,7 +70,11 @@ export function Progress({
       <span class="hf-num ml-1.5 text-xs font-semibold text-muted">
         {current + 1} de {total}
       </span>
-      {aside}
+      {aside ? (
+        <span class="ml-auto flex min-w-0 items-center gap-1.5 truncate text-xs text-muted">
+          {aside}
+        </span>
+      ) : null}
     </div>
   );
 }
