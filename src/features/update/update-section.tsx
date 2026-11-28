@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { SettingsTile } from "../settings/settings-tile";
+import { SettingsTile } from "../ui/settings-tile";
 import type { CheckResult, UpdateStore } from "./store";
 
 type Status = "idle" | "checking" | Exclude<CheckResult, "skipped" | "ready">;

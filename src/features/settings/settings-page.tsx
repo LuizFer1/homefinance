@@ -13,12 +13,12 @@ import type { SyncStore } from "../sync/store";
 import { ThemeToggle, type ThemeToggleProps } from "../theme/theme-toggle";
 import { Modal, SheetHeader } from "../ui/modal";
 import { PageHeader } from "../ui/page-header";
+import { SettingsTile } from "../ui/settings-tile";
 import type { UpdateStore } from "../update/store";
 import { UpdateSection } from "../update/update-section";
 import { ExportSheet } from "./export-sheet";
 import { ImportSheet } from "./import-sheet";
 import { ResetSection } from "./reset-section";
-import { SettingsTile } from "./settings-tile";
 
 export type SettingsSection =
   | "category"
