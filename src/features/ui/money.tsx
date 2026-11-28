@@ -76,6 +76,8 @@ export interface MoneyProps {
   /** Tamanho do inteiro em px. "R$" sai a 60%, atenuado; os centavos têm o tamanho cheio. */
   size: number;
   class?: string;
+  /** Cor do "R$". Padrão `text-muted`; em valor negativo ele acompanha a cor do valor. */
+  unitClass?: string;
   testId?: string;
 }
 
@@ -83,22 +85,23 @@ export interface MoneyProps {
  * Valor grande (saldo, saldo do mês): número em peso 700, "R$" a 0.6em em
  * `muted` e centavos no tamanho cheio, como nas pranchas.
  */
-export function Money({ minor, signed = "auto", size, class: className = "", testId }: MoneyProps) {
+export function Money({ minor, signed = "auto", size, class: className = "", unitClass, testId }: MoneyProps) {
   const { sign, whole, cents } = moneyParts(minor, signed);
   const hidden = hideValues.value;
+  const unit = unitClass ?? (minor < 0 ? "" : "text-muted");
 
   return (
     <span
       data-testid={testId}
-      class={`hf-num inline-flex items-baseline font-bold tracking-[-0.02em] ${className}`.trim()}
-      style={{ fontSize: `${size}px`, lineHeight: 1.05 }}
+      class={`hf-num inline-flex items-baseline font-bold tracking-[-0.03em] ${className}`.trim()}
+      style={{ fontSize: `${size}px`, lineHeight: 1.1 }}
     >
       {/* O leitor de tela lê o valor inteiro de uma vez, não em três pedaços. */}
       <span class="sr-only">{hidden ? "valor oculto" : signedBRL(minor, signed)}</span>
       <span aria-hidden="true" class="inline-flex items-baseline">
         {sign}
         <span
-          class={`text-muted font-medium ${hidden ? "mr-[0.3em]" : "mr-[0.18em]"}`}
+          class={`${unit} font-medium tracking-normal ${hidden ? "mr-[0.3em]" : "mr-[0.4em]"}`}
           style={{ fontSize: hidden ? "0.62em" : "0.6em" }}
         >
           R$
