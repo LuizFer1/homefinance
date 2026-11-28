@@ -6,7 +6,7 @@ import { Icon } from "../icons/icon";
  * tambem precisam da mesma cara, e um componente so nao cobre os tres.
  *
  * Capsula (raio 999) e **preenchido**: o acento e o bloco de cor da acao
- * principal, com `on-accent` por cima. Pressionado escurece o fundo em 10%;
+ * principal, com `on-highlight` por cima. Pressionado escurece o fundo em 10%;
  * desativado troca para `surface-2` com texto apagado, em vez de so baixar a
  * opacidade, porque um acento a 45% sobre o claro lia como "carregando".
  */
@@ -15,8 +15,8 @@ const BASE =
   "disabled:pointer-events-none ";
 
 export const PRIMARY =
-  `${BASE}h-[52px] bg-accent px-6 text-base text-on-accent ` +
-  "active:bg-[color-mix(in_srgb,var(--color-accent)_90%,#000)] " +
+  `${BASE}h-[52px] bg-highlight px-6 text-base text-on-highlight ` +
+  "active:bg-[color-mix(in_srgb,var(--color-highlight)_90%,var(--color-black))] " +
   "disabled:bg-surface-2 disabled:text-muted/60";
 
 export const SECONDARY =
@@ -30,7 +30,7 @@ export const OUTLINE =
 
 /** Pequeno: dentro de linha ou card, onde 52px empurraria o layout (36px, 44 de largura minima). */
 export const SMALL =
-  `${BASE}h-9 min-w-11 bg-surface-2 px-3.5 text-sm text-fg ` +
+  `${BASE}h-9 min-w-11 gap-1.5 bg-surface-2 px-3.5 text-sm text-fg ` +
   "active:bg-surface-3 disabled:text-muted/60";
 
 /**
@@ -39,7 +39,7 @@ export const SMALL =
  */
 export const DANGER =
   `${BASE}h-[52px] bg-danger px-6 text-base text-on-danger ` +
-  "active:bg-[color-mix(in_srgb,var(--color-danger)_90%,#000)] " +
+  "active:bg-[color-mix(in_srgb,var(--color-danger)_90%,var(--color-black))] " +
   "disabled:bg-surface-2 disabled:text-muted/60";
 
 const VARIANTS = {

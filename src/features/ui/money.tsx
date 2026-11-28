@@ -1,5 +1,5 @@
 import { formatBRL } from "../../domain/money/money";
-import { hideValues, MASK } from "../privacy/privacy";
+import { hideValues, MASK, MASK_DOTS } from "../privacy/privacy";
 
 /** Sinal de menos tipográfico (U+2212), como pede o handoff. */
 export const MINUS = "−";
@@ -20,7 +20,7 @@ export interface MoneyParts {
  * a formatação: separador de milhar e vírgula continuam vindo de um lugar só.
  */
 export function moneyParts(minor: number, signed: "auto" | "always" = "auto"): MoneyParts {
-  if (hideValues.value) return { sign: "", whole: "••••", cents: "" };
+  if (hideValues.value) return { sign: "", whole: MASK_DOTS, cents: "" };
   const text = formatBRL(Math.abs(minor)).replace(/^R\$\s*/u, "");
   const comma = text.lastIndexOf(",");
   const sign = minor < 0 ? MINUS : signed === "always" && minor > 0 ? "+" : "";
@@ -98,10 +98,13 @@ export function Money({ minor, signed = "auto", size, class: className = "", tes
       <span class="sr-only">{hidden ? "valor oculto" : signedBRL(minor, signed)}</span>
       <span aria-hidden="true" class="inline-flex items-baseline">
         {sign}
-        <span class="mr-[0.18em] opacity-60" style={{ fontSize: "0.5em" }}>
+        <span
+          class={`opacity-60 ${hidden ? "mr-[0.3em] font-medium" : "mr-[0.18em]"}`}
+          style={{ fontSize: hidden ? "0.62em" : "0.5em" }}
+        >
           R$
         </span>
-        {whole}
+        {hidden ? <span class="tracking-[0.1em]">{whole}</span> : whole}
         <span class="opacity-60" style={{ fontSize: "0.6em" }}>
           {cents}
         </span>

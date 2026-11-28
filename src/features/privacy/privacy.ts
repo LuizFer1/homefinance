@@ -11,7 +11,10 @@ import type { ThemeStorage } from "../theme/theme";
  */
 export const PRIVACY_KEY = "hf:hide-values";
 
-export const MASK = "R$ •••••";
+/** Pontos do valor oculto, num lugar só: `Money` e `MASK` precisam concordar. */
+export const MASK_DOTS = "••••";
+
+export const MASK = `R$ ${MASK_DOTS}`;
 
 export const hideValues = signal(false);
 

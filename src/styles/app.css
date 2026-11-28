@@ -44,9 +44,11 @@
  * o design so desenhou o escuro. Os neutros sao cinza puro na mesma luminosidade
  * OKLCH da rampa antiga, entao todo contraste de cinza ficou como era; so saiu o
  * tom azulado. Ressalva: os tokens novos (surface-2, muted, danger...) vem
- * tambem da prancha clara do redesign, nao so da derivacao. `accent-900`
- * continua querendo dizer "fundo de item selecionado" e `accent-300` "texto sobre acento" nos dois temas — o
- * papel e o mesmo, o valor e que troca de ponta.
+ * tambem da prancha clara do redesign, nao so da derivacao. `highlight` e o
+ * preenchimento do botao principal (`on-highlight` o texto); `warning-fg` e o
+ * texto de aviso, mais escuro que `warning` no claro. `accent-900`
+ * continua querendo dizer "fundo de item selecionado" e `accent-300` "texto
+ * sobre acento" nos dois temas — o papel e o mesmo, o valor e que troca de ponta.
  */
 @theme static {
   --color-*: initial;
@@ -229,9 +231,9 @@
     --color-danger: #e8806f;
     --color-danger-fg: #e8806f;
     --color-on-danger: #131313;
-  --color-highlight: #e2c15a;
-  --color-on-highlight: #131313;
-  --color-warning-fg: #f2994a;
+    --color-highlight: #e2c15a;
+    --color-on-highlight: #131313;
+    --color-warning-fg: #f2994a;
     --color-chart-neutral: #5b5b5b;
     --color-fg: #f2f2f2;
     --color-divider: color-mix(in srgb, #f2f2f2 10%, transparent);
@@ -456,7 +458,7 @@
   color: color-mix(in srgb, var(--color-fg) 60%, transparent);
 }
 
-/* Brilho de acento do botao primario e da marca. */
+/* Brilho de acento da marca (o botao primario deixou de usar: agora e preenchido). */
 @utility hf-glow {
   box-shadow: 0 0 28px -8px color-mix(in srgb, var(--color-accent) 60%, transparent);
 }

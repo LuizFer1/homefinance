@@ -58,6 +58,7 @@ export function RadioChip({
         />
       )}
       {icon !== undefined && <Icon name={icon} size={16} />}
+      {icon === undefined && checked && <Icon name="check" size={14} />}
       <span class="truncate">{children}</span>
     </label>
   );
@@ -67,7 +68,7 @@ export type StatusTone = "ok" | "warning" | "danger" | "accent" | "outline" | "d
 
 const STATUS_TONE: Record<StatusTone, string> = {
   ok: "bg-income/[0.16] text-income-fg",
-  warning: "bg-warning/10 text-warning",
+  warning: "bg-warning/10 text-warning-fg",
   // `danger-fg`, não `expense-fg`: o texto de status precisa de contraste no claro.
   danger: "bg-danger/10 text-danger-fg",
   accent: "bg-accent-900 text-accent-200",
@@ -89,9 +90,9 @@ export interface StatusChipProps {
 export function StatusChip({ tone, icon, children }: StatusChipProps) {
   return (
     <span
-      class={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold ${STATUS_TONE[tone]}`}
+      class={`inline-flex h-7 items-center gap-[5px] whitespace-nowrap rounded-full px-2.5 text-xs font-semibold ${STATUS_TONE[tone]}`}
     >
-      {icon !== undefined && <Icon name={icon} size={14} />}
+      {icon !== undefined && <Icon name={icon} size={13} />}
       {children}
     </span>
   );
