@@ -49,6 +49,7 @@ export interface HomePageProps {
   book?: Book;
   /** Nome do negócio, que substitui a saudação no cabeçalho da conta comercial. */
   businessName?: string | null;
+  businessIcon?: string | null;
   /**
    * Troca de conta (ou abre o assistente, se ainda não há conta comercial). Sem ele,
    * o botão não aparece.
@@ -345,6 +346,7 @@ export function HomePage({
   onOpenInvoices,
   book = "personal",
   businessName = null,
+  businessIcon = null,
   onSwitchBook,
   banner,
 }: HomePageProps) {
@@ -395,7 +397,12 @@ export function HomePage({
             </h1>
           )}
           {onSwitchBook !== undefined && (
-            <BookSwitchButton book={book} onSwitch={onSwitchBook} businessName={businessName} />
+            <BookSwitchButton
+              book={book}
+              onSwitch={onSwitchBook}
+              businessName={businessName}
+              icon={businessIcon}
+            />
           )}
         </div>
         <PrivacyToggle />

@@ -4,12 +4,12 @@ import type { Debt } from "../../domain/model/debt";
 import { minorOf } from "../../domain/money/mask";
 import { dayLabel } from "../../domain/projections/periods";
 import { MoneyField, TextField } from "../business/fields";
+import { RowTile } from "../business/row-tile";
 import { StepSheet } from "../business/step-sheet";
 import { DateButton } from "../ui/date-field";
 import { HINT } from "../ui/field";
 import { brl } from "../ui/money";
 import { SummaryChip } from "../ui/summary-chip";
-import { IconTile } from "../ui/tile";
 import { Toggle } from "../ui/toggle";
 import type { DebtInput } from "./store";
 
@@ -156,9 +156,7 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
           {step === "Prévia" && (
             <>
               <SummaryChip
-                leading={
-                  <IconTile icon="bank" color="rose" size={32} iconSize={18} shape="circle" />
-                }
+                leading={<RowTile icon="bank" size={32} />}
                 title={trimmed}
                 context={trimmedCreditor === "" ? undefined : trimmedCreditor}
                 trailing={brl(balanceMinor)}

@@ -114,10 +114,12 @@ describe("BusinessPage", () => {
     ]);
     // Vencida: "venceu" (texto e chip); no prazo: "vence"; saldo zero: "Quitada".
     expect(rows[0]?.textContent).toContain("Moinho");
-    expect(rows[0]?.textContent).toContain("60% pago · venceu 1 out");
+    expect(rows[0]?.textContent).toContain("60% pago");
+    expect(rows[0]?.textContent).toContain("venceu 1 out");
     expect(rows[0]?.textContent).toContain(nb("R$ 200,00"));
     expect(rows[1]?.textContent).toContain("Banco do Povo");
-    expect(rows[1]?.textContent).toContain("22% pago · vence 10 dez");
+    expect(rows[1]?.textContent).toContain("22% pago");
+    expect(rows[1]?.textContent).toContain("vence em 29 dias");
     expect(rows[1]?.textContent).toContain(nb("R$ 7.000,00"));
     expect(rows[2]?.textContent).toContain("Quitada");
     expect(screen.queryByText("Apagada")).toBeNull();

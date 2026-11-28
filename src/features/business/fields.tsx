@@ -65,7 +65,7 @@ export function MoneyField({
         {label}
       </label>
       <div
-        class={`mt-2 flex h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4 transition-shadow
+        class={`mt-2 flex h-14 items-center gap-2.5 rounded-2xl bg-surface-2 px-4 transition-shadow
           duration-150 ${
             invalid
               ? "shadow-[inset_0_0_0_2px_var(--color-danger)] focus-within:shadow-[inset_0_0_0_2px_var(--color-danger)]"

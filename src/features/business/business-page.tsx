@@ -11,6 +11,7 @@ import { SMALL } from "../ui/button";
 import { brl, Money, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { assetKindMeta, isAssetKind } from "./kinds";
+import { RowTile } from "./row-tile";
 
 const CARD = "rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]";
 
@@ -25,6 +26,7 @@ export interface BusinessPageProps {
   /** Troca para a conta pessoal: o chip de conta sob o título. */
   onSwitchBook: () => void;
   businessName: string | null;
+  businessIcon?: string | null;
 }
 
 /** "24 out", com o ano só quando difere do corrente. */
@@ -78,18 +80,6 @@ function Empty({ text }: { text: string }) {
   return <p class="py-3 text-sm text-muted text-pretty">{text}</p>;
 }
 
-/** Tile neutro das linhas: quadrado de 40px com raio 12, como nos Ajustes. */
-function RowTile({ icon }: { icon: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      class="grid size-10 shrink-0 place-items-center rounded-[12px] bg-surface-2 text-fg"
-    >
-      <Icon name={icon} size={18} />
-    </span>
-  );
-}
-
 function AssetRow({
   asset,
   first,
@@ -141,7 +131,9 @@ function DebtRow({
   const chip = !settled && due !== null ? dueChip(due, today) : null;
   const footer = [
     `${paid}% pago`,
-    due === null || settled ? null : `${overdue ? "venceu" : "vence"} ${shortDay(due, today)}`,
+    due === null || settled || chip !== null
+      ? null
+      : `${overdue ? "venceu" : "vence"} ${shortDay(due, today)}`,
   ]
     .filter((part) => part !== null)
     .join(" · ");
@@ -206,6 +198,7 @@ export function BusinessPage({
   onEditDebt,
   onSwitchBook,
   businessName,
+  businessIcon,
 }: BusinessPageProps) {
   const assets = listAssets(state);
   const debts = listDebts(state);
@@ -219,7 +212,12 @@ export function BusinessPage({
     <>
       <PageHeader title="Negócio" action={<PrivacyToggle />} />
       <div class="mt-3 flex">
-        <BookSwitchButton book="business" businessName={businessName} onSwitch={onSwitchBook} />
+        <BookSwitchButton
+          book="business"
+          businessName={businessName}
+          icon={businessIcon}
+          onSwitch={onSwitchBook}
+        />
       </div>
 
       <div class="mt-5 flex flex-col gap-4">

@@ -131,10 +131,9 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                 handleNext();
               }}
             >
-              <h4 class="text-[26px] leading-[1.2] font-bold tracking-[-0.02em]">
+              <h4 class="mb-5 text-[26px] leading-[1.2] font-bold tracking-[-0.02em]">
                 Como se chama o negócio?
               </h4>
-              <div class="mb-5" />
               <TextField
                 id="business-name"
                 label="Nome do negócio"

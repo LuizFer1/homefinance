@@ -7,6 +7,8 @@ export interface BookSwitchButtonProps {
   onSwitch: () => void;
   /** Nome da conta comercial. Sem ele o chip diz só "Negócio". */
   businessName?: string | null;
+  /** Ícone da conta comercial; sem ele, `storefront`. */
+  icon?: string | null;
 }
 
 /**
@@ -17,7 +19,12 @@ export interface BookSwitchButtonProps {
  * altura visível; o alvo de toque cresce para 44px com área invisível, sem mexer
  * no desenho.
  */
-export function BookSwitchButton({ book, onSwitch, businessName = null }: BookSwitchButtonProps) {
+export function BookSwitchButton({
+  book,
+  onSwitch,
+  businessName = null,
+  icon = null,
+}: BookSwitchButtonProps) {
   const business = book === "business";
   return (
     <button
@@ -40,7 +47,7 @@ export function BookSwitchButton({ book, onSwitch, businessName = null }: BookSw
           business ? "bg-accent-900 text-accent" : "bg-surface-2 text-fg"
         }`}
       >
-        <Icon name={business ? "storefront" : "house"} size={14} />
+        <Icon name={business ? (icon ?? "storefront") : "house"} size={14} />
       </span>
       <span class="min-w-0 truncate">
         {business ? (businessName ?? "Negócio") : "Casa"}{" "}

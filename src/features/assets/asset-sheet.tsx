@@ -5,13 +5,13 @@ import { minorOf } from "../../domain/money/mask";
 import { dayLabel } from "../../domain/projections/periods";
 import { MoneyField, TextField } from "../business/fields";
 import { assetKindMeta, isAssetKind } from "../business/kinds";
+import { RowTile } from "../business/row-tile";
 import { StepSheet } from "../business/step-sheet";
 import { RadioChip } from "../ui/chip";
 import { DateChips } from "../ui/date-field";
 import { HINT, LABEL } from "../ui/field";
 import { brl } from "../ui/money";
 import { SummaryChip } from "../ui/summary-chip";
-import { IconTile } from "../ui/tile";
 import type { AssetInput } from "./store";
 
 const STEPS = ["Nome", "Tipo e valor", "Data", "Prévia"] as const;
@@ -127,15 +127,7 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
           {step === "Prévia" && (
             <>
               <SummaryChip
-                leading={
-                  <IconTile
-                    icon={meta.icon}
-                    color={meta.color}
-                    size={32}
-                    iconSize={18}
-                    shape="circle"
-                  />
-                }
+                leading={<RowTile icon={meta.icon} size={32} />}
                 title={trimmed}
                 context={meta.label}
                 trailing={brl(valueMinor)}
