@@ -110,15 +110,15 @@ export function ProfilePage({
       <PageHeader title="Seu perfil" onBack={onBack} />
 
       <form onSubmit={handleSubmit} class="mt-6">
-        <div class="flex flex-col items-center gap-4">
+        <div class="flex flex-col items-center gap-3.5">
           <span class="relative shrink-0">
             <Avatar name={trimmed || profile.name} color={color} avatar={avatar} size={112} />
             <span
               aria-hidden="true"
-              class="absolute right-0 bottom-0 grid size-9 place-items-center rounded-full
+              class="absolute -right-0.5 -bottom-0.5 grid size-10 place-items-center rounded-full
                 bg-highlight text-on-highlight shadow-[0_0_0_3px_var(--color-bg)]"
             >
-              <Icon name="camera" size={16} />
+              <Icon name="camera" size={18} />
             </span>
           </span>
           <div class="min-w-0 text-center">
