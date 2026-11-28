@@ -35,7 +35,7 @@ export function LoadingScreen() {
       >
         <div class="h-full w-[45%] rounded-full bg-accent" />
       </div>
-      <p class="text-sm text-muted">Abrindo seus dados...</p>
+      <p class="text-sm text-muted">Abrindo seus dados…</p>
 
       <p
         class="absolute inset-x-0 bottom-[max(3rem,env(safe-area-inset-bottom))] flex items-center

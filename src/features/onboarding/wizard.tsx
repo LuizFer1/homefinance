@@ -161,7 +161,7 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
       )}
 
       {/* Os carets de 36px engordariam a linha de 18px: a margem negativa devolve o recuo da prancha. */}
-      <div class="-my-2">
+      <div class="-my-[15px]">
         <Progress
           steps={STEPS}
           current={step}
