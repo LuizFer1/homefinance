@@ -29,13 +29,12 @@ export function Progress({
   maxReachable,
   onGo,
   aside,
-  variant = "detail",
+  variant: _variant,
 }: ProgressProps) {
   const total = steps.length;
-  const next = steps[current + 1];
 
   const bar = (
-    <ol aria-label="Etapas" class="flex flex-1 items-center gap-1.5">
+    <ol aria-label="Etapas" class="flex items-center gap-1.5">
       {steps.map((label, index) => {
         const reachable = index <= maxReachable;
         const done = index < current;
@@ -63,28 +62,15 @@ export function Progress({
     </ol>
   );
 
-  if (variant === "count") {
-    return (
-      <div class="flex items-center gap-3">
-        {bar}
-        <span class="hf-num text-xs text-fg/60">
-          {current + 1} de {total}
-        </span>
-      </div>
-    );
-  }
-
+  // Prancha: só os segmentos e "N de M" colado a eles, nas duas variantes. A
+  // etapa e a próxima seguem acessíveis pelo nome de cada botão.
   return (
-    <div>
-      <div class="flex">{bar}</div>
-      <div class="mt-3 flex items-center justify-between gap-3 text-xs text-fg/60">
-        <span class="min-w-0 truncate">
-          <span class="font-medium text-fg">{steps[current]}</span> · passo {current + 1} de {total}
-        </span>
-        <span class="flex min-w-0 shrink-0 items-center gap-1.5">
-          {aside ?? (next === undefined ? "Último passo" : `Próximo: ${next}`)}
-        </span>
-      </div>
+    <div class="flex items-center gap-1.5">
+      {bar}
+      <span class="hf-num ml-1.5 text-xs font-semibold text-muted">
+        {current + 1} de {total}
+      </span>
+      {aside}
     </div>
   );
 }
