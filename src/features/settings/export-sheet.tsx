@@ -154,21 +154,29 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
 
           {step === "Arquivo" && (
             <>
-              <div class="rounded-2xl bg-surface-2 px-4 py-3">
-                <p class="break-all text-[15px] font-semibold">{fileName}</p>
-                <p class={HINT}>Inclui também o que você apagou, para uma restauração futura.</p>
+              <div class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-4 py-3">
+                <span
+                  aria-hidden="true"
+                  class="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/16 text-accent"
+                >
+                  <Icon name="database" size={20} />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="break-all text-[15px] font-semibold">{fileName}</p>
+                  <p class={HINT}>Inclui também o que você apagou, para uma restauração futura.</p>
+                </div>
               </div>
-              <ul aria-label="Conteúdo" class="mt-3 overflow-hidden rounded-2xl bg-surface-2">
+              <ul aria-label="Conteúdo" class="mt-3 overflow-hidden rounded-[18px] bg-surface-2">
                 {counts.length === 0 ? (
                   <li class="px-4 py-3 text-sm text-muted">Ainda não há dados neste aparelho.</li>
                 ) : (
                   counts.map((item) => (
                     <li
                       key={item.table}
-                      class="flex min-h-11 items-center gap-3 border-b border-divider px-4 py-2 last:border-b-0"
+                      class="flex min-h-9 items-center gap-3 border-b border-divider px-4 py-1.5 text-sm last:border-b-0"
                     >
-                      <span class="min-w-0 flex-1 text-[15px]">{TABLE_LABELS[item.table]}</span>
-                      <span class="hf-num text-sm font-bold">{item.count}</span>
+                      <span class="min-w-0 flex-1 text-muted">{TABLE_LABELS[item.table]}</span>
+                      <span class="hf-num font-bold">{item.count}</span>
                     </li>
                   ))
                 )}
