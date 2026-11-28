@@ -35,21 +35,14 @@ function Row({
 }
 
 /**
- * Título de metade do card com o chip "hoje": capital e dívidas são o saldo de agora,
- * não do mês do seletor. Sem o chip, sob "agosto" eles pareciam valores de agosto
- * (indicadores §4 problema 6).
+ * Chip "hoje" dos tiles: capital e dívidas são o saldo de agora, não do mês do seletor.
+ * Sem o chip, sob "agosto" eles pareciam valores de agosto (indicadores §4 problema 6).
  */
-function SectionTitle({ title, testId }: { title: string; testId: string }) {
+function TodayChip({ testId }: { testId: string }) {
   return (
-    <h4 class="mt-4 flex items-center gap-2 text-xs text-on-highlight-muted">
-      {title}
-      <span
-        data-testid={testId}
-        class="rounded-full bg-white/34 px-2 py-0.5 text-[11px] font-medium"
-      >
-        hoje
-      </span>
-    </h4>
+    <span data-testid={testId} class="rounded-full bg-white/34 px-2 py-0.5 text-[11px] font-medium">
+      hoje
+    </span>
   );
 }
 
@@ -80,12 +73,20 @@ export function BusinessBlock({ month, capital, debtMinor, monthName }: Business
         </p>
         <div class="mt-4 grid grid-cols-2 gap-2.5">
           <div class="rounded-2xl bg-white/34 px-3.5 py-3">
-            <p class="text-xs text-on-highlight-muted">Capital aplicado</p>
-            <p class="hf-num mt-1 text-lg font-semibold">{brl(capital.totalMinor)}</p>
+            <p class="flex items-center gap-2 text-xs text-on-highlight-muted">
+              Capital aplicado <TodayChip testId="business-capital-today" />
+            </p>
+            <p data-testid="business-capital" class="hf-num mt-1 text-lg font-semibold">
+              {brl(capital.totalMinor)}
+            </p>
           </div>
           <div class="rounded-2xl bg-white/34 px-3.5 py-3">
-            <p class="text-xs text-on-highlight-muted">Dívidas</p>
-            <p class="hf-num mt-1 text-lg font-semibold">{brl(debtMinor)}</p>
+            <p class="flex items-center gap-2 text-xs text-on-highlight-muted">
+              Dívidas <TodayChip testId="business-debt-today" />
+            </p>
+            <p data-testid="business-debt" class="hf-num mt-1 text-lg font-semibold">
+              {brl(debtMinor)}
+            </p>
           </div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3">
@@ -110,8 +111,7 @@ export function BusinessBlock({ month, capital, debtMinor, monthName }: Business
         </div>
 
         <div aria-hidden="true" class="mt-4 h-px bg-on-highlight/15" />
-        <SectionTitle title="Capital" testId="business-capital-today" />
-        <dl class="mt-2 space-y-2 text-sm">
+        <dl class="mt-3 space-y-2 text-sm">
           <Row label="Investimentos" minor={capital.investmentMinor} testId="business-investment" />
           <Row
             label="Capital em estoque"
@@ -123,17 +123,6 @@ export function BusinessBlock({ month, capital, debtMinor, monthName }: Business
             minor={capital.equipmentMinor}
             testId="business-equipment"
           />
-          <Row
-            label="Capital total aplicado"
-            minor={capital.totalMinor}
-            testId="business-capital"
-            strong
-          />
-        </dl>
-        <div aria-hidden="true" class="mt-4 h-px bg-on-highlight/15" />
-        <SectionTitle title="Dívidas" testId="business-debt-today" />
-        <dl class="mt-2 text-sm">
-          <Row label="Dívidas totais" minor={debtMinor} testId="business-debt" strong />
         </dl>
         <p class="mt-3 text-xs leading-normal text-on-highlight-muted text-pretty">
           Investimentos, estoque, equipamentos e dívidas não contam como receita nem despesa.
