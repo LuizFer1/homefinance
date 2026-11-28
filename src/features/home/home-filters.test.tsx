@@ -86,12 +86,16 @@ describe("busca na Início", () => {
     renderHome();
     search("xyz");
 
-    expect(screen.getByRole("heading", { name: "Nada encontrado" })).toBeDefined();
+    expect(
+      screen.getByRole("heading", { name: "Nenhum lançamento com esses filtros" }),
+    ).toBeDefined();
     expect(screen.queryByText("Nenhum lançamento ainda")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Limpar busca e filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
     expect(rows()).toHaveLength(4);
-    expect(screen.queryByRole("heading", { name: "Nada encontrado" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Nenhum lançamento com esses filtros" }),
+    ).toBeNull();
   });
 
   it("sem lançamento algum não mostra a busca: vale o estado vazio", () => {
@@ -107,11 +111,12 @@ describe("filtros", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
 
     fireEvent.click(screen.getByRole("radio", { name: "Despesas" }));
-    fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("radio", { name: "Alimentação" }));
-    // Nada muda atrás do sheet até "Filtrar".
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    // Nada muda atrás do sheet até o botão final, que diz quantos lançamentos sobram.
     expect(rows()).toHaveLength(4);
-    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver 2 lançamentos" }));
 
     expect(rows()).toHaveLength(2);
     const chips = screen.getByRole("list", { name: "Filtros ativos" });
@@ -125,31 +130,31 @@ describe("filtros", () => {
   it("'Sem categoria' recorta o que não tem categoria", () => {
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
-    fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("radio", { name: "Sem categoria" }));
-    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ver \d+ lançamentos?$/ }));
 
     expect(rows()).toHaveLength(2);
     expect(screen.getAllByText("Sem categoria").length).toBeGreaterThan(0);
   });
 
-  it("navega pelas três etapas com as setas e pela barra de progresso", () => {
+  it("navega pelas três etapas com Continuar/Voltar e pela barra de progresso", () => {
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
 
     expect(screen.getByRole("radio", { name: "Receitas" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Etapa anterior" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    // Na primeira etapa não há Voltar: o lugar é do Limpar.
+    expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByRole("radio", { name: "Todas" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByRole("radio", { name: "Sem forma de pagamento" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Próxima etapa" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    // Na última, o botão que antes avançava passa a aplicar.
+    expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Tipo" }));
     expect(screen.getByRole("radio", { name: "Receitas" })).toBeDefined();

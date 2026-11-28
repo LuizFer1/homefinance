@@ -3,6 +3,7 @@ import { isCreditCard } from "../../domain/cards/card";
 import type { AppState } from "../../domain/model/app-state";
 import type { Transaction } from "../../domain/model/transaction";
 import {
+  filterTransactions,
   hasFilters,
   NO_FILTERS,
   NONE,
@@ -17,14 +18,17 @@ import {
   totals,
 } from "../../domain/projections/selectors";
 import { Icon } from "../icons/icon";
+import { Avatar } from "../profile/avatar-view";
 import { Button } from "../ui/button";
+import { chipClass } from "../ui/chip";
 import { LABEL } from "../ui/field";
-import { Modal, SheetHeader } from "../ui/modal";
+import { Modal, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, MINUS } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
 import { useSwipeNav } from "../ui/use-swipe-nav";
-import { CategoryTile, MethodRow } from "./choice-tiles";
+import { MethodRow } from "./choice-tiles";
+import { CircleTile } from "./pick-parts";
 
 type KindChoice = "all" | "expense" | "income";
 
@@ -79,24 +83,96 @@ function activeCount(filters: TransactionFilters): number {
 const STEPS = ["Tipo", "Categoria", "Pagamento"] as const;
 type Step = (typeof STEPS)[number];
 
+/** Subtítulo do sheet: diz o que a etapa decide, como na prancha. */
+const SUBTITLES: Record<Step, string> = {
+  Tipo: "Tipo e pessoa",
+  Categoria: "Categorias",
+  Pagamento: "Formas de pagamento",
+};
+
+/** Indicador de rádio de 22px, o mesmo do `MethodRow`. */
+function RadioDot({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      class="size-[22px] shrink-0 rounded-full"
+      style={{
+        boxShadow: checked
+          ? "inset 0 0 0 2px var(--color-accent), inset 0 0 0 6px var(--color-surface), inset 0 0 0 11px var(--color-accent)"
+          : "inset 0 0 0 2px var(--color-muted)",
+      }}
+    />
+  );
+}
+
+/**
+ * Linha de categoria do filtro: círculo de 36px, nome e rádio à direita.
+ *
+ * Local porque o `MethodRow` tem tile de raio 12 (formas de pagamento) e a
+ * prancha pede círculo aqui. Segue como linha plana, sem card.
+ */
+function CategoryRow({
+  name,
+  icon,
+  color,
+  checked,
+  first,
+  onSelect,
+}: {
+  name: string;
+  icon: string;
+  color: string | null;
+  checked: boolean;
+  first?: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <label
+      class={`flex min-h-14 cursor-pointer items-center gap-3 py-2
+        has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2
+        has-[:focus-visible]:outline-accent ${first ? "" : "border-t border-divider"}`}
+    >
+      <input
+        type="radio"
+        name="filter-category"
+        value={name}
+        checked={checked}
+        onChange={onSelect}
+        class="sr-only"
+      />
+      <CircleTile icon={icon} color={color} size={36} />
+      <span
+        class={`min-w-0 flex-1 truncate text-[15px] font-medium ${color === null ? "text-muted" : ""}`}
+      >
+        {name}
+      </span>
+      <RadioDot checked={checked} />
+    </label>
+  );
+}
+
 export interface FilterSheetProps {
   state: AppState;
+  /** Todos os lançamentos, para o botão final dizer quantos o recorte mostraria. */
+  items: Transaction[];
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
   onClose: () => void;
 }
 
 /**
- * Folha de filtros em três etapas (Tipo, Categoria, Pagamento), com setas, barra de
- * progresso e arraste lateral. Edita um rascunho: o recorte só muda em "Filtrar".
+ * Folha de filtros em três etapas (Tipo, Categoria, Pagamento), com barra de
+ * progresso, Voltar/Continuar e arraste lateral. Edita um rascunho: o recorte só
+ * muda no botão final, "Ver N lançamentos".
  */
-export function FilterSheet({ state, filters, onChange, onClose }: FilterSheetProps) {
+export function FilterSheet({ state, items, filters, onChange, onClose }: FilterSheetProps) {
   const [draft, setDraft] = useState(filters);
   const [step, setStep] = useState<Step>("Tipo");
   const [dir, setDir] = useState<"next" | "back">("next");
 
   const users = Object.values(state.users).filter((user) => user.deletedAt === null);
   const index = STEPS.indexOf(step);
+  const last = index === STEPS.length - 1;
 
   function goTo(next: Step) {
     setDir(STEPS.indexOf(next) < index ? "back" : "next");
@@ -111,46 +187,47 @@ export function FilterSheet({ state, filters, onChange, onClose }: FilterSheetPr
     handler(event);
   };
 
-  // Sem recorte por tipo aqui: uma categoria já escolhida não pode sumir da grade.
+  // Sem recorte por tipo aqui: uma categoria já escolhida não pode sumir da lista.
   const categories = listCategories(state);
   const methods = listPaymentMethods(state);
   const kind: KindChoice = draft.kind ?? "all";
+  const matches = filterTransactions(items, draft, state).length;
+  const clear = () => setDraft({ ...NO_FILTERS, query: filters.query });
 
   return (
     <div class="flex flex-col">
       <SheetHeader title="Filtros" onClose={onClose} />
+      <p class="-mt-1 text-sm text-muted">{SUBTITLES[step]}</p>
 
-      <div class="mt-5">
+      <div class="mt-3">
         <Progress
           steps={STEPS}
           current={index}
           maxReachable={STEPS.length - 1}
           onGo={(i) => goTo(STEPS[i] ?? step)}
+          aside={
+            <>
+              <button
+                type="button"
+                aria-label="Etapa anterior"
+                disabled={index === 0}
+                onClick={() => goTo(STEPS[index - 1] ?? step)}
+                class="hf-press grid size-9 place-items-center rounded-full text-muted enabled:hover:bg-fg/[0.05] disabled:opacity-30"
+              >
+                <Icon name="caret-left" size={18} />
+              </button>
+              <button
+                type="button"
+                aria-label="Próxima etapa"
+                disabled={last}
+                onClick={() => goTo(STEPS[index + 1] ?? step)}
+                class="hf-press grid size-9 place-items-center rounded-full text-muted enabled:hover:bg-fg/[0.05] disabled:opacity-30"
+              >
+                <Icon name="caret-right" size={18} />
+              </button>
+            </>
+          }
         />
-      </div>
-
-      <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{index === 2 ? "Forma de pagamento" : step}</h3>
-        <div class="flex gap-1">
-          <button
-            type="button"
-            aria-label="Etapa anterior"
-            disabled={index === 0}
-            onClick={() => goTo(STEPS[index - 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-left" size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Próxima etapa"
-            disabled={index === STEPS.length - 1}
-            onClick={() => goTo(STEPS[index + 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-right" size={18} />
-          </button>
-        </div>
       </div>
 
       <div
@@ -162,15 +239,14 @@ export function FilterSheet({ state, filters, onChange, onClose }: FilterSheetPr
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-2">
+        <div key={step} data-dir={dir} class="hf-step mt-4">
           {step === "Tipo" && (
             <>
               <fieldset>
-                <legend class="sr-only">Tipo</legend>
+                <legend class={LABEL}>Tipo</legend>
                 <Segmented
                   name="filter-kind"
                   legend="Tipo"
-                  variant="pill"
                   class="mt-2"
                   options={KIND_OPTIONS}
                   value={kind}
@@ -180,21 +256,40 @@ export function FilterSheet({ state, filters, onChange, onClose }: FilterSheetPr
 
               {users.length > 1 && (
                 <fieldset class="mt-5">
-                  <legend class={LABEL}>Autor</legend>
-                  <Segmented
-                    name="filter-author"
-                    legend="Autor"
-                    variant="pill"
-                    class="mt-2"
-                    options={[
-                      { value: "", label: "Todos" },
-                      ...users.map((user) => ({ value: user.id, label: user.name })),
-                    ]}
-                    value={draft.userId ?? ""}
-                    onChange={(value) =>
-                      setDraft({ ...draft, userId: value === "" ? null : value })
-                    }
-                  />
+                  <legend class={LABEL}>Quem lançou</legend>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    <label class={chipClass(draft.userId === null)}>
+                      <input
+                        type="radio"
+                        name="filter-author"
+                        value=""
+                        checked={draft.userId === null}
+                        onChange={() => setDraft({ ...draft, userId: null })}
+                        class="sr-only"
+                      />
+                      {draft.userId === null && <Icon name="check" size={14} />}
+                      Todos
+                    </label>
+                    {users.map((user) => (
+                      <label key={user.id} class={`${chipClass(draft.userId === user.id)} pl-2`}>
+                        <input
+                          type="radio"
+                          name="filter-author"
+                          value={user.id}
+                          checked={draft.userId === user.id}
+                          onChange={() => setDraft({ ...draft, userId: user.id })}
+                          class="sr-only"
+                        />
+                        <Avatar
+                          name={user.name}
+                          color={user.color}
+                          avatar={user.avatar}
+                          size={24}
+                        />
+                        {user.name}
+                      </label>
+                    ))}
+                  </div>
                 </fieldset>
               )}
             </>
@@ -203,148 +298,163 @@ export function FilterSheet({ state, filters, onChange, onClose }: FilterSheetPr
           {step === "Categoria" && (
             <fieldset>
               <legend class="sr-only">Categoria</legend>
-              <div class="mt-2 grid grid-cols-3 gap-2">
-                <CategoryTile
-                  group="filter-category"
-                  name="Todas"
-                  icon="tag"
-                  color={null}
-                  checked={draft.categoryId === null}
-                  onSelect={() => setDraft({ ...draft, categoryId: null })}
+              <CategoryRow
+                first
+                name="Todas"
+                icon="tag"
+                color={null}
+                checked={draft.categoryId === null}
+                onSelect={() => setDraft({ ...draft, categoryId: null })}
+              />
+              <CategoryRow
+                name="Sem categoria"
+                icon="prohibit"
+                color={null}
+                checked={draft.categoryId === NONE}
+                onSelect={() => setDraft({ ...draft, categoryId: NONE })}
+              />
+              {categories.map((category) => (
+                <CategoryRow
+                  key={category.id}
+                  name={category.name}
+                  icon={category.icon}
+                  color={category.color}
+                  checked={draft.categoryId === category.id}
+                  onSelect={() => setDraft({ ...draft, categoryId: category.id })}
                 />
-                <CategoryTile
-                  group="filter-category"
-                  name="Sem categoria"
-                  icon="prohibit"
-                  color={null}
-                  checked={draft.categoryId === NONE}
-                  onSelect={() => setDraft({ ...draft, categoryId: NONE })}
-                />
-                {categories.map((category) => (
-                  <CategoryTile
-                    key={category.id}
-                    group="filter-category"
-                    name={category.name}
-                    icon={category.icon}
-                    color={category.color}
-                    checked={draft.categoryId === category.id}
-                    onSelect={() => setDraft({ ...draft, categoryId: category.id })}
-                  />
-                ))}
-              </div>
+              ))}
             </fieldset>
           )}
 
           {step === "Pagamento" && (
             <fieldset>
               <legend class="sr-only">Forma de pagamento</legend>
-              <div class="mt-2">
+              <MethodRow
+                first
+                group="filter-payment"
+                name="Todas"
+                icon="wallet"
+                color={null}
+                checked={draft.paymentMethodId === null}
+                onSelect={() => setDraft({ ...draft, paymentMethodId: null })}
+              />
+              <MethodRow
+                group="filter-payment"
+                name="Sem forma de pagamento"
+                icon="prohibit"
+                color={null}
+                checked={draft.paymentMethodId === NONE}
+                onSelect={() => setDraft({ ...draft, paymentMethodId: NONE })}
+              />
+              {methods.map((method) => (
                 <MethodRow
-                  first
+                  key={method.id}
                   group="filter-payment"
-                  name="Todas"
-                  icon="wallet"
-                  color={null}
-                  checked={draft.paymentMethodId === null}
-                  onSelect={() => setDraft({ ...draft, paymentMethodId: null })}
+                  name={method.name}
+                  icon={method.icon}
+                  color={method.color}
+                  credit={isCreditCard(method)}
+                  checked={draft.paymentMethodId === method.id}
+                  onSelect={() => setDraft({ ...draft, paymentMethodId: method.id })}
                 />
-                <MethodRow
-                  group="filter-payment"
-                  name="Sem forma de pagamento"
-                  icon="prohibit"
-                  color={null}
-                  checked={draft.paymentMethodId === NONE}
-                  onSelect={() => setDraft({ ...draft, paymentMethodId: NONE })}
-                />
-                {methods.map((method) => (
-                  <MethodRow
-                    key={method.id}
-                    group="filter-payment"
-                    name={method.name}
-                    icon={method.icon}
-                    color={method.color}
-                    credit={isCreditCard(method)}
-                    checked={draft.paymentMethodId === method.id}
-                    onSelect={() => setDraft({ ...draft, paymentMethodId: method.id })}
-                  />
-                ))}
-              </div>
+              ))}
             </fieldset>
           )}
         </div>
       </div>
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
-        <Button
-          variant="secondary"
-          onClick={() => setDraft({ ...NO_FILTERS, query: filters.query })}
-          disabled={activeCount(draft) === 0}
-        >
-          Limpar
-        </Button>
-        <Button
-          class="flex-1"
-          icon="funnel"
-          iconSide="left"
-          onClick={() => {
-            onChange(draft);
-            onClose();
-          }}
-        >
-          Filtrar
-        </Button>
-      </div>
+      {/*
+        `key` distintas nos botões: sem elas o Preact reaproveita o nó e o clique
+        em "Continuar" já cai no handler do botão final.
+      */}
+      <SheetFooter>
+        {index === 0 ? (
+          <Button
+            key="limpar"
+            variant="secondary"
+            onClick={clear}
+            disabled={activeCount(draft) === 0}
+          >
+            Limpar
+          </Button>
+        ) : (
+          <Button key="voltar" variant="secondary" onClick={() => goTo(STEPS[index - 1] ?? step)}>
+            Voltar
+          </Button>
+        )}
+        {last ? (
+          <Button
+            key="ver"
+            class="flex-1"
+            onClick={() => {
+              onChange(draft);
+              onClose();
+            }}
+          >
+            {`Ver ${matches} ${matches === 1 ? "lançamento" : "lançamentos"}`}
+          </Button>
+        ) : (
+          <Button key="avancar" class="flex-1" onClick={() => goTo(STEPS[index + 1] ?? step)}>
+            Continuar
+          </Button>
+        )}
+      </SheetFooter>
     </div>
   );
 }
 
 export interface FilterBarProps {
   state: AppState;
+  /** Todos os lançamentos: o título diz de quantos o recorte saiu. */
+  items: Transaction[];
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
   sheetOpen: boolean;
   onSheetOpen: (open: boolean) => void;
 }
 
-/** Busca, botão de filtros e os chips do recorte ativo. */
-export function FilterBar({ state, filters, onChange, sheetOpen, onSheetOpen }: FilterBarProps) {
+/** Título "Lançamentos", botão Filtros, busca e os chips do recorte ativo. */
+export function FilterBar({
+  state,
+  items,
+  filters,
+  onChange,
+  sheetOpen,
+  onSheetOpen,
+}: FilterBarProps) {
   const chips = chipsOf(filters, state);
   const count = activeCount(filters);
+  const total = items.length;
 
   return (
-    <section aria-label="Busca e filtros" class="mt-4">
-      <div class="flex gap-2">
-        <div class="relative min-w-0 flex-1">
-          <Icon
-            name="magnifying-glass"
-            size={16}
-            class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-fg/50"
-          />
-          <input
-            type="search"
-            aria-label="Buscar lançamentos"
-            placeholder="Buscar lançamentos"
-            autocomplete="off"
-            class="h-11 w-full rounded-lg border border-divider bg-surface pr-3 pl-10 text-[15px] text-fg outline-none placeholder:text-fg/40 focus:border-accent"
-            value={filters.query}
-            onInput={(event) => onChange({ ...filters, query: event.currentTarget.value })}
-          />
+    <section aria-label="Busca e filtros" class="mt-6">
+      <div class="flex items-center gap-3">
+        <div class="min-w-0 flex-1">
+          <h2 class="text-xl font-bold tracking-[-0.01em]">Lançamentos</h2>
+          <p class="mt-0.5 text-[13px] text-muted">
+            {hasFilters(filters)
+              ? `Filtrados de ${total}`
+              : `${total} ${total === 1 ? "lançamento" : "lançamentos"}`}
+          </p>
         </div>
         <button
           type="button"
           aria-label={count > 0 ? `Filtros (${count} ativos)` : "Filtros"}
           onClick={() => onSheetOpen(true)}
-          class={`hf-press relative grid size-11 shrink-0 place-items-center rounded-lg border ${
-            count > 0
-              ? "border-accent bg-accent-900 text-accent-200"
-              : "border-divider text-fg/75 hover:bg-fg/[0.05]"
-          }`}
+          class={`hf-press inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm
+            font-semibold ${
+              count > 0
+                ? "bg-accent-900 text-accent-300"
+                : "bg-surface text-fg shadow-[var(--hf-card-ring)]"
+            }`}
         >
           <Icon name="sliders-horizontal" size={18} />
+          Filtros
           {count > 0 && (
             <span
               aria-hidden="true"
-              class="hf-num absolute -top-1.5 -right-1.5 grid size-[18px] place-items-center rounded-full bg-accent text-[10px] font-medium text-on-accent"
+              class="hf-num grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs
+                font-bold text-bg"
             >
               {count}
             </span>
@@ -352,18 +462,38 @@ export function FilterBar({ state, filters, onChange, sheetOpen, onSheetOpen }: 
         </button>
       </div>
 
-      {hasFilters(filters) && (
-        <ul class="mt-2.5 flex flex-wrap items-center gap-1.5" aria-label="Filtros ativos">
+      <div class="relative mt-4">
+        <Icon
+          name="magnifying-glass"
+          size={16}
+          class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted"
+        />
+        <input
+          type="search"
+          aria-label="Buscar lançamentos"
+          placeholder="Buscar lançamentos"
+          autocomplete="off"
+          class="h-11 w-full rounded-full bg-surface pr-4 pl-10 text-[15px] text-fg outline-none
+            shadow-[var(--hf-card-ring)] placeholder:text-muted
+            focus:shadow-[inset_0_0_0_2px_var(--color-accent)]"
+          value={filters.query}
+          onInput={(event) => onChange({ ...filters, query: event.currentTarget.value })}
+        />
+      </div>
+
+      {chips.length > 0 && (
+        <ul class="mt-3 flex flex-wrap items-center gap-2" aria-label="Filtros ativos">
           {chips.map((chip) => (
             <li key={chip.key}>
               <button
                 type="button"
                 aria-label={`Remover filtro ${chip.label}`}
                 onClick={() => onChange({ ...filters, [chip.key]: null })}
-                class="hf-press inline-flex h-8 items-center gap-1.5 rounded-lg border border-accent bg-accent-900 pr-2 pl-3 text-[13px] text-accent-200"
+                class="hf-press inline-flex h-9 items-center gap-1.5 rounded-full bg-surface pr-2.5 pl-3.5
+                  text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)]"
               >
                 {chip.label}
-                <Icon name="x" size={12} />
+                <Icon name="x" size={14} />
               </button>
             </li>
           ))}
@@ -371,7 +501,7 @@ export function FilterBar({ state, filters, onChange, sheetOpen, onSheetOpen }: 
             <button
               type="button"
               onClick={() => onChange(NO_FILTERS)}
-              class="hf-press h-8 px-2 text-[13px] font-medium text-accent-300"
+              class="hf-press h-9 px-2 text-sm font-semibold text-accent-300"
             >
               Limpar
             </button>
@@ -383,6 +513,7 @@ export function FilterBar({ state, filters, onChange, sheetOpen, onSheetOpen }: 
         {sheetOpen && (
           <FilterSheet
             state={state}
+            items={items}
             filters={filters}
             onChange={onChange}
             onClose={() => onSheetOpen(false)}
@@ -394,37 +525,27 @@ export function FilterBar({ state, filters, onChange, sheetOpen, onSheetOpen }: 
 }
 
 /**
- * Totais do recorte. Rotulado "Saldo do filtro" de propósito: logo acima mora o
- * "Saldo total", e dois números chamados saldo sem dizer o recorte seriam um bug
- * de leitura.
+ * Totais do recorte: "N lançamentos" e o saldo, numa linha. O rótulo "Saldo do
+ * filtro" fica só para leitor de tela: logo acima mora o "Saldo total", e dois
+ * números chamados saldo sem dizer o recorte seriam um bug de leitura.
  */
 export function FilterSummary({ items }: { items: Transaction[] }) {
   const sum = totals(items);
 
   return (
-    <section aria-label="Resultado do filtro" class="mt-4 rounded-lg bg-surface p-4">
-      <div class="flex items-baseline justify-between gap-3">
-        <h2 class="hf-label">Saldo do filtro</h2>
-        <span class="text-xs text-fg/55">
+    <section aria-label="Resultado do filtro" class="mt-4">
+      <h2 class="sr-only">Saldo do filtro</h2>
+      <div class="flex items-baseline justify-between gap-3 px-1">
+        <span class="text-sm text-muted">
           {items.length} {items.length === 1 ? "lançamento" : "lançamentos"}
         </span>
+        <span data-testid="filter-balance" class="hf-num text-[15px] font-semibold">
+          {sum.balanceMinor < 0 ? MINUS : ""}
+          {brl(Math.abs(sum.balanceMinor))}
+        </span>
       </div>
-      <p
-        data-testid="filter-balance"
-        class={`hf-num mt-1.5 text-2xl font-medium ${sum.balanceMinor < 0 ? "text-expense-fg" : ""}`}
-      >
-        {sum.balanceMinor < 0 ? MINUS : ""}
-        {brl(Math.abs(sum.balanceMinor))}
-      </p>
-      <p class="hf-num mt-2 flex gap-3 text-[13px] font-medium">
-        <span class="text-income-fg">
-          <span class="sr-only">Receitas </span>+{brl(sum.incomeMinor)}
-        </span>
-        <span class="text-expense-fg">
-          <span class="sr-only">Despesas </span>
-          {MINUS}
-          {brl(sum.expenseMinor)}
-        </span>
+      <p class="sr-only">
+        Receitas {brl(sum.incomeMinor)}, despesas {brl(sum.expenseMinor)}
       </p>
     </section>
   );
@@ -433,16 +554,22 @@ export function FilterSummary({ items }: { items: Transaction[] }) {
 /** Recorte sem resultado: não é "nenhum lançamento ainda", e o botão desfaz o recorte. */
 export function NothingFound({ onClear }: { onClear: () => void }) {
   return (
-    <section aria-label="Nada encontrado" class="mt-7">
-      <h2 class="text-xl font-medium">Nada encontrado</h2>
-      <p class="mt-2 max-w-[20rem] text-sm leading-normal text-fg/62 text-pretty">
-        Nenhum lançamento bate com a busca e os filtros. Tente outro termo ou limpe o recorte.
-      </p>
-      <div class="mt-4">
-        <Button variant="secondary" onClick={onClear}>
-          Limpar busca e filtros
-        </Button>
-      </div>
+    <section
+      aria-label="Nada encontrado"
+      class="mt-4 flex flex-col items-center gap-2.5 rounded-3xl border-[1.5px] border-dashed
+        border-divider px-5 py-8 text-center"
+    >
+      <span
+        aria-hidden="true"
+        class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted"
+      >
+        <Icon name="funnel" size={24} />
+      </span>
+      <h2 class="text-[17px] font-bold">Nenhum lançamento com esses filtros</h2>
+      <p class="text-sm text-muted">Tente outro termo ou tire um dos filtros.</p>
+      <Button variant="secondary" class="mt-1" onClick={onClear}>
+        Limpar filtros
+      </Button>
     </section>
   );
 }

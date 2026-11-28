@@ -53,6 +53,7 @@ export function DaySheet({
             </p>
           </div>
           <TransactionList
+            flat
             items={items}
             state={state}
             today={today}
