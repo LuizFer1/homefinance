@@ -150,7 +150,7 @@
  * que valer mesmo com o sistema claro. CSS nao tem como nomear um bloco e
  * reaproveita-lo nos dois seletores.
  */
-[data-theme="hf-dark"] {
+:root[data-theme="hf-dark"] {
   color-scheme: dark;
   --color-bg: #131313;
   --color-surface: #1e1e1e;
