@@ -53,6 +53,24 @@
 
   --color-bg: #f5f5f5;
   --color-surface: #ffffff;
+  /*
+   * Degraus acima de `surface` (campo, chip, trilho de progresso, tecla): o
+   * redesign separa camadas por tom, nao por borda. `muted` e o texto
+   * secundario unico, no lugar dos `fg/55`-style espalhados.
+   */
+  --color-surface-2: #eeeeee;
+  --color-surface-3: #e4e4e4;
+  --color-muted: #6b6b6b;
+  /*
+   * Acao destrutiva. Separado de `expense` porque despesa e dado, nao alerta:
+   * "apagar" nao pode ter a mesma cor de um gasto. `-fg` e texto/icone e
+   * `on-danger` e o que vai sobre o preenchimento `danger`.
+   */
+  --color-danger: #b5473c;
+  --color-danger-fg: #a13d33;
+  --color-on-danger: #ffffff;
+  /* Fatia "sem categoria"/restante nos graficos: neutra, sem competir com as tags. */
+  --color-chart-neutral: #c8c8c8;
   --color-fg: #202020;
   --color-divider: color-mix(in srgb, #202020 12%, transparent);
   /*
@@ -130,6 +148,13 @@
   color-scheme: dark;
   --color-bg: #131313;
   --color-surface: #1e1e1e;
+  --color-surface-2: #262626;
+  --color-surface-3: #333333;
+  --color-muted: #a6a6a6;
+  --color-danger: #e8806f;
+  --color-danger-fg: #e8806f;
+  --color-on-danger: #131313;
+  --color-chart-neutral: #5b5b5b;
   --color-fg: #f2f2f2;
   --color-divider: color-mix(in srgb, #f2f2f2 10%, transparent);
   --color-accent: #e2c15a;
@@ -176,6 +201,13 @@
     color-scheme: dark;
     --color-bg: #131313;
     --color-surface: #1e1e1e;
+    --color-surface-2: #262626;
+    --color-surface-3: #333333;
+    --color-muted: #a6a6a6;
+    --color-danger: #e8806f;
+    --color-danger-fg: #e8806f;
+    --color-on-danger: #131313;
+    --color-chart-neutral: #5b5b5b;
     --color-fg: #f2f2f2;
     --color-divider: color-mix(in srgb, #f2f2f2 10%, transparent);
     --color-accent: #e2c15a;
@@ -228,6 +260,33 @@
   --hf-nav-h: 3.875rem;
   /* Cor do brilho do topo. O Perfil troca pela cor da pessoa. */
   --hf-glow: var(--color-accent);
+  /*
+   * Variaveis que nao sao cor, por isso fora do `@theme`. `card-ring` e o
+   * contorno do card no claro (o escuro separa por tom, entao e `none`);
+   * `scrim` e o veu atras do sheet; `shadow` e a sombra de popover e sheet.
+   */
+  --hf-card-ring: 0 0 0 1px #e9e9e9, 0 1px 2px rgb(0 0 0 / 0.04);
+  --hf-scrim: rgb(32 32 32 / 0.4);
+  --hf-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+}
+
+/*
+ * Escuro das variaveis acima. `:root[...]` (e nao so `[data-theme]`) porque o
+ * bloco `:root` de cima vem depois no arquivo e, com a mesma especificidade,
+ * venceria o escuro.
+ */
+:root[data-theme="hf-dark"] {
+  --hf-card-ring: none;
+  --hf-scrim: rgb(0 0 0 / 0.62);
+  --hf-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="hf-light"]) {
+    --hf-card-ring: none;
+    --hf-scrim: rgb(0 0 0 / 0.62);
+    --hf-shadow: 0 8px 24px rgb(0 0 0 / 0.45);
+  }
 }
 
 @layer base {
