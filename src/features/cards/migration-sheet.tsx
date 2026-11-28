@@ -9,14 +9,14 @@ import { type CardGroup, pendingCardGroups } from "../../domain/cards/migration"
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import type { ColorToken } from "../../domain/model/tokens";
-import { Icon } from "../icons/icon";
 import { describeError, StaleRowsError } from "../session/session";
 import { MethodRow } from "../transactions/choice-tiles";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
-import { SheetHeader } from "../ui/modal";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { CardFields, type CardFieldsValue, cardFieldsProblem, parseCardDay } from "./card-fields";
@@ -201,7 +201,19 @@ export function MigrationSheet({
 
   return (
     <div class="flex flex-col">
-      <SheetHeader title="Ajustar cartões" onClose={onDefer} />
+      <SheetHeader
+        title="Migrar cartões"
+        subtitle={
+          groups.length === 0
+            ? undefined
+            : current === 0
+              ? "O que mudou"
+              : current === lastIndex
+                ? "Prévia"
+                : (groups[current - 1]?.source.name ?? "")
+        }
+        onClose={onDefer}
+      />
 
       {groups.length === 0 ? (
         <div class="mt-6">
@@ -213,38 +225,14 @@ export function MigrationSheet({
         </div>
       ) : (
         <>
-          <div class="mt-5">
-            <Progress steps={labels} current={current} maxReachable={maxReachable} onGo={goTo} />
-          </div>
-
-          <div class="mt-4 flex items-center justify-between">
-            <h3 class={LABEL}>
-              {current === 0
-                ? "O que mudou"
-                : current === lastIndex
-                  ? "Prévia"
-                  : (groups[current - 1]?.source.name ?? "")}
-            </h3>
-            <div class="flex gap-1">
-              <button
-                type="button"
-                aria-label="Etapa anterior"
-                disabled={current === 0}
-                onClick={() => goTo(current - 1)}
-                class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-              >
-                <Icon name="caret-left" size={18} />
-              </button>
-              <button
-                type="button"
-                aria-label="Próxima etapa"
-                disabled={current >= maxReachable}
-                onClick={() => goTo(current + 1)}
-                class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-              >
-                <Icon name="caret-right" size={18} />
-              </button>
-            </div>
+          <div class="mt-2.5">
+            <Progress
+              steps={labels}
+              current={current}
+              maxReachable={maxReachable}
+              onGo={goTo}
+              aside={<StepCarets current={current} maxReachable={maxReachable} onGo={goTo} />}
+            />
           </div>
 
           <div
@@ -256,41 +244,33 @@ export function MigrationSheet({
             data-swiping={swipe["data-swiping"]}
             style={swipe.style}
           >
-            <div key={step} data-dir={dir} class="hf-step mt-2">
+            <div key={step} data-dir={dir} class="hf-step mt-4">
               {current === 0 && (
                 <>
-                  <p class="text-sm leading-normal text-fg/70 text-pretty">
+                  <p class="text-sm leading-normal text-muted text-pretty">
                     Cada cartão de crédito agora tem banco, fechamento e vencimento, e as compras
                     entram na fatura dele. Estes lançamentos estão em cartões sem esses dados: diga
                     a qual cartão eles pertencem.
                   </p>
-                  <ul
-                    aria-label="Cartões por completar"
-                    class="mt-3 overflow-hidden rounded-lg bg-bg"
-                  >
+                  <ul aria-label="Cartões por completar" class="mt-4 flex flex-col gap-3">
                     {groups.map((group) => (
-                      <li
-                        key={group.source.id}
-                        class="flex min-h-12 items-center gap-3 border-b border-divider px-3.5 py-2 last:border-b-0"
-                      >
-                        <span class="min-w-0 flex-1 truncate text-[15px] font-medium">
-                          {group.source.name}
-                        </span>
-                        <span class="hf-num shrink-0 text-sm text-fg/60">
-                          {countLabel(group.transactions.length)}
-                        </span>
+                      <li key={group.source.id} class="rounded-[20px] bg-surface-2 px-4 py-3.5">
+                        <p class="truncate text-[15px] font-semibold">{group.source.name}</p>
+                        <p class="hf-num text-[13px] text-muted">
+                          {countLabel(group.transactions.length)} · {brl(group.netMinor)}
+                        </p>
                       </li>
                     ))}
                   </ul>
-                  <div class="mt-4 rounded-lg bg-bg px-3.5 py-3.5">
-                    <p class="text-[15px] font-medium">Quer um arquivo de segurança antes?</p>
+                  <div class="mt-3 rounded-[20px] bg-surface-2 px-4 py-3.5">
+                    <p class="text-[15px] font-semibold">Quer um arquivo de segurança antes?</p>
                     <p class={HINT}>
                       Baixa uma cópia dos seus dados neste aparelho. Dá para restaurar se algo sair
                       diferente do esperado.
                     </p>
                     <div class="mt-3">
                       <Button
-                        variant="secondary"
+                        variant="outline"
                         icon="download-simple"
                         iconSide="left"
                         disabled={exporting}
@@ -306,7 +286,7 @@ export function MigrationSheet({
                     )}
                   </div>
                   {notice !== null && (
-                    <p role="status" class="mt-4 text-sm text-warning">
+                    <p role="status" class="mt-4 text-sm text-warning-fg">
                       {notice}
                     </p>
                   )}
@@ -325,7 +305,7 @@ export function MigrationSheet({
 
               {current === lastIndex && (
                 <>
-                  <ul aria-label="Prévia" class="overflow-hidden rounded-lg bg-bg">
+                  <ul aria-label="Prévia" class="flex flex-col gap-3">
                     {groups.map((group) => {
                       const choice = choiceOf(group);
                       const target =
@@ -333,14 +313,11 @@ export function MigrationSheet({
                           ? `${choice.card.bank.trim()} (novo cartão)`
                           : (state.paymentMethods[choice.pick]?.name ?? "");
                       return (
-                        <li
-                          key={group.source.id}
-                          class="border-b border-divider px-3.5 py-3 last:border-b-0"
-                        >
-                          <p class="text-[15px] font-medium">
+                        <li key={group.source.id} class="rounded-[20px] bg-surface-2 px-4 py-3.5">
+                          <p class="text-[15px] font-semibold">
                             {group.source.name} → {target}
                           </p>
-                          <p class="mt-0.5 text-xs text-fg/55">
+                          <p class="mt-0.5 text-[13px] text-muted">
                             {countLabel(group.transactions.length)} ·{" "}
                             <span class="hf-num">{brl(group.netMinor)}</span>
                             {group.recurrences.length > 0 &&
@@ -360,12 +337,12 @@ export function MigrationSheet({
           </div>
 
           {problem !== null && (
-            <p role="alert" class="mt-4 text-sm text-expense-fg">
+            <p role="alert" class="mt-4 text-sm text-danger-fg">
               {problem}
             </p>
           )}
 
-          <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+          <SheetFooter>
             <Button
               variant="secondary"
               onClick={() => (current === 0 ? onDefer() : goTo(current - 1))}
@@ -375,7 +352,6 @@ export function MigrationSheet({
             {current < lastIndex ? (
               <Button
                 key="avancar"
-                icon="arrow-right"
                 class="flex-1"
                 disabled={current >= maxReachable}
                 onClick={() => goTo(current + 1)}
@@ -383,18 +359,11 @@ export function MigrationSheet({
                 Continuar
               </Button>
             ) : (
-              <Button
-                key="mover"
-                icon="check"
-                iconSide="left"
-                class="flex-1"
-                disabled={busy}
-                onClick={() => void apply()}
-              >
+              <Button key="mover" class="flex-1" disabled={busy} onClick={() => void apply()}>
                 Mover {countLabel(total)}
               </Button>
             )}
-          </div>
+          </SheetFooter>
         </>
       )}
     </div>
@@ -418,7 +387,7 @@ function GroupStep({
   return (
     <fieldset>
       <legend class="sr-only">Cartão de destino de {group.source.name}</legend>
-      <p class="text-sm text-fg/70">
+      <p class="text-sm text-muted">
         {countLabel(group.transactions.length)} de “{group.source.name}” ·{" "}
         <span class="hf-num">{brl(group.netMinor)}</span>
       </p>
@@ -449,13 +418,13 @@ function GroupStep({
       </div>
 
       {choice.pick === NEW && (
-        <div class="mt-5">
+        <div class="mt-4">
           <CardFields
             idPrefix={idPrefix}
             value={choice.card}
             onChange={(card) => onChange({ card })}
           />
-          <p class={`${LABEL} mt-5`}>Cor do cartão</p>
+          <p class={`${LABEL} mt-4`}>Cor do cartão</p>
           <Swatches
             name={`${idPrefix}-color`}
             legend="Cor do cartão"
