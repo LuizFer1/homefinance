@@ -110,13 +110,18 @@ export interface SheetHeaderProps {
   onClose: () => void;
   /** Ações antes do fechar (a lixeira da edição). */
   actions?: ComponentChildren;
+  /** Nome da etapa sob o título ("Nome e tipo"), como nas pranchas dos assistentes. */
+  subtitle?: string;
 }
 
 /** Cabeçalho do sheet: título 20/700 e fechar circular de 40px. */
-export function SheetHeader({ title, onClose, actions }: SheetHeaderProps) {
+export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderProps) {
   return (
-    <div class="flex items-center gap-2.5 pt-2">
-      <h2 class="min-w-0 flex-1 truncate text-xl font-bold tracking-[-0.01em]">{title}</h2>
+    <div class={`flex gap-2.5 pt-2 ${subtitle === undefined ? "items-center" : "items-start"}`}>
+      <div class={`min-w-0 flex-1 ${subtitle === undefined ? "" : "pt-1.5"}`}>
+        <h2 class="truncate text-xl font-bold tracking-[-0.01em]">{title}</h2>
+        {subtitle !== undefined && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
+      </div>
       {actions}
       <button
         type="button"
