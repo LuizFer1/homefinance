@@ -185,9 +185,13 @@ function PairForm({
           autocapitalize="characters"
           class="absolute inset-0 size-full cursor-text bg-transparent text-transparent caret-transparent outline-none selection:bg-transparent text-base"
           value={token}
-          onInput={(event) =>
-            setToken(event.currentTarget.value.replace(/[-\s]/g, "").toUpperCase().slice(0, 6))
-          }
+          onInput={(event) => {
+            const next = event.currentTarget.value.replace(/[-\s]/g, "").toUpperCase().slice(0, 6);
+            // O campo também mostra o valor normalizado: sem isso o input (invisível) guardaria
+            // o texto colado inteiro enquanto as células mostram só 6.
+            event.currentTarget.value = next;
+            setToken(next);
+          }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
