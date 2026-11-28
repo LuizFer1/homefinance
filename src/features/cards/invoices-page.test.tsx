@@ -12,7 +12,7 @@ function montar(state = world({ methods: [nu] }), extra: Record<string, () => vo
 }
 
 describe("InvoicesPage", () => {
-  it("rotula a fatura aberta como estimativa e lista as anteriores", () => {
+  it("rotula a fatura aberta como estimativa e oferece as anteriores em chips", () => {
     montar(
       world({
         methods: [nu],
@@ -23,16 +23,24 @@ describe("InvoicesPage", () => {
       }),
     );
 
-    const invoices = screen.getAllByTestId("invoice");
-    expect(invoices.map((i) => i.getAttribute("data-status"))).toEqual(["open", "closed"]);
-    expect(within(invoices[0] as HTMLElement).getByTestId("invoice-estimate")).toBeDefined();
-    expect(invoices[0]?.textContent).toContain("Fatura de nov · aberta");
-    expect(invoices[0]?.textContent).toContain("Fecha 5 nov · vence 12 nov");
-    expect(invoices[1]?.textContent).toContain("Fatura de out");
-    expect(within(invoices[1] as HTMLElement).queryByTestId("invoice-estimate")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Nov · aberta" })).toHaveProperty("checked", true);
+    expect(screen.getByRole("radio", { name: "Out · fechada" })).toHaveProperty("checked", false);
+    const aberta = screen.getByTestId("invoice");
+    expect(aberta.getAttribute("data-status")).toBe("open");
+    expect(screen.getByTestId("invoice-estimate")).toBeDefined();
+    expect(screen.getByTestId("card-invoices").textContent).toContain(
+      "Nubank · fatura de novembro",
+    );
+    expect(screen.getByText("Fecha").nextElementSibling?.textContent).toContain("5 nov");
+    expect(screen.getByText("Vence").nextElementSibling?.textContent).toContain("12 nov");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
+
+    expect(screen.getByTestId("invoice").getAttribute("data-status")).toBe("closed");
+    expect(screen.queryByTestId("invoice-estimate")).toBeNull();
   });
 
-  it("a aberta já vem com as compras; a fechada abre ao tocar", () => {
+  it("a aberta já vem com as compras; a fechada mostra as dela ao escolher o chip", () => {
     montar(
       world({
         methods: [nu],
@@ -46,9 +54,10 @@ describe("InvoicesPage", () => {
     expect(screen.getByText("Farmácia")).toBeDefined();
     expect(screen.queryByText("Mercado")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /Fatura de out\b/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
 
     expect(screen.getByText("Mercado")).toBeDefined();
+    expect(screen.queryByText("Farmácia")).toBeNull();
   });
 
   it("sem cartão completo, explica e leva ao cadastro", () => {
@@ -89,9 +98,16 @@ describe("InvoicesPage", () => {
     expect(screen.queryByTestId("cards-pending")).toBeNull();
   });
 
-  it("uma fatura por cartão: dois cartões, dois blocos", () => {
+  it("uma aba por cartão: dois cartões, um bloco por vez", () => {
     montar(world({ methods: [nu, card("itau", { name: "Itaú" })] }));
-    expect(screen.getAllByTestId("card-invoices")).toHaveLength(2);
+
+    expect(screen.getAllByTestId("card-invoices")).toHaveLength(1);
+    expect(screen.getByTestId("card-invoices").textContent).toContain("Itaú");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Nubank" }));
+
+    expect(screen.getAllByTestId("card-invoices")).toHaveLength(1);
+    expect(screen.getByTestId("card-invoices").textContent).toContain("Nubank");
   });
 });
 

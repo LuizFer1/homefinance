@@ -1,12 +1,17 @@
 import { useState } from "preact/hooks";
-import { cardDetail, isCompleteCard, listCreditCards } from "../../domain/cards/card";
+import { isCompleteCard, listCreditCards } from "../../domain/cards/card";
 import { cardInvoices, type Invoice } from "../../domain/cards/invoice";
 import { pendingCardGroups } from "../../domain/cards/migration";
 import type { AppState } from "../../domain/model/app-state";
-import { dayMonth, monthLabelShort } from "../../domain/projections/periods";
-import { brl, signedBRL } from "../ui/money";
+import type { PaymentMethod } from "../../domain/model/payment-method";
+import { monthLabelLong, monthLabelShort, shortDate } from "../../domain/projections/periods";
+import { cssVarForToken, tileStyle } from "../colors/color-token";
+import { Icon } from "../icons/icon";
+import { BigMoney } from "../ui/big-money";
+import { RadioChip } from "../ui/chip";
+import { signedBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
-import { CardMark } from "./card-mark";
+import { Segmented } from "../ui/segmented";
 
 export interface InvoicesPageProps {
   state: AppState;
@@ -18,77 +23,71 @@ export interface InvoicesPageProps {
   onOpenPayments?: () => void;
 }
 
-function invoiceTitle(invoice: Invoice): string {
-  const label = `Fatura de ${monthLabelShort(invoice.month)}`;
-  return invoice.status === "open" ? `${label} · aberta` : label;
+function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase("pt-BR") + text.slice(1);
 }
 
-function InvoiceBlock({
-  invoice,
-  expanded,
-  onToggle,
-}: {
-  invoice: Invoice;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  const open = invoice.status === "open";
-  return (
-    <li data-testid="invoice" data-status={invoice.status} class="border-t border-divider">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={onToggle}
-        class="hf-press flex min-h-16 w-full items-center gap-3 py-3 text-left"
-      >
-        <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">{invoiceTitle(invoice)}</span>
-          <span class="mt-0.5 block truncate text-xs text-fg/55">
-            Fecha {dayMonth(invoice.closesOn)} · vence {dayMonth(invoice.dueOn)}
-          </span>
-          {/* O valor aberto muda a cada compra e ainda não é o que o banco fecha. */}
-          {open && (
-            <span data-testid="invoice-estimate" class="mt-0.5 block text-xs text-warning">
-              Estimativa, pode mudar até o fechamento
-            </span>
-          )}
-        </span>
-        <span class="hf-num shrink-0 text-[15px] font-medium">
-          {open && "~"}
-          {brl(invoice.totalMinor)}
-        </span>
-      </button>
+/** "Dez · aberta". Fechada não é "paga": o app não registra o pagamento da fatura. */
+function chipLabel(invoice: Invoice): string {
+  const month = capitalize(monthLabelShort(invoice.month));
+  return `${month} · ${invoice.status === "open" ? "aberta" : "fechada"}`;
+}
 
-      {expanded && (
-        <ul aria-label={`Lançamentos da ${invoiceTitle(invoice)}`} class="pb-2">
-          {invoice.items.length === 0 && (
-            <li class="py-2 text-sm text-fg/55">Nenhuma compra nesta fatura ainda.</li>
-          )}
-          {invoice.items.map((item) => {
-            const refund = item.kind === "income";
-            return (
-              <li key={item.id} class="flex items-center gap-3 py-2">
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate text-sm">{item.description}</span>
-                  <span class="mt-0.5 block text-xs text-fg/55">{dayMonth(item.occurredOn)}</span>
-                </span>
-                <span class={`hf-num shrink-0 text-sm ${refund ? "text-income-fg" : ""}`}>
-                  {signedBRL(refund ? item.amountMinor : -item.amountMinor, "always")}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+function invoiceTitle(card: PaymentMethod, invoice: Invoice): string {
+  const [name = ""] = monthLabelLong(invoice.month).split(" de ");
+  return `${card.name} · fatura de ${name}`;
+}
+
+const CARD = "rounded-3xl bg-surface shadow-[var(--hf-card-ring)]";
+
+function PurchaseRow({
+  item,
+  state,
+  today,
+  first,
+}: {
+  item: Invoice["items"][number];
+  state: AppState;
+  today: string;
+  first: boolean;
+}) {
+  const refund = item.kind === "income";
+  const category = item.categoryId === null ? undefined : state.categories[item.categoryId];
+
+  return (
+    <li class="relative flex min-h-[68px] items-center gap-3 py-3">
+      {!first && <span aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-divider" />}
+      <span
+        aria-hidden="true"
+        class={`grid size-10 shrink-0 place-items-center rounded-full ${
+          category === undefined ? "bg-surface-2 text-muted" : ""
+        }`}
+        style={category === undefined ? undefined : tileStyle(category.color)}
+      >
+        <Icon name={category?.icon ?? "tag"} size={20} />
+      </span>
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-[15px] font-medium">{item.description}</span>
+        <span class="mt-0.5 block truncate text-[13px] text-muted">
+          {category?.name ?? "Sem categoria"} · {shortDate(item.occurredOn, today)}
+        </span>
+      </span>
+      <span class={`hf-num shrink-0 text-[15px] font-semibold ${refund ? "text-income-fg" : ""}`}>
+        {signedBRL(refund ? item.amountMinor : -item.amountMinor)}
+      </span>
     </li>
   );
 }
 
 /**
- * Faturas dos cartões, calculadas dos lançamentos: a aberta (rotulada como
- * estimativa) e as anteriores. Cartão por completar não tem fatura — não há
+ * Faturas dos cartões, calculadas dos lançamentos: uma aba por cartão, um chip por
+ * fatura (a aberta, rotulada como estimativa, e as anteriores) e, embaixo, a
+ * fatura escolhida com as compras. Cartão por completar não tem fatura — não há
  * fechamento para decidir de qual ela é — e aparece à parte com o caminho
  * para completá-lo.
+ *
+ * Da prancha ficam de fora o limite, o "ainda entra" e a "prevista no fechamento":
+ * o app não guarda limite nem projeta o que ainda vai entrar.
  */
 export function InvoicesPage({
   state,
@@ -104,133 +103,177 @@ export function InvoicesPage({
     (sum, group) => sum + group.transactions.length,
     0,
   );
-  // Fatura aberta de cada cartão já nasce expandida: é a que se consulta.
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
-  const [expandedClosed, setExpandedClosed] = useState<ReadonlySet<string>>(new Set());
+  const [cardId, setCardId] = useState<string | null>(null);
+  // Por cartão: trocar de aba e voltar reabre a fatura que se olhava.
+  const [months, setMonths] = useState<Readonly<Record<string, string>>>({});
 
-  function keyOf(invoice: Invoice): string {
-    return `${invoice.cardId}:${invoice.month}`;
-  }
-
-  function toggle(invoice: Invoice) {
-    const key = keyOf(invoice);
-    if (invoice.status === "open") {
-      setCollapsed((current) => {
-        const next = new Set(current);
-        if (next.has(key)) next.delete(key);
-        else next.add(key);
-        return next;
-      });
-      return;
-    }
-    setExpandedClosed((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }
-
-  function isExpanded(invoice: Invoice): boolean {
-    const key = keyOf(invoice);
-    return invoice.status === "open" ? !collapsed.has(key) : expandedClosed.has(key);
-  }
+  const card = complete.find((item) => item.id === cardId) ?? complete[0];
+  const invoices = card === undefined ? [] : cardInvoices(state, card, today);
+  // A primeira é a aberta (a mais recente): é a que se consulta.
+  const invoice = invoices.find((item) => item.month === months[card?.id ?? ""]) ?? invoices[0];
 
   return (
     <section aria-label="Faturas">
-      <PageHeader title="Faturas" onBack={onBack} />
+      <PageHeader title="Faturas" subtitle="Compras por fatura de cada cartão" onBack={onBack} />
 
-      {pending > 0 && (
-        <div
-          role="status"
-          data-testid="cards-pending"
-          class="mt-5 rounded-lg border border-warning/35 bg-warning/10 p-3.5"
-        >
-          <p class="text-sm font-medium text-warning">
-            {pending === 1
-              ? "1 lançamento em cartão por completar"
-              : `${pending} lançamentos em cartões por completar`}
-          </p>
-          <p class="mt-1 text-xs text-fg/65">
-            Escolha a qual cartão eles pertencem para entrarem na fatura certa.
-          </p>
-          {onFixCards !== undefined && (
-            <button
-              type="button"
-              onClick={onFixCards}
-              class="hf-press mt-2 text-sm font-medium text-accent-300"
-            >
-              Ajustar cartões
-            </button>
-          )}
-        </div>
-      )}
-
-      {complete.length === 0 && (
-        <div class="mt-6 rounded-lg bg-surface p-4">
-          <p class="text-[15px] font-medium">Nenhum cartão cadastrado</p>
-          <p class="mt-1 text-sm text-fg/60">
-            Cadastre um cartão de crédito com banco, fechamento e vencimento para ver as faturas.
-          </p>
-          {onOpenPayments !== undefined && (
-            <button
-              type="button"
-              onClick={onOpenPayments}
-              class="hf-press mt-2 text-sm font-medium text-accent-300"
-            >
-              Cadastrar cartão
-            </button>
-          )}
-        </div>
-      )}
-
-      {complete.map((card) => {
-        const invoices = cardInvoices(state, card, today);
-        return (
-          <section
-            key={card.id}
-            aria-label={card.name}
-            data-testid="card-invoices"
-            class="mt-6 rounded-lg bg-surface px-4 pt-4 pb-1"
+      <div class="mt-2 flex flex-col gap-3">
+        {pending > 0 && (
+          <div
+            role="status"
+            data-testid="cards-pending"
+            class="rounded-[20px] bg-accent-900 px-4 py-3.5 text-accent-200"
           >
-            <div class="flex items-center gap-3 pb-3">
-              <CardMark color={card.color} size={36} />
-              <span class="min-w-0 flex-1">
-                <h2 class="truncate text-[15px] font-medium">{card.name}</h2>
-                <span class="mt-0.5 block truncate text-xs text-fg/55">{cardDetail(card)}</span>
-              </span>
-            </div>
-            <ul>
-              {invoices.map((invoice) => (
-                <InvoiceBlock
-                  key={invoice.month}
-                  invoice={invoice}
-                  expanded={isExpanded(invoice)}
-                  onToggle={() => toggle(invoice)}
-                />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+            <p class="text-[15px] font-semibold">
+              {pending === 1
+                ? "1 lançamento em cartão por completar"
+                : `${pending} lançamentos em cartões por completar`}
+            </p>
+            <p class="mt-0.5 text-[13px] opacity-85">
+              Escolha a qual cartão eles pertencem para entrarem na fatura certa.
+            </p>
+            {onFixCards !== undefined && (
+              <button
+                type="button"
+                onClick={onFixCards}
+                class="hf-press mt-2 inline-flex h-9 items-center rounded-full bg-highlight px-3.5
+                  text-sm font-semibold text-on-highlight"
+              >
+                Ajustar cartões
+              </button>
+            )}
+          </div>
+        )}
 
-      {incomplete.length > 0 && (
-        <p class="mt-5 text-xs text-fg/55">
-          Sem fatura por falta de dados: {incomplete.map((card) => card.name).join(", ")}.
-          {onOpenPayments !== undefined && (
-            <>
-              {" "}
+        {complete.length === 0 && (
+          <div class={`${CARD} p-4`}>
+            <p class="text-[15px] font-semibold">Nenhum cartão cadastrado</p>
+            <p class="mt-1 text-sm text-muted">
+              Cadastre um cartão de crédito com banco, fechamento e vencimento para ver as faturas.
+            </p>
+            {onOpenPayments !== undefined && (
               <button
                 type="button"
                 onClick={onOpenPayments}
-                class="hf-press font-medium text-accent-300"
+                class="hf-press mt-3 inline-flex h-9 items-center rounded-full bg-surface-2 px-3.5
+                  text-sm font-semibold text-fg"
               >
-                Completar em Pagamentos
+                Cadastrar cartão
               </button>
-            </>
-          )}
-        </p>
-      )}
+            )}
+          </div>
+        )}
+
+        {complete.length > 1 && card !== undefined && (
+          <Segmented
+            name="invoice-card"
+            legend="Cartão"
+            options={complete.map((item) => ({ value: item.id, label: item.name }))}
+            value={card.id}
+            onChange={setCardId}
+          />
+        )}
+
+        {card !== undefined && invoice !== undefined && (
+          <>
+            <fieldset aria-label="Faturas do cartão">
+              <legend class="sr-only">Faturas de {card.name}</legend>
+              <div class="flex gap-2 overflow-x-auto pb-1">
+                {invoices.map((item) => (
+                  <RadioChip
+                    key={item.month}
+                    name="invoice-month"
+                    value={item.month}
+                    checked={item.month === invoice.month}
+                    onSelect={() => setMonths((now) => ({ ...now, [card.id]: item.month }))}
+                  >
+                    {chipLabel(item)}
+                  </RadioChip>
+                ))}
+              </div>
+            </fieldset>
+
+            <section
+              aria-label={card.name}
+              data-testid="card-invoices"
+              class={`${CARD} flex flex-col gap-3 p-[18px]`}
+            >
+              <div class="flex items-center gap-2.5">
+                <span
+                  aria-hidden="true"
+                  data-testid="card-mark"
+                  class="size-3 shrink-0 rounded-[4px]"
+                  style={{ backgroundColor: cssVarForToken(card.color) }}
+                />
+                <h2 class="min-w-0 flex-1 truncate text-[15px] font-semibold">
+                  {invoiceTitle(card, invoice)}
+                </h2>
+              </div>
+              <div data-testid="invoice" data-status={invoice.status}>
+                <BigMoney minor={invoice.totalMinor} size={34} />
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="rounded-[14px] bg-surface-2 px-3 py-2.5">
+                  <p class="text-xs text-muted">Fecha</p>
+                  <p class="text-[15px] font-semibold">{shortDate(invoice.closesOn, today)}</p>
+                </div>
+                <div class="rounded-[14px] bg-surface-2 px-3 py-2.5">
+                  <p class="text-xs text-muted">Vence</p>
+                  <p class="text-[15px] font-semibold">{shortDate(invoice.dueOn, today)}</p>
+                </div>
+              </div>
+              {/* O valor aberto muda a cada compra e ainda não é o que o banco fecha. */}
+              {invoice.status === "open" && (
+                <p data-testid="invoice-estimate" class="text-[13px] text-warning-fg">
+                  Estimativa, pode mudar até o fechamento
+                </p>
+              )}
+            </section>
+
+            <div class="mx-1 mt-2 flex items-baseline justify-between">
+              <h3 class="text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+                Compras nesta fatura
+              </h3>
+              <span class="hf-num text-[13px] text-muted">{invoice.items.length}</span>
+            </div>
+            {invoice.items.length === 0 ? (
+              <p class="mx-1 text-sm text-muted">Nenhuma compra nesta fatura ainda.</p>
+            ) : (
+              <ul
+                aria-label={`Compras da fatura de ${monthLabelShort(invoice.month)}`}
+                class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]"
+              >
+                {invoice.items.map((item, index) => (
+                  <PurchaseRow
+                    key={item.id}
+                    item={item}
+                    state={state}
+                    today={today}
+                    first={index === 0}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+
+        {incomplete.length > 0 && (
+          <p class="mx-1 text-[13px] text-muted">
+            Sem fatura por falta de dados: {incomplete.map((item) => item.name).join(", ")}.
+            {onOpenPayments !== undefined && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  onClick={onOpenPayments}
+                  class="hf-press font-semibold text-accent-300"
+                >
+                  Completar em Pagamentos
+                </button>
+              </>
+            )}
+          </p>
+        )}
+      </div>
     </section>
   );
 }
