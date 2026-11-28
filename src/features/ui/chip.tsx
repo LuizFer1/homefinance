@@ -3,17 +3,19 @@ import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 
 /**
- * Chip selecionável (Data, Tipo de pagamento, Frequência): 40px, raio 8.
- * Normal com borda `divider`; marcado com borda de acento, fundo `accent-900` e
- * texto `accent-200`.
+ * Chip selecionável (Data, Tipo de pagamento, Frequência): cápsula de 40px.
+ * Normal em `surface-2` com anel `divider`; marcado com anel de acento, fundo
+ * `accent-900` e texto `accent-200`. O anel é `box-shadow` inset (não borda)
+ * para o chip não mudar de tamanho ao marcar.
  */
 export function chipClass(on: boolean): string {
   return (
-    "hf-press inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg border " +
-    "px-3.5 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent " +
+    "hf-press inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full " +
+    "px-3.5 text-sm font-semibold has-[:focus-visible]:outline-2 " +
+    "has-[:focus-visible]:outline-accent " +
     (on
-      ? "border-accent bg-accent-900 text-accent-200"
-      : "border-divider text-fg/80 hover:bg-fg/[0.05]")
+      ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_1.5px_var(--color-accent)]"
+      : "bg-surface-2 text-fg shadow-[inset_0_0_0_1px_var(--color-divider)]")
   );
 }
 
@@ -58,5 +60,39 @@ export function RadioChip({
       {icon !== undefined && <Icon name={icon} size={16} />}
       <span class="truncate">{children}</span>
     </label>
+  );
+}
+
+export type StatusTone = "ok" | "warning" | "danger" | "accent" | "outline" | "dashed";
+
+const STATUS_TONE: Record<StatusTone, string> = {
+  ok: "bg-income/[0.16] text-income-fg",
+  warning: "bg-warning/10 text-warning",
+  // `danger-fg`, não `expense-fg`: o texto de status precisa de contraste no claro.
+  danger: "bg-danger/10 text-danger-fg",
+  accent: "bg-accent-900 text-accent-200",
+  outline: "text-muted shadow-[inset_0_0_0_1px_var(--color-divider)]",
+  dashed: "border border-dashed border-muted text-muted",
+};
+
+export interface StatusChipProps {
+  tone: StatusTone;
+  /** Nome Phosphor opcional (o "Coberta" leva um check). */
+  icon?: string;
+  children: ComponentChildren;
+}
+
+/**
+ * Selo de estado (Coberta, "2 contas", Não entendi, Vencida, rótulo de conta,
+ * Parcial, Sem meta): 28px, texto 12, só informa — não é tocável.
+ */
+export function StatusChip({ tone, icon, children }: StatusChipProps) {
+  return (
+    <span
+      class={`inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-semibold ${STATUS_TONE[tone]}`}
+    >
+      {icon !== undefined && <Icon name={icon} size={14} />}
+      {children}
+    </span>
   );
 }

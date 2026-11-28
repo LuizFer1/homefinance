@@ -20,7 +20,7 @@ export interface MoneyParts {
  * a formatação: separador de milhar e vírgula continuam vindo de um lugar só.
  */
 export function moneyParts(minor: number, signed: "auto" | "always" = "auto"): MoneyParts {
-  if (hideValues.value) return { sign: "", whole: "•••••", cents: "" };
+  if (hideValues.value) return { sign: "", whole: "••••", cents: "" };
   const text = formatBRL(Math.abs(minor)).replace(/^R\$\s*/u, "");
   const comma = text.lastIndexOf(",");
   const sign = minor < 0 ? MINUS : signed === "always" && minor > 0 ? "+" : "";

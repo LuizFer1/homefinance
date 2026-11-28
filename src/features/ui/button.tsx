@@ -2,27 +2,58 @@ import type { ComponentChildren, JSX } from "preact";
 import { Icon } from "../icons/icon";
 
 /**
- * Os dois botões do Nocturne, como classes: `<label>` de arquivo e botões
- * `submit` também precisam da mesma cara, e um componente só não cobre os três.
+ * Os botoes do redesign, como classes: `<label>` de arquivo e botoes `submit`
+ * tambem precisam da mesma cara, e um componente so nao cobre os tres.
  *
- * Primário é **contorno** com brilho, nunca preenchido: o acento aparece como
- * linha e luz, não como bloco de cor. Hover e pressionado sobem a tinta do
- * fundo (+12% / +22%) em vez de escurecer.
+ * Capsula (raio 999) e **preenchido**: o acento e o bloco de cor da acao
+ * principal, com `on-accent` por cima. Pressionado escurece o fundo em 10%;
+ * desativado troca para `surface-2` com texto apagado, em vez de so baixar a
+ * opacidade, porque um acento a 45% sobre o claro lia como "carregando".
  */
+const BASE =
+  "hf-press inline-flex min-w-0 items-center justify-center gap-2 rounded-full font-semibold " +
+  "disabled:pointer-events-none ";
+
 export const PRIMARY =
-  "hf-press hf-glow inline-flex h-[52px] min-w-0 items-center justify-center gap-2 rounded-lg " +
-  "border border-accent bg-accent/10 px-5 text-[15px] font-medium text-accent-300 " +
-  "hover:bg-accent/[0.22] active:bg-accent/[0.32] disabled:pointer-events-none disabled:opacity-45";
+  `${BASE}h-[52px] bg-accent px-6 text-base text-on-accent ` +
+  "active:bg-[color-mix(in_srgb,var(--color-accent)_90%,#000)] " +
+  "disabled:bg-surface-2 disabled:text-muted/60";
 
 export const SECONDARY =
-  "hf-press inline-flex h-[52px] min-w-0 items-center justify-center gap-2 rounded-lg " +
-  "border border-divider px-[22px] text-[15px] font-medium text-fg " +
-  "hover:bg-fg/[0.07] active:bg-fg/[0.14] disabled:pointer-events-none disabled:opacity-45";
+  `${BASE}h-[52px] bg-surface-2 px-[22px] text-base text-fg ` +
+  "active:bg-surface-3 disabled:text-muted/60";
+
+/** Contorno: acao de menor peso ao lado de um primario (44px, texto 14). */
+export const OUTLINE =
+  `${BASE}h-11 border border-divider px-4 text-sm text-fg ` +
+  "active:bg-fg/[0.08] disabled:text-muted/60";
+
+/** Pequeno: dentro de linha ou card, onde 52px empurraria o layout (36px, 44 de largura minima). */
+export const SMALL =
+  `${BASE}h-9 min-w-11 bg-surface-2 px-3.5 text-sm text-fg ` +
+  "active:bg-surface-3 disabled:text-muted/60";
+
+/**
+ * Perigo: `danger` com `on-danger`. O texto de uma acao destrutiva que nao e
+ * botao usa `danger-fg`; `expense-fg` no claro tem contraste baixo.
+ */
+export const DANGER =
+  `${BASE}h-[52px] bg-danger px-6 text-base text-on-danger ` +
+  "active:bg-[color-mix(in_srgb,var(--color-danger)_90%,#000)] " +
+  "disabled:bg-surface-2 disabled:text-muted/60";
+
+const VARIANTS = {
+  primary: PRIMARY,
+  secondary: SECONDARY,
+  outline: OUTLINE,
+  small: SMALL,
+  danger: DANGER,
+} as const;
 
 type NativeButton = Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "icon" | "class">;
 
 export interface ButtonProps extends NativeButton {
-  variant?: "primary" | "secondary";
+  variant?: keyof typeof VARIANTS;
   /** Nome Phosphor. `arrow-right` avança; `check` conclui. */
   icon?: string;
   iconSide?: "left" | "right";
@@ -42,11 +73,7 @@ export function Button({
   const glyph = icon === undefined ? null : <Icon name={icon} size={18} />;
 
   return (
-    <button
-      type={type}
-      class={`${variant === "primary" ? PRIMARY : SECONDARY} ${className}`.trim()}
-      {...rest}
-    >
+    <button type={type} class={`${VARIANTS[variant]} ${className}`.trim()} {...rest}>
       {iconSide === "left" && glyph}
       <span class="truncate">{children}</span>
       {iconSide === "right" && glyph}
