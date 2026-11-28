@@ -64,6 +64,7 @@ const REGULAR = [
   "caret-left",
   "caret-right",
   "chart-pie-slice",
+  "clock-counter-clockwise",
   "check",
   "eye",
   "eye-slash",
