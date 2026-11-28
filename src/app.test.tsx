@@ -198,6 +198,26 @@ describe("App", () => {
     expect(apply).toHaveBeenCalledTimes(1);
   });
 
+  it("o olho aparece uma vez só, no cabeçalho do Início e no do Resumo", async () => {
+    render(
+      <App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} theme={fakeTheme()} />,
+    );
+    await screen.findByRole("button", { name: "Editar perfil" });
+    expect(screen.getAllByRole("button", { name: "Ocultar valores" })).toHaveLength(1);
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Resumo" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Resumo" })).toBeDefined());
+    expect(screen.getAllByRole("button", { name: "Ocultar valores" })).toHaveLength(1);
+  });
+
+  it("o aviso de versão nova vem logo abaixo do cabeçalho do Início", async () => {
+    const stores = buildStores(await cadastrado());
+    const update = { ...stores.update, ready: signal(true) };
+    render(<App {...stores} update={update} today="2026-08-08" hour={9} theme={fakeTheme()} />);
+    const aviso = await screen.findByRole("status");
+    expect(aviso.parentElement?.previousElementSibling?.tagName).toBe("HEADER");
+  });
+
   it("adiciona um lançamento e atualiza os totais", async () => {
     render(
       <App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} theme={fakeTheme()} />,
@@ -1417,8 +1437,8 @@ describe("conta comercial", () => {
     return db;
   }
 
-  const paraComercial = () => screen.getByRole("button", { name: "Ir para a conta comercial" });
-  const paraPessoal = () => screen.getByRole("button", { name: "Voltar para a conta pessoal" });
+  const paraComercial = () => screen.getByRole("button", { name: /ir para a conta comercial/i });
+  const paraPessoal = () => screen.getByRole("button", { name: /voltar para a conta pessoal/i });
 
   async function esperarHome() {
     await waitFor(() => expect(screen.getByTestId("total-balance")).toBeDefined());
@@ -1556,7 +1576,7 @@ describe("conta comercial", () => {
     render(<App {...stores} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
     await waitFor(() => expect(stores.session.activeBook.value).toBe("personal"));
-    expect(await screen.findByRole("button", { name: "Ir para a conta comercial" })).toBeDefined();
+    expect(await screen.findByRole("button", { name: /ir para a conta comercial/i })).toBeDefined();
     expect((await db.meta.get(ACTIVE_BOOK_KEY))?.value).toBe("personal");
     expect(screen.queryByTestId("business-accent")).toBeNull();
   });

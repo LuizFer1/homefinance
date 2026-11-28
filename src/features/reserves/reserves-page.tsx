@@ -17,6 +17,7 @@ import {
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
 import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
+import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { brl, Money, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
@@ -170,16 +171,19 @@ export function ReservesPage({
       <PageHeader
         title="Reservas"
         action={
-          !isEmpty ? (
-            <button
-              type="button"
-              onClick={() => onNew("goal")}
-              class="hf-press flex h-[38px] items-center gap-1.5 rounded-lg border border-accent px-3.5 text-sm font-medium text-accent-300"
-            >
-              <Icon name="plus" size={16} />
-              Nova
-            </button>
-          ) : undefined
+          <>
+            {!isEmpty && (
+              <button
+                type="button"
+                onClick={() => onNew("goal")}
+                class="hf-press flex h-[38px] items-center gap-1.5 rounded-lg border border-accent px-3.5 text-sm font-medium text-accent-300"
+              >
+                <Icon name="plus" size={16} />
+                Nova
+              </button>
+            )}
+            <PrivacyToggle />
+          </>
         }
       />
 

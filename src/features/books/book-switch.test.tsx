@@ -43,7 +43,7 @@ describe("BookSwitchButton", () => {
     const onSwitch = vi.fn();
     render(<BookSwitchButton book="personal" onSwitch={onSwitch} />);
 
-    const button = screen.getByRole("button", { name: "Ir para a conta comercial" });
+    const button = screen.getByRole("button", { name: /ir para a conta comercial/i });
     expect(within(button).getByTestId("icon-house")).toBeDefined();
     fireEvent.click(button);
     expect(onSwitch).toHaveBeenCalledTimes(1);
@@ -53,7 +53,7 @@ describe("BookSwitchButton", () => {
     const onSwitch = vi.fn();
     render(<BookSwitchButton book="business" onSwitch={onSwitch} />);
 
-    const button = screen.getByRole("button", { name: "Voltar para a conta pessoal" });
+    const button = screen.getByRole("button", { name: /voltar para a conta pessoal/i });
     expect(within(button).getByTestId("icon-storefront")).toBeDefined();
     fireEvent.click(button);
     expect(onSwitch).toHaveBeenCalledTimes(1);
@@ -86,19 +86,19 @@ describe("cabeçalho da Home", () => {
 
     expect(place("personal")).toEqual([
       "Editar perfil",
-      "Ir para a conta comercial",
+      "Casa · Pessoal, ir para a conta comercial",
       "Ocultar valores",
     ]);
     expect(place("business")).toEqual([
       "Editar perfil",
-      "Voltar para a conta pessoal",
+      "Padaria · Comercial, voltar para a conta pessoal",
       "Ocultar valores",
     ]);
   });
 
   it("sem perfil o botão de troca continua lá", () => {
     renderHome({ profile: null, onSwitchBook: vi.fn() });
-    expect(screen.getByRole("button", { name: "Ir para a conta comercial" })).toBeDefined();
+    expect(screen.getByRole("button", { name: /ir para a conta comercial/i })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Editar perfil" })).toBeNull();
   });
 
@@ -110,7 +110,7 @@ describe("cabeçalho da Home", () => {
   it("tocar no botão chama onSwitchBook", () => {
     const onSwitchBook = vi.fn();
     renderHome({ onSwitchBook });
-    fireEvent.click(screen.getByRole("button", { name: "Ir para a conta comercial" }));
+    fireEvent.click(screen.getByRole("button", { name: /ir para a conta comercial/i }));
     expect(onSwitchBook).toHaveBeenCalledTimes(1);
   });
 

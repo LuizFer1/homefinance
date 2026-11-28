@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { type BudgetStatus, budgetAlerts, budgetReport } from "../../domain/budgets/status";
 import type { AppState } from "../../domain/model/app-state";
@@ -53,6 +54,8 @@ export interface HomePageProps {
    * o botão não aparece.
    */
   onSwitchBook?: () => void;
+  /** Faixa logo abaixo do cabeçalho (aviso de versão nova), como na prancha. */
+  banner?: ComponentChildren;
 }
 
 /** "Setembro" — nome do mês, sem o ano, com inicial maiúscula. */
@@ -343,6 +346,7 @@ export function HomePage({
   book = "personal",
   businessName = null,
   onSwitchBook,
+  banner,
 }: HomePageProps) {
   // O que está nas reservas não é para gastar: contá-lo aqui de novo mostraria
   // o mesmo dinheiro em dois lugares (saldo e reserva) e o saldo pareceria maior
@@ -396,6 +400,8 @@ export function HomePage({
         </div>
         <PrivacyToggle />
       </header>
+
+      {banner !== undefined && banner !== false && <div class="mt-4">{banner}</div>}
 
       <p class="hf-label mt-5">Saldo total</p>
       <p class="mt-1.5">

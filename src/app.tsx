@@ -667,14 +667,20 @@ export function App({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        {/* O Início leva o olho no próprio cabeçalho; nas demais abas ele fica no topo. */}
-        {currentScreen !== "inicio" && (
+        {/*
+          O olho mora no cabeçalho de cada aba (Início, Resumo, Reservas, Negócio);
+          só Ajustes, sem cabeçalho de aba, segue com a linha própria. O aviso de
+          versão vai abaixo do cabeçalho do Início e no topo das demais.
+        */}
+        {currentScreen === "config" && (
           <div class="flex justify-end">
             <PrivacyToggle />
           </div>
         )}
 
-        {update.ready.value && <UpdateBanner onApply={update.apply} />}
+        {update.ready.value && currentScreen !== "inicio" && (
+          <UpdateBanner onApply={update.apply} />
+        )}
 
         {session.error.value !== null && (
           <p role="alert" class="mb-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
@@ -703,6 +709,7 @@ export function App({
             book={activeBook}
             businessName={business?.name ?? null}
             onSwitchBook={handleSwitchBook}
+            banner={update.ready.value && <UpdateBanner onApply={update.apply} />}
             items={items}
             state={state}
             profile={profile}
@@ -837,7 +844,7 @@ export function App({
                     active ? "bg-accent-900 text-accent" : "bg-transparent"
                   }`}
                 >
-                  <Icon name={icon} size={22} weight={active ? "fill" : "regular"} />
+                  <Icon name={icon} size={22} weight="regular" />
                 </span>
                 {label}
               </button>

@@ -23,6 +23,7 @@ import {
 import { lastMonths, monthLabelLong, monthOf } from "../../domain/projections/periods";
 import { upcomingRecurrences } from "../../domain/recurrence/upcoming";
 import { savedInMonth } from "../../domain/reserves/balances";
+import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Button } from "../ui/button";
 import { wholeBRL } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
@@ -132,7 +133,12 @@ export function DashboardPage({
   const header = (
     <PageHeader
       title="Resumo"
-      action={<MonthPicker month={month} current={current} onChange={setMonth} />}
+      action={
+        <>
+          <MonthPicker month={month} current={current} onChange={setMonth} />
+          <PrivacyToggle />
+        </>
+      }
     />
   );
 

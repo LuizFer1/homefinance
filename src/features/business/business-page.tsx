@@ -4,6 +4,7 @@ import type { Debt } from "../../domain/model/debt";
 import { capitalByKind, debtTotal, listAssets, listDebts } from "../../domain/projections/business";
 import { dayMonth } from "../../domain/projections/periods";
 import { Icon } from "../icons/icon";
+import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { brl, Money, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
@@ -167,7 +168,7 @@ export function BusinessPage({
 
   return (
     <>
-      <PageHeader title="Negócio" />
+      <PageHeader title="Negócio" action={<PrivacyToggle />} />
 
       <section aria-label="Resumo do negócio" class="mt-[18px] rounded-lg bg-surface p-4">
         <h2 class="text-sm text-fg/60">Capital aplicado</h2>
