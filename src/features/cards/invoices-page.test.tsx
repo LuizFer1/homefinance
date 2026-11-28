@@ -89,7 +89,7 @@ describe("InvoicesPage", () => {
     expect(screen.getByTestId("cards-pending").textContent).toContain(
       "2 lançamentos em cartões por completar",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar cartões" }));
+    fireEvent.click(screen.getByRole("button", { name: "Migrar cartões" }));
     expect(onFixCards).toHaveBeenCalledOnce();
   });
 

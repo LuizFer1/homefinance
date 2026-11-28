@@ -5,13 +5,12 @@ import { pendingCardGroups } from "../../domain/cards/migration";
 import type { AppState } from "../../domain/model/app-state";
 import type { PaymentMethod } from "../../domain/model/payment-method";
 import { monthLabelLong, monthLabelShort, shortDate } from "../../domain/projections/periods";
-import { cssVarForToken, tileStyle } from "../colors/color-token";
-import { Icon } from "../icons/icon";
-import { BigMoney } from "../ui/big-money";
+import { cssVarForToken } from "../colors/color-token";
 import { RadioChip } from "../ui/chip";
-import { signedBRL } from "../ui/money";
+import { Money, signedBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { Segmented } from "../ui/segmented";
+import { IconTile } from "../ui/tile";
 
 export interface InvoicesPageProps {
   state: AppState;
@@ -38,6 +37,9 @@ function invoiceTitle(card: PaymentMethod, invoice: Invoice): string {
   return `${card.name} · fatura de ${name}`;
 }
 
+/** Até aqui as abas cabem num segmentado; acima, viram chips com rolagem. */
+const MAX_TABS = 3;
+
 const CARD = "rounded-3xl bg-surface shadow-[var(--hf-card-ring)]";
 
 function PurchaseRow({
@@ -57,15 +59,13 @@ function PurchaseRow({
   return (
     <li class="relative flex min-h-[68px] items-center gap-3 py-3">
       {!first && <span aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-divider" />}
-      <span
-        aria-hidden="true"
-        class={`grid size-10 shrink-0 place-items-center rounded-full ${
-          category === undefined ? "bg-surface-2 text-muted" : ""
-        }`}
-        style={category === undefined ? undefined : tileStyle(category.color)}
-      >
-        <Icon name={category?.icon ?? "tag"} size={20} />
-      </span>
+      <IconTile
+        shape="circle"
+        icon={category?.icon ?? "tag"}
+        color={category?.color ?? null}
+        size={40}
+        iconSize={20}
+      />
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[15px] font-medium">{item.description}</span>
         <span class="mt-0.5 block truncate text-[13px] text-muted">
@@ -73,7 +73,7 @@ function PurchaseRow({
         </span>
       </span>
       <span class={`hf-num shrink-0 text-[15px] font-semibold ${refund ? "text-income-fg" : ""}`}>
-        {signedBRL(refund ? item.amountMinor : -item.amountMinor)}
+        {signedBRL(refund ? item.amountMinor : -item.amountMinor, "always")}
       </span>
     </li>
   );
@@ -138,7 +138,7 @@ export function InvoicesPage({
                 class="hf-press mt-2 inline-flex h-9 items-center rounded-full bg-highlight px-3.5
                   text-sm font-semibold text-on-highlight"
               >
-                Ajustar cartões
+                Migrar cartões
               </button>
             )}
           </div>
@@ -163,7 +163,27 @@ export function InvoicesPage({
           </div>
         )}
 
-        {complete.length > 1 && card !== undefined && (
+        {complete.length > MAX_TABS && card !== undefined && (
+          // Quatro cartões ou mais não cabem num segmentado em 390px: fila de chips que rola.
+          <fieldset aria-label="Cartão">
+            <legend class="sr-only">Cartão</legend>
+            <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+              {complete.map((item) => (
+                <RadioChip
+                  key={item.id}
+                  name="invoice-card"
+                  value={item.id}
+                  checked={item.id === card.id}
+                  onSelect={() => setCardId(item.id)}
+                >
+                  {item.name}
+                </RadioChip>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        {complete.length > 1 && complete.length <= MAX_TABS && card !== undefined && (
           <Segmented
             name="invoice-card"
             legend="Cartão"
@@ -209,7 +229,7 @@ export function InvoicesPage({
                 </h2>
               </div>
               <div data-testid="invoice" data-status={invoice.status}>
-                <BigMoney minor={invoice.totalMinor} size={34} />
+                <Money minor={invoice.totalMinor} size={34} />
               </div>
               <div class="grid grid-cols-2 gap-2.5">
                 <div class="rounded-[14px] bg-surface-2 px-3 py-2.5">
@@ -267,7 +287,7 @@ export function InvoicesPage({
                   onClick={onOpenPayments}
                   class="hf-press font-semibold text-accent-300"
                 >
-                  Completar em Pagamentos
+                  Completar em Formas de pagamento
                 </button>
               </>
             )}

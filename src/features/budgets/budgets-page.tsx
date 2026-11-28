@@ -12,21 +12,20 @@ import type { Transaction } from "../../domain/model/transaction";
 import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
 import { dayMonth, monthLabelShort, monthOf } from "../../domain/projections/periods";
 import { listCategoriesFor, resolvePaymentMethodName } from "../../domain/projections/selectors";
-import { tileStyle } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { ignoreHandled } from "../session/session";
 import { CategoryTile } from "../transactions/choice-tiles";
-import { BigMoney } from "../ui/big-money";
 import { BudgetBar } from "../ui/budget-bar";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { Modal, SheetFooter, SheetHeader } from "../ui/modal";
-import { brl } from "../ui/money";
+import { brl, Money } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
+import { IconTile } from "../ui/tile";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import type { BudgetsStore } from "./store";
 
@@ -111,13 +110,13 @@ function BudgetRow({
           aria-label={`Lançamentos de ${category.name}`}
           class="hf-press flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
         >
-          <span
-            aria-hidden="true"
-            class="grid size-9 shrink-0 place-items-center rounded-full"
-            style={tileStyle(category.color)}
-          >
-            <Icon name={category.icon} size={18} />
-          </span>
+          <IconTile
+            shape="circle"
+            icon={category.icon}
+            color={category.color}
+            size={36}
+            iconSize={18}
+          />
           <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{category.name}</span>
           <span class="shrink-0 text-right">
             <span class="hf-num block text-[15px] font-semibold">{brl(row.spentMinor)}</span>
@@ -128,7 +127,7 @@ function BudgetRow({
           type="button"
           onClick={onEdit}
           aria-label={`Editar meta de ${category.name}`}
-          class="hf-press grid size-8 shrink-0 place-items-center rounded-full text-muted"
+          class="hf-press -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted"
         >
           <Icon name="pencil-simple" size={16} />
         </button>
@@ -195,15 +194,13 @@ function UnbudgetedRow({
 
   return (
     <li class="relative flex min-h-16 items-center gap-3 px-4">
-      <span
-        aria-hidden="true"
-        class={`grid size-9 shrink-0 place-items-center rounded-full ${
-          category === null ? "border-[1.5px] border-dashed border-muted text-muted" : ""
-        }`}
-        style={category === null ? undefined : tileStyle(category.color)}
-      >
-        <Icon name={category?.icon ?? "prohibit"} size={18} />
-      </span>
+      <IconTile
+        shape="circle"
+        icon={category?.icon ?? "tag"}
+        color={category?.color ?? null}
+        size={36}
+        iconSize={18}
+      />
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[15px] font-medium">{name}</span>
         <span class="hf-num block truncate text-[13px] text-muted">
@@ -393,13 +390,13 @@ function BudgetSheet({
             <div>
               {category !== null && (
                 <div class="flex items-center gap-3">
-                  <span
-                    aria-hidden="true"
-                    class="grid size-11 shrink-0 place-items-center rounded-full"
-                    style={tileStyle(category.color)}
-                  >
-                    <Icon name={category.icon} size={22} />
-                  </span>
+                  <IconTile
+                    shape="circle"
+                    icon={category.icon}
+                    color={category.color}
+                    size={44}
+                    iconSize={22}
+                  />
                   <p class="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</p>
                 </div>
               )}
@@ -407,24 +404,32 @@ function BudgetSheet({
                 <label class={LABEL} for="budget-limit">
                   Meta por mês
                 </label>
-                <div class="mt-1.5 flex items-baseline justify-center gap-1">
+                <div class="mt-1.5 flex items-baseline justify-center gap-2.5">
                   <span aria-hidden="true" class="text-[24px] font-medium text-muted">
                     R$
                   </span>
-                  {/* `ch` acompanha o texto: o "R$" fica colado ao número e o conjunto centralizado. */}
-                  <input
-                    id="budget-limit"
-                    type="text"
-                    inputMode="numeric"
-                    autocomplete="off"
-                    placeholder="0,00"
-                    value={maskDigits(digits)}
-                    onInput={(event) => setDigits(digitsOf(event.currentTarget))}
-                    style={{ width: `${Math.max(4, maskDigits(digits).length)}ch` }}
-                    class="hf-num min-w-0 max-w-full bg-transparent text-center text-[40px]
-                      leading-[1.1] font-bold tracking-[-0.03em] caret-accent outline-none
-                      placeholder:text-muted focus-visible:outline-none"
-                  />
+                  {/* Espelho invisível na mesma célula: o input ganha a largura do texto sem `style`. */}
+                  <span class="inline-grid max-w-full min-w-0">
+                    <span
+                      aria-hidden="true"
+                      class="hf-num invisible col-start-1 row-start-1 pr-0.5 text-[40px] leading-[1.1]
+                        font-bold tracking-[-0.03em] whitespace-pre"
+                    >
+                      {maskDigits(digits) || "0,00"}
+                    </span>
+                    <input
+                      id="budget-limit"
+                      type="text"
+                      inputMode="numeric"
+                      autocomplete="off"
+                      placeholder="0,00"
+                      value={maskDigits(digits)}
+                      onInput={(event) => setDigits(digitsOf(event.currentTarget))}
+                      class="hf-num col-start-1 row-start-1 w-0 min-w-full bg-transparent p-0
+                      text-center text-[40px] leading-[1.1] font-bold tracking-[-0.03em] text-fg
+                      caret-accent outline-none placeholder:text-muted focus-visible:outline-none"
+                    />
+                  </span>
                 </div>
               </div>
               <p class="flex items-start gap-2.5 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] text-muted">
@@ -437,13 +442,13 @@ function BudgetSheet({
           {step === "Prévia" && category !== null && (
             <div>
               <div class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-3.5 py-3">
-                <span
-                  aria-hidden="true"
-                  class="grid size-11 shrink-0 place-items-center rounded-full"
-                  style={tileStyle(category.color)}
-                >
-                  <Icon name={category.icon} size={22} />
-                </span>
+                <IconTile
+                  shape="circle"
+                  icon={category.icon}
+                  color={category.color}
+                  size={44}
+                  iconSize={22}
+                />
                 <p class="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</p>
                 <p class="hf-num shrink-0 text-[15px] font-semibold">{brl(limitMinor)}</p>
               </div>
@@ -543,7 +548,7 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
         action={
           <button
             type="button"
-            aria-label="Meta"
+            aria-label="Nova meta"
             onClick={() => setTarget({ categoryId: null })}
             class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
               text-fg shadow-[var(--hf-card-ring)]"
@@ -554,7 +559,7 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
       />
 
       <div class="mt-2 flex flex-col gap-3">
-        <div>
+        <div class="flex">
           <MonthPicker month={month} current={current} onChange={setMonth} />
         </div>
 
@@ -581,7 +586,7 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
           >
             <p class="text-sm text-muted">Gasto nas categorias com meta</p>
             <p class="flex flex-wrap items-baseline gap-2">
-              <BigMoney minor={spent} size={30} />
+              <Money minor={spent} size={30} />
               <span class="hf-num text-sm text-muted">de {brl(limit)}</span>
             </p>
             <div

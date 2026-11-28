@@ -1,8 +1,8 @@
 import { isValidCardDay, MAX_CARD_DAY, MIN_CARD_DAY } from "../../domain/cards/card";
 import { onlyDigits } from "../../domain/money/mask";
 import { Icon } from "../icons/icon";
-import { IconField } from "../registry/icon-field";
-import { HINT, LABEL } from "../ui/field";
+import { LABEL } from "../ui/field";
+import { IconField } from "../ui/icon-field";
 
 export interface CardFieldsValue {
   bank: string;
@@ -166,8 +166,8 @@ export function CardFields({ value, onChange, idPrefix = "card" }: CardFieldsPro
           onChange={(dueDay) => onChange({ ...value, dueDay })}
         />
       </div>
-      <p class={`${HINT} flex items-start gap-2`}>
-        <Icon name="info" size={16} class="mt-px shrink-0" />
+      <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent-900 px-3.5 py-3 text-sm text-accent-200">
+        <Icon name="info" size={18} class="mt-px shrink-0" />
         <span>
           Compra até o dia do fechamento entra na fatura que fecha neste mês; depois dele, na do mês
           seguinte. Em mês curto vale o último dia.

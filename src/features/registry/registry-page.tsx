@@ -41,6 +41,8 @@ const EMPTY_BY_KIND: Record<TransactionKind, string> = {
   income: "Nenhuma categoria de receita ainda.",
 };
 
+const INSTANT_KINDS: readonly PaymentKind[] = ["cash", "pix", "debit"];
+
 function usageLabel(count: number): string {
   if (count === 0) return "Sem lançamentos no mês";
   return count === 1 ? "1 lançamento no mês" : `${count} lançamentos no mês`;
@@ -98,7 +100,10 @@ export function RegistryPage({
   const others = isPayment ? list.filter((item) => item.kind !== "credit") : list;
   const metaOf = (item: RegistryRecord): string => {
     if (!isPayment) return usageLabel(usage[item.id] ?? 0);
-    const base = PAYMENT_KIND_LABELS[item.kind as PaymentKind] ?? "Outro";
+    // Forma que liquida na hora (dinheiro, pix, débito) diz isso, como na prancha.
+    const base = INSTANT_KINDS.includes(item.kind as PaymentKind)
+      ? "Sai na hora"
+      : (PAYMENT_KIND_LABELS[item.kind as PaymentKind] ?? "Outro");
     const card = item as PaymentMethod;
     // Ciclo curto da prancha ("fecha 5 · vence 12"); cartão por completar fica só em "Crédito".
     return item.kind === "credit" && isCompleteCard(card)

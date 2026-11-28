@@ -6,8 +6,8 @@ import {
   type PaymentMethod,
 } from "../../domain/model/payment-method";
 import { CardMark } from "../cards/card-mark";
-import { tileStyle } from "../colors/color-token";
 import { Icon } from "../icons/icon";
+import { IconTile } from "../ui/tile";
 
 type Item = Category | PaymentMethod;
 
@@ -27,10 +27,7 @@ export interface RegistryListProps {
 /** Cartão de lista da prancha: raio 20, anel do card e cantos recortados. */
 export const LIST_CARD = "overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]";
 
-/**
- * Tile do cadastro. Local, e não o `IconTile`: ele é sempre quadrado de raio 8, e
- * uma classe `rounded-*` vinda de fora não venceria a dele (ordem do CSS gerado).
- */
+/** Tile do cadastro: disco do `IconTile` nas categorias; quadrado de raio 12, local, nas formas. */
 function RegistryTile({ item }: { item: Item }) {
   // Forma de pagamento é quadrado de raio 12 em `surface-2`; categoria, disco colorido
   // (pranchas Formas e Categorias). O `kind` já diz de qual das duas é a linha.
@@ -49,15 +46,7 @@ function RegistryTile({ item }: { item: Item }) {
     );
   }
 
-  return (
-    <span
-      aria-hidden="true"
-      class="grid size-9 shrink-0 place-items-center rounded-full"
-      style={tileStyle(item.color)}
-    >
-      <Icon name={item.icon} size={18} />
-    </span>
-  );
+  return <IconTile shape="circle" icon={item.icon} color={item.color} size={36} iconSize={18} />;
 }
 
 /**

@@ -213,7 +213,7 @@ describe("BudgetsPage", () => {
 
   it("cria uma meta nova passando pelas três etapas", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova meta" }));
 
     // Sem categoria não dá para avançar, e salvar só existe na prévia.
     expect((screen.getByRole("button", { name: "Continuar" }) as HTMLButtonElement).disabled).toBe(

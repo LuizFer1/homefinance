@@ -796,6 +796,7 @@ export function App({
               today={today}
               store={registry}
               onBack={() => setSection(null)}
+              onFixCards={() => setFixingCards(true)}
             />
           ))}
       </main>
@@ -982,7 +983,7 @@ export function App({
         )}
       </Modal>
 
-      <Modal open={migrationOpen} title="Ajustar cartões" onClose={closeMigration}>
+      <Modal open={migrationOpen} title="Migrar cartões" onClose={closeMigration}>
         {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
         {migrationOpen && (
           <MigrationSheet

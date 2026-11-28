@@ -201,7 +201,19 @@ export function MigrationSheet({
 
   return (
     <div class="flex flex-col">
-      <SheetHeader title="Migrar cartões" onClose={onDefer} />
+      <SheetHeader
+        title="Migrar cartões"
+        subtitle={
+          groups.length === 0
+            ? undefined
+            : current === 0
+              ? "O que mudou"
+              : current === lastIndex
+                ? "Prévia"
+                : (groups[current - 1]?.source.name ?? "")
+        }
+        onClose={onDefer}
+      />
 
       {groups.length === 0 ? (
         <div class="mt-6">
