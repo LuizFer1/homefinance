@@ -51,6 +51,10 @@ const REGULAR = [
   "fork-knife",
   "wallet",
   "wifi-high",
+  "wifi-slash",
+  "desktop",
+  "power",
+  "clock",
   "lightning",
   "paw-print",
   // Interface.
