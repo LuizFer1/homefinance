@@ -3,6 +3,7 @@ import {
   type UpcomingInvoice,
 } from "../../domain/cards/upcoming-invoices";
 import type { AppState } from "../../domain/model/app-state";
+import { FREQUENCY_LABELS } from "../../domain/model/recurrence";
 import { daysBetween, monthLabelShort, shortDate } from "../../domain/projections/periods";
 import type { UpcomingOccurrence } from "../../domain/recurrence/upcoming";
 import { brl, signedBRL } from "../ui/money";
@@ -47,7 +48,9 @@ function Approx() {
   return (
     <>
       <span class="sr-only">aproximadamente </span>
-      <span aria-hidden="true">~</span>
+      <span aria-hidden="true" class="text-xs text-muted">
+        ~
+      </span>
     </>
   );
 }
@@ -114,7 +117,13 @@ function InvoiceRow({
  * tudo é saída, o menos em toda linha não informava nada, e junto do til da
  * estimativa (`~−R$`) era lido como dois tis.
  */
-export function UpcomingList({ invoices = [], items, today, sheet = false }: UpcomingListProps) {
+export function UpcomingList({
+  invoices = [],
+  items,
+  state,
+  today,
+  sheet = false,
+}: UpcomingListProps) {
   type Entry =
     | { kind: "invoice"; date: string; invoice: UpcomingInvoice }
     | { kind: "item"; date: string; item: UpcomingOccurrence };
@@ -155,6 +164,14 @@ export function UpcomingList({ invoices = [], items, today, sheet = false }: Upc
         }
         const item = entry.item;
         const income = item.kind === "income";
+        const series = state.recurrences[item.recurrenceId];
+        const methodRow = series?.paymentMethodId
+          ? state.paymentMethods[series.paymentMethodId]
+          : null;
+        const method = methodRow && methodRow.deletedAt === null ? methodRow.name : null;
+        const frequency = series
+          ? (FREQUENCY_LABELS[series.frequency]?.toLowerCase() ?? null)
+          : null;
         return (
           <>
             {heading}
@@ -169,12 +186,14 @@ export function UpcomingList({ invoices = [], items, today, sheet = false }: Upc
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-[15px] font-medium">{item.description}</span>
                 <span class="block text-[13px] text-muted">
-                  {shortDate(item.date, today)}
-                  {item.estimated && (
+                  {method === null ? shortDate(item.date, today) : method}
+                  {item.estimated ? (
                     <>
                       {" · "}
                       <span class="font-semibold text-warning">a confirmar</span>
                     </>
+                  ) : (
+                    method !== null && frequency !== null && ` · ↻ ${frequency}`
                   )}
                 </span>
               </span>
