@@ -696,9 +696,9 @@ describe("DashboardPage", () => {
       const warning = within(screen.getByTestId("category-row-C"));
       const plain = within(screen.getByTestId("category-row-A"));
 
-      expect(over.getByText("120% da meta").className).toContain("text-expense-fg");
+      expect(over.getByText("120% da meta").className).toContain("text-warning");
       expect(over.getByTestId("category-fill").className).toContain("bg-expense");
-      expect(warning.getByText("83% da meta").className).not.toContain("text-expense-fg");
+      expect(warning.getByText("83% da meta").className).toContain("text-warning");
       expect(warning.getByTestId("category-fill").className).toContain("bg-warning");
       // Sem meta: barra neutra, sem traço, e a legenda é a fatia do total.
       expect(plain.getByTestId("category-fill").className).toContain("bg-chart-neutral");

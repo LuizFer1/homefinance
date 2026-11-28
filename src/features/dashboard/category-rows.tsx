@@ -1,6 +1,7 @@
 import type { BudgetLevel, BudgetStatus } from "../../domain/budgets/status";
 import type { CategoryNormal } from "../../domain/projections/category-normal";
 import type { CategoryShare } from "../../domain/projections/insights";
+import { cssVarForToken } from "../colors/color-token";
 import { brl } from "../ui/money";
 import { IconTile } from "../ui/tile";
 
@@ -79,75 +80,105 @@ export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleM
   const percentOf = (amountMinor: number) => Math.min(100, (amountMinor * 100) / scale);
 
   return (
-    <ul class="space-y-3">
-      {rows.map((row) => {
+    <ul>
+      {rows.map((row, index) => {
         const budget = row.budget;
         // `floor`, como na `BudgetBar`: 99,6% não pode ser lido como meta atingida.
         const used = budget === null ? 0 : Math.floor(budget.usedRatio * 100);
         return (
-          <li key={row.id ?? "sem-categoria"} data-testid={`category-row-${row.id ?? "none"}`}>
+          <li
+            key={row.id ?? "sem-categoria"}
+            data-testid={`category-row-${row.id ?? "none"}`}
+            class={`min-h-[60px] py-3 ${index > 0 ? "border-t border-divider" : ""}`}
+          >
             <div class="flex items-center gap-3">
-              <IconTile icon={row.icon} color={row.color} size={28} iconSize={16} />
-              <span class="min-w-0 flex-1 truncate text-sm">
-                {row.name}
-                {/*
-                  Seta e texto, sem cor nova na barra: a cor da barra fica para a meta. Só
-                  a porcentagem, para "Ocultar valores" não ter o que esconder aqui.
-                */}
-                {row.aboveNormal !== null && (
-                  <span data-testid="above-normal" class="ml-2 text-xs text-warning">
-                    ↑ {row.aboveNormal.changePercent}% do normal
+              <IconTile icon={row.icon} color={row.color} size={36} iconSize={18} shape="circle" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[15px] font-medium">
+                  {row.name}
+                  {/*
+                    Seta e texto, sem cor nova na barra: a cor da barra fica para a meta. Só
+                    a porcentagem, para "Ocultar valores" não ter o que esconder aqui.
+                  */}
+                  {row.aboveNormal !== null && (
+                    <span data-testid="above-normal" class="ml-2 text-xs font-normal text-warning">
+                      ↑ {row.aboveNormal.changePercent}% do normal
+                    </span>
+                  )}
+                </span>
+                {budget !== null && (
+                  <span
+                    class={`hf-num block text-xs font-semibold ${
+                      budget.level === "ok" ? "text-muted" : "text-warning"
+                    }`}
+                  >
+                    {used}% da meta
                   </span>
                 )}
               </span>
-              <span class="hf-num text-sm font-medium">{brl(row.amountMinor)}</span>
-            </div>
-            <div class="mt-1 ml-10 flex items-center gap-3">
-              <div
-                class="relative h-3 min-w-0 flex-1"
-                {...(budget === null
-                  ? { "aria-hidden": true }
-                  : {
-                      role: "progressbar",
-                      "aria-label": `Meta de ${row.name}`,
-                      "aria-valuemin": 0,
-                      "aria-valuemax": 100,
-                      "aria-valuenow": Math.min(100, used),
-                      "aria-valuetext":
-                        budget.level === "over"
-                          ? `Meta estourada: ${used}% usado`
-                          : `${used}% da meta usada`,
-                    })}
-              >
-                <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">
-                  <div
-                    data-testid="category-fill"
-                    class={`h-full rounded-full ${FILL[budget?.level ?? "ok"]}`}
-                    // Piso de 2%: uma categoria pequena ao lado de uma grande sumiria da barra.
-                    style={{ width: `${Math.max(2, percentOf(row.amountMinor))}%` }}
-                  />
-                </div>
-                {budget !== null && (
-                  <span
-                    data-testid="category-limit"
-                    aria-hidden="true"
-                    class="absolute inset-y-0 -translate-x-1/2 border-l-2 border-dotted border-fg/80"
-                    style={{ left: `${percentOf(budget.limitMinor)}%` }}
-                  />
-                )}
-              </div>
-              {/* Largura fixa: com legendas de tamanhos diferentes as barras perderiam a escala comum. */}
-              <span
-                class={`hf-num w-24 shrink-0 text-right text-xs ${
-                  budget?.level === "over" ? "text-expense-fg" : "text-muted"
-                }`}
-              >
-                {budget === null ? `${Math.round(row.share * 100)}%` : `${used}% da meta`}
+              <span class="text-right">
+                <span class="hf-num block text-[15px] font-semibold">{brl(row.amountMinor)}</span>
+                <span class="hf-num block text-xs text-muted">{Math.round(row.share * 100)}%</span>
               </span>
+            </div>
+            <div
+              class="relative mt-1 ml-12 h-3"
+              {...(budget === null
+                ? { "aria-hidden": true }
+                : {
+                    role: "progressbar",
+                    "aria-label": `Meta de ${row.name}`,
+                    "aria-valuemin": 0,
+                    "aria-valuemax": 100,
+                    "aria-valuenow": Math.min(100, used),
+                    "aria-valuetext":
+                      budget.level === "over"
+                        ? `Meta estourada: ${used}% usado`
+                        : `${used}% da meta usada`,
+                  })}
+            >
+              <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">
+                <div
+                  data-testid="category-fill"
+                  class={`h-full rounded-full ${FILL[budget?.level ?? "ok"]}`}
+                  // Piso de 2%: uma categoria pequena ao lado de uma grande sumiria da barra.
+                  style={{ width: `${Math.max(2, percentOf(row.amountMinor))}%` }}
+                />
+              </div>
+              {budget !== null && (
+                <span
+                  data-testid="category-limit"
+                  aria-hidden="true"
+                  class="absolute inset-y-0 -translate-x-1/2 border-l-2 border-dotted border-fg/80"
+                  style={{ left: `${percentOf(budget.limitMinor)}%` }}
+                />
+              )}
             </div>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * Barra empilhada de 12px com a fatia de cada categoria na cor `tag-*` dela. Decorativa:
+ * os valores estão nas linhas logo abaixo, então fica fora da árvore de acessibilidade.
+ */
+export function CategoryStack({ rows }: { rows: CategoryShare[] }) {
+  const total = rows.reduce((sum, row) => sum + row.amountMinor, 0);
+  if (total <= 0) return null;
+  return (
+    <div aria-hidden="true" class="flex h-3 w-full overflow-hidden rounded-full bg-surface-2">
+      {rows.map((row) => (
+        <span
+          key={row.id ?? "sem-categoria"}
+          style={{
+            width: `${(row.amountMinor * 100) / total}%`,
+            backgroundColor: cssVarForToken(row.color),
+          }}
+        />
+      ))}
+    </div>
   );
 }
