@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import {
   type Forecast,
   roundToTens,
@@ -31,6 +32,31 @@ export interface SummaryCardProps {
   onOpenHistory: () => void;
 }
 
+const CARD = "rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]";
+
+/** Cabeçalho dos cards do Resumo: ícone em círculo de 32px, título e um aside à direita. */
+export function CardHeader({
+  icon,
+  title,
+  children,
+}: {
+  icon: string;
+  title: string;
+  children?: ComponentChildren;
+}) {
+  return (
+    <div class="flex min-h-8 items-center justify-between gap-3">
+      <div class="flex min-w-0 items-center gap-2.5">
+        <span class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2">
+          <Icon name={icon} size={16} />
+        </span>
+        <h3 class="text-base font-semibold whitespace-nowrap">{title}</h3>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function RowButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
@@ -61,7 +87,11 @@ function PaceChange({ percent }: { percent: number }) {
   const above = percent > 0;
   return (
     <>
-      <strong class={`font-medium ${above ? "text-warning" : "text-income-fg"}`}>
+      <strong
+        class={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+          above ? "bg-warning/15 text-warning" : "bg-income/15 text-income-fg"
+        }`}
+      >
         {Math.abs(percent)}% {above ? "acima" : "abaixo"}
       </strong>{" "}
       do seu normal
@@ -151,110 +181,160 @@ export function SummaryCard({
   const shownForecast = isCurrent ? forecast : null;
 
   return (
-    <section
-      aria-label="Saldo do mês"
-      class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
-    >
-      <h3 class="text-base font-semibold">Saldo do mês</h3>
-      <p class="mt-2">
-        <Money
-          minor={summary.balanceMinor}
-          size={36}
-          testId="dashboard-balance"
-          class={summary.balanceMinor < 0 ? "text-expense-fg" : ""}
-        />
-      </p>
-      {delta !== null && (
-        <p
-          class={`mt-2 flex items-center gap-2 text-sm ${
-            up ? "text-income-fg" : "text-expense-fg"
-          }`}
-        >
-          <Icon name={up ? "trend-up" : "trend-down"} size={16} />
-          {delta === 0
-            ? "Igual ao seu normal"
-            : `${brl(Math.abs(delta))} a ${up ? "mais" : "menos"} que o seu normal`}
+    <>
+      <section aria-label="Saldo do mês" class={CARD}>
+        <CardHeader icon="chart-pie-slice" title="Resumo do mês">
+          {isCurrent && (
+            <span
+              data-testid="partial-chip"
+              class="inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold
+                whitespace-nowrap text-muted shadow-[inset_0_0_0_1px_var(--color-divider)]"
+            >
+              Parcial · até {pace.cutoff} {monthLabelShort(month)}
+            </span>
+          )}
+        </CardHeader>
+        <h3 class="mt-4 text-sm text-muted">Saldo do mês</h3>
+        <p class="mt-1">
+          <Money
+            minor={summary.balanceMinor}
+            size={36}
+            testId="dashboard-balance"
+            class={summary.balanceMinor < 0 ? "text-expense-fg" : ""}
+          />
         </p>
-      )}
-      {shownForecast !== null && <ForecastLine forecast={shownForecast} />}
-      <div class="mt-4 grid grid-cols-2 gap-3">
-        <div>
-          <p class="flex items-center gap-2 text-xs text-muted">
-            <span aria-hidden="true" class="size-2 rounded-full bg-income" />
-            Receitas
+        {delta !== null && (
+          <p
+            class={`mt-2 flex items-center gap-2 text-sm ${
+              up ? "text-income-fg" : "text-expense-fg"
+            }`}
+          >
+            <Icon name={up ? "trend-up" : "trend-down"} size={16} />
+            {delta === 0
+              ? "Igual ao seu normal"
+              : `${brl(Math.abs(delta))} a ${up ? "mais" : "menos"} que o seu normal`}
           </p>
-          <p data-testid="total-income" class="hf-num mt-1 text-base font-medium">
-            {brl(summary.incomeMinor)}
-          </p>
+        )}
+        {shownForecast !== null && <ForecastLine forecast={shownForecast} />}
+        <div class="mt-3">
+          <div class="flex min-h-12 items-center gap-2.5 border-b border-divider">
+            <span aria-hidden="true" class="size-2.5 rounded-full bg-income" />
+            <span class="flex-1 text-[15px]">Receitas</span>
+            <span data-testid="total-income" class="hf-num text-[15px] font-semibold">
+              {brl(summary.incomeMinor)}
+            </span>
+          </div>
+          <div class="flex min-h-12 items-center gap-2.5">
+            <span aria-hidden="true" class="size-2.5 rounded-full bg-expense" />
+            <span class="flex-1 text-[15px]">Despesas</span>
+            <span data-testid="total-expense" class="hf-num text-[15px] font-semibold">
+              {brl(summary.expenseMinor)}
+            </span>
+          </div>
         </div>
-        <div>
-          <p class="flex items-center gap-2 text-xs text-muted">
-            <span aria-hidden="true" class="size-2 rounded-full bg-expense" />
-            Despesas
+        <p class="sr-only">
+          {comparison.count} {comparison.count === 1 ? "lançamento" : "lançamentos"} no mês.
+        </p>
+        {/* Sem receita não há "% da renda": fica só o saldo. */}
+        {rate !== null && (
+          <p data-testid="savings-rate" class="mt-3 text-sm text-muted text-pretty">
+            Taxa de poupança{" "}
+            <strong class="hf-num font-semibold text-fg">{percentText(rate)}</strong>{" "}
+            {isCurrent ? "até agora" : "no mês"}
+            <span class="text-muted"> · alvo: {SAVINGS_TARGET_PERCENT}% da renda</span>
           </p>
-          <p data-testid="total-expense" class="hf-num mt-1 text-base font-medium">
-            {brl(summary.expenseMinor)}
+        )}
+        {rate !== null && shownForecast?.expectedSavingsRate != null && (
+          <p data-testid="savings-pace" class="mt-1 text-xs text-muted">
+            No ritmo atual, ~{percentText(shownForecast.expectedSavingsRate)}
           </p>
-        </div>
-      </div>
-      <p class="sr-only">
-        {comparison.count} {comparison.count === 1 ? "lançamento" : "lançamentos"} no mês.
-      </p>
-      {/* Sem receita não há "% da renda": fica só o saldo. */}
-      {rate !== null && (
-        <p data-testid="savings-rate" class="mt-3 text-sm text-muted text-pretty">
-          Taxa de poupança <strong class="hf-num font-medium text-fg">{percentText(rate)}</strong>{" "}
-          {isCurrent ? "até agora" : "no mês"}
-          <span class="text-muted"> · alvo: {SAVINGS_TARGET_PERCENT}% da renda</span>
-        </p>
-      )}
-      {rate !== null && shownForecast?.expectedSavingsRate != null && (
-        <p data-testid="savings-pace" class="mt-1 text-xs text-muted">
-          No ritmo atual, ~{percentText(shownForecast.expectedSavingsRate)}
-        </p>
-      )}
-      {/*
-        Guardar não é despesa, então não abate a taxa: ela já é parte do que sobrou. A
-        linha só diz para onde foi (ou de onde veio) uma parte; líquido zero some.
-      */}
-      {savedMinor !== 0 && (
-        <p data-testid="reserves-line" class="hf-num mt-1 text-xs text-muted text-pretty">
-          {compactBRL(Math.abs(savedMinor))}{" "}
-          {savedMinor < 0 ? "saíram das reservas" : "foram para reservas"}{" "}
-          {isCurrent ? "neste mês" : "no mês"}
-        </p>
-      )}
-      {shownForecast !== null && <ZeroBox forecast={shownForecast} />}
+        )}
+        {/*
+          Guardar não é despesa, então não abate a taxa: ela já é parte do que sobrou. A
+          linha só diz para onde foi (ou de onde veio) uma parte; líquido zero some.
+        */}
+        {savedMinor !== 0 && (
+          <p data-testid="reserves-line" class="hf-num mt-1 text-xs text-muted text-pretty">
+            {compactBRL(Math.abs(savedMinor))}{" "}
+            {savedMinor < 0 ? "saíram das reservas" : "foram para reservas"}{" "}
+            {isCurrent ? "neste mês" : "no mês"}
+          </p>
+        )}
+        {shownForecast !== null && <ZeroBox forecast={shownForecast} />}
+
+        <div aria-hidden="true" class="hf-rule mt-4" />
+        {onOpenCalendar !== undefined && (
+          <>
+            <RowButton label="Saídas por dia" onClick={onOpenCalendar} />
+            <div aria-hidden="true" class="hf-rule" />
+          </>
+        )}
+        <RowButton label="Últimos 6 meses" onClick={onOpenHistory} />
+
+        {/*
+          Só com cashback de verdade: "R$ 0,00 de cashback" num card próprio ocupava
+          a tela para dizer que não aconteceu nada.
+        */}
+        {cashback.totalMinor > 0 && (
+          <p data-testid="cashback-line" class="hf-num mt-2 text-xs text-muted text-pretty">
+            {brl(cashback.totalMinor)} de cashback
+            {cashback.purchases > 0 &&
+              ` · ${cashback.purchases} ${
+                cashback.purchases === 1 ? "compra" : "compras"
+              } no crédito e débito`}
+          </p>
+        )}
+      </section>
 
       {hasExpense && (
-        <>
-          <div aria-hidden="true" class="hf-rule mt-4" />
-          <p data-testid="pace-sentence" class="mt-4 text-sm leading-normal text-muted text-pretty">
-            {brl(pace.spentMinor)} {isCurrent ? `até o dia ${pace.cutoff}` : "no mês"}
-            {pace.changePercent !== null && (
-              <>
-                {" — "}
-                <PaceChange percent={pace.changePercent} />
-              </>
+        <section aria-label="Ritmo de gastos" class={CARD}>
+          <CardHeader icon="trend-up" title="Ritmo de gastos" />
+          <div class="mt-4 grid grid-cols-2 gap-2.5">
+            <div class="rounded-2xl bg-surface-2 px-3.5 py-3">
+              <p class="text-xs text-muted">
+                {isCurrent ? `Até hoje, dia ${pace.cutoff}` : `No mês, até o dia ${pace.cutoff}`}
+              </p>
+              <p class="hf-num mt-1 text-lg font-semibold tracking-[-0.01em]">
+                {brl(pace.spentMinor)}
+              </p>
+            </div>
+            {pace.normalAtCutoffMinor !== null && (
+              <div class="rounded-2xl bg-surface-2 px-3.5 py-3">
+                <p class="text-xs text-muted">Seu normal, no dia {pace.cutoff}</p>
+                <p class="hf-num mt-1 text-lg font-semibold tracking-[-0.01em]">
+                  {brl(pace.normalAtCutoffMinor)}
+                </p>
+              </div>
             )}
-          </p>
-          <p class="mt-2 flex items-center gap-4 text-xs text-muted">
+          </div>
+          <div class="mt-3.5 flex flex-wrap items-center gap-2">
+            <p
+              data-testid="pace-sentence"
+              class="text-[13px] leading-normal text-muted text-pretty"
+            >
+              {brl(pace.spentMinor)} {isCurrent ? `até o dia ${pace.cutoff}` : "no mês"}
+              {pace.changePercent !== null && (
+                <>
+                  {" — "}
+                  <PaceChange percent={pace.changePercent} />
+                </>
+              )}
+            </p>
+          </div>
+          <p class="mt-3.5 flex flex-wrap items-center gap-4 text-[13px] text-muted">
             <span class="flex items-center gap-2">
-              <span aria-hidden="true" class="h-0.5 w-3 rounded-full bg-accent" />
+              <span aria-hidden="true" class="h-[3px] w-4 rounded-full bg-accent" />
               {monthLabelShort(month)}
             </span>
             {pace.normal.length > 0 && (
               <span class="flex items-center gap-2">
-                <span
-                  aria-hidden="true"
-                  class="w-3 border-t-[1.5px] border-dashed border-chart-neutral"
-                />
+                <span aria-hidden="true" class="w-4 border-t-2 border-dashed border-muted" />
                 seu normal
               </span>
             )}
             {shownForecast !== null && (
               <span class="flex items-center gap-2">
-                <span aria-hidden="true" class="w-3 border-t-[1.5px] border-dashed border-accent" />
+                <span aria-hidden="true" class="w-4 border-t-2 border-dashed border-accent" />
                 previsão
               </span>
             )}
@@ -265,31 +345,8 @@ export function SummaryCard({
             monthShort={monthLabelShort(month)}
             forecastMinor={shownForecast?.expectedExpenseMinor ?? null}
           />
-        </>
+        </section>
       )}
-
-      <div aria-hidden="true" class="hf-rule mt-4" />
-      {onOpenCalendar !== undefined && (
-        <>
-          <RowButton label="Saídas por dia" onClick={onOpenCalendar} />
-          <div aria-hidden="true" class="hf-rule" />
-        </>
-      )}
-      <RowButton label="Últimos 6 meses" onClick={onOpenHistory} />
-
-      {/*
-        Só com cashback de verdade: "R$ 0,00 de cashback" num card próprio ocupava
-        a tela para dizer que não aconteceu nada.
-      */}
-      {cashback.totalMinor > 0 && (
-        <p data-testid="cashback-line" class="hf-num mt-2 text-xs text-muted text-pretty">
-          {brl(cashback.totalMinor)} de cashback
-          {cashback.purchases > 0 &&
-            ` · ${cashback.purchases} ${
-              cashback.purchases === 1 ? "compra" : "compras"
-            } no crédito e débito`}
-        </p>
-      )}
-    </section>
+    </>
   );
 }
