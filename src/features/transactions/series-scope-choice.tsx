@@ -1,7 +1,7 @@
 import type { SeriesEditField } from "../../domain/recurrence/edit-plan";
 import { Button } from "../ui/button";
 import { HINT } from "../ui/field";
-import { SheetHeader } from "../ui/modal";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 
 /** A quem a edição de uma ocorrência vale. */
 export type EditScope = "one" | "following";
@@ -46,7 +46,7 @@ export function SeriesScopeChoice({ summary, onChoose, onBack }: SeriesScopeChoi
     <div class="flex flex-col">
       <SheetHeader title="Mudar a série também?" onClose={onBack} />
 
-      <p class="mt-5 text-[15px] text-fg/85">
+      <p class="mt-5 text-[15px]">
         Você mudou {listOf(summary.fields)} de um lançamento que se repete.
       </p>
       <p class={HINT}>
@@ -55,17 +55,18 @@ export function SeriesScopeChoice({ summary, onChoose, onBack }: SeriesScopeChoi
           : `Os anteriores não mudam. ${n === 1 ? "1 já lançado depois deste também muda" : `${n} já lançados depois deste também mudam`}, e os próximos nascem com a mudança.`}
       </p>
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex flex-col gap-2.5 bg-surface px-5 pt-2">
-        <Button icon="repeat" iconSide="left" onClick={() => onChoose("following")}>
-          Este e os próximos
-        </Button>
-        <Button variant="secondary" onClick={() => onChoose("one")}>
-          Só este
-        </Button>
+      <Button variant="outline" class="mt-5 w-full" onClick={() => onChoose("one")}>
+        Só este
+      </Button>
+
+      <SheetFooter>
         <Button variant="secondary" onClick={onBack}>
           Voltar
         </Button>
-      </div>
+        <Button icon="repeat" iconSide="left" class="flex-1" onClick={() => onChoose("following")}>
+          Este e os próximos
+        </Button>
+      </SheetFooter>
     </div>
   );
 }

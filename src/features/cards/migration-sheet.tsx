@@ -422,7 +422,7 @@ function GroupStep({
         {countLabel(group.transactions.length)} de “{group.source.name}” ·{" "}
         <span class="hf-num">{brl(group.netMinor)}</span>
       </p>
-      <div class="mt-3 overflow-hidden rounded-lg bg-bg">
+      <div class="mt-3">
         {cards.map((card, position) => (
           <MethodRow
             key={card.id}
