@@ -412,9 +412,9 @@
     }
   }
 
-  /* Scrim do handoff: preto a 55%, com fade de 200ms. */
+  /* Scrim da prancha (`--hf-scrim`, por tema), com fade de 200ms. */
   .hf-sheet::backdrop {
-    background-color: color-mix(in srgb, #000 55%, transparent);
+    background-color: var(--hf-scrim);
     opacity: 0;
     transition:
       opacity 200ms ease,
