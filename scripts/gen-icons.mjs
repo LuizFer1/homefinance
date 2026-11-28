@@ -19,6 +19,8 @@ const assets = join(root, "node_modules", "@phosphor-icons", "core", "assets");
 const REGULAR = [
   // Escolhíveis por categoria e forma de pagamento (ver `icon-set.ts`).
   "baby",
+  "question",
+  "database",
   "money",
   "book-open",
   "briefcase",
