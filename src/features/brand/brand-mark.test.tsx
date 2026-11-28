@@ -5,14 +5,11 @@ import { BrandMark } from "./brand-mark";
 afterEach(cleanup);
 
 describe("BrandMark", () => {
-  it("desenha a marca em vetor, na cor do texto", () => {
-    // Traço em currentColor é o que a mantém visível no escuro — o PNG preto
-    // sumia no fundo do Nocturne.
+  it("desenha o telhado e o ponto dourado em vetor, no tamanho pedido", () => {
     const { container } = render(<BrandMark size={44} />);
-    const svg = container.querySelector("svg");
 
-    expect(svg?.getAttribute("stroke")).toBe("currentColor");
     expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("circle")?.getAttribute("fill")).toBe("#E2C15A");
     expect(screen.getByTestId("brand-mark").style.width).toBe("44px");
   });
 

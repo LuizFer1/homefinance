@@ -39,7 +39,7 @@ export default defineConfig({
       // Script externo em dist/registerSW.js — evita puxar workbox-window
       // para o chunk da SPA e estourar o teto de first paint.
       injectRegister: "script",
-      includeAssets: ["img/icons/*.png"],
+      includeAssets: ["img/icons/*.png", "img/icons/*.svg"],
       manifest: {
         name: "HomeFinance",
         short_name: "HomeFinance",
@@ -60,41 +60,31 @@ export default defineConfig({
         // Quadrados de proposito: o Chrome so aceita icone principal quadrado, e
         // com o canvas antigo (192x204 / 512x544) recusava instalar com
         // `no-acceptable-icon`. pwa-icons.test.ts confere declarado vs arquivo.
-        // purpose any = fundo opaco claro; maskable = glifo transparente.
+        // Marca "sob o mesmo teto" (a mesma familia do hub). purpose any = icone
+        // com quadrado grafite arredondado; maskable = fundo cheio ate a borda,
+        // desenho dentro do circulo central de 80%.
         // Caminho relativo: resolve contra a URL do manifest, que ja mora no BASE.
         icons: [
           {
-            src: "img/icons/icon_light_not_maskable_192.png",
+            src: "img/icons/icon-192.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "any",
           },
           {
-            src: "img/icons/icon_light_not_maskable_512.png",
+            src: "img/icons/icon-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "any",
           },
           {
-            src: "img/icons/icon_light_maskable_192.png",
+            src: "img/icons/icon-maskable-192.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "maskable",
           },
           {
-            src: "img/icons/icon_light_maskable_512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-          {
-            src: "img/icons/icon_dark_maskable_192.png",
-            sizes: "192x192",
-            type: "image/png",
-            purpose: "maskable",
-          },
-          {
-            src: "img/icons/icon_dark_maskable_512.png",
+            src: "img/icons/icon-maskable-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",

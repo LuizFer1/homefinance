@@ -206,14 +206,11 @@ button:focus-visible {
   color: var(--color-fg);
 }
 
+/* O simbolo ja traz o proprio quadrado grafite: a moldura so da o tamanho. */
 .mark {
   width: 28px;
   height: 28px;
-  border-radius: 7px;
-  border: 1px solid var(--color-accent);
   display: grid;
-  place-items: center;
-  color: var(--color-accent-300);
 }
 
 .nav {
