@@ -46,7 +46,6 @@ import type { ReadPdf } from "./features/import/read-pdf";
 import type { ImportStore } from "./features/import/store";
 import type { OnboardingStore } from "./features/onboarding/store";
 import { OnboardingWizard } from "./features/onboarding/wizard";
-import { PrivacyToggle } from "./features/privacy/privacy-toggle";
 import { ProfilePage } from "./features/profile/profile-page";
 import type { ProfileStore } from "./features/profile/store";
 import { AdjustSheet } from "./features/recurrence/adjust-sheet";
@@ -667,17 +666,6 @@ export function App({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        {/*
-          O olho mora no cabeçalho de cada aba (Início, Resumo, Reservas, Negócio);
-          só Ajustes, sem cabeçalho de aba, segue com a linha própria. O aviso de
-          versão vai abaixo do cabeçalho do Início e no topo das demais.
-        */}
-        {currentScreen === "config" && (
-          <div class="flex justify-end">
-            <PrivacyToggle />
-          </div>
-        )}
-
         {update.ready.value && currentScreen !== "inicio" && (
           <UpdateBanner onApply={update.apply} />
         )}

@@ -4,8 +4,10 @@ import type { PrepareResult } from "../../data/import";
 import type { ImportPlan } from "../../domain/export/import-data";
 import type { AppState } from "../../domain/model/app-state";
 import type { User } from "../../domain/model/user";
+import { BrandMark } from "../brand/brand-mark";
 import { colorName, cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
+import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
 import { ignoreHandled } from "../session/session";
 import { describeHubStatus } from "../sync/status";
@@ -59,7 +61,7 @@ const TITLE = "block text-[15px] font-medium";
 const SUB = "mt-0.5 block text-[13px] leading-snug text-muted";
 const COUNT = "hf-num whitespace-nowrap text-sm text-muted";
 /** Rótulo de grupo da prancha: 13/600, caixa alta, 0.06em, `muted`, recuado 4px. */
-const LABEL_CLASS = "mx-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase";
+const LABEL_CLASS = "mx-1 text-[13px] font-semibold tracking-[0.06em] uppercase";
 
 function Group({
   label,
@@ -72,10 +74,10 @@ function Group({
   children: ComponentChildren;
 }) {
   return (
-    <section aria-label={label} class="mt-5">
-      <h2 class={`${LABEL_CLASS} ${danger ? "text-danger-fg" : ""}`}>{label}</h2>
+    <section aria-label={label} class="mt-6">
+      <h2 class={`${LABEL_CLASS} ${danger ? "text-danger" : "text-muted"}`}>{label}</h2>
       <div
-        class="mt-2.5 divide-y divide-divider overflow-hidden rounded-[20px] bg-surface
+        class="mt-3 divide-y divide-divider overflow-hidden rounded-[20px] bg-surface
           shadow-[var(--hf-card-ring)]"
       >
         {children}
@@ -128,25 +130,25 @@ export function SettingsPage({
 
   return (
     <section aria-label="Configurações">
-      <PageHeader title="Ajustes" />
+      <PageHeader title="Ajustes" action={<PrivacyToggle />} />
 
       {profile !== null && (
         <button
           type="button"
           onClick={() => onOpen("profile")}
-          class="hf-press mt-5 flex w-full items-center gap-3.5 rounded-[20px] bg-surface p-4 text-left
+          class="hf-press mt-6 flex w-full items-center gap-3.5 rounded-[20px] bg-surface p-4 text-left
             shadow-[var(--hf-card-ring)] hover:bg-fg/[0.04]"
         >
           <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={56} />
           <span class="min-w-0 flex-1">
             <span class="block truncate text-lg font-bold">{profile.name}</span>
-            <span class="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
+            <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
               <span
                 aria-hidden="true"
-                class="size-3 rounded-full"
+                class="size-3 shrink-0 rounded-full"
                 style={{ backgroundColor: cssVarForToken(profile.color) }}
               />
-              {colorName(profile.color)} · nome, cor e foto
+              <span class="truncate">{colorName(profile.color)} · nome, cor e foto</span>
             </span>
           </span>
           <span class="text-sm font-semibold text-accent">Editar</span>
@@ -154,55 +156,21 @@ export function SettingsPage({
         </button>
       )}
 
-      <Group label="Cadastros">
-        <button type="button" class={TAPPABLE} onClick={() => onOpen("category")}>
-          <SettingsTile icon="tag" />
-          <span class="min-w-0 flex-1 text-[15px] font-medium">Categorias</span>
-          <span class={COUNT}>{categoryCount}</span>
-          <Chevron />
-        </button>
-        <button type="button" class={TAPPABLE} onClick={() => onOpen("paymentMethod")}>
-          <SettingsTile icon="wallet" />
-          <span class="min-w-0 flex-1 text-[15px] font-medium">Formas de pagamento</span>
-          <span class={COUNT}>{paymentMethodCount}</span>
-          <Chevron />
-        </button>
-        <button type="button" class={TAPPABLE} onClick={() => onOpen("invoices")}>
-          <SettingsTile icon="credit-card" />
-          <span class="min-w-0 flex-1 text-[15px] font-medium">Faturas dos cartões</span>
-          <span class={COUNT}>{cardCount}</span>
-          <Chevron />
-        </button>
-        <button type="button" class={TAPPABLE} onClick={() => onOpen("budget")}>
-          <SettingsTile icon="target" />
-          <span class="min-w-0 flex-1 text-[15px] font-medium">Orçamento por categoria</span>
-          <span class={COUNT}>{budgetCount}</span>
-          <Chevron />
-        </button>
-      </Group>
-
-      <section aria-label="Aparência" class="mt-5">
-        <h2 class={LABEL_CLASS}>Aparência</h2>
-        <div class="mt-2.5">
+      <section aria-label="Aparência" class="mt-6">
+        <h2 class={`${LABEL_CLASS} text-muted`}>Aparência</h2>
+        <div class="mt-3">
           <ThemeToggle storage={theme.storage} doc={theme.doc} />
         </div>
       </section>
 
-      <Group label="Seus dados">
-        <div class={ROW}>
-          <SettingsTile icon="device-mobile" />
-          <span class="min-w-0 flex-1">
-            <span class={TITLE}>Guardados neste aparelho</span>
-            <span class={SUB}>Funciona sem internet e não depende de nenhuma conta.</span>
-          </span>
-        </div>
+      <Group label="Aplicativo">
         <div class={ROW}>
           <button
             type="button"
             class="hf-press flex min-w-0 flex-1 items-center gap-3.5 text-left"
             onClick={() => onOpen("hub")}
           >
-            <SettingsTile icon="arrows-clockwise" />
+            <SettingsTile icon="wifi-high" />
             <span class="min-w-0 flex-1">
               <span class={TITLE}>Sincronizar com o hub</span>
               <span role="status" class={SUB}>
@@ -223,6 +191,45 @@ export function SettingsPage({
             </button>
           )}
         </div>
+        <button type="button" class={TAPPABLE} onClick={() => onOpen("help")}>
+          <SettingsTile icon="question" />
+          <span class="min-w-0 flex-1">
+            <span class={TITLE}>Ajuda</span>
+            <span class={SUB}>Perguntas e respostas, com busca. Funciona sem internet.</span>
+          </span>
+          <Chevron />
+        </button>
+        <UpdateSection update={update} />
+      </Group>
+
+      <Group label="Cadastros">
+        <button type="button" class={TAPPABLE} onClick={() => onOpen("category")}>
+          <SettingsTile icon="tag" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Categorias</span>
+          <span class={COUNT}>{categoryCount}</span>
+          <Chevron />
+        </button>
+        <button type="button" class={TAPPABLE} onClick={() => onOpen("paymentMethod")}>
+          <SettingsTile icon="wallet" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Formas de pagamento</span>
+          <span class={COUNT}>{paymentMethodCount}</span>
+          <Chevron />
+        </button>
+        <button type="button" class={TAPPABLE} onClick={() => onOpen("invoices")}>
+          <SettingsTile icon="receipt" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Faturas dos cartões</span>
+          <span class={COUNT}>{cardCount}</span>
+          <Chevron />
+        </button>
+        <button type="button" class={TAPPABLE} onClick={() => onOpen("budget")}>
+          <SettingsTile icon="target" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Orçamento por categoria</span>
+          <span class={COUNT}>{budgetCount}</span>
+          <Chevron />
+        </button>
+      </Group>
+
+      <Group label="Seus dados">
         <button type="button" class={TAPPABLE} onClick={() => setExporting(true)}>
           <SettingsTile icon="download-simple" />
           <span class="min-w-0 flex-1">
@@ -239,18 +246,13 @@ export function SettingsPage({
           </span>
           <Chevron />
         </button>
-      </Group>
-
-      <Group label="Aplicativo">
-        <button type="button" class={TAPPABLE} onClick={() => onOpen("help")}>
-          <SettingsTile icon="book-open" />
+        <div class={ROW}>
+          <SettingsTile icon="device-mobile" />
           <span class="min-w-0 flex-1">
-            <span class={TITLE}>Ajuda</span>
-            <span class={SUB}>Perguntas e respostas, com busca. Funciona sem internet.</span>
+            <span class={TITLE}>Guardados neste aparelho</span>
+            <span class={SUB}>Funciona sem internet e não depende de nenhuma conta.</span>
           </span>
-          <Chevron />
-        </button>
-        <UpdateSection update={update} />
+        </div>
       </Group>
 
       {/*
@@ -268,6 +270,11 @@ export function SettingsPage({
           <Chevron />
         </button>
       </Group>
+
+      <div class="mt-3 flex flex-col items-center gap-2 pt-3 text-muted">
+        <BrandMark size={40} />
+        <p class="text-xs">Seus dados ficam neste aparelho.</p>
+      </div>
 
       <Modal open={exporting} title="Exportar dados" onClose={() => setExporting(false)}>
         {exporting && (
@@ -294,7 +301,7 @@ export function SettingsPage({
         {resetting && (
           <>
             <SheetHeader title="Resetar conta" onClose={() => setResetting(false)} />
-            <ResetSection onReset={onReset} />
+            <ResetSection onReset={onReset} onClose={() => setResetting(false)} />
           </>
         )}
       </Modal>
