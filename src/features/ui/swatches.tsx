@@ -53,7 +53,7 @@ export function Swatches({
                 class="grid size-11 place-items-center rounded-full"
                 style={{
                   backgroundColor: color,
-                  boxShadow: on ? `0 0 0 3px ${gap}, 0 0 0 5px ${color}` : undefined,
+                  boxShadow: on ? `0 0 0 3px ${gap}, 0 0 0 5px var(--color-fg)` : undefined,
                 }}
               >
                 <input
