@@ -1359,14 +1359,14 @@ describe("migração de cartões no boot", () => {
     const stores = buildStores(db);
     render(<App {...stores} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    const sheet = await screen.findByRole("dialog", { name: "Ajustar cartões" });
+    const sheet = await screen.findByRole("dialog", { name: "Migrar cartões" });
     fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
     fireEvent.click(within(sheet).getByRole("radio", { name: /^Nubank/ }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Mover 1 lançamento" }));
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Ajustar cartões" })).toBeNull(),
+      expect(screen.queryByRole("dialog", { name: "Migrar cartões" })).toBeNull(),
     );
     const [gasto] = await db.transactions.toArray();
     expect(gasto?.paymentMethodId).toBe(NUBANK);
@@ -1382,11 +1382,11 @@ describe("migração de cartões no boot", () => {
     const stores = buildStores(db);
     render(<App {...stores} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    const sheet = await screen.findByRole("dialog", { name: "Ajustar cartões" });
+    const sheet = await screen.findByRole("dialog", { name: "Migrar cartões" });
     fireEvent.click(within(sheet).getByRole("button", { name: "Depois" }));
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Ajustar cartões" })).toBeNull(),
+      expect(screen.queryByRole("dialog", { name: "Migrar cartões" })).toBeNull(),
     );
     expect((await db.transactions.toArray())[0]?.paymentMethodId).toBe(GENERICO);
     expect(await readCardMigrationDeferral(db)).not.toBeNull();
@@ -1397,7 +1397,7 @@ describe("migração de cartões no boot", () => {
     await deferCardMigration(db, "2026-08-07T10:00:00.000Z");
     render(<App {...buildStores(db)} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    expect(await screen.findByRole("dialog", { name: "Ajustar cartões" })).toBeDefined();
+    expect(await screen.findByRole("dialog", { name: "Migrar cartões" })).toBeDefined();
   });
 
   it("sem cartão por completar com gasto, nenhum aviso", async () => {
@@ -1406,7 +1406,7 @@ describe("migração de cartões no boot", () => {
     );
     await waitFor(() => expect(screen.getByTestId("total-balance")).toBeDefined());
 
-    expect(screen.queryByRole("dialog", { name: "Ajustar cartões" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Migrar cartões" })).toBeNull();
   });
 
   it("Ajustes → Faturas dos cartões abre a tela de faturas", async () => {

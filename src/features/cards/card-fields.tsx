@@ -1,6 +1,8 @@
 import { isValidCardDay, MAX_CARD_DAY, MIN_CARD_DAY } from "../../domain/cards/card";
 import { onlyDigits } from "../../domain/money/mask";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { Icon } from "../icons/icon";
+import { LABEL } from "../ui/field";
+import { IconField } from "../ui/icon-field";
 
 export interface CardFieldsValue {
   bank: string;
@@ -48,70 +50,128 @@ export interface CardFieldsProps {
   idPrefix?: string;
 }
 
+const STEP_BUTTON =
+  "hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface-3 bg-clip-content p-0.5 " +
+  "text-fg disabled:opacity-40";
+
+interface DayRowProps {
+  title: string;
+  hint: string;
+  /** Nome acessível do campo e base dos botões ("Fechamento" → "Menos fechamento"). */
+  label: string;
+  id: string;
+  value: string;
+  onChange: (digits: string) => void;
+}
+
+/**
+ * Linha de dia do cartão: título e dica à esquerda, menos, número e mais à direita.
+ *
+ * O número continua sendo um campo de texto (e não só um rótulo entre os botões):
+ * digitar "20" é mais rápido que tocar 15 vezes, e o filtro de dígitos cobre colar.
+ * Os botões andam de um em um e param em 1 e 31, o intervalo que `parseCardDay` aceita.
+ */
+function DayRow({ title, hint, label, id, value, onChange }: DayRowProps) {
+  const current = parseCardDay(value);
+  const step = (delta: number) => {
+    const base = current ?? (delta > 0 ? MIN_CARD_DAY - 1 : MAX_CARD_DAY + 1);
+    onChange(String(Math.min(MAX_CARD_DAY, Math.max(MIN_CARD_DAY, base + delta))));
+  };
+
+  return (
+    <div class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-4 py-2.5">
+      <div class="min-w-0 flex-1">
+        <p class="text-[15px] font-semibold">{title}</p>
+        <p class="text-[13px] text-muted">{hint}</p>
+      </div>
+      <div class="flex items-center gap-0.5">
+        <button
+          type="button"
+          aria-label={`Menos ${label.toLocaleLowerCase("pt-BR")}`}
+          disabled={current !== null && current <= MIN_CARD_DAY}
+          onClick={() => step(-1)}
+          class={STEP_BUTTON}
+        >
+          <Icon name="minus" size={16} />
+        </button>
+        <input
+          id={id}
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          aria-label={label}
+          placeholder="Dia"
+          class="hf-num w-12 min-w-0 bg-transparent text-center text-[17px] font-semibold
+            outline-none placeholder:text-muted placeholder:font-normal"
+          value={value}
+          onInput={(event) => {
+            const input = event.currentTarget;
+            const digits = onlyDigits(input.value).slice(0, 2);
+            // Regrava o campo: uma letra não muda o estado, e o Preact não re-renderiza.
+            input.value = digits;
+            onChange(digits);
+          }}
+        />
+        <button
+          type="button"
+          aria-label={`Mais ${label.toLocaleLowerCase("pt-BR")}`}
+          disabled={current !== null && current >= MAX_CARD_DAY}
+          onClick={() => step(1)}
+          class={STEP_BUTTON}
+        >
+          <Icon name="plus" size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Banco, fechamento e vencimento: o que define a fatura de um cartão. Os dias
  * aceitam só dígitos (o `inputmode` abre o teclado numérico, e o filtro cobre
  * colar texto); 1–31 é validado por quem usa, na hora de avançar.
  */
 export function CardFields({ value, onChange, idPrefix = "card" }: CardFieldsProps) {
-  const day = (field: "closingDay" | "dueDay") => (event: Event) => {
-    const input = event.currentTarget as HTMLInputElement;
-    const digits = onlyDigits(input.value).slice(0, 2);
-    // Regrava o campo: uma letra não muda o estado, e o Preact não re-renderiza.
-    input.value = digits;
-    onChange({ ...value, [field]: digits });
-  };
-
   return (
     <>
       <label class={LABEL} for={`${idPrefix}-bank`}>
         Banco
       </label>
-      <input
+      <IconField
         id={`${idPrefix}-bank`}
+        icon="credit-card"
         type="text"
         autocomplete="off"
         placeholder="Nubank, Itaú, Inter…"
-        class={`${FIELD_SHEET} mt-2`}
+        class="mt-2"
         value={value.bank}
         onInput={(event) => onChange({ ...value, bank: event.currentTarget.value })}
       />
 
-      <div class="mt-5 grid grid-cols-2 gap-3">
-        <div>
-          <label class={LABEL} for={`${idPrefix}-closing`}>
-            Fechamento
-          </label>
-          <input
-            id={`${idPrefix}-closing`}
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            placeholder="Dia"
-            class={`${FIELD_SHEET} hf-num mt-2`}
-            value={value.closingDay}
-            onInput={day("closingDay")}
-          />
-        </div>
-        <div>
-          <label class={LABEL} for={`${idPrefix}-due`}>
-            Vencimento
-          </label>
-          <input
-            id={`${idPrefix}-due`}
-            type="text"
-            inputmode="numeric"
-            autocomplete="off"
-            placeholder="Dia"
-            class={`${FIELD_SHEET} hf-num mt-2`}
-            value={value.dueDay}
-            onInput={day("dueDay")}
-          />
-        </div>
+      <div class="mt-4 space-y-3">
+        <DayRow
+          title="Fecha no dia"
+          hint="Depois, vai para a próxima"
+          label="Fechamento"
+          id={`${idPrefix}-closing`}
+          value={value.closingDay}
+          onChange={(closingDay) => onChange({ ...value, closingDay })}
+        />
+        <DayRow
+          title="Vence no dia"
+          hint="Entra em Próximas contas"
+          label="Vencimento"
+          id={`${idPrefix}-due`}
+          value={value.dueDay}
+          onChange={(dueDay) => onChange({ ...value, dueDay })}
+        />
       </div>
-      <p class={HINT}>
-        Compra até o dia do fechamento entra na fatura que fecha neste mês; depois dele, na do mês
-        seguinte. Em mês curto vale o último dia.
+      <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent-900 px-3.5 py-3 text-sm text-accent-200">
+        <Icon name="info" size={18} class="mt-px shrink-0" />
+        <span>
+          Compra até o dia do fechamento entra na fatura que fecha neste mês; depois dele, na do mês
+          seguinte. Em mês curto vale o último dia.
+        </span>
       </p>
     </>
   );
