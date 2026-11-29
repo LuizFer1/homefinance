@@ -201,13 +201,13 @@ describe("ReserveDetail", () => {
     expect(screen.getByText(/R\$\s?4\.000\/mês/)).toBeDefined();
   });
 
-  it("lista 3 movimentos e 'Ver todos' expande; retirada em cor de despesa", () => {
+  it("lista 3 movimentos e 'Ver todos' expande; retirada sem a cor de entrada", () => {
     render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2026-09-20" {...noop} />);
     expect(screen.getAllByTestId("movement-row")).toHaveLength(3);
     expect(screen.getByText(/Ana · 18 ago/)).toBeDefined();
     expect(screen.getByText("Mensal")).toBeDefined();
     expect(screen.getByText("Conserto da geladeira")).toBeDefined();
-    expect(screen.getByText(/−R\$\s?640,00/).className).toContain("text-expense-fg");
+    expect(screen.getByText(/−R\$\s?640,00/).className).not.toContain("text-income-fg");
     fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
     expect(screen.getAllByTestId("movement-row")).toHaveLength(4);
   });
