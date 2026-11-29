@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { cardDetail, listCreditCards } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { groupLines } from "../../domain/import/lines";
@@ -27,11 +27,14 @@ import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
 import { periodLabel } from "../recurrence/adjust-sheet";
 import { describeError } from "../session/session";
-import { Button, SECONDARY } from "../ui/button";
+import { DashedTile } from "../transactions/pick-parts";
+import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { IconTile } from "../ui/tile";
 import { PdfPasswordError, PdfReaderUnavailableError, type ReadPdf } from "./read-pdf";
 import type { ImportResult } from "./store";
 
@@ -89,11 +92,26 @@ function shortDate(date: string): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(2, 4)}`;
 }
 
-function SummaryCount({ label, value }: { label: string; value: number }) {
+/** Contagem do resumo: ícone, número 24/700 e rótulo, no tom do que ela diz. */
+function SummaryCount({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: number;
+  icon: string;
+  tone: string;
+}) {
   return (
-    <div class="rounded-lg bg-bg p-3">
-      <dt class="text-xs text-fg/60">{label}</dt>
-      <dd class="hf-num mt-1 text-xl font-medium">{value}</dd>
+    <div class="flex flex-col gap-1.5 rounded-2xl bg-surface-2 p-3 text-left">
+      {/* O DOM mantém rótulo e valor nesta ordem (leitor de tela); a prancha os inverte. */}
+      <dt class="order-3 text-xs leading-[1.3] text-muted">{label}</dt>
+      <dd class={`order-2 flex flex-col gap-1.5 ${tone}`}>
+        <Icon name={icon} size={18} class="order-1" />
+        <span class="hf-num order-2 text-2xl font-bold">{value}</span>
+      </dd>
     </div>
   );
 }
@@ -145,6 +163,9 @@ export function ImportSheet({
   const [saving, setSaving] = useState(false);
   // O sheet do cartão ocupa o lugar da escolha: o estado da importação fica intacto.
   const [creatingCard, setCreatingCard] = useState(false);
+  // Nome do arquivo para o subtítulo da revisão; só existe quando o seletor entrega um File.
+  const [fileName, setFileName] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const categoryIndex = useMemo(() => buildCategoryIndex(state), [state]);
   const estimates = pendingEstimates(state);
@@ -193,6 +214,7 @@ export function ImportSheet({
   }
 
   async function read(file: Blob, password?: string) {
+    if (file instanceof File) setFileName(file.name);
     setError(null);
     setPhase({ step: "reading" });
     try {
@@ -279,18 +301,25 @@ export function ImportSheet({
     }
   }
 
+  const header = (title: string, subtitle?: string) => (
+    <SheetHeader title={title} subtitle={subtitle} onClose={onClose} />
+  );
+
   const alert =
     error === null ? null : (
-      <p role="alert" class="mt-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
+      <p role="alert" class="mt-4 rounded-2xl bg-danger/[0.12] px-3.5 py-3 text-sm text-danger-fg">
         {error}
       </p>
     );
 
   if (phase.step === "reading") {
     return (
-      <p class="py-10 text-center text-fg/65" role="status">
-        Lendo o PDF...
-      </p>
+      <div>
+        {header("Importar extrato ou fatura", "Lendo o arquivo")}
+        <p class="py-10 text-center text-muted" role="status">
+          Lendo o PDF...
+        </p>
+      </div>
     );
   }
 
@@ -298,32 +327,33 @@ export function ImportSheet({
     const file = phase.file;
     return (
       <form
-        class="mt-2 space-y-4"
+        class="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           const input = event.currentTarget.elements.namedItem("pdf-password");
           void read(file, input instanceof HTMLInputElement ? input.value : "");
         }}
       >
+        {header("Senha do PDF", "O arquivo está protegido")}
         <div>
           <label class={LABEL} for="pdf-password">
             Senha do PDF
           </label>
-          <input id="pdf-password" type="password" class={`${FIELD_SHEET} mt-2`} />
+          <input id="pdf-password" type="password" class={`${FIELD_PAGE} mt-2`} />
           <p class={HINT}>
             {phase.wrong
               ? "Senha incorreta. Tente de novo."
               : "Muitos bancos protegem a fatura com parte do CPF. A senha não é guardada."}
           </p>
         </div>
-        <div class="flex gap-2">
+        <SheetFooter>
           <Button variant="secondary" onClick={() => setPhase({ step: "choose" })}>
             Voltar
           </Button>
           <Button type="submit" icon="lock-simple" class="flex-1">
             Abrir
           </Button>
-        </div>
+        </SheetFooter>
       </form>
     );
   }
@@ -332,18 +362,25 @@ export function ImportSheet({
     const { transactions, series, confirmed } = phase.result;
     const { imported, existing, skipped: unread } = phase.summary;
     return (
-      <div class="mt-2">
-        <p class="text-center text-lg font-medium" role="status">
+      <div>
+        {header("Importar extrato ou fatura", "Resumo da importação")}
+        <p class="mt-4 flex items-center gap-2.5 text-sm font-semibold" role="status">
+          <Icon name="check" size={18} class="shrink-0 text-income-fg" />
           {transactions === 0 && confirmed === 0
             ? "Nada novo para importar"
             : transactions === 0
               ? `${confirmed} ${confirmed === 1 ? "estimativa confirmada" : "estimativas confirmadas"}`
               : `${transactions} ${transactions === 1 ? "lançamento importado" : "lançamentos importados"}`}
         </p>
-        <dl class="mt-4 grid grid-cols-3 gap-2 text-center" aria-label="Resumo da importação">
-          <SummaryCount label="Importadas" value={imported} />
-          <SummaryCount label="Já existiam" value={existing} />
-          <SummaryCount label="Não interpretadas" value={unread.length} />
+        <dl class="mt-4 grid grid-cols-3 gap-2" aria-label="Resumo da importação">
+          <SummaryCount label="Importadas" value={imported} icon="check" tone="text-income-fg" />
+          <SummaryCount label="Já existiam" value={existing} icon="repeat" tone="text-fg" />
+          <SummaryCount
+            label="Não interpretadas"
+            value={unread.length}
+            icon="warning"
+            tone="text-warning-fg"
+          />
         </dl>
         {transactions > 0 && confirmed > 0 && (
           <p class={HINT}>
@@ -358,13 +395,21 @@ export function ImportSheet({
           </p>
         )}
         {unread.length > 0 && (
+          <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-warning/[0.12] px-3.5 py-3 text-sm">
+            <Icon name="warning" size={18} class="mt-px shrink-0 text-warning-fg" />
+            {unread.length === 1
+              ? "1 linha não foi entendida e ficou de fora."
+              : `${unread.length} linhas não foram entendidas e ficaram de fora.`}
+          </p>
+        )}
+        {unread.length > 0 && (
           <div class="mt-4">
             <p class={LABEL}>Linhas que o leitor não interpretou</p>
             <ul class="mt-2 divide-y divide-divider" aria-label="Linhas não interpretadas">
               {unread.map((line, index) => (
                 <li key={`${index}-${line.text}`} class="py-2">
                   <p class="break-words text-[13px] text-fg">{line.text}</p>
-                  <p class="text-xs text-fg/55">{SKIP_REASON_LABEL[line.reason]}</p>
+                  <p class="text-xs text-muted">{SKIP_REASON_LABEL[line.reason]}</p>
                 </li>
               ))}
             </ul>
@@ -373,9 +418,11 @@ export function ImportSheet({
             </p>
           </div>
         )}
-        <Button class="mt-6 w-full" icon="check" onClick={onClose}>
-          Fechar
-        </Button>
+        <SheetFooter>
+          <Button class="w-full" onClick={onClose}>
+            Concluir
+          </Button>
+        </SheetFooter>
       </div>
     );
   }
@@ -386,16 +433,17 @@ export function ImportSheet({
     // nunca veria o resumo dizendo que tudo já existia.
     const onlyExisting = selected === 0 && rows.some((row) => row.existing);
     return (
-      <div class="mt-2">
+      <div>
+        {header("Revisar linha a linha", fileName ?? "Confira antes de salvar")}
         {doc === "card" && (
-          <div>
+          <div class="mt-4">
             <label class={LABEL} for="import-month">
               Mês da fatura (vencimento)
             </label>
             <input
               id="import-month"
               type="month"
-              class={`${FIELD_SHEET} mt-2`}
+              class={`${FIELD_PAGE} mt-2`}
               value={referenceMonth}
               onChange={(event) => changeMonth(event.currentTarget.value)}
             />
@@ -403,104 +451,143 @@ export function ImportSheet({
           </div>
         )}
 
-        <ul class="mt-4 divide-y divide-divider" aria-label="Lançamentos encontrados">
+        <ul class="mt-2" aria-label="Lançamentos encontrados">
           {rows.map((row, index) => {
             const categories = listCategoriesFor(state, row.kind);
             const linkable = estimates.filter((estimate) => estimate.kind === row.kind);
             const linked = linkable.find((estimate) => estimate.id === row.linkTo) ?? null;
             const minor = row.kind === "income" ? row.amountMinor : -row.amountMinor;
+            const category = categories.find((item) => item.id === row.categoryId) ?? null;
             return (
               <li
                 key={`${index}-${row.rawDescription}`}
-                class={`py-3 ${row.selected ? "" : "opacity-55"}`}
+                class={`flex gap-3 border-b border-divider py-3 ${row.selected ? "" : "opacity-55"}`}
               >
-                <div class="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`Importar ${row.description}`}
-                    checked={row.selected}
-                    disabled={row.existing}
-                    onChange={(event) => patch(index, { selected: event.currentTarget.checked })}
-                    class="size-5 shrink-0 accent-[var(--color-accent)]"
-                  />
-                  <span class="hf-num w-[4.25rem] shrink-0 text-[13px] text-fg/60">
-                    {shortDate(row.date)}
-                  </span>
-                  <input
-                    type="text"
-                    aria-label="Descrição"
-                    value={row.description}
-                    disabled={row.existing}
-                    onInput={(event) => patch(index, { description: event.currentTarget.value })}
-                    class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5
-                      py-1 text-[15px] text-fg outline-none focus:border-accent"
-                  />
-                  <span
-                    class={`hf-num shrink-0 text-sm font-medium ${
-                      row.kind === "income" ? "text-income-fg" : "text-expense-fg"
-                    }`}
-                  >
-                    {signedBRL(minor, "always")}
-                  </span>
-                </div>
-                <div class="mt-2 flex flex-wrap items-center gap-2 pl-8">
-                  <select
-                    aria-label={`Categoria de ${row.description}`}
-                    value={row.categoryId ?? ""}
-                    // Vinculada, a linha herda a categoria da série.
-                    disabled={row.existing || row.linkTo != null}
-                    onChange={(event) =>
-                      patch(index, { categoryId: event.currentTarget.value || null })
-                    }
-                    class="h-8 max-w-[11rem] rounded-md border border-divider bg-bg px-2 text-[13px]
-                      text-fg"
-                  >
-                    <option value="">Sem categoria</option>
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                  {row.installment !== null && (
-                    <span class="inline-flex items-center gap-1 rounded-md bg-accent-900 px-2 py-1 text-xs text-accent-200">
-                      <Icon name="repeat" size={12} />
-                      {row.installment.k}/{row.installment.n}
+                <input
+                  type="checkbox"
+                  aria-label={`Importar ${row.description}`}
+                  checked={row.selected}
+                  disabled={row.existing}
+                  onChange={(event) => patch(index, { selected: event.currentTarget.checked })}
+                  class="mt-0.5 size-[22px] shrink-0 accent-[var(--color-accent)]"
+                />
+                <div class="flex min-w-0 flex-1 flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="hf-num w-[3.75rem] shrink-0 text-[13px] text-muted">
+                      {shortDate(row.date)}
                     </span>
-                  )}
-                  {row.note !== null && <span class="text-xs text-fg/55">{row.note}</span>}
-                </div>
-                {/*
-                  Só avulsa: parcela vira série própria. A sugestão já vem
-                  marcada quando há uma candidata só; o seletor é o caminho
-                  manual e o jeito de desfazer.
-                */}
-                {row.installment === null && !row.existing && linkable.length > 0 && (
-                  <div class="mt-2 flex flex-wrap items-center gap-2 pl-8">
-                    <select
-                      aria-label={`Estimativa que ${row.description} confirma`}
-                      value={row.linkTo ?? ""}
-                      onChange={(event) => link(index, event.currentTarget.value || null)}
-                      class="h-8 max-w-[15rem] rounded-md border border-divider bg-bg px-2 text-[13px]
-                        text-fg"
+                    <input
+                      type="text"
+                      aria-label="Descrição"
+                      value={row.description}
+                      disabled={row.existing}
+                      onInput={(event) => patch(index, { description: event.currentTarget.value })}
+                      class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1
+                        py-0.5 font-mono text-sm font-semibold tracking-[-0.02em] text-fg
+                        outline-none focus:border-accent"
+                    />
+                    <span
+                      class={`hf-num shrink-0 text-sm font-semibold ${
+                        row.kind === "income" ? "text-income-fg" : "text-fg"
+                      }`}
                     >
-                      <option value="">Lançamento novo</option>
-                      {linkable.map((estimate) => (
-                        <option key={estimate.id} value={estimate.id}>
-                          Confirma {estimate.description} ·{" "}
-                          {periodLabel(estimate.occurredOn.slice(0, 7))} · ~
-                          {brl(estimate.amountMinor)}
-                        </option>
-                      ))}
-                    </select>
-                    {linked !== null && (
-                      <span class="inline-flex items-center gap-1 text-xs text-accent-300">
-                        <Icon name="check" size={12} />
-                        confirma {linked.description} · {periodLabel(linked.occurredOn.slice(0, 7))}
+                      {signedBRL(minor, "always")}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    {!row.existing && !row.maybe && (
+                      <span class="inline-flex h-[22px] items-center rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold text-income-fg">
+                        Nova
                       </span>
                     )}
+                    <label
+                      class="relative inline-flex h-8 max-w-[13rem] items-center gap-1.5 rounded-full
+                        bg-surface-2 pr-2.5 pl-1 text-[13px] font-semibold has-[:focus-visible]:outline-2
+                        has-[:focus-visible]:outline-accent"
+                    >
+                      {category === null ? (
+                        <DashedTile size={24} iconSize={13} />
+                      ) : (
+                        <IconTile
+                          icon={category.icon}
+                          color={category.color}
+                          size={24}
+                          iconSize={13}
+                          shape="circle"
+                        />
+                      )}
+                      <select
+                        aria-label={`Categoria de ${row.description}`}
+                        value={row.categoryId ?? ""}
+                        // Vinculada, a linha herda a categoria da série.
+                        disabled={row.existing || row.linkTo != null}
+                        onChange={(event) =>
+                          patch(index, { categoryId: event.currentTarget.value || null })
+                        }
+                        class="min-w-0 appearance-none bg-transparent pr-5 text-[13px] font-semibold
+                          text-fg outline-none"
+                      >
+                        <option value="">Sem categoria</option>
+                        {categories.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                      <Icon
+                        name="caret-down"
+                        size={14}
+                        class="pointer-events-none absolute right-2.5 text-muted"
+                      />
+                    </label>
+                    {row.installment !== null && (
+                      <span class="inline-flex h-[22px] items-center gap-1 rounded-full bg-accent-900 px-2.5 text-xs font-semibold text-accent-200">
+                        <Icon name="repeat" size={12} />
+                        {row.installment.k}/{row.installment.n}
+                      </span>
+                    )}
+                    {row.note !== null &&
+                      (row.existing || row.maybe ? (
+                        <span class="inline-flex h-[22px] items-center rounded-full bg-surface-2 px-2.5 text-xs font-semibold">
+                          {row.note}
+                        </span>
+                      ) : (
+                        <span class="text-xs text-muted">{row.note}</span>
+                      ))}
                   </div>
-                )}
+                  {/*
+                    Só avulsa: parcela vira série própria. A sugestão já vem
+                    marcada quando há uma candidata só; o seletor é o caminho
+                    manual e o jeito de desfazer.
+                  */}
+                  {row.installment === null && !row.existing && linkable.length > 0 && (
+                    <div class="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label={`Estimativa que ${row.description} confirma`}
+                        value={row.linkTo ?? ""}
+                        onChange={(event) => link(index, event.currentTarget.value || null)}
+                        class="h-8 max-w-[15rem] rounded-full bg-surface-2 px-3 text-[13px]
+                          font-semibold text-fg"
+                      >
+                        <option value="">Lançamento novo</option>
+                        {linkable.map((estimate) => (
+                          <option key={estimate.id} value={estimate.id}>
+                            Confirma {estimate.description} ·{" "}
+                            {periodLabel(estimate.occurredOn.slice(0, 7))} · ~
+                            {brl(estimate.amountMinor)}
+                          </option>
+                        ))}
+                      </select>
+                      {linked !== null && (
+                        <span class="inline-flex items-center gap-1 text-xs text-accent-300">
+                          <Icon name="check" size={12} />
+                          confirma {linked.description} ·{" "}
+                          {periodLabel(linked.occurredOn.slice(0, 7))}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </li>
             );
           })}
@@ -515,7 +602,7 @@ export function ImportSheet({
 
         {alert}
 
-        <div class="sticky bottom-0 mt-4 flex gap-2 bg-surface pt-2">
+        <SheetFooter>
           <Button variant="secondary" onClick={() => setPhase({ step: "choose" })}>
             Voltar
           </Button>
@@ -527,7 +614,7 @@ export function ImportSheet({
           >
             {saving ? "Importando..." : onlyExisting ? "Ver resumo" : `Importar ${selected}`}
           </Button>
-        </div>
+        </SheetFooter>
       </div>
     );
   }
@@ -548,68 +635,76 @@ export function ImportSheet({
     );
   }
   return (
-    <div class="mt-2 space-y-5">
-      <Segmented
-        name="import-doc"
-        legend="Tipo de documento"
-        variant="pill"
-        options={DOC_OPTIONS}
-        value={doc}
-        onChange={chooseDoc}
-      />
+    <div>
+      {header("Importar extrato ou fatura", "Tipo, forma de pagamento e arquivo")}
+      <div class="mt-4 space-y-5">
+        <Segmented
+          name="import-doc"
+          legend="Tipo de documento"
+          variant="pill"
+          options={DOC_OPTIONS}
+          value={doc}
+          onChange={chooseDoc}
+        />
 
-      <div>
-        <p class={LABEL}>{doc === "card" ? "Cartão" : "Forma de pagamento (opcional)"}</p>
-        {offered.length === 0 && doc === "card" ? (
-          <p class={HINT}>
-            Cadastre um cartão de crédito em Ajustes → Formas de pagamento para importar faturas.
-          </p>
-        ) : (
-          <div class="mt-2 flex flex-wrap gap-2">
-            {doc === "account" && (
-              <RadioChip
-                name="import-method"
-                value=""
-                checked={methodId === null}
-                onSelect={() => setMethodId(null)}
-              >
-                Nenhuma
-              </RadioChip>
-            )}
-            {offered.map((method) => (
-              <RadioChip
-                key={method.id}
-                name="import-method"
-                value={method.id}
-                checked={methodId === method.id}
-                onSelect={() => setMethodId(method.id)}
-                color={method.color}
-              >
-                {method.name}
-              </RadioChip>
-            ))}
-          </div>
-        )}
-        {doc === "card" && selectedCard !== null && cardDetail(selectedCard) !== null && (
-          <p class={HINT}>{cardDetail(selectedCard)}</p>
-        )}
-        {doc === "card" && onCreateCard !== undefined && (
-          <NewCardButton class="mt-3" onClick={() => setCreatingCard(true)} />
-        )}
-      </div>
+        <div>
+          <p class={LABEL}>{doc === "card" ? "Cartão" : "Forma de pagamento (opcional)"}</p>
+          {offered.length === 0 && doc === "card" ? (
+            <p class={HINT}>
+              Cadastre um cartão de crédito em Ajustes → Formas de pagamento para importar faturas.
+            </p>
+          ) : (
+            <div class="mt-2 flex flex-wrap gap-2">
+              {doc === "account" && (
+                <RadioChip
+                  name="import-method"
+                  value=""
+                  checked={methodId === null}
+                  onSelect={() => setMethodId(null)}
+                >
+                  Nenhuma
+                </RadioChip>
+              )}
+              {offered.map((method) => (
+                <RadioChip
+                  key={method.id}
+                  name="import-method"
+                  value={method.id}
+                  checked={methodId === method.id}
+                  onSelect={() => setMethodId(method.id)}
+                  color={method.color}
+                >
+                  {method.name}
+                </RadioChip>
+              ))}
+            </div>
+          )}
+          {doc === "card" && selectedCard !== null && cardDetail(selectedCard) !== null && (
+            <p class={HINT}>{cardDetail(selectedCard)}</p>
+          )}
+          {doc === "card" && onCreateCard !== undefined && (
+            <NewCardButton class="mt-3" onClick={() => setCreatingCard(true)} />
+          )}
+        </div>
 
-      <div>
-        <label
-          class={`${SECONDARY} w-full cursor-pointer has-[:focus-visible]:outline-2
-            has-[:focus-visible]:outline-accent ${needsCard ? "pointer-events-none opacity-45" : ""}`}
-        >
-          <Icon name="file-pdf" size={18} />
-          Escolher PDF
+        <div>
+          <Button
+            class="w-full"
+            icon="file-pdf"
+            iconSide="left"
+            disabled={needsCard}
+            onClick={() => fileInput.current?.click()}
+          >
+            Escolher PDF
+          </Button>
           <input
+            ref={fileInput}
             type="file"
             accept="application/pdf,.pdf"
             aria-label="Escolher PDF"
             disabled={needsCard}
+            tabIndex={-1}
+            aria-hidden="true"
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
@@ -617,14 +712,14 @@ export function ImportSheet({
             }}
             class="sr-only"
           />
-        </label>
-        <p class={HINT}>
-          Use o PDF baixado do app ou do site do banco. O arquivo é lido aqui no aparelho e não sai
-          dele. Você revisa tudo antes de salvar.
-        </p>
-      </div>
+          <p class={HINT}>
+            Use o PDF baixado do app ou do site do banco. O arquivo é lido aqui no aparelho e não
+            sai dele. Você revisa tudo antes de salvar.
+          </p>
+        </div>
 
-      {alert}
+        {alert}
+      </div>
     </div>
   );
 }
