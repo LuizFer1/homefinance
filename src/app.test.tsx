@@ -1387,7 +1387,7 @@ describe("reservas", () => {
 
   it("Nova abre o formulário num sheet; criar fecha e fica na lista", async () => {
     const { stores } = await comCaixinha();
-    fireEvent.click(await screen.findByRole("button", { name: "Nova" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nova caixinha" }));
     const sheet = await screen.findByRole("dialog", { name: "Nova reserva" });
     fireEvent.input(within(sheet).getByRole("textbox", { name: "Nome" }), {
       target: { value: "Notebook" },
