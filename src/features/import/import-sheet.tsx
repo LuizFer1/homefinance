@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { cardDetail, listCreditCards } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { groupLines } from "../../domain/import/lines";
@@ -28,7 +28,7 @@ import { Icon } from "../icons/icon";
 import { periodLabel } from "../recurrence/adjust-sheet";
 import { describeError } from "../session/session";
 import { DashedTile } from "../transactions/pick-parts";
-import { Button, PRIMARY } from "../ui/button";
+import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
 import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { SheetFooter, SheetHeader } from "../ui/modal";
@@ -106,10 +106,12 @@ function SummaryCount({
 }) {
   return (
     <div class="flex flex-col gap-1.5 rounded-2xl bg-surface-2 p-3 text-left">
-      <Icon name={icon} size={18} class={`order-1 ${tone}`} />
       {/* O DOM mantém rótulo e valor nesta ordem (leitor de tela); a prancha os inverte. */}
       <dt class="order-3 text-xs leading-[1.3] text-muted">{label}</dt>
-      <dd class={`hf-num order-2 text-2xl font-bold ${tone}`}>{value}</dd>
+      <dd class={`order-2 flex flex-col gap-1.5 ${tone}`}>
+        <Icon name={icon} size={18} class="order-1" />
+        <span class="hf-num order-2 text-2xl font-bold">{value}</span>
+      </dd>
     </div>
   );
 }
@@ -161,6 +163,9 @@ export function ImportSheet({
   const [saving, setSaving] = useState(false);
   // O sheet do cartão ocupa o lugar da escolha: o estado da importação fica intacto.
   const [creatingCard, setCreatingCard] = useState(false);
+  // Nome do arquivo para o subtítulo da revisão; só existe quando o seletor entrega um File.
+  const [fileName, setFileName] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const categoryIndex = useMemo(() => buildCategoryIndex(state), [state]);
   const estimates = pendingEstimates(state);
@@ -209,6 +214,7 @@ export function ImportSheet({
   }
 
   async function read(file: Blob, password?: string) {
+    if (file instanceof File) setFileName(file.name);
     setError(null);
     setPhase({ step: "reading" });
     try {
@@ -308,9 +314,12 @@ export function ImportSheet({
 
   if (phase.step === "reading") {
     return (
-      <p class="py-10 text-center text-muted" role="status">
-        Lendo o PDF...
-      </p>
+      <div>
+        {header("Importar extrato ou fatura", "Lendo o arquivo")}
+        <p class="py-10 text-center text-muted" role="status">
+          Lendo o PDF...
+        </p>
+      </div>
     );
   }
 
@@ -318,7 +327,7 @@ export function ImportSheet({
     const file = phase.file;
     return (
       <form
-        class="mt-2 space-y-4"
+        class="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           const input = event.currentTarget.elements.namedItem("pdf-password");
@@ -369,7 +378,7 @@ export function ImportSheet({
           <SummaryCount
             label="Não interpretadas"
             value={unread.length}
-            icon="warning-circle"
+            icon="warning"
             tone="text-warning-fg"
           />
         </dl>
@@ -387,7 +396,7 @@ export function ImportSheet({
         )}
         {unread.length > 0 && (
           <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-warning/[0.12] px-3.5 py-3 text-sm">
-            <Icon name="warning-circle" size={18} class="mt-px shrink-0 text-warning-fg" />
+            <Icon name="warning" size={18} class="mt-px shrink-0 text-warning-fg" />
             {unread.length === 1
               ? "1 linha não foi entendida e ficou de fora."
               : `${unread.length} linhas não foram entendidas e ficaram de fora.`}
@@ -410,7 +419,7 @@ export function ImportSheet({
           </div>
         )}
         <SheetFooter>
-          <Button class="w-full" icon="check" onClick={onClose}>
+          <Button class="w-full" onClick={onClose}>
             Concluir
           </Button>
         </SheetFooter>
@@ -425,7 +434,7 @@ export function ImportSheet({
     const onlyExisting = selected === 0 && rows.some((row) => row.existing);
     return (
       <div>
-        {header("Revisar linha a linha", "Confira antes de salvar")}
+        {header("Revisar linha a linha", fileName ?? "Confira antes de salvar")}
         {doc === "card" && (
           <div class="mt-4">
             <label class={LABEL} for="import-month">
@@ -497,7 +506,7 @@ export function ImportSheet({
                         has-[:focus-visible]:outline-accent"
                     >
                       {category === null ? (
-                        <DashedTile size={24} />
+                        <DashedTile size={24} iconSize={13} />
                       ) : (
                         <IconTile
                           icon={category.icon}
@@ -679,25 +688,29 @@ export function ImportSheet({
         </div>
 
         <div>
-          <label
-            class={`${PRIMARY} w-full cursor-pointer has-[:focus-visible]:outline-2
-            has-[:focus-visible]:outline-accent ${needsCard ? "pointer-events-none opacity-45" : ""}`}
+          <Button
+            class="w-full"
+            icon="file-pdf"
+            iconSide="left"
+            disabled={needsCard}
+            onClick={() => fileInput.current?.click()}
           >
-            <Icon name="file-pdf" size={18} />
             Escolher PDF
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              aria-label="Escolher PDF"
-              disabled={needsCard}
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                if (file !== undefined) void read(file);
-              }}
-              class="sr-only"
-            />
-          </label>
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="Escolher PDF"
+            disabled={needsCard}
+            tabIndex={-1}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = "";
+              if (file !== undefined) void read(file);
+            }}
+            class="sr-only"
+          />
           <p class={HINT}>
             Use o PDF baixado do app ou do site do banco. O arquivo é lido aqui no aparelho e não
             sai dele. Você revisa tudo antes de salvar.

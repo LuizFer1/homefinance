@@ -33,14 +33,14 @@ export function CircleTile({
 }
 
 /** Tile pontilhado de quem ainda não tem categoria (o ícone `tag`, 18px). */
-export function DashedTile({ size = 40 }: { size?: number }) {
+export function DashedTile({ size = 40, iconSize = 18 }: { size?: number; iconSize?: number }) {
   return (
     <span
       aria-hidden="true"
       class="grid shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted text-muted"
       style={{ width: size, height: size }}
     >
-      <Icon name="tag" size={18} />
+      <Icon name="tag" size={iconSize} />
     </span>
   );
 }
