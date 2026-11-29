@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
-import { IconField } from "../ui/icon-field";
 import { PageHeader } from "../ui/page-header";
-import { SettingsTile } from "../ui/settings-tile";
 import { HELP_TOPIC_LABELS_PT, HELP_TOPICS } from "./content";
 import { helpLink, pendingHelp } from "./deep-link";
 import { buildHelpEntries, type HelpEntry, searchHelp } from "./search";
@@ -50,14 +48,16 @@ function QuestionRow({
         aria-expanded={open}
         aria-controls={`resposta-${entry.id}`}
         onClick={onToggle}
-        class="hf-press flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-fg/[0.04]"
+        class="hf-press flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left hover:bg-fg/[0.04]"
       >
-        <SettingsTile icon="book-open" />
+        <Icon name="book-open" size={18} class="shrink-0 text-muted" />
         <span class="min-w-0 flex-1">
           {showTopic && (
-            <span class="hf-label mb-0.5 block">{HELP_TOPIC_LABELS_PT[entry.topic]}</span>
+            <span class="mb-0.5 block text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+              {HELP_TOPIC_LABELS_PT[entry.topic]}
+            </span>
           )}
-          <span class="block text-[15px] leading-snug font-semibold">{entry.question}</span>
+          <span class="block text-[15px] leading-snug font-medium">{entry.question}</span>
         </span>
         <Icon
           name="caret-right"
@@ -66,9 +66,9 @@ function QuestionRow({
         />
       </button>
       {open && (
-        <div id={`resposta-${entry.id}`} class="px-4 pb-4 pl-[4.25rem]">
+        <div id={`resposta-${entry.id}`} class="px-4 pb-4 pl-[46px]">
           {entry.answer.map((paragraph) => (
-            <p key={paragraph} class="mt-2 text-sm leading-relaxed text-muted text-pretty">
+            <p key={paragraph} class="mt-2 text-[15px] leading-[1.55] text-fg text-pretty">
               {paragraph}
             </p>
           ))}
@@ -98,6 +98,7 @@ export function HelpPage({ onBack }: HelpPageProps) {
   const entries = useMemo(() => buildHelpEntries(), []);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   // Pedido de link: abre a pergunta e zera o sinal. Sem zerar, voltar para a
   // Ajuda depois reabriria a mesma pergunta. Lido do sinal (e não de uma prop)
@@ -133,14 +134,24 @@ export function HelpPage({ onBack }: HelpPageProps) {
         onBack={onBack}
       />
 
-      <div class="relative mt-4">
-        <IconField
-          icon="magnifying-glass"
+      {/* Campo próprio e não `IconField`: a busca é uma pílula de `surface` com anel de card, e a
+          classe do chamador não vence o raio e o fundo que o campo de formulário já define. */}
+      <div
+        class={`mt-4 flex min-h-[52px] items-center gap-2.5 rounded-full bg-surface shadow-[var(--hf-card-ring)]
+          transition-shadow duration-150 focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)] ${
+            searching ? "pr-2 pl-4" : "px-4"
+          }`}
+      >
+        <Icon name="magnifying-glass" size={20} class="shrink-0 text-muted" />
+        <input
+          ref={searchRef}
           type="search"
+          enterkeyhint="search"
           aria-label="Buscar na ajuda"
           placeholder="Buscar na ajuda"
           autocomplete="off"
-          class={searching ? "pr-12" : ""}
+          class="min-w-0 flex-1 appearance-none bg-transparent py-3 text-base font-medium text-fg outline-none [&::-webkit-search-cancel-button]:appearance-none
+            placeholder:text-muted focus-visible:outline-none"
           value={query}
           onInput={(event) => setQuery(event.currentTarget.value)}
         />
@@ -148,8 +159,11 @@ export function HelpPage({ onBack }: HelpPageProps) {
           <button
             type="button"
             aria-label="Limpar busca"
-            onClick={() => setQuery("")}
-            class="hf-press absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-surface-3 text-fg"
+            onClick={() => {
+              setQuery("");
+              searchRef.current?.focus();
+            }}
+            class="hf-press grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-fg"
           >
             <Icon name="x" size={16} />
           </button>
@@ -158,13 +172,24 @@ export function HelpPage({ onBack }: HelpPageProps) {
 
       {searching ? (
         <section aria-label="Resultados da busca" class="mt-4">
-          <p role="status" class="text-[13px] text-muted">
+          <p role="status" class={results.length === 0 ? "sr-only" : "text-[13px] text-muted"}>
             {results.length === 0
               ? "Nenhuma pergunta encontrada. Tente outra palavra."
               : results.length === 1
                 ? "1 pergunta encontrada"
                 : `${results.length} perguntas encontradas`}
           </p>
+          {results.length === 0 && (
+            <div class="flex flex-col items-center gap-2.5 px-5 py-8 text-center">
+              <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted">
+                <Icon name="magnifying-glass" size={24} />
+              </span>
+              <h2 class="text-[17px] font-bold">Nada sobre “{query.trim()}”</h2>
+              <p class="text-sm text-muted">
+                Tente outras palavras, como “recorrência” ou “data futura”.
+              </p>
+            </div>
+          )}
           {results.length > 0 && (
             <ul class="mt-2 divide-y divide-divider overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]">
               {results.map((entry) => row(entry, true))}
@@ -178,7 +203,9 @@ export function HelpPage({ onBack }: HelpPageProps) {
           const label = HELP_TOPIC_LABELS_PT[topic];
           return (
             <section key={topic} aria-label={label} class="mt-6">
-              <h2 class="hf-label">{label}</h2>
+              <h2 class="px-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+                {label}
+              </h2>
               <ul class="mt-2.5 divide-y divide-divider overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]">
                 {rows.map((entry) => row(entry, false))}
               </ul>
