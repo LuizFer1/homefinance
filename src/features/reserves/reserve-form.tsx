@@ -18,15 +18,18 @@ import { suggestedMonthly } from "../../domain/reserves/goals";
 import { Icon } from "../icons/icon";
 import { PICKABLE_ICONS } from "../icons/icon-set";
 import { Button } from "../ui/button";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { FIELD_ERROR, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetHeader } from "../ui/modal";
+import { IconField } from "../ui/icon-field";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, compactBRL, wholeBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { SummaryChip } from "../ui/summary-chip";
 import { Swatches } from "../ui/swatches";
 import { IconTile } from "../ui/tile";
 import { Toggle } from "../ui/toggle";
+import { useSwipeNav } from "../ui/use-swipe-nav";
 import { AccentIconBox } from "./accent-icon-box";
 import { EmergencyGoalCard } from "./emergency-goal-card";
 import { dayOfDate, deadlineLabel, monthName } from "./format";
@@ -57,8 +60,9 @@ const EMERGENCY_EDIT_STEPS: readonly StepId[] = ["Meses", "Depósito"];
 function FieldShell({ children }: { children: ComponentChildren }) {
   return (
     <div
-      class="mt-2 flex h-12 items-center gap-2 rounded-lg border border-divider bg-bg px-3.5
-        text-base transition-[border-color] duration-150 focus-within:border-accent"
+      class="mt-2 flex min-h-[52px] items-center gap-2 rounded-2xl bg-surface-2 px-4 text-base
+        font-medium shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
+        focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
     >
       {children}
     </div>
@@ -84,7 +88,7 @@ function MoneyField({
         {label}
       </label>
       <FieldShell>
-        <span class="text-fg/60">R$</span>
+        <span class="text-muted">R$</span>
         <input
           id={id}
           type="text"
@@ -94,7 +98,7 @@ function MoneyField({
           value={maskDigits(digits)}
           onInput={(event) => onDigits(digitsOf(event.currentTarget))}
           aria-describedby={hint === undefined ? undefined : `${id}-hint`}
-          class="hf-num min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-fg/40"
+          class="hf-num min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
         />
       </FieldShell>
       {hint !== undefined && (
@@ -126,13 +130,11 @@ function KindCard({
 }) {
   return (
     <label
-      class={`hf-press block rounded-lg p-3 has-[:focus-visible]:outline-2
+      class={`hf-press block rounded-2xl p-3.5 has-[:focus-visible]:outline-2
         has-[:focus-visible]:outline-accent ${
           disabled ? "pointer-events-none opacity-50" : "cursor-pointer"
         } ${
-          selected
-            ? "bg-accent-900 shadow-[inset_0_0_0_1px_var(--color-accent),0_0_18px_-6px_var(--color-accent)]"
-            : "bg-bg"
+          selected ? "bg-accent-900 shadow-[inset_0_0_0_1px_var(--color-accent)]" : "bg-surface-2"
         }`}
     >
       <input
@@ -148,7 +150,7 @@ function KindCard({
       <span class={`mt-2 block text-sm font-medium ${selected ? "text-accent-200" : ""}`}>
         {title}
       </span>
-      <span class={`block text-xs ${selected ? "text-accent-300" : "text-fg/60"}`}>{sub}</span>
+      <span class={`block text-[13px] ${selected ? "text-accent-300" : "text-muted"}`}>{sub}</span>
     </label>
   );
 }
@@ -364,6 +366,19 @@ export function ReserveForm({
 
   const title = editing === null ? "Nova reserva" : "Editar reserva";
 
+  const swipe = useSwipeNav({
+    screens: steps,
+    screen: current ?? "Nome",
+    enabled: true,
+    onChange: (label) => goTo(steps.indexOf(label)),
+  });
+  // O arraste do app inteiro mora no <main>: sem parar a propagação, arrastar o
+  // sheet trocaria de aba por baixo do modal.
+  const stop = (handler: (event: PointerEvent) => void) => (event: PointerEvent) => {
+    event.stopPropagation();
+    handler(event);
+  };
+
   // Emergência duplicada (dois aparelhos offline criaram uma cada): o form de
   // emergência editaria uma segunda meta da casa, e o de caixinha mudaria o que
   // a linha é. O único conserto coerente é excluir uma delas — sem etapas.
@@ -436,240 +451,261 @@ export function ReserveForm({
       />
 
       <div class="mt-5">
-        <Progress steps={steps} current={step} maxReachable={maxReachable} onGo={goTo} />
+        <Progress
+          steps={steps}
+          current={step}
+          maxReachable={maxReachable}
+          onGo={goTo}
+          aside={<StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />}
+        />
       </div>
 
-      {/*
+      <div
+        class="touch-pan-y"
+        onPointerDown={stop(swipe.onPointerDown)}
+        onPointerMove={stop(swipe.onPointerMove)}
+        onPointerUp={stop(swipe.onPointerUp)}
+        onPointerCancel={stop(swipe.onPointerCancel)}
+        data-swiping={swipe["data-swiping"]}
+        style={swipe.style}
+      >
+        {/*
         `key` só pela etapa: trocar o tipo na primeira não pode remontar os cards
         e tirar o foco do rádio que acabou de ser marcado.
       */}
-      <div key={step} data-dir={dir} class="hf-step mt-5">
-        {/*
+        <div key={step} data-dir={dir} class="hf-step mt-5">
+          {/*
           Em Meses o resumo da emergência repetiria o próprio card logo abaixo
           (meses e meta sugerida); ele só aparece em Depósito, na criação e na edição.
         */}
-        {step > 0 && current !== "Meses" && <div class="mb-5">{summary}</div>}
+          {step > 0 && current !== "Meses" && <div class="mb-5">{summary}</div>}
 
-        {(current === "Nome" || current === "Tipo") && (
-          <>
-            {editing === null && (
-              <fieldset class="grid grid-cols-2 gap-2.5">
-                <legend class="sr-only">Tipo</legend>
-                <KindCard
-                  kind="emergency"
-                  selected={emergency}
-                  disabled={emergencyTaken}
-                  title="Emergência"
-                  sub={emergencyTaken ? "Você já tem uma" : "Meses do custo essencial"}
-                  icon="lifebuoy"
-                  onSelect={() => {
-                    setPickedKind("emergency");
-                    setRecurringOn(false);
-                    setProblem(null);
-                  }}
-                />
-                <KindCard
-                  kind="goal"
-                  selected={!emergency}
-                  disabled={false}
-                  title="Caixinha"
-                  sub="Para um objetivo"
-                  icon="target"
-                  onSelect={() => {
-                    setPickedKind("goal");
-                    setRecurringOn(true);
-                    setProblem(null);
-                  }}
-                />
-              </fieldset>
-            )}
-
-            {emergency ? (
-              <p class={HINT}>
-                A meta são alguns meses do que você gasta com o essencial; quantos, você escolhe na
-                próxima etapa.
-              </p>
-            ) : (
-              <>
-                <label for="reserve-name" class={`${LABEL} ${editing === null ? "mt-5" : ""}`}>
-                  Nome
-                </label>
-                <input
-                  id="reserve-name"
-                  type="text"
-                  autocomplete="off"
-                  placeholder="Notebook novo"
-                  value={name}
-                  onInput={(event) => setName(event.currentTarget.value)}
-                  class={`${FIELD_SHEET} mt-2`}
-                />
-              </>
-            )}
-          </>
-        )}
-
-        {current === "Ícone" && (
-          <fieldset>
-            <legend class="sr-only">Ícone</legend>
-            <div class="grid grid-cols-7 gap-1.5">
-              {PICKABLE_ICONS.map((key) => {
-                const on = icon === key;
-                return (
-                  <label
-                    key={key}
-                    class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-lg
-                      has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                        on ? "hf-selected text-accent-200" : "bg-bg text-fg/80 hover:bg-fg/[0.06]"
-                      }`}
-                  >
-                    <input
-                      type="radio"
-                      name="icon"
-                      value={key}
-                      aria-label={key}
-                      checked={on}
-                      onChange={() => setIcon(key)}
-                      class="sr-only"
-                    />
-                    <Icon name={key} size={21} />
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        )}
-
-        {current === "Cor" && (
-          <>
-            <Swatches
-              name="color"
-              legend="Cor"
-              value={color}
-              onChange={setColor}
-              surface="surface"
-            />
-
-            {/* Prévia: é a primeira vez que ícone e cor aparecem juntos, onde vão morar. */}
-            <p class={`${LABEL} mt-7`}>Prévia</p>
-            <div class="mt-2 flex h-16 items-center gap-3 rounded-lg bg-bg px-3.5">
-              <IconTile icon={icon} color={color} size={38} iconSize={20} />
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-medium">{trimmed}</span>
-                <span class="mt-0.5 block truncate text-xs text-fg/55">{previewMeta}</span>
-              </span>
-              <span class="hf-num text-[15px] font-medium">{brl(balance)}</span>
-            </div>
-          </>
-        )}
-
-        {current === "Meta" && (
-          <>
-            <div class="grid grid-cols-2 gap-2.5">
-              <MoneyField
-                id="reserve-target"
-                label="Meta"
-                digits={targetDigits}
-                onDigits={setTargetDigits}
-              />
-              <div>
-                <label for="reserve-deadline" class={LABEL}>
-                  Até quando
-                </label>
-                <FieldShell>
-                  <Icon name="calendar" size={16} class="shrink-0 text-fg/60" />
-                  <input
-                    id="reserve-deadline"
-                    type="month"
-                    // Só ao criar: um prazo que já chegou é estado válido, e na edição o
-                    // `min` travaria o Salvar de quem só quer renomear a caixinha.
-                    min={editing === null ? shiftMonth(monthOf(today), 1) : undefined}
-                    value={deadline}
-                    onInput={(event) => setDeadline(event.currentTarget.value)}
-                    class="min-w-0 flex-1 bg-transparent text-base outline-none"
+          {(current === "Nome" || current === "Tipo") && (
+            <>
+              {editing === null && (
+                <fieldset class="grid grid-cols-2 gap-2.5">
+                  <legend class="sr-only">Tipo</legend>
+                  <KindCard
+                    kind="emergency"
+                    selected={emergency}
+                    disabled={emergencyTaken}
+                    title="Emergência"
+                    sub={emergencyTaken ? "Você já tem uma" : "Meses do custo essencial"}
+                    icon="lifebuoy"
+                    onSelect={() => {
+                      setPickedKind("emergency");
+                      setRecurringOn(false);
+                      setProblem(null);
+                    }}
                   />
-                </FieldShell>
+                  <KindCard
+                    kind="goal"
+                    selected={!emergency}
+                    disabled={false}
+                    title="Caixinha"
+                    sub="Para um objetivo"
+                    icon="target"
+                    onSelect={() => {
+                      setPickedKind("goal");
+                      setRecurringOn(true);
+                      setProblem(null);
+                    }}
+                  />
+                </fieldset>
+              )}
+
+              {emergency ? (
+                <p class={HINT}>
+                  A meta são alguns meses do que você gasta com o essencial; quantos, você escolhe
+                  na próxima etapa.
+                </p>
+              ) : (
+                <>
+                  <label for="reserve-name" class={`${LABEL} ${editing === null ? "mt-5" : ""}`}>
+                    Nome
+                  </label>
+                  <IconField
+                    id="reserve-name"
+                    icon="pencil-simple"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Ex.: Reforma da cozinha"
+                    value={name}
+                    onInput={(event) => setName(event.currentTarget.value)}
+                    class="mt-2"
+                  />
+                </>
+              )}
+            </>
+          )}
+
+          {current === "Ícone" && (
+            <fieldset>
+              <legend class="sr-only">Ícone</legend>
+              <div class="grid grid-cols-7 gap-1.5">
+                {PICKABLE_ICONS.map((key) => {
+                  const on = icon === key;
+                  return (
+                    <label
+                      key={key}
+                      class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-xl
+                      has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                        on
+                          ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_2px_var(--color-accent)]"
+                          : "bg-surface-2 text-fg"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="icon"
+                        value={key}
+                        aria-label={key}
+                        checked={on}
+                        onChange={() => setIcon(key)}
+                        class="sr-only"
+                      />
+                      <Icon name={key} size={21} />
+                    </label>
+                  );
+                })}
               </div>
-            </div>
-            <p class={HINT}>Os dois são opcionais: sem eles a caixinha só guarda.</p>
+            </fieldset>
+          )}
 
-            {(suggestion !== null || saved !== null) && (
-              <div class="mt-4 flex items-center gap-3 rounded-lg bg-bg px-3.5 py-3">
-                <AccentIconBox size={32} iconSize={16} icon="calculator" />
-                <Toggle
-                  class="hf-num min-w-0 flex-1"
-                  checked={recurringOn}
-                  onChange={(on) => {
-                    setRecurringOn(on);
-                    setRecurringTouched(true);
-                  }}
-                  label={
-                    keepSaved
-                      ? `Guardando ${compactBRL(saved)} todo mês`
-                      : `Guardar ${wholeBRL(suggestion?.monthlyMinor ?? 0)} todo mês`
-                  }
-                  hint={
-                    keepSaved
-                      ? `Todo dia ${editing?.recurring?.day}${
-                          suggestion === null
-                            ? ""
-                            : ` · sugerido ${wholeBRL(suggestion.monthlyMinor)}`
-                        }`
-                      : suggestionHint
-                  }
-                />
-              </div>
-            )}
-          </>
-        )}
-
-        {current === "Meses" && (
-          <EmergencyGoalCard
-            flat
-            costMinor={showCost ? null : computedCost}
-            fallbackMinor={showCost ? computedCost : null}
-            costHint={
-              showCost && computedCost !== null ? "Vazio usa o custo pelos lançamentos" : undefined
-            }
-            digits={overrideDigits}
-            onDigits={setOverrideDigits}
-            costLabel="Custo essencial por mês"
-            multiple={multiple}
-            onMultiple={setMultiple}
-          />
-        )}
-
-        {current === "Depósito" && (
-          <>
-            <div class="rounded-lg bg-bg px-3.5 py-3">
-              <Toggle
-                checked={recurringOn}
-                onChange={setRecurringOn}
-                label="Guardar todo mês"
-                hint={emergencyHint}
+          {current === "Cor" && (
+            <>
+              <Swatches
+                name="color"
+                legend="Cor"
+                value={color}
+                onChange={setColor}
+                surface="surface"
               />
-            </div>
-            {recurringOn && (
-              <div class="mt-3">
+
+              {/* Prévia: é a primeira vez que ícone e cor aparecem juntos, onde vão morar. */}
+              <p class={`${LABEL} mt-7`}>Prévia</p>
+              <div class="mt-2 flex h-16 items-center gap-3 rounded-2xl bg-surface-2 px-3.5">
+                <IconTile icon={icon} color={color} size={40} iconSize={20} shape="circle" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[15px] font-medium">{trimmed}</span>
+                  <span class="mt-0.5 block truncate text-[13px] text-muted">{previewMeta}</span>
+                </span>
+                <span class="hf-num text-[15px] font-semibold">{brl(balance)}</span>
+              </div>
+            </>
+          )}
+
+          {current === "Meta" && (
+            <>
+              <div class="grid grid-cols-2 gap-2.5">
                 <MoneyField
-                  id="reserve-monthly"
-                  label="Valor por mês"
-                  digits={monthlyDigits}
-                  onDigits={setMonthlyDigits}
-                  hint={monthlyMinor <= 0 ? "Digite o valor por mês" : undefined}
+                  id="reserve-target"
+                  label="Meta"
+                  digits={targetDigits}
+                  onDigits={setTargetDigits}
+                />
+                <div>
+                  <label for="reserve-deadline" class={LABEL}>
+                    Até quando
+                  </label>
+                  <FieldShell>
+                    <Icon name="calendar" size={18} class="shrink-0 text-muted" />
+                    <input
+                      id="reserve-deadline"
+                      type="month"
+                      // Só ao criar: um prazo que já chegou é estado válido, e na edição o
+                      // `min` travaria o Salvar de quem só quer renomear a caixinha.
+                      min={editing === null ? shiftMonth(monthOf(today), 1) : undefined}
+                      value={deadline}
+                      onInput={(event) => setDeadline(event.currentTarget.value)}
+                      class="min-w-0 flex-1 bg-transparent text-base outline-none"
+                    />
+                  </FieldShell>
+                </div>
+              </div>
+              <p class={HINT}>Os dois são opcionais: sem eles a caixinha só guarda.</p>
+
+              {(suggestion !== null || saved !== null) && (
+                <div class="mt-4 flex items-center gap-3 rounded-2xl bg-surface-2 px-3.5 py-2">
+                  <AccentIconBox size={32} iconSize={16} icon="calculator" />
+                  <Toggle
+                    class="hf-num min-w-0 flex-1"
+                    checked={recurringOn}
+                    onChange={(on) => {
+                      setRecurringOn(on);
+                      setRecurringTouched(true);
+                    }}
+                    label={
+                      keepSaved
+                        ? `Guardando ${compactBRL(saved)} todo mês`
+                        : `Guardar ${wholeBRL(suggestion?.monthlyMinor ?? 0)} todo mês`
+                    }
+                    hint={
+                      keepSaved
+                        ? `Todo dia ${editing?.recurring?.day}${
+                            suggestion === null
+                              ? ""
+                              : ` · sugerido ${wholeBRL(suggestion.monthlyMinor)}`
+                          }`
+                        : suggestionHint
+                    }
+                  />
+                </div>
+              )}
+            </>
+          )}
+
+          {current === "Meses" && (
+            <EmergencyGoalCard
+              flat
+              costMinor={showCost ? null : computedCost}
+              fallbackMinor={showCost ? computedCost : null}
+              costHint={
+                showCost && computedCost !== null
+                  ? "Vazio usa o custo pelos lançamentos"
+                  : undefined
+              }
+              digits={overrideDigits}
+              onDigits={setOverrideDigits}
+              costLabel="Custo essencial por mês"
+              multiple={multiple}
+              onMultiple={setMultiple}
+            />
+          )}
+
+          {current === "Depósito" && (
+            <>
+              <div class="rounded-2xl bg-surface-2 px-3.5 py-2">
+                <Toggle
+                  checked={recurringOn}
+                  onChange={setRecurringOn}
+                  label="Guardar todo mês"
+                  hint={emergencyHint}
                 />
               </div>
-            )}
-          </>
-        )}
+              {recurringOn && (
+                <div class="mt-3">
+                  <MoneyField
+                    id="reserve-monthly"
+                    label="Valor por mês"
+                    digits={monthlyDigits}
+                    onDigits={setMonthlyDigits}
+                    hint={monthlyMinor <= 0 ? "Digite o valor por mês" : undefined}
+                  />
+                </div>
+              )}
+            </>
+          )}
 
-        {/* A lixeira mora no cabeçalho; o que ela faz com o dinheiro fica dito perto do Salvar. */}
-        {editing !== null && isLast && (
-          <p class={`${HINT} mt-5`}>Excluir pela lixeira: o saldo volta para o mês atual.</p>
-        )}
+          {/* A lixeira mora no cabeçalho; o que ela faz com o dinheiro fica dito perto do Salvar. */}
+          {editing !== null && isLast && (
+            <p class={`${HINT} mt-5`}>Excluir pela lixeira: o saldo volta para o mês atual.</p>
+          )}
+        </div>
       </div>
 
       {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-expense-fg">
+        <p role="alert" class={`${FIELD_ERROR} mt-4`}>
           {problem}
         </p>
       )}
@@ -681,8 +717,12 @@ export function ReserveForm({
         do handler — então o clique em "Continuar" avançava a etapa, o nó virava
         `submit`, e o formulário era submetido, criando a reserva antes da hora.
       */}
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
-        {step > 0 && (
+      <SheetFooter>
+        {step === 0 ? (
+          <Button key="cancelar" variant="secondary" onClick={onCancel}>
+            Cancelar
+          </Button>
+        ) : (
           <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
             Voltar
           </Button>
@@ -696,7 +736,7 @@ export function ReserveForm({
             Continuar
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </form>
   );
 }
