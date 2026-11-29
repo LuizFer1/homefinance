@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
-import { FIELD_PAGE } from "../ui/field";
+import { IconField } from "../ui/icon-field";
 import { PageHeader } from "../ui/page-header";
+import { SettingsTile } from "../ui/settings-tile";
 import { HELP_TOPIC_LABELS_PT, HELP_TOPICS } from "./content";
 import { helpLink, pendingHelp } from "./deep-link";
 import { buildHelpEntries, type HelpEntry, searchHelp } from "./search";
@@ -49,31 +50,32 @@ function QuestionRow({
         aria-expanded={open}
         aria-controls={`resposta-${entry.id}`}
         onClick={onToggle}
-        class="hf-press flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left hover:bg-fg/[0.04]"
+        class="hf-press flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left hover:bg-fg/[0.04]"
       >
+        <SettingsTile icon="book-open" />
         <span class="min-w-0 flex-1">
           {showTopic && (
             <span class="hf-label mb-0.5 block">{HELP_TOPIC_LABELS_PT[entry.topic]}</span>
           )}
-          <span class="block text-[15px] leading-snug">{entry.question}</span>
+          <span class="block text-[15px] leading-snug font-semibold">{entry.question}</span>
         </span>
         <Icon
-          name="caret-down"
-          size={16}
-          class={`shrink-0 text-fg/40 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          name="caret-right"
+          size={18}
+          class={`shrink-0 text-muted transition-transform duration-200 ${open ? "rotate-90" : ""}`}
         />
       </button>
       {open && (
-        <div id={`resposta-${entry.id}`} class="px-4 pb-4">
+        <div id={`resposta-${entry.id}`} class="px-4 pb-4 pl-[4.25rem]">
           {entry.answer.map((paragraph) => (
-            <p key={paragraph} class="mt-2 text-sm leading-relaxed text-fg/75 text-pretty">
+            <p key={paragraph} class="mt-2 text-sm leading-relaxed text-muted text-pretty">
               {paragraph}
             </p>
           ))}
           <button
             type="button"
             onClick={() => void copyLink()}
-            class="hf-press mt-3 flex h-9 items-center gap-1.5 rounded-md pr-2 text-sm text-accent-300"
+            class="hf-press mt-3 flex h-9 items-center gap-1.5 rounded-md pr-2 text-sm font-semibold text-accent-300"
           >
             <Icon name="arrow-up-right" size={14} />
             <span role="status">{copied ? "Link copiado" : "Copiar link desta pergunta"}</span>
@@ -125,29 +127,38 @@ export function HelpPage({ onBack }: HelpPageProps) {
 
   return (
     <section aria-label="Ajuda">
-      <PageHeader title="Ajuda" onBack={onBack} />
-      <p class="mt-2 text-sm text-fg/55">Funciona sem internet. Nada daqui sai do aparelho.</p>
+      <PageHeader
+        title="Ajuda"
+        subtitle="Funciona sem internet. Nada daqui sai do aparelho."
+        onBack={onBack}
+      />
 
       <div class="relative mt-4">
-        <Icon
-          name="magnifying-glass"
-          size={16}
-          class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-fg/50"
-        />
-        <input
+        <IconField
+          icon="magnifying-glass"
           type="search"
           aria-label="Buscar na ajuda"
           placeholder="Buscar na ajuda"
           autocomplete="off"
-          class={`${FIELD_PAGE} pl-10`}
+          class={searching ? "pr-12" : ""}
           value={query}
           onInput={(event) => setQuery(event.currentTarget.value)}
         />
+        {searching && (
+          <button
+            type="button"
+            aria-label="Limpar busca"
+            onClick={() => setQuery("")}
+            class="hf-press absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-surface-3 text-fg"
+          >
+            <Icon name="x" size={16} />
+          </button>
+        )}
       </div>
 
       {searching ? (
         <section aria-label="Resultados da busca" class="mt-4">
-          <p role="status" class="text-[13px] text-fg/55">
+          <p role="status" class="text-[13px] text-muted">
             {results.length === 0
               ? "Nenhuma pergunta encontrada. Tente outra palavra."
               : results.length === 1
@@ -155,7 +166,7 @@ export function HelpPage({ onBack }: HelpPageProps) {
                 : `${results.length} perguntas encontradas`}
           </p>
           {results.length > 0 && (
-            <ul class="mt-2 divide-y divide-divider overflow-hidden rounded-lg bg-surface">
+            <ul class="mt-2 divide-y divide-divider overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]">
               {results.map((entry) => row(entry, true))}
             </ul>
           )}
@@ -168,7 +179,7 @@ export function HelpPage({ onBack }: HelpPageProps) {
           return (
             <section key={topic} aria-label={label} class="mt-6">
               <h2 class="hf-label">{label}</h2>
-              <ul class="mt-2.5 divide-y divide-divider overflow-hidden rounded-lg bg-surface">
+              <ul class="mt-2.5 divide-y divide-divider overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]">
                 {rows.map((entry) => row(entry, false))}
               </ul>
             </section>
