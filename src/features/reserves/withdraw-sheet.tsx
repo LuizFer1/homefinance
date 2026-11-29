@@ -11,10 +11,11 @@ import { monthOf } from "../../domain/projections/periods";
 import { actsAsEmergency, reserveBalance } from "../../domain/reserves/balances";
 import { emergencyTarget } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
-import { Icon } from "../icons/icon";
-import { LABEL } from "../ui/field";
+import { Button } from "../ui/button";
+import { FIELD_ERROR, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetHeader } from "../ui/modal";
+import { IconField } from "../ui/icon-field";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, compactBRL } from "../ui/money";
 import { monthName } from "./format";
 import { MonthsMeter } from "./months-meter";
@@ -77,21 +78,24 @@ export function WithdrawSheet({
           )
         }
       />
-      <SheetSubtitle reserve={reserve} isEmergency={emergency} prefix="Da" />
 
-      <AmountField
-        id="withdraw-amount"
-        digits={digits}
-        onDigits={setDigits}
-        describedBy={over ? "withdraw-error" : undefined}
-      />
+      <div class="mt-4">
+        <AmountField
+          id="withdraw-amount"
+          digits={digits}
+          onDigits={setDigits}
+          describedBy={over ? "withdraw-error" : undefined}
+        />
+      </div>
       {over && (
-        <p id="withdraw-error" class="mt-2 text-[13px] text-expense-fg">
+        <p id="withdraw-error" class={`${FIELD_ERROR} justify-center`}>
           Maior que o saldo da reserva
         </p>
       )}
 
-      <fieldset class="mt-[18px] border-0 p-0">
+      <SheetSubtitle reserve={reserve} isEmergency={emergency} prefix="Da" balance={available} />
+
+      <fieldset class="mt-4 border-0 p-0">
         <legend class={`${LABEL} p-0`}>Para quê?</legend>
         <div class="mt-2 flex flex-wrap gap-2">
           {WITHDRAW_REASONS.map((value) => (
@@ -99,11 +103,11 @@ export function WithdrawSheet({
             // rádio nativo (foco, setas, leitor de tela) fica e só o desenho é próprio.
             <label
               key={value}
-              class={`hf-press flex h-9 cursor-pointer items-center rounded-full border px-3.5 text-sm
+              class={`hf-press flex h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold
                 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
                   reason === value
-                    ? "border-accent bg-accent-900 text-accent-200"
-                    : "border-divider text-fg/80"
+                    ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_1px_var(--color-accent)]"
+                    : "bg-surface-2 text-muted"
                 }`}
             >
               <input
@@ -120,23 +124,21 @@ export function WithdrawSheet({
         </div>
       </fieldset>
 
-      <div class="mt-2 flex h-12 items-center gap-2 rounded-lg border border-divider bg-bg px-3.5 focus-within:border-accent">
-        <Icon name="pencil-simple" size={16} class="shrink-0 text-fg/60" />
-        <input
-          type="text"
-          aria-label="Descrição"
-          placeholder="Descrição (opcional)"
-          autocomplete="off"
-          value={description}
-          onInput={(event) => setDescription(event.currentTarget.value)}
-          class="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-fg/40"
-        />
-      </div>
+      <IconField
+        icon="pencil-simple"
+        class="mt-2.5"
+        type="text"
+        aria-label="Descrição"
+        placeholder="Descrição (opcional)"
+        autocomplete="off"
+        value={description}
+        onInput={(event) => setDescription(event.currentTarget.value)}
+      />
 
-      <div class="mt-4 rounded-lg bg-bg p-3.5">
-        <div class="hf-num flex justify-between text-[13px]">
+      <div class="mt-4 rounded-2xl bg-warning/[0.12] px-3.5 py-3">
+        <div class="hf-num flex justify-between text-sm">
           <span>Depois da retirada</span>
-          <span class="font-medium">{brl(after)}</span>
+          <span class="font-semibold">{brl(after)}</span>
         </div>
         {goal !== null && (
           <div class="mt-2.5">
@@ -147,21 +149,24 @@ export function WithdrawSheet({
             />
           </div>
         )}
-        <div class="hf-num mt-2 flex justify-between gap-3 text-xs">
+        <div class="hf-num mt-2 flex justify-between gap-3 text-[13px]">
           {goal !== null && (
-            <span class="font-medium text-accent-300">
+            <span class="font-semibold text-warning-fg">
               Cobre {formatMonths(monthsCovered(after, goal.costMinor))} meses
             </span>
           )}
-          <span class="ml-auto text-right text-fg/55">
+          <span class="ml-auto text-right text-muted">
             volta {compactBRL(returned)} ao saldo de {monthName(monthOf(occurredOn))}
           </span>
         </div>
       </div>
 
-      <div class="sticky bottom-0 -mx-5 mt-5 bg-surface px-5 pt-2">
-        <button
-          type="button"
+      <SheetFooter>
+        <Button variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button
+          class="flex-1"
           disabled={!valid}
           onClick={() => {
             if (reason === null) return;
@@ -173,14 +178,10 @@ export function WithdrawSheet({
               reason,
             });
           }}
-          class="hf-press inline-flex h-[52px] w-full min-w-0 items-center justify-center gap-2
-          rounded-lg border border-expense/55 bg-expense/[0.09] px-5 text-[15px] font-medium
-          text-expense-fg hover:bg-expense/[0.16] disabled:pointer-events-none disabled:opacity-45"
         >
-          <Icon name="arrow-up" size={18} />
-          <span class="truncate">Retirar {brl(amount)}</span>
-        </button>
-      </div>
+          Retirar {brl(amount)}
+        </Button>
+      </SheetFooter>
     </div>
   );
 }
