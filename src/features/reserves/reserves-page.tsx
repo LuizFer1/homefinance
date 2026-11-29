@@ -106,13 +106,13 @@ function EmergencyCard({ state, reserve, today, onOpen }: RowProps) {
             <span class="flex min-h-11 items-center justify-between border-b border-divider text-sm">
               <span class="text-muted">Custo essencial</span>
               <span class="hf-num font-semibold">
-                {wholeBRL(goal.costMinor)}
+                {brl(goal.costMinor)}
                 <span class="text-[13px] font-normal text-muted">/mês</span>
               </span>
             </span>
             <span class="flex min-h-11 items-center justify-between text-sm">
               <span class="text-muted">Meta de {multiple} meses</span>
-              <span class="hf-num font-semibold">{wholeBRL(goal.targetMinor)}</span>
+              <span class="hf-num font-semibold">{brl(goal.targetMinor)}</span>
             </span>
           </span>
         </>
@@ -181,7 +181,7 @@ function PotCard({ state, reserve, today, onOpen }: RowProps) {
           <span class="hf-num text-xs text-muted">
             {duplicate || target === null || target <= 0
               ? metaLine(state, reserve, today, balance)
-              : `${percent}% de ${wholeBRL(target)}`}
+              : `${percent}% de ${brl(target)}`}
           </span>
         )}
       </button>
