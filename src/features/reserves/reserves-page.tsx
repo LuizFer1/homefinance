@@ -15,13 +15,11 @@ import {
   findEssentialCategoryIds,
 } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
-import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
-import { brl, Money, wholeBRL } from "../ui/money";
+import { brl, Money, signedBRL, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
-import { AccentIconBox } from "./accent-icon-box";
 import { EmptyState } from "./empty-state";
 import { deadlineLabel, monthName } from "./format";
 import { MonthsMeter } from "./months-meter";
@@ -46,45 +44,76 @@ function EmergencyCard({ state, reserve, today, onOpen }: RowProps) {
   const goal = emergencyTarget(state, reserve, today);
   const balance = reserveBalance(state, reserve.id);
   const covered = goal === null ? 0 : monthsCovered(balance, goal.costMinor);
+  const multiple = reserve.multiple ?? 6;
+  const reached = goal !== null && balance >= goal.targetMinor;
 
   return (
     <button
       type="button"
       onClick={() => onOpen(reserve.id)}
-      class="hf-press mt-[18px] block w-full rounded-lg bg-surface p-4 text-left shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-accent)_28%,transparent)]"
+      class="hf-press flex w-full flex-col gap-3.5 rounded-3xl bg-surface p-5 text-left shadow-[var(--hf-card-ring)]"
     >
-      <span class="flex items-center gap-3">
-        <AccentIconBox size={36} />
-        <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">{reserve.name}</span>
-          <span class="block text-xs text-fg/55">
-            Meta: {reserve.multiple ?? 6} meses do custo essencial
-          </span>
+      <span class="flex min-h-8 items-center gap-2.5">
+        <span
+          aria-hidden="true"
+          class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2"
+        >
+          <Icon name="lifebuoy" size={16} />
         </span>
-        <span class="text-fg/45">
-          <Icon name="caret-right" size={16} />
-        </span>
+        <span class="min-w-0 flex-1 truncate text-base font-semibold">{reserve.name}</span>
+        <Icon name="caret-right" size={18} class="shrink-0 text-muted" />
       </span>
-      <span class="mt-3.5 flex items-baseline justify-between gap-3">
-        <Money minor={balance} size={28} />
-        <span class="hf-num text-[13px] text-fg/55">
-          {goal === null ? "Defina o custo essencial" : `de ${wholeBRL(goal.targetMinor)}`}
-        </span>
-      </span>
-      {goal !== null && (
+
+      {goal === null ? (
         <>
-          <span class="mt-2.5 block">
-            <MonthsMeter months={covered} height={8} />
-          </span>
-          <span class="mt-2 flex justify-between gap-3 text-xs">
-            {balance >= goal.targetMinor ? (
-              <span class="font-medium text-accent-300">Meta atingida</span>
+          <Money minor={balance} size={32} />
+          <span class="hf-num -mt-1.5 text-sm text-muted">Defina o custo essencial</span>
+        </>
+      ) : (
+        <>
+          <span class="flex items-baseline gap-2">
+            <span class="hf-num text-[40px] leading-none font-bold tracking-[-0.03em]">
+              {formatMonths(covered)}
+            </span>
+            <span class="text-base font-semibold">meses</span>
+            <span class="flex-1" />
+            {reached ? (
+              <span class="inline-flex h-7 items-center gap-[5px] rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold whitespace-nowrap text-income-fg">
+                <Icon name="check" size={13} />
+                Meta atingida
+              </span>
             ) : (
-              <>
-                <span class="font-medium text-accent-300">Cobre {formatMonths(covered)} meses</span>
-                <span class="hf-num text-fg/55">faltam {wholeBRL(goal.targetMinor - balance)}</span>
-              </>
+              <span class="hf-num inline-flex h-7 items-center rounded-full bg-accent-900 px-2.5 text-xs font-semibold whitespace-nowrap text-accent-300">
+                faltam {wholeBRL(goal.targetMinor - balance)}
+              </span>
             )}
+          </span>
+          <span class="-mt-2 text-sm text-muted">
+            do custo essencial da casa já estão guardados
+          </span>
+          <span class="block">
+            <MonthsMeter months={covered} height={14} />
+            <span aria-hidden="true" class="hf-num mt-1.5 flex justify-between text-xs text-muted">
+              <span>0</span>
+              <span class="font-bold text-fg">{multiple} meses</span>
+            </span>
+          </span>
+          <span class="flex flex-col">
+            <span class="flex min-h-11 items-center justify-between border-b border-divider text-sm">
+              <span class="text-muted">Guardado</span>
+              <span class="hf-num font-semibold">{brl(balance)}</span>
+            </span>
+            <span class="flex min-h-11 items-center justify-between border-b border-divider text-sm">
+              <span class="text-muted">Custo essencial</span>
+              <span class="hf-num font-semibold">
+                {wholeBRL(goal.costMinor)}
+                <span class="text-[13px] font-normal text-muted">/mês</span>
+              </span>
+            </span>
+            <span class="flex min-h-11 items-center justify-between text-sm">
+              <span class="text-muted">Meta de {multiple} meses</span>
+              <span class="hf-num font-semibold">{wholeBRL(goal.targetMinor)}</span>
+            </span>
           </span>
         </>
       )}
@@ -103,43 +132,58 @@ function metaLine(state: AppState, r: Reserve, today: string, balance: number): 
   return parts.join(" · ");
 }
 
-function PotRow({ state, reserve, today, onOpen, first }: RowProps & { first: boolean }) {
+function PotCard({ state, reserve, today, onOpen }: RowProps) {
   const balance = reserveBalance(state, reserve.id);
   const target = reserve.targetMinor;
+  const duplicate = isDuplicateEmergency(state, reserve);
+  const reached = !duplicate && target !== null && balance >= target;
   const fraction = target === null || target <= 0 ? 0 : Math.min(1, Math.max(0, balance / target));
+  const percent = Math.floor(fraction * 100);
 
   return (
-    <li class="relative">
-      {!first && <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-[50px]" />}
+    <li class="min-w-0">
       <button
         type="button"
         onClick={() => onOpen(reserve.id)}
-        class="hf-press flex w-full items-center gap-3 py-3 text-left"
+        class="hf-press flex h-full w-full min-w-0 flex-col items-start gap-2.5 rounded-[20px] bg-surface p-4 text-left shadow-[var(--hf-card-ring)]"
       >
-        <IconTile icon={reserve.icon} color={reserve.color} size={38} iconSize={20} />
-        <span class="min-w-0 flex-1">
-          <span class="flex items-baseline justify-between gap-3">
-            <span class="truncate text-[15px] font-medium">{reserve.name}</span>
-            <span class="hf-num text-[15px] font-medium">{brl(balance)}</span>
-          </span>
-          <span class="mt-0.5 block text-xs text-fg/55">
-            {metaLine(state, reserve, today, balance)}
-          </span>
-          {target !== null && (
+        <IconTile
+          icon={reserve.icon}
+          color={reserve.color}
+          size={40}
+          iconSize={18}
+          shape="circle"
+        />
+        <span class="block w-full truncate text-sm font-semibold">{reserve.name}</span>
+        <span class="hf-num text-lg font-semibold tracking-[-0.01em]">{brl(balance)}</span>
+        {target !== null && !duplicate ? (
+          <span
+            aria-hidden="true"
+            class="block h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
+          >
             <span
-              aria-hidden="true"
-              class="mt-2 block h-1 overflow-hidden rounded-full bg-neutral-900"
-            >
-              <span
-                class="block h-full rounded-full"
-                style={{
-                  width: `${Math.round(fraction * 100)}%`,
-                  background: cssVarForToken(reserve.color),
-                }}
-              />
-            </span>
-          )}
-        </span>
+              class={`block h-full rounded-full ${reached ? "bg-income" : "bg-accent"}`}
+              style={{ width: `${Math.round(fraction * 100)}%` }}
+            />
+          </span>
+        ) : (
+          <span
+            aria-hidden="true"
+            class="block h-1.5 w-full rounded-full border border-dashed border-divider"
+          />
+        )}
+        {reached ? (
+          <span class="inline-flex h-6 items-center gap-[5px] rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold whitespace-nowrap text-income-fg">
+            <Icon name="check" size={13} />
+            Meta atingida
+          </span>
+        ) : (
+          <span class="hf-num text-xs text-muted">
+            {duplicate || target === null || target <= 0
+              ? metaLine(state, reserve, today, balance)
+              : `${percent}% de ${wholeBRL(target)}`}
+          </span>
+        )}
       </button>
     </li>
   );
@@ -162,30 +206,15 @@ export function ReservesPage({
   const isEmpty = emergency === null && pots.length === 0;
 
   const total = all.reduce((sum, r) => sum + reserveBalance(state, r.id), 0);
+  const emergencyBalance = emergency === null ? 0 : reserveBalance(state, emergency.id);
+  const potsTotal = total - emergencyBalance;
   // Custo 0 (histórico só fora das categorias essenciais) não serve de meta: cai no campo manual.
   const cost = essentialCost(state, findEssentialCategoryIds(state), today);
   const usableCost = cost !== null && cost > 0 ? cost : null;
 
   return (
     <>
-      <PageHeader
-        title="Reservas"
-        action={
-          <>
-            {!isEmpty && (
-              <button
-                type="button"
-                onClick={() => onNew("goal")}
-                class="hf-press flex h-[38px] items-center gap-1.5 rounded-lg border border-accent px-3.5 text-sm font-medium text-accent-300"
-              >
-                <Icon name="plus" size={16} />
-                Nova
-              </button>
-            )}
-            <PrivacyToggle />
-          </>
-        }
-      />
+      <PageHeader title="Reservas" action={<PrivacyToggle />} />
 
       {isEmpty ? (
         <EmptyState
@@ -195,45 +224,90 @@ export function ReservesPage({
           onCreateGoal={() => onNew("goal")}
         />
       ) : (
-        <>
-          <h2 class="hf-label mt-[18px]">Total separado</h2>
-          <p class="mt-1">
-            <Money minor={total} size={44} testId="reserves-total" />
-          </p>
-          {saved !== 0 && (
-            <p class="mt-1 flex items-center gap-1.5 text-[13px] text-fg/65">
-              <Icon name={saved > 0 ? "arrow-down" : "arrow-up"} size={14} />
-              <span class="hf-num">
-                {brl(Math.abs(saved))} {saved > 0 ? "guardados" : "retirados"} em {monthName(month)}
-              </span>
-            </p>
-          )}
+        <div class="mt-5 flex flex-col gap-4">
+          <section
+            aria-label="Total separado"
+            class="relative flex flex-col gap-4 overflow-hidden rounded-[24px] bg-highlight p-5 text-on-highlight"
+          >
+            <svg
+              width="220"
+              height="220"
+              viewBox="0 0 100 100"
+              aria-hidden="true"
+              class="pointer-events-none absolute -top-[60px] -right-[60px] opacity-[0.22]"
+            >
+              <path
+                d="M50 0C54 34 66 46 100 50 66 54 54 66 50 100 46 66 34 54 0 50 34 46 46 34 50 0z"
+                fill="#fff"
+              />
+            </svg>
+            <div class="relative">
+              <h2 class="text-sm font-medium text-on-highlight-muted">Total separado</h2>
+              <p class="mt-1.5">
+                <Money
+                  minor={total}
+                  size={38}
+                  testId="reserves-total"
+                  unitClass="text-on-highlight-muted"
+                />
+              </p>
+              {saved !== 0 && (
+                <p class="mt-2">
+                  <span class="inline-flex h-7 items-center gap-[5px] rounded-full bg-white/45 px-2.5 text-xs font-semibold whitespace-nowrap">
+                    <Icon name={saved > 0 ? "arrow-up-right" : "arrow-down-right"} size={13} />
+                    <span class="hf-num">
+                      {signedBRL(saved, "always")} em {monthName(month)}
+                    </span>
+                  </span>
+                </p>
+              )}
+            </div>
+            <div class="relative grid grid-cols-2 gap-2.5">
+              <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
+                <h3 class="text-[13px] font-normal text-on-highlight-muted">Emergência</h3>
+                <p class="hf-num mt-1.5 truncate text-lg font-semibold tracking-[-0.01em]">
+                  {brl(emergencyBalance)}
+                </p>
+              </div>
+              <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
+                <h3 class="text-[13px] font-normal text-on-highlight-muted">
+                  {pots.length} {pots.length === 1 ? "caixinha" : "caixinhas"}
+                </h3>
+                <p class="hf-num mt-1.5 truncate text-lg font-semibold tracking-[-0.01em]">
+                  {brl(potsTotal)}
+                </p>
+              </div>
+            </div>
+          </section>
 
           {emergency !== null && (
             <EmergencyCard state={state} reserve={emergency} today={today} onOpen={onOpen} />
           )}
 
-          {pots.length > 0 && (
-            <>
-              <div class="mt-[22px] mb-2 flex items-baseline justify-between">
-                <h2 class="hf-label">Caixinhas</h2>
-                <span class="hf-num text-xs text-fg/55">{pots.length}</span>
-              </div>
-              <ul class="rounded-lg bg-surface px-3.5">
-                {pots.map((r, index) => (
-                  <PotRow
-                    key={r.id}
-                    state={state}
-                    reserve={r}
-                    today={today}
-                    onOpen={onOpen}
-                    first={index === 0}
-                  />
-                ))}
-              </ul>
-            </>
-          )}
-        </>
+          <div class="mt-2 flex items-baseline justify-between">
+            <h2 class="hf-label">Caixinhas</h2>
+            {pots.length > 0 && (
+              <span class="hf-num text-[13px] text-muted">
+                {pots.length} · {brl(potsTotal)}
+              </span>
+            )}
+          </div>
+          <ul class="grid grid-cols-2 gap-3">
+            {pots.map((r) => (
+              <PotCard key={r.id} state={state} reserve={r} today={today} onOpen={onOpen} />
+            ))}
+            <li class="col-span-2">
+              <button
+                type="button"
+                onClick={() => onNew("goal")}
+                class="hf-press flex min-h-14 w-full items-center justify-center gap-2 rounded-[20px] border-[1.5px] border-dashed border-divider text-[15px] font-semibold text-muted"
+              >
+                <Icon name="plus" size={18} />
+                Nova caixinha
+              </button>
+            </li>
+          </ul>
+        </div>
       )}
     </>
   );

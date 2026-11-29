@@ -53,7 +53,9 @@ export function EmergencyGoalCard({
   const ready = cost > 0;
 
   return (
-    <section class={flat ? undefined : "mt-[18px] rounded-lg bg-surface p-4"}>
+    <section
+      class={flat ? undefined : "mt-[18px] rounded-3xl bg-surface p-5 shadow-[var(--hf-card-ring)]"}
+    >
       {costMinor === null ? (
         <>
           <label for="essential-cost" class={LABEL}>
@@ -88,8 +90,6 @@ export function EmergencyGoalCard({
       <Segmented
         name="emergency-multiple"
         legend="Meses de cobertura"
-        onSurface
-        variant="pill"
         class="mt-3"
         options={OPTIONS}
         value={String(multiple)}
@@ -97,7 +97,7 @@ export function EmergencyGoalCard({
       />
 
       <div class="mt-3.5 flex items-baseline justify-between">
-        <span class="text-sm text-fg/65">Meta sugerida</span>
+        <span class="text-sm text-muted">Meta sugerida</span>
         <Money minor={ready ? cost * multiple : 0} size={24} testId="suggested-target" />
       </div>
     </section>

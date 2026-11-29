@@ -73,14 +73,14 @@ describe("ReservesPage", () => {
     render(<ReservesPage state={STATE} today="2026-09-20" {...noop} />);
     expect(screen.getByRole("heading", { name: "Reservas" })).toBeDefined();
     expect(screen.getByTestId("reserves-total").textContent).toContain("19.620");
-    expect(screen.getByText(/R\$\s?1\.000,00 guardados em setembro/)).toBeDefined();
-    expect(screen.getByText("Cobre 3,9 meses")).toBeDefined();
+    expect(screen.getByText(/\+R\$\s?1\.000,00 em setembro/)).toBeDefined();
+    expect(screen.getByText("3,9")).toBeDefined();
     expect(screen.getByText(/faltam R\$\s?8\.280/)).toBeDefined();
     expect(screen.getByText("Viagem de julho")).toBeDefined();
-    expect(screen.getByText(/Faltam R\$\s?1\.800 · até jul 2027/)).toBeDefined();
+    expect(screen.getByText(/^\d+% de R\$\s?\d/)).toBeDefined();
   });
 
-  it("tocar na emergência abre o detalhe; + Nova abre o formulário de caixinha", () => {
+  it("tocar na emergência abre o detalhe; Nova caixinha abre o formulário de caixinha", () => {
     const onOpen = vi.fn();
     const onNew = vi.fn();
     render(
@@ -88,7 +88,7 @@ describe("ReservesPage", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
     expect(onOpen).toHaveBeenCalledWith(EMERGENCY_ID);
-    fireEvent.click(screen.getByRole("button", { name: "Nova" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova caixinha" }));
     expect(onNew).toHaveBeenCalledWith("goal");
   });
 
@@ -183,7 +183,7 @@ describe("ReservesPage — bordas", () => {
       ],
     });
     render(<ReservesPage state={state} today="2026-09-20" {...noop} />);
-    expect(screen.getByText(/R\$\s?300,00 retirados em setembro/)).toBeDefined();
+    expect(screen.getByText(/−R\$\s?300,00 em setembro/)).toBeDefined();
     expect(screen.getByText("Sem meta")).toBeDefined();
   });
 
