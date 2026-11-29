@@ -263,6 +263,15 @@ export function App({
   const sheetReserveGone = reserveSheet !== null && !isAlive(reservesById[reserveSheet.reserveId]);
   const formReserveGone =
     reserveForm !== null && reserveForm.id !== null && !isAlive(reservesById[reserveForm.id]);
+  // O título do sheet é o nome do diálogo: acompanha o que o formulário mostra no topo.
+  const reserveFormTitle =
+    reserveForm?.id != null
+      ? reservesById[reserveForm.id]?.kind === "emergency"
+        ? "Reserva de emergência"
+        : "Editar caixinha"
+      : reserveForm?.initialKind === "emergency"
+        ? "Reserva de emergência"
+        : "Nova caixinha";
   useEffect(() => {
     if (viewedReserveGone) setReserveView(RESERVE_LIST);
   }, [viewedReserveGone]);
@@ -597,6 +606,9 @@ export function App({
         today={today}
         onOpen={(id) => setReserveView({ kind: "detail", id })}
         onNew={(kind) => setReserveForm({ id: null, initialKind: kind })}
+        onDeposit={(id) => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
+        onWithdraw={(id) => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
+        onEdit={(id) => setReserveForm({ id, initialKind: "emergency" })}
         onCreateEmergency={(multiple, essentialOverrideMinor) => {
           void reserves
             .create(
@@ -1120,7 +1132,7 @@ export function App({
       */}
       <Modal
         open={reserveForm !== null}
-        title={reserveForm?.id ? "Editar reserva" : "Nova reserva"}
+        title={reserveFormTitle}
         onClose={() => setReserveForm(null)}
       >
         {reserveForm !== null && !formReserveGone && (

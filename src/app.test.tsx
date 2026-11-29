@@ -1387,8 +1387,8 @@ describe("reservas", () => {
 
   it("Nova abre o formulário num sheet; criar fecha e fica na lista", async () => {
     const { stores } = await comCaixinha();
-    fireEvent.click(await screen.findByRole("button", { name: "Nova" }));
-    const sheet = await screen.findByRole("dialog", { name: "Nova reserva" });
+    fireEvent.click(await screen.findByRole("button", { name: "Nova caixinha" }));
+    const sheet = await screen.findByRole("dialog", { name: "Nova caixinha" });
     fireEvent.input(within(sheet).getByRole("textbox", { name: "Nome" }), {
       target: { value: "Notebook" },
     });
@@ -1408,8 +1408,8 @@ describe("reservas", () => {
   it("Editar no detalhe abre o sheet; salvar fecha e fica no detalhe", async () => {
     await comCaixinha();
     fireEvent.click(await screen.findByRole("button", { name: /Viagem/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
-    const sheet = await screen.findByRole("dialog", { name: "Editar reserva" });
+    fireEvent.click(await screen.findByRole("button", { name: "Editar reserva" }));
+    const sheet = await screen.findByRole("dialog", { name: "Editar caixinha" });
     fireEvent.input(within(sheet).getByRole("textbox", { name: "Nome" }), {
       target: { value: "Viagem longa" },
     });
@@ -1425,8 +1425,8 @@ describe("reservas", () => {
   it("excluir pelo sheet de edição volta para a lista", async () => {
     await comCaixinha();
     fireEvent.click(await screen.findByRole("button", { name: /Viagem/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
-    const sheet = await screen.findByRole("dialog", { name: "Editar reserva" });
+    fireEvent.click(await screen.findByRole("button", { name: "Editar reserva" }));
+    const sheet = await screen.findByRole("dialog", { name: "Editar caixinha" });
     vi.useFakeTimers();
     fireEvent.pointerDown(within(sheet).getByRole("button", { name: /Excluir Viagem/ }));
     vi.advanceTimersByTime(5000);

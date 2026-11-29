@@ -24,13 +24,13 @@ export function EmptyState({ costMinor, onCreateEmergency, onCreateGoal }: Empty
   return (
     <div class="mt-10">
       <MonthsMeter months={0} height={14} dashed />
-      <div class="mt-2 flex justify-between text-[11px] text-fg/45">
+      <div class="mt-2 flex justify-between text-[11px] text-muted">
         <span>0 meses</span>
         <span>6 meses</span>
       </div>
 
-      <h2 class="mt-7 text-xl font-medium">Comece pela reserva de emergência</h2>
-      <p class="mt-1.5 text-sm leading-normal text-fg/[0.62] text-pretty">
+      <h2 class="mt-7 text-xl font-bold tracking-[-0.01em]">Comece pela reserva de emergência</h2>
+      <p class="mt-1.5 text-sm leading-normal text-muted text-pretty">
         É o dinheiro que segura um imprevisto — conserto, saúde, um mês sem renda. O comum é guardar
         de 3 a 6 meses do que você gasta com o essencial.
       </p>
@@ -56,7 +56,7 @@ export function EmptyState({ costMinor, onCreateEmergency, onCreateGoal }: Empty
       <button
         type="button"
         onClick={onCreateGoal}
-        class="hf-press mt-1.5 h-11 w-full text-sm font-medium text-accent-300"
+        class="hf-press mt-1.5 h-11 w-full text-sm font-semibold text-accent-300"
       >
         Criar só uma caixinha
       </button>
