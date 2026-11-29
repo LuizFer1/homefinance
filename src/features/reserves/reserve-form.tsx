@@ -55,7 +55,7 @@ const EMERGENCY_EDIT_STEPS: readonly StepId[] = ["Meses", "Depósito"];
 /**
  * Invólucro de um campo com algo antes do `<input>` ("R$", ícone de calendário).
  * A borda de foco fica aqui e não no input: o input é transparente e o prefixo
- * faz parte do campo aos olhos de quem digita. Fundo `bg` porque mora no sheet.
+ * faz parte do campo aos olhos de quem digita. Fundo `surface-2` e anel `divider`, como os campos de página.
  */
 function FieldShell({ children }: { children: ComponentChildren }) {
   return (
@@ -364,7 +364,11 @@ export function ReserveForm({
           suggestion.deposits === 1 ? "1 depósito chega" : `${suggestion.deposits} depósitos chegam`
         } lá em ${deadlineText}`;
 
-  const title = editing === null ? "Nova reserva" : "Editar reserva";
+  const title = emergency
+    ? "Reserva de emergência"
+    : editing === null
+      ? "Nova caixinha"
+      : "Editar caixinha";
 
   const swipe = useSwipeNav({
     screens: steps,

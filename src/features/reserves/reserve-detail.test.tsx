@@ -252,7 +252,7 @@ describe("ReserveDetail", () => {
     render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2026-09-20" {...cbs} />);
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     fireEvent.click(screen.getByRole("button", { name: "Retirar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar reserva" }));
     fireEvent.click(screen.getByRole("button", { name: /Reservas/ }));
     fireEvent.click(screen.getAllByTestId("movement-row")[0] as HTMLElement);
     expect(cbs.onDeposit).toHaveBeenCalled();

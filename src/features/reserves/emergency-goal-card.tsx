@@ -1,7 +1,7 @@
 import { EMERGENCY_MULTIPLES, type EmergencyMultiple } from "../../domain/model/reserve";
 import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
 import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
-import { Money, wholeBRL } from "../ui/money";
+import { brl, Money } from "../ui/money";
 import { Segmented } from "../ui/segmented";
 
 const OPTIONS = EMERGENCY_MULTIPLES.map((m) => ({ value: String(m), label: `${m} meses` }));
@@ -82,7 +82,7 @@ export function EmergencyGoalCard({
           <h3 class="hf-label">Pelos seus lançamentos</h3>
           <p class="mt-2.5 flex items-baseline justify-between text-sm">
             <span>Custo essencial</span>
-            <span class="hf-num font-medium">{wholeBRL(costMinor)}/mês</span>
+            <span class="hf-num font-medium">{brl(costMinor)}/mês</span>
           </p>
         </>
       )}

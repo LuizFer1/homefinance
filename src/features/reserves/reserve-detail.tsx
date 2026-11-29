@@ -266,7 +266,7 @@ export function ReserveDetail({
         <button
           type="button"
           onClick={onEdit}
-          aria-label="Editar"
+          aria-label="Editar reserva"
           class="hf-press grid size-11 shrink-0 place-items-center rounded-full text-fg"
         >
           <Icon name="pencil-simple" size={20} />

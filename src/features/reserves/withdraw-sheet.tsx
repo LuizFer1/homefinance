@@ -6,7 +6,7 @@ import {
   WITHDRAW_REASON_LABELS,
   WITHDRAW_REASONS,
 } from "../../domain/model/reserve";
-import { MAX_MINOR, minorOf } from "../../domain/money/mask";
+import { MAX_MINOR, minorOf, onlyDigits } from "../../domain/money/mask";
 import { monthOf } from "../../domain/projections/periods";
 import { actsAsEmergency, reserveBalance } from "../../domain/reserves/balances";
 import { emergencyTarget } from "../../domain/reserves/essential";
@@ -92,6 +92,25 @@ export function WithdrawSheet({
           Maior que o saldo da reserva
         </p>
       )}
+
+      <div class="mt-4 flex gap-2">
+        <button
+          type="button"
+          disabled={available <= 0}
+          onClick={() => setDigits(onlyDigits(String(Math.floor(available / 2))))}
+          class="hf-press h-10 flex-1 rounded-full bg-surface-2 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
+        >
+          Metade
+        </button>
+        <button
+          type="button"
+          disabled={available <= 0}
+          onClick={() => setDigits(onlyDigits(String(Math.min(available, MAX_MINOR))))}
+          class="hf-press hf-num h-10 flex-[2] rounded-full bg-surface-2 text-sm font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
+        >
+          Tudo · {brl(available)}
+        </button>
+      </div>
 
       <SheetSubtitle reserve={reserve} isEmergency={emergency} prefix="Da" balance={available} />
 

@@ -124,7 +124,7 @@ describe("ReserveForm: caixinha", () => {
     digitarNome("Notebook novo");
     continuar();
     expect(screen.getByText("Notebook novo")).toBeDefined();
-    expect(screen.getByText(/caixinha/)).toBeDefined();
+    expect(screen.getByText(/^· caixinha$|^caixinha$/)).toBeDefined();
     continuar();
     expect(etapaAtual()).toBe("Cor");
     continuar();
