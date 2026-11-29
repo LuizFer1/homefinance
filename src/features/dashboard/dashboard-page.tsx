@@ -23,19 +23,21 @@ import {
 import { lastMonths, monthLabelLong, monthOf } from "../../domain/projections/periods";
 import { upcomingRecurrences } from "../../domain/recurrence/upcoming";
 import { savedInMonth } from "../../domain/reserves/balances";
+import { Icon } from "../icons/icon";
+import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Button } from "../ui/button";
-import { wholeBRL } from "../ui/money";
+import { brl, wholeBRL } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
 import { BusinessBlock } from "./business-block";
 import { CalendarSheet } from "./calendar-sheet";
-import { CategoryRows, visibleRows, withBudgets } from "./category-rows";
+import { CategoryRows, CategoryStack, visibleRows, withBudgets } from "./category-rows";
 import { DaySheet } from "./day-sheet";
 import { FreeMoneyCard } from "./free-money";
 import { HistorySheet } from "./history-sheet";
 import { ListSheet } from "./list-sheet";
 import { Block, monthWord, TextLink } from "./parts";
-import { SummaryCard } from "./summary-card";
+import { CardHeader, SummaryCard } from "./summary-card";
 import { UPCOMING_PREVIEW, UpcomingList } from "./upcoming-list";
 
 export interface DashboardPageProps {
@@ -70,6 +72,14 @@ const HISTORY_MONTHS = 6;
 /** Janela dos "Recorrentes a caminho". */
 const UPCOMING_DAYS = 30;
 
+/** "Transporte e Lazer passaram da meta do mês." — só as que estouraram. */
+function overBudgetText(rows: { name: string }[]): string {
+  const names = rows.map((row) => row.name);
+  const list =
+    names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+  return `${list} ${names.length === 1 ? "passou" : "passaram"} da meta do mês.`;
+}
+
 /** Os sheets de consulta. O do dia fica à parte: ele guarda qual dia, não só "aberto". */
 type Sheet = "calendar" | "history" | "categories" | "upcoming";
 
@@ -91,12 +101,12 @@ function EmptyDashboard({ month, onGoHome }: { month: string; onGoHome?: () => v
       </div>
       <div aria-hidden="true" class="hf-rule-both" />
       <h2 class="mt-8 text-xl font-medium">O resumo de {monthWord(month)} aparece aqui</h2>
-      <p class="mt-2 max-w-80 text-sm leading-normal text-fg/62 text-pretty">
+      <p class="mt-2 max-w-80 text-sm leading-normal text-muted text-pretty">
         Registre o primeiro lançamento em Início para ver saldo do mês, ritmo de gastos e para onde
         vai o dinheiro.
       </p>
       {onGoHome !== undefined && (
-        <Button class="mt-6 h-11 px-5 text-sm" icon="arrow-right" onClick={onGoHome}>
+        <Button class="mt-6" variant="small" icon="arrow-right" onClick={onGoHome}>
           Ir para Início
         </Button>
       )}
@@ -130,10 +140,21 @@ export function DashboardPage({
   const [pickedDay, setPickedDay] = useState<string | null>(null);
 
   const header = (
-    <PageHeader
-      title="Resumo"
-      action={<MonthPicker month={month} current={current} onChange={setMonth} />}
-    />
+    <>
+      <PageHeader title="Resumo" action={<PrivacyToggle />} />
+      <div class="mt-3 flex items-center justify-between gap-2">
+        <MonthPicker month={month} current={current} onChange={setMonth} />
+        <button
+          type="button"
+          aria-label="Histórico dos meses"
+          onClick={() => setSheet("history")}
+          class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg
+            shadow-[var(--hf-card-ring)]"
+        >
+          <Icon name="clock-counter-clockwise" size={20} />
+        </button>
+      </div>
+    </>
   );
 
   // Antes do vazio: um negócio com bens e dívidas e nenhum lançamento ainda precisa
@@ -144,6 +165,7 @@ export function DashboardPage({
       month={monthComparison(items, month).current}
       capital={capitalByKind(Object.values(state.assets))}
       debtMinor={debtTotal(Object.values(state.debts))}
+      monthName={monthWord(month)}
     />
   ) : null;
 
@@ -171,6 +193,7 @@ export function DashboardPage({
   );
   const split = fixedVariable(items, state, month);
   const shown = visibleRows(categories);
+  const overBudget = categories.filter((row) => row.budget?.level === "over");
   // Do mês do seletor, não de hoje: a barra de agosto mede contra a renda fixa de agosto.
   const categoryScale = recurringMonth(state, month).incomeMinor;
   const bars = monthlyTotals(items, lastMonths(`${month}-01`, HISTORY_MONTHS));
@@ -212,7 +235,7 @@ export function DashboardPage({
       {/* O seletor já diz o mês; a forma por extenso fica para o leitor de tela. */}
       <p class="sr-only">{label}</p>
 
-      <div class="mt-5 space-y-8">
+      <div class="mt-5 space-y-7">
         {businessBlock}
 
         <Block title="Como estou">
@@ -237,45 +260,74 @@ export function DashboardPage({
               : undefined
           }
         >
-          <div class="rounded-lg bg-surface p-4">
+          <section
+            aria-label="Gastos por categoria"
+            class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
+          >
+            <CardHeader icon="chart-pie-slice" title="Gastos por categoria">
+              {categories.length > 0 && (
+                <span class="hf-num text-[13px] font-medium text-muted">
+                  {brl(comparison.current.expenseMinor)}
+                </span>
+              )}
+            </CardHeader>
             {categories.length === 0 ? (
-              <p class="text-sm text-fg/55">Nenhuma despesa em {label}</p>
+              <p class="mt-4 text-sm text-muted">Nenhuma despesa em {label}</p>
             ) : (
               <>
+                <div class="mt-4">
+                  <CategoryStack rows={categories} />
+                </div>
                 {/* Reais inteiros: é leitura de proporção, não conferência de centavo. */}
-                <p data-testid="fixed-variable" class="hf-num mb-3 text-xs text-fg/55">
+                <p data-testid="fixed-variable" class="hf-num mt-3 text-xs text-muted">
                   {wholeBRL(split.fixedMinor)} fixos · {wholeBRL(split.variableMinor)} variáveis
                 </p>
-                <CategoryRows rows={shown} scaleMinor={categoryScale} />
+                <div class="mt-1">
+                  <CategoryRows rows={shown} scaleMinor={categoryScale} />
+                </div>
+                {overBudget.length > 0 && (
+                  <p
+                    data-testid="over-budget-notice"
+                    class="mt-3 flex items-start gap-3 rounded-2xl bg-warning/12 p-3.5 text-sm
+                      text-pretty"
+                  >
+                    <Icon name="warning" size={20} class="mt-0.5 shrink-0 text-warning" />
+                    {overBudgetText(overBudget)}
+                  </p>
+                )}
               </>
             )}
             {(categories.length > shown.length ||
               (onOpenBudgets !== undefined && budgets.length > 0)) && (
-              <div class="mt-2 -mb-2 flex items-center justify-between gap-3">
+              <div class="mt-4 grid grid-cols-2 gap-2.5">
                 {categories.length > shown.length ? (
-                  <TextLink caret onClick={() => setSheet("categories")}>
+                  <Button variant="outline" onClick={() => setSheet("categories")}>
                     Ver todas as {categories.length}
-                  </TextLink>
+                  </Button>
                 ) : (
                   <span />
                 )}
                 {onOpenBudgets !== undefined && budgets.length > 0 && (
-                  <TextLink onClick={onOpenBudgets}>Ver orçamento</TextLink>
+                  <Button variant="outline" onClick={onOpenBudgets}>
+                    Ver orçamento
+                  </Button>
                 )}
               </div>
             )}
-          </div>
+          </section>
         </Block>
 
         {(showFree || upcomingCount > 0) && (
           <Block title="O que vem">
             {showFree && <FreeMoneyCard free={free} />}
             {upcomingCount > 0 && (
-              <section aria-label="Próximas saídas" class="rounded-lg bg-surface px-4 py-2">
-                <div class="flex min-h-9 items-center justify-between gap-3">
-                  <h3 class="text-sm text-fg/60">Próximas saídas</h3>
-                  <span class="text-xs text-fg/55">próximos {UPCOMING_DAYS} dias</span>
-                </div>
+              <section
+                aria-label="Próximas saídas"
+                class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
+              >
+                <CardHeader icon="calendar-blank" title="Próximas saídas">
+                  <span class="text-[13px] text-muted">próximos {UPCOMING_DAYS} dias</span>
+                </CardHeader>
                 <UpcomingList
                   invoices={previewInvoices}
                   items={previewItems}
@@ -310,15 +362,18 @@ export function DashboardPage({
         open={sheet === "history"}
         bars={bars}
         average={surplus}
+        partialMonth={isCurrent ? month : undefined}
         onClose={close("history")}
       />
       <ListSheet
         open={sheet === "categories"}
         title="Todas as categorias"
-        note={label}
+        note={`${monthWord(month)[0]?.toLocaleUpperCase("pt-BR")}${monthWord(month).slice(1)} · ${brl(
+          comparison.current.expenseMinor,
+        )} em ${categories.length} ${categories.length === 1 ? "categoria" : "categorias"}`}
         onClose={close("categories")}
       >
-        <CategoryRows rows={categories} scaleMinor={categoryScale} />
+        <CategoryRows rows={categories} scaleMinor={categoryScale} variant="list" />
       </ListSheet>
       <ListSheet
         open={sheet === "upcoming"}
@@ -326,7 +381,7 @@ export function DashboardPage({
         note={`próximos ${UPCOMING_DAYS} dias`}
         onClose={close("upcoming")}
       >
-        <UpcomingList invoices={invoices} items={upcoming} state={state} today={today} />
+        <UpcomingList invoices={invoices} items={upcoming} state={state} today={today} sheet />
       </ListSheet>
       <DaySheet
         date={pickedDay}

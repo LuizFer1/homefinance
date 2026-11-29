@@ -135,7 +135,7 @@ describe("DebtSheet", () => {
   it("salvar entrega os centavos, o credor aparado e o vencimento escolhido", async () => {
     const { onSubmit, onClose } = renderSheet();
     field("Nome da dívida", "  Empréstimo ");
-    field("Credor (opcional)", "  Banco ");
+    field("Com quem", "  Banco ");
     next();
     field("Valor original", "100000");
     field("Saldo atual", "60000");
@@ -193,9 +193,7 @@ describe("DebtSheet", () => {
     expect((screen.getByLabelText("Nome da dívida") as HTMLInputElement).value).toBe(
       "Financiamento do forno",
     );
-    expect((screen.getByLabelText("Credor (opcional)") as HTMLInputElement).value).toBe(
-      "Banco do Povo",
-    );
+    expect((screen.getByLabelText("Com quem") as HTMLInputElement).value).toBe("Banco do Povo");
     next();
     field("Saldo atual", "650000");
     next();

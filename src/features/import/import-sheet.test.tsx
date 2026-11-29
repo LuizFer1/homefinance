@@ -123,6 +123,9 @@ describe("ImportSheet", () => {
     renderSheet(vi.fn(), { ...EMPTY_APP_STATE });
     expect(screen.getByText(/cadastre um cartão/i)).toBeDefined();
     expect((screen.getByLabelText("Escolher PDF") as HTMLInputElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Escolher PDF" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it("lê, sugere categoria, desmarca o pagamento e importa só o marcado", async () => {

@@ -20,8 +20,11 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
   const percent = committedPercent(free);
 
   return (
-    <section aria-label="Dinheiro livre mês que vem" class="rounded-lg bg-surface p-4">
-      <h3 class="text-sm text-fg/60">Livre em {monthWord(free.month)}</h3>
+    <section
+      aria-label="Dinheiro livre mês que vem"
+      class="rounded-[24px] bg-highlight p-5 text-on-highlight"
+    >
+      <h3 class="text-sm font-medium text-on-highlight-muted">Livre em {monthWord(free.month)}</h3>
       <p class="mt-2 flex flex-wrap items-baseline gap-x-2">
         {free.estimated && (
           <>
@@ -31,12 +34,12 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
         )}
         <Money
           minor={free.freeMinor}
-          size={28}
+          size={36}
           testId="free-money"
-          class={free.freeMinor < 0 ? "text-expense-fg" : ""}
+          unitClass="text-on-highlight-muted"
         />
         {free.incomeMinor > 0 && (
-          <span data-testid="free-money-of" class="hf-num text-sm text-fg/55">
+          <span data-testid="free-money-of" class="hf-num text-sm text-on-highlight-muted">
             de {brl(free.incomeMinor)}
           </span>
         )}
@@ -46,9 +49,9 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
         aria-label={`${Math.round(committed * 100)}% das entradas recorrentes já comprometidos`}
         class="relative mt-4 h-2"
       >
-        <div class="h-full overflow-hidden rounded-full bg-neutral-800">
+        <div class="h-full overflow-hidden rounded-full bg-on-highlight/15">
           <span
-            class="block h-full rounded-full bg-neutral-500"
+            class="block h-full rounded-full bg-on-highlight/60"
             style={{ width: `${committed * 100}%` }}
           />
         </div>
@@ -58,26 +61,26 @@ export function FreeMoneyCard({ free }: { free: FreeMoney }) {
               key={mark}
               data-testid={`committed-mark-${mark}`}
               aria-hidden="true"
-              class="absolute -inset-y-1 -translate-x-1/2 border-l border-dotted border-fg/50"
+              class="absolute -inset-y-1 -translate-x-1/2 border-l border-dotted border-on-highlight/50"
               style={{ left: `${mark}%` }}
             />
           ))}
       </div>
-      <p data-testid="free-money-expense" class="hf-num mt-2 text-xs text-fg/55">
+      <p data-testid="free-money-expense" class="hf-num mt-2 text-xs text-on-highlight-muted">
         {brl(free.expenseMinor)} já comprometido
         {percent !== null && ` · ${percent}% da renda fixa`}
       </p>
       {percent === null ? (
-        <p class="mt-1 text-xs text-fg/55 text-pretty">
+        <p class="mt-1 text-xs text-on-highlight-muted text-pretty">
           Cadastre o salário como recorrente para ver quanto da renda já está comprometido
         </p>
       ) : (
-        <p class="mt-1 text-xs text-fg/55 text-pretty">
+        <p class="mt-1 text-xs text-on-highlight-muted text-pretty">
           Até 50% há folga; acima de 70% qualquer imprevisto aperta
         </p>
       )}
       {free.estimated && (
-        <p class="mt-1 text-xs text-fg/55 text-pretty">
+        <p class="mt-1 text-xs text-on-highlight-muted text-pretty">
           Inclui a estimativa de contas com valor variável
         </p>
       )}

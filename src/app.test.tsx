@@ -313,10 +313,30 @@ describe("App", () => {
     const update = { ...stores.update, ready: signal(true), apply };
     render(<App {...stores} update={update} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    await waitFor(() => expect(screen.getByText("Nova versão disponível.")).toBeDefined());
+    await waitFor(() => expect(screen.getByText("Nova versão disponível")).toBeDefined());
     expect(apply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Atualizar" }));
     expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("o olho aparece uma vez só, no cabeçalho do Início e no do Resumo", async () => {
+    render(
+      <App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} theme={fakeTheme()} />,
+    );
+    await screen.findByRole("button", { name: "Editar perfil" });
+    expect(screen.getAllByRole("button", { name: "Ocultar valores" })).toHaveLength(1);
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Resumo" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Resumo" })).toBeDefined());
+    expect(screen.getAllByRole("button", { name: "Ocultar valores" })).toHaveLength(1);
+  });
+
+  it("o aviso de versão nova vem logo abaixo do cabeçalho do Início", async () => {
+    const stores = buildStores(await cadastrado());
+    const update = { ...stores.update, ready: signal(true) };
+    render(<App {...stores} update={update} today="2026-08-08" hour={9} theme={fakeTheme()} />);
+    const aviso = await screen.findByRole("status");
+    expect(aviso.parentElement?.previousElementSibling?.tagName).toBe("HEADER");
   });
 
   it("adiciona um lançamento e atualiza os totais", async () => {
@@ -491,9 +511,7 @@ describe("App", () => {
     vi.spyOn(broken.meta, "get").mockRejectedValue(new Error("IndexedDB indisponível"));
     render(<App {...buildStores(broken)} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    await waitFor(() =>
-      expect(screen.getByRole("alert").textContent).toContain("IndexedDB indisponível"),
-    );
+    await waitFor(() => expect(screen.getByText(/IndexedDB indisponível/)).toBeDefined());
   });
 });
 
@@ -1369,8 +1387,8 @@ describe("reservas", () => {
 
   it("Nova abre o formulário num sheet; criar fecha e fica na lista", async () => {
     const { stores } = await comCaixinha();
-    fireEvent.click(await screen.findByRole("button", { name: "Nova" }));
-    const sheet = await screen.findByRole("dialog", { name: "Nova reserva" });
+    fireEvent.click(await screen.findByRole("button", { name: "Nova caixinha" }));
+    const sheet = await screen.findByRole("dialog", { name: "Nova caixinha" });
     fireEvent.input(within(sheet).getByRole("textbox", { name: "Nome" }), {
       target: { value: "Notebook" },
     });
@@ -1390,8 +1408,8 @@ describe("reservas", () => {
   it("Editar no detalhe abre o sheet; salvar fecha e fica no detalhe", async () => {
     await comCaixinha();
     fireEvent.click(await screen.findByRole("button", { name: /Viagem/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
-    const sheet = await screen.findByRole("dialog", { name: "Editar reserva" });
+    fireEvent.click(await screen.findByRole("button", { name: "Editar reserva" }));
+    const sheet = await screen.findByRole("dialog", { name: "Editar caixinha" });
     fireEvent.input(within(sheet).getByRole("textbox", { name: "Nome" }), {
       target: { value: "Viagem longa" },
     });
@@ -1407,8 +1425,8 @@ describe("reservas", () => {
   it("excluir pelo sheet de edição volta para a lista", async () => {
     await comCaixinha();
     fireEvent.click(await screen.findByRole("button", { name: /Viagem/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Editar" }));
-    const sheet = await screen.findByRole("dialog", { name: "Editar reserva" });
+    fireEvent.click(await screen.findByRole("button", { name: "Editar reserva" }));
+    const sheet = await screen.findByRole("dialog", { name: "Editar caixinha" });
     vi.useFakeTimers();
     fireEvent.pointerDown(within(sheet).getByRole("button", { name: /Excluir Viagem/ }));
     vi.advanceTimersByTime(5000);
@@ -1460,14 +1478,14 @@ describe("migração de cartões no boot", () => {
     const stores = buildStores(db);
     render(<App {...stores} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    const sheet = await screen.findByRole("dialog", { name: "Ajustar cartões" });
+    const sheet = await screen.findByRole("dialog", { name: "Migrar cartões" });
     fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
     fireEvent.click(within(sheet).getByRole("radio", { name: /^Nubank/ }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Mover 1 lançamento" }));
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Ajustar cartões" })).toBeNull(),
+      expect(screen.queryByRole("dialog", { name: "Migrar cartões" })).toBeNull(),
     );
     const [gasto] = await db.transactions.toArray();
     expect(gasto?.paymentMethodId).toBe(NUBANK);
@@ -1483,11 +1501,11 @@ describe("migração de cartões no boot", () => {
     const stores = buildStores(db);
     render(<App {...stores} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    const sheet = await screen.findByRole("dialog", { name: "Ajustar cartões" });
+    const sheet = await screen.findByRole("dialog", { name: "Migrar cartões" });
     fireEvent.click(within(sheet).getByRole("button", { name: "Depois" }));
 
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Ajustar cartões" })).toBeNull(),
+      expect(screen.queryByRole("dialog", { name: "Migrar cartões" })).toBeNull(),
     );
     expect((await db.transactions.toArray())[0]?.paymentMethodId).toBe(GENERICO);
     expect(await readCardMigrationDeferral(db)).not.toBeNull();
@@ -1498,7 +1516,7 @@ describe("migração de cartões no boot", () => {
     await deferCardMigration(db, "2026-08-07T10:00:00.000Z");
     render(<App {...buildStores(db)} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
-    expect(await screen.findByRole("dialog", { name: "Ajustar cartões" })).toBeDefined();
+    expect(await screen.findByRole("dialog", { name: "Migrar cartões" })).toBeDefined();
   });
 
   it("sem cartão por completar com gasto, nenhum aviso", async () => {
@@ -1507,7 +1525,7 @@ describe("migração de cartões no boot", () => {
     );
     await waitFor(() => expect(screen.getByTestId("total-balance")).toBeDefined());
 
-    expect(screen.queryByRole("dialog", { name: "Ajustar cartões" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Migrar cartões" })).toBeNull();
   });
 
   it("Ajustes → Faturas dos cartões abre a tela de faturas", async () => {
@@ -1538,22 +1556,22 @@ describe("conta comercial", () => {
     return db;
   }
 
-  const paraComercial = () => screen.getByRole("button", { name: "Ir para a conta comercial" });
-  const paraPessoal = () => screen.getByRole("button", { name: "Voltar para a conta pessoal" });
+  const paraComercial = () => screen.getByRole("button", { name: /ir para a conta comercial/i });
+  const paraPessoal = () => screen.getByRole("button", { name: /voltar para a conta pessoal/i });
 
   async function esperarHome() {
     await waitFor(() => expect(screen.getByTestId("total-balance")).toBeDefined());
   }
 
-  it("na conta pessoal o botão é a loja, ao lado do avatar, e não há filete", async () => {
+  it("na conta pessoal o chip é a casa, depois do avatar, e não há filete", async () => {
     render(
       <App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} theme={fakeTheme()} />,
     );
     await esperarHome();
 
     const botao = paraComercial();
-    expect(within(botao).getByTestId("icon-storefront")).toBeDefined();
-    expect(botao.nextElementSibling).toBe(screen.getByRole("button", { name: "Editar perfil" }));
+    expect(within(botao).getByTestId("icon-house")).toBeDefined();
+    expect(botao.textContent).toContain("Pessoal");
     expect(screen.queryByTestId("business-accent")).toBeNull();
     expect(screen.queryByTestId("business-title")).toBeNull();
   });
@@ -1592,10 +1610,8 @@ describe("conta comercial", () => {
     // Cabeçalho da comercial: nome do negócio no lugar da saudação, filete e botão de volta.
     expect((await screen.findByTestId("business-title")).textContent).toBe("Padaria do Zé");
     expect(screen.queryByText(/Bom dia/)).toBeNull();
-    expect(paraPessoal().nextElementSibling).toBe(
-      screen.getByRole("button", { name: "Editar perfil" }),
-    );
-    expect(within(paraPessoal()).getByTestId("icon-user")).toBeDefined();
+    expect(paraPessoal().textContent).toContain("Padaria do Zé");
+    expect(within(paraPessoal()).getByTestId("icon-store")).toBeDefined();
     expect(screen.getByTestId("business-accent").getAttribute("style")).toContain(
       "--color-tag-violet",
     );
@@ -1679,7 +1695,7 @@ describe("conta comercial", () => {
     render(<App {...stores} today="2026-08-08" hour={9} theme={fakeTheme()} />);
 
     await waitFor(() => expect(stores.session.activeBook.value).toBe("personal"));
-    expect(await screen.findByRole("button", { name: "Ir para a conta comercial" })).toBeDefined();
+    expect(await screen.findByRole("button", { name: /ir para a conta comercial/i })).toBeDefined();
     expect((await db.meta.get(ACTIVE_BOOK_KEY))?.value).toBe("personal");
     expect(screen.queryByTestId("business-accent")).toBeNull();
   });
@@ -1778,7 +1794,7 @@ describe("painel comercial", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nova dívida" }));
     let sheet = await screen.findByRole("dialog", { name: "Nova dívida" });
     digitar("Nome da dívida", "Financiamento");
-    digitar("Credor (opcional)", "Banco");
+    digitar("Com quem", "Banco");
     proxima();
     digitar("Valor original", "900000");
     digitar("Saldo atual", "700000");
@@ -1786,7 +1802,7 @@ describe("painel comercial", () => {
     proxima();
     fireEvent.click(within(sheet).getByRole("button", { name: "Salvar dívida" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nova dívida" })).toBeNull());
-    expect(texto(screen.getByTestId("business-debt-total"))).toBe("R$ 7.000,00");
+    expect(texto(screen.getByTestId("business-debt-total"))).toMatch(/^R\$ 7.000,00/);
 
     // Edição reaproveita o sheet: saldo menor atualiza o total.
     fireEvent.click(screen.getByRole("button", { name: /Financiamento/ }));
@@ -1797,7 +1813,7 @@ describe("painel comercial", () => {
     proxima();
     fireEvent.click(within(sheet).getByRole("button", { name: "Salvar dívida" }));
     await waitFor(() =>
-      expect(texto(screen.getByTestId("business-debt-total"))).toBe("R$ 5.000,00"),
+      expect(texto(screen.getByTestId("business-debt-total"))).toMatch(/^R\$ 5.000,00/),
     );
 
     // Excluir exige segurar.
@@ -1809,7 +1825,9 @@ describe("painel comercial", () => {
       vi.advanceTimersByTime(HOLD_MS);
     });
     vi.useRealTimers();
-    await waitFor(() => expect(texto(screen.getByTestId("business-debt-total"))).toBe("R$ 0,00"));
+    await waitFor(() =>
+      expect(texto(screen.getByTestId("business-debt-total"))).toMatch(/^R\$ 0,00/),
+    );
     expect(Object.values(stores.session.fullState.value.debts)[0]?.deletedAt).not.toBeNull();
   });
 

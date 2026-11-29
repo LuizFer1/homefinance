@@ -62,11 +62,11 @@ export function Avatar({ name, color, avatar, size = 36 }: AvatarProps) {
   return (
     <span
       aria-hidden="true"
-      // A inicial acompanha o disco (40% do lado): 44px no avatar de 112 do
-      // onboarding, ~14px no de 36 do cabeçalho. Um tamanho fixo sumiria num e
+      // A inicial acompanha o disco (20/48 do lado, como a prancha: 20px no
+      // avatar de 48): ~47px no de 112 do onboarding, ~15px no de 36. Um tamanho fixo sumiria num e
       // estouraria o outro.
-      style={{ ...box, backgroundColor: cssVarForToken(color), fontSize: `${size * 0.4}px` }}
-      class="flex shrink-0 items-center justify-center rounded-full font-medium text-bg"
+      style={{ ...box, backgroundColor: cssVarForToken(color), fontSize: `${size * (20 / 48)}px` }}
+      class="flex shrink-0 items-center justify-center rounded-full font-bold text-bg"
     >
       {initialsFor(name)}
     </span>

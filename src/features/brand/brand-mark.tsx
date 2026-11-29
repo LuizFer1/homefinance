@@ -5,46 +5,39 @@ export interface BrandMarkProps {
 }
 
 /**
- * Marca do app: a casa com a cédula dentro, redesenhada como vetor.
+ * Marca do app, "sob o mesmo teto": o telhado protegendo um ponto dourado — o que
+ * é da família fica debaixo do mesmo teto, nos aparelhos da casa. É a mesma
+ * família de marca do hub (lá o ponto emite um sinal).
  *
- * Os PNGs de marca são traço preto, e traço preto some no fundo do Nocturne —
- * exatamente o defeito que o handoff apontou. Em `currentColor` o mesmo símbolo
- * serve aos dois temas sem um segundo asset, e o quadro com contorno de acento e
- * brilho é o do handoff. Os PNGs continuam existindo para favicon e manifest,
- * onde o fundo é opaco.
+ * As cores são fixas e não tokens de tema de propósito: a marca leva o próprio
+ * quadrado grafite, então fica igual nos dois temas, como o ícone instalado. O
+ * guia da marca proíbe trocar telhado e ponto de cor, sombra ou contorno.
  *
  * Decorativo: o nome do app já está no texto ao lado.
  */
 export function BrandMark({ size = 44, class: className = "" }: BrandMarkProps) {
-  const glyph = Math.round(size * 0.55);
-
   return (
-    <span
+    <svg
       aria-hidden="true"
       data-testid="brand-mark"
-      class={`hf-glow inline-grid shrink-0 place-items-center rounded-xl border border-accent
-        text-accent-300 ${className}`.trim()}
+      viewBox="0 0 48 48"
+      width={size}
+      height={size}
+      class={`shrink-0 ${className}`.trim()}
       style={{ width: size, height: size }}
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        width={glyph}
-        height={glyph}
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.7"
-        stroke-linejoin="round"
-        stroke-linecap="round"
-      >
-        <path d="M3.5 10.2 12 2.8l8.5 7.4V21h-17Z" />
+      <rect width="48" height="48" rx="11.5" fill="#131313" />
+      <g transform="translate(7.68 7.68) scale(0.68)">
         <path
-          d="M6.8 11.6c1.9-.9 3.4.9 5.2 0s3.3-.9 5.2 0v5.2c-1.9-.9-3.4.9-5.2 0s-3.3-.9-5.2 0Z"
-          stroke-width="1.4"
+          d="M9 25 L24 12.5 L39 25"
+          stroke="#F2F2F2"
+          stroke-width="5.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          fill="none"
         />
-        <circle cx="12" cy="14.2" r="1.2" stroke-width="1.3" />
-        <path d="M8.9 13v2.4M15.1 13v2.4" stroke-width="1.3" />
-      </svg>
-    </span>
+        <circle cx="24" cy="33" r="6.4" fill="#E2C15A" />
+      </g>
+    </svg>
   );
 }

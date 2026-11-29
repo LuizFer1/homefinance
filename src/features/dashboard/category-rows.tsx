@@ -1,6 +1,8 @@
 import type { BudgetLevel, BudgetStatus } from "../../domain/budgets/status";
 import type { CategoryNormal } from "../../domain/projections/category-normal";
 import type { CategoryShare } from "../../domain/projections/insights";
+import { cssVarForToken } from "../colors/color-token";
+import { Icon } from "../icons/icon";
 import { brl } from "../ui/money";
 import { IconTile } from "../ui/tile";
 
@@ -9,6 +11,22 @@ export interface CategoryRow extends CategoryShare {
   budget: BudgetStatus | null;
   /** Passou do "seu normal" (+25% e R$ 50); `null` quando não. */
   aboveNormal: CategoryNormal | null;
+}
+
+/**
+ * "N% da meta": só a meta estourada ganha o aviso (ícone e warning); abaixo do limite
+ * é informação, não alarme. Só a porcentagem, para "Ocultar valores" não ter o que esconder.
+ */
+function MetaText({ level, used }: { level: BudgetLevel; used: number }) {
+  const over = level === "over";
+  return (
+    <span
+      class={`inline-flex items-center gap-1 ${over ? "font-semibold text-warning" : "font-normal text-muted"}`}
+    >
+      {over && <Icon name="warning" size={12} />}
+      {used}% da meta
+    </span>
+  );
 }
 
 /** Linhas sempre visíveis no bloco; o resto fica atrás de "Ver todas". */
@@ -44,9 +62,14 @@ export function visibleRows(rows: CategoryRow[]): CategoryRow[] {
   );
 }
 
+const PERCENT = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
 /** Uma cor só para todas: o tile já identifica a categoria; a cor da barra é estado. */
 const FILL: Record<BudgetLevel, string> = {
-  ok: "bg-neutral-500",
+  ok: "bg-chart-neutral",
   warning: "bg-warning",
   over: "bg-expense",
 };
@@ -70,7 +93,16 @@ const FILL: Record<BudgetLevel, string> = {
  * porcentagem, nunca reais, para o leitor de tela não ler o que "Ocultar
  * valores" esconde.
  */
-export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleMinor: number }) {
+export function CategoryRows({
+  rows,
+  scaleMinor,
+  variant = "card",
+}: {
+  rows: CategoryRow[];
+  scaleMinor: number;
+  /** `list` é a lista inteira do sheet: sem barra, com a fatia e a meta na linha de baixo. */
+  variant?: "card" | "list";
+}) {
   const scale =
     scaleMinor > 0
       ? scaleMinor
@@ -79,32 +111,55 @@ export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleM
   const percentOf = (amountMinor: number) => Math.min(100, (amountMinor * 100) / scale);
 
   return (
-    <ul class="space-y-3">
-      {rows.map((row) => {
+    <ul>
+      {rows.map((row, index) => {
         const budget = row.budget;
         // `floor`, como na `BudgetBar`: 99,6% não pode ser lido como meta atingida.
         const used = budget === null ? 0 : Math.floor(budget.usedRatio * 100);
         return (
-          <li key={row.id ?? "sem-categoria"} data-testid={`category-row-${row.id ?? "none"}`}>
+          <li
+            key={row.id ?? "sem-categoria"}
+            data-testid={`category-row-${row.id ?? "none"}`}
+            class={`min-h-[60px] py-3 ${index > 0 ? "border-t border-divider" : ""}`}
+          >
             <div class="flex items-center gap-3">
-              <IconTile icon={row.icon} color={row.color} size={28} iconSize={16} />
-              <span class="min-w-0 flex-1 truncate text-sm">
-                {row.name}
-                {/*
-                  Seta e texto, sem cor nova na barra: a cor da barra fica para a meta. Só
-                  a porcentagem, para "Ocultar valores" não ter o que esconder aqui.
-                */}
+              <IconTile icon={row.icon} color={row.color} size={36} iconSize={18} shape="circle" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[15px] font-medium">{row.name}</span>
                 {row.aboveNormal !== null && (
-                  <span data-testid="above-normal" class="ml-2 text-xs text-warning">
+                  <span data-testid="above-normal" class="block text-xs text-warning">
                     ↑ {row.aboveNormal.changePercent}% do normal
                   </span>
                 )}
+                {variant === "list" && (
+                  <span class="hf-num block text-xs text-muted">
+                    {PERCENT.format(row.share * 100)}% do mês
+                    {budget !== null && (
+                      <>
+                        {" · "}
+                        <MetaText level={budget.level} used={used} />
+                      </>
+                    )}
+                  </span>
+                )}
+                {variant === "card" && budget !== null && (
+                  <span class="hf-num block text-xs">
+                    <MetaText level={budget.level} used={used} />
+                  </span>
+                )}
               </span>
-              <span class="hf-num text-sm font-medium">{brl(row.amountMinor)}</span>
+              <span class="text-right">
+                <span class="hf-num block text-[15px] font-semibold">{brl(row.amountMinor)}</span>
+                {variant === "card" && (
+                  <span class="hf-num block text-xs text-muted">
+                    {Math.round(row.share * 100)}%
+                  </span>
+                )}
+              </span>
             </div>
-            <div class="mt-1 ml-10 flex items-center gap-3">
+            {variant === "card" && (
               <div
-                class="relative h-3 min-w-0 flex-1"
+                class="relative mt-1 ml-12 h-3"
                 {...(budget === null
                   ? { "aria-hidden": true }
                   : {
@@ -119,7 +174,7 @@ export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleM
                           : `${used}% da meta usada`,
                     })}
               >
-                <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-neutral-800">
+                <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">
                   <div
                     data-testid="category-fill"
                     class={`h-full rounded-full ${FILL[budget?.level ?? "ok"]}`}
@@ -136,18 +191,43 @@ export function CategoryRows({ rows, scaleMinor }: { rows: CategoryRow[]; scaleM
                   />
                 )}
               </div>
-              {/* Largura fixa: com legendas de tamanhos diferentes as barras perderiam a escala comum. */}
-              <span
-                class={`hf-num w-24 shrink-0 text-right text-xs ${
-                  budget?.level === "over" ? "text-expense-fg" : "text-fg/55"
-                }`}
-              >
-                {budget === null ? `${Math.round(row.share * 100)}%` : `${used}% da meta`}
-              </span>
-            </div>
+            )}
           </li>
         );
       })}
     </ul>
+  );
+}
+
+/**
+ * Barra empilhada de 12px com a fatia de cada categoria na cor `tag-*` dela. Decorativa:
+ * os valores estão nas linhas logo abaixo, então fica fora da árvore de acessibilidade.
+ */
+export function CategoryStack({ rows }: { rows: CategoryShare[] }) {
+  const total = rows.reduce((sum, row) => sum + row.amountMinor, 0);
+  if (total <= 0) return null;
+  // As maiores têm cor própria; o resto vira um segmento neutro só, para a barra não
+  // virar uma fila de fatias minúsculas.
+  const top = rows.slice(0, TOP_CATEGORIES);
+  const restMinor = rows.slice(TOP_CATEGORIES).reduce((sum, row) => sum + row.amountMinor, 0);
+  const segments = [
+    ...top.map((row) => ({
+      key: row.id ?? "sem-categoria",
+      minor: row.amountMinor,
+      color: cssVarForToken(row.color),
+    })),
+    ...(restMinor > 0
+      ? [{ key: "outras", minor: restMinor, color: "var(--color-chart-neutral)" }]
+      : []),
+  ];
+  return (
+    <div aria-hidden="true" class="flex h-3 w-full gap-0.5 overflow-hidden rounded-full">
+      {segments.map((segment) => (
+        <span
+          key={segment.key}
+          style={{ width: `${(segment.minor * 100) / total}%`, backgroundColor: segment.color }}
+        />
+      ))}
+    </div>
   );
 }

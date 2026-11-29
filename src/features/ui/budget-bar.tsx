@@ -12,8 +12,8 @@ export interface BudgetBarProps {
 
 const FILL: Record<BudgetLevel, string> = {
   ok: "bg-accent",
-  warning: "bg-warning",
-  over: "bg-expense",
+  warning: "bg-accent",
+  over: "bg-warning",
 };
 
 /**
@@ -38,8 +38,8 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
       aria-valuemax={100}
       aria-valuenow={Math.min(100, percent)}
       aria-valuetext={text}
-      class={`relative w-full overflow-hidden rounded-full bg-neutral-800 ${
-        size === "lg" ? "h-3" : "h-1.5"
+      class={`relative w-full overflow-hidden rounded-full bg-surface-2 ${
+        size === "lg" ? "h-2.5" : "h-1.5"
       }`}
     >
       <div

@@ -13,8 +13,8 @@ export interface MonthsMeterProps {
 const pct = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
 /**
- * Seis segmentos, um por mês de cobertura. Decorativo: o texto "Cobre 3,9 meses"
- * ao lado é o que o leitor de tela lê, então a grade inteira sai da árvore.
+ * Seis segmentos, um por mês de cobertura. Decorativo: o texto de cobertura (ex.: "3,9 meses")
+ * ao lado (ou o `role="img"` do cartão) é o que o leitor de tela lê, então a grade inteira sai da árvore.
  */
 export function MonthsMeter({
   months,
@@ -28,7 +28,7 @@ export function MonthsMeter({
   const total = meterFractions(months + removedMonths);
 
   return (
-    <div class={`grid grid-cols-6 ${dashed ? "gap-1.5" : "gap-1"}`} aria-hidden="true">
+    <div class={`grid grid-cols-6 ${dashed ? "gap-1.5" : "gap-[3px]"}`} aria-hidden="true">
       {kept.map((fraction, i) => {
         const removed = Math.max(0, (total[i] ?? 0) - fraction);
         return (
@@ -37,8 +37,8 @@ export function MonthsMeter({
             data-segment
             class={
               dashed
-                ? "relative overflow-hidden rounded-[3px] border border-dashed border-neutral-700"
-                : "relative overflow-hidden rounded-[2px] bg-neutral-800"
+                ? "relative overflow-hidden rounded-[4px] border border-dashed border-divider"
+                : "relative overflow-hidden rounded-[4px] bg-surface-3"
             }
             style={{ height: `${height}px` }}
           >
@@ -46,13 +46,13 @@ export function MonthsMeter({
               <>
                 <span
                   data-fill
-                  class="absolute inset-y-0 left-0 bg-accent shadow-[0_0_8px_var(--color-accent)]"
+                  class="absolute inset-y-0 left-0 bg-accent"
                   style={{ width: pct(fraction) }}
                 />
                 {removed > 0 ? (
                   <span
                     data-removed
-                    class="absolute inset-y-0 bg-expense"
+                    class="absolute inset-y-0 bg-danger"
                     style={{ left: pct(fraction), width: pct(removed) }}
                   />
                 ) : null}

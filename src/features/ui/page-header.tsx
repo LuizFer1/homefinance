@@ -3,33 +3,44 @@ import { Icon } from "../icons/icon";
 
 export interface PageHeaderProps {
   title: string;
-  /** Sub-telas de Ajustes: "‹ Ajustes" acima do título. */
+  /** Linha de apoio sob o título de sub-tela ("15 na conta Casa"). */
+  subtitle?: string;
+  /** Sub-telas de Ajustes: círculo de voltar à esquerda do título. */
   onBack?: () => void;
   /** Ação à direita do título ("+ Nova", seletor de mês). */
   action?: ComponentChildren;
 }
 
-/** Título de página 28px/500 do handoff, com o voltar opcional em cima. */
-export function PageHeader({ title, onBack, action }: PageHeaderProps) {
+/**
+ * Cabeçalho de página da prancha. Aba: título 28/700. Sub-tela (com `onBack`):
+ * voltar circular de 44px e título 20/700.
+ */
+export function PageHeader({ title, subtitle, onBack, action }: PageHeaderProps) {
+  const sub = onBack !== undefined;
+
   return (
-    <div>
-      {onBack !== undefined && (
+    <div class={`flex items-center ${sub ? "gap-1" : "gap-2"}`}>
+      {sub && (
         <button
           type="button"
           onClick={onBack}
           aria-label="Voltar para configurações"
-          class="hf-press -ml-1 flex h-9 items-center gap-0.5 pr-2 text-sm text-accent-300"
+          class="hf-press -ml-2 grid size-11 shrink-0 place-items-center rounded-full text-fg"
         >
-          <Icon name="caret-left" size={16} />
-          Ajustes
+          <Icon name="caret-left" size={20} />
         </button>
       )}
-      <div class={`flex items-center justify-between gap-3 ${onBack !== undefined ? "mt-1" : ""}`}>
-        <h1 class="min-w-0 truncate text-[28px] leading-tight font-medium tracking-[-0.02em]">
+      <div class="min-w-0 flex-1">
+        <h1
+          class={`truncate font-bold ${
+            sub ? "text-xl tracking-[-0.01em]" : "text-[28px] leading-[1.15] tracking-[-0.02em]"
+          }`}
+        >
           {title}
         </h1>
-        {action}
+        {subtitle !== undefined && <p class="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
       </div>
+      {action}
     </div>
   );
 }

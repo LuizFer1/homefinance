@@ -1,4 +1,3 @@
-import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import type { PrepareResult } from "./data/import";
 import { listBudgets } from "./domain/budgets/list";
@@ -27,7 +26,7 @@ import { AssetSheet } from "./features/assets/asset-sheet";
 import type { AssetsStore } from "./features/assets/store";
 import { BusinessWizard } from "./features/books/business-wizard";
 import type { BooksStore } from "./features/books/store";
-import { BrandMark } from "./features/brand/brand-mark";
+import { DatabaseErrorScreen, LoadingScreen } from "./features/boot/boot-screens";
 import { BudgetsPage } from "./features/budgets/budgets-page";
 import type { BudgetsStore } from "./features/budgets/store";
 import { BusinessPage } from "./features/business/business-page";
@@ -47,7 +46,6 @@ import type { ReadPdf } from "./features/import/read-pdf";
 import type { ImportStore } from "./features/import/store";
 import type { OnboardingStore } from "./features/onboarding/store";
 import { OnboardingWizard } from "./features/onboarding/wizard";
-import { PrivacyToggle } from "./features/privacy/privacy-toggle";
 import { ProfilePage } from "./features/profile/profile-page";
 import type { ProfileStore } from "./features/profile/store";
 import { AdjustSheet } from "./features/recurrence/adjust-sheet";
@@ -188,14 +186,6 @@ function reserveSheetTitle(sheet: ReserveSheet | null): string {
   return sheet?.editing ? "Editar guardado" : "Guardar";
 }
 
-function Shell({ children }: { children: ComponentChildren }) {
-  return (
-    <div class={SHELL}>
-      <main class="mx-auto w-full max-w-md px-5 py-16">{children}</main>
-    </div>
-  );
-}
-
 export function App({
   session,
   store,
@@ -273,6 +263,15 @@ export function App({
   const sheetReserveGone = reserveSheet !== null && !isAlive(reservesById[reserveSheet.reserveId]);
   const formReserveGone =
     reserveForm !== null && reserveForm.id !== null && !isAlive(reservesById[reserveForm.id]);
+  // O título do sheet é o nome do diálogo: acompanha o que o formulário mostra no topo.
+  const reserveFormTitle =
+    reserveForm?.id != null
+      ? reservesById[reserveForm.id]?.kind === "emergency"
+        ? "Reserva de emergência"
+        : "Editar caixinha"
+      : reserveForm?.initialKind === "emergency"
+        ? "Reserva de emergência"
+        : "Nova caixinha";
   useEffect(() => {
     if (viewedReserveGone) setReserveView(RESERVE_LIST);
   }, [viewedReserveGone]);
@@ -432,23 +431,15 @@ export function App({
     onChange: goToScreen,
   });
 
-  if (session.status.value === "loading") {
-    return (
-      <Shell>
-        <BrandMark size={44} />
-        <p class="mt-4 text-fg/55">Carregando...</p>
-      </Shell>
-    );
-  }
+  if (session.status.value === "loading") return <LoadingScreen />;
 
   if (session.status.value === "error") {
     return (
-      <Shell>
-        <BrandMark size={44} />
-        <p role="alert" class="mt-4 rounded-lg bg-expense/10 p-4 text-sm text-expense-fg">
-          Não foi possível abrir o armazenamento local: {session.error.value}
-        </p>
-      </Shell>
+      <DatabaseErrorScreen
+        message={session.error.value}
+        // Recarregar refaz a abertura do zero, inclusive o pedido de armazenamento.
+        onRetry={() => window.location.reload()}
+      />
     );
   }
 
@@ -457,7 +448,8 @@ export function App({
   // baixo dele.
   if (onboarding.needsOnboarding.value) {
     return (
-      <div class={SHELL}>
+      // Sem o brilho de fundo do `SHELL`: a prancha do primeiro uso é chapada.
+      <div class="min-h-dvh bg-bg text-fg">
         <OnboardingWizard onComplete={onboarding.complete} processFile={processFile} />
       </div>
     );
@@ -614,6 +606,9 @@ export function App({
         today={today}
         onOpen={(id) => setReserveView({ kind: "detail", id })}
         onNew={(kind) => setReserveForm({ id: null, initialKind: kind })}
+        onDeposit={(id) => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
+        onWithdraw={(id) => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
+        onEdit={(id) => setReserveForm({ id, initialKind: "emergency" })}
         onCreateEmergency={(multiple, essentialOverrideMinor) => {
           void reserves
             .create(
@@ -697,9 +692,9 @@ export function App({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <PrivacyToggle />
-
-        {update.ready.value && <UpdateBanner onApply={update.apply} />}
+        {update.ready.value && currentScreen !== "inicio" && (
+          <UpdateBanner onApply={update.apply} />
+        )}
 
         {lost.length > 0 && (
           <RecoveryBanner count={lost.length} onOpen={() => setRecovering(true)} />
@@ -731,7 +726,9 @@ export function App({
             key={activeBook}
             book={activeBook}
             businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
             onSwitchBook={handleSwitchBook}
+            banner={update.ready.value && <UpdateBanner onApply={update.apply} />}
             items={items}
             state={state}
             profile={profile}
@@ -756,6 +753,9 @@ export function App({
             onEditAsset={(asset) => setAssetSheet({ editing: asset })}
             onNewDebt={() => setDebtSheet({ editing: null })}
             onEditDebt={(debt) => setDebtSheet({ editing: debt })}
+            onSwitchBook={handleSwitchBook}
+            businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
           />
         )}
 
@@ -830,6 +830,7 @@ export function App({
               today={today}
               store={registry}
               onBack={() => setSection(null)}
+              onFixCards={() => setFixingCards(true)}
             />
           ))}
       </main>
@@ -841,12 +842,11 @@ export function App({
       */}
       <nav
         aria-label="Seções"
-        class="fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--color-bg)_80%,transparent),var(--color-bg)_45%)]
+        class="fixed inset-x-0 bottom-0 z-10 border-t border-divider bg-surface
           pb-[max(1.125rem,env(safe-area-inset-bottom))]"
       >
-        <div aria-hidden="true" class="hf-rule-both absolute inset-x-0 top-0" />
         <div
-          class={`mx-auto grid h-[var(--hf-nav-h)] w-full max-w-md px-3 ${
+          class={`mx-auto grid h-[var(--hf-nav-h)] w-full max-w-md px-1.5 ${
             tabs.length === 5 ? "grid-cols-5" : "grid-cols-4"
           }`}
         >
@@ -858,16 +858,17 @@ export function App({
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => goToScreen(id)}
-                class={`hf-press relative flex flex-col items-center justify-center gap-[3px]
-                  text-[11px] font-medium ${active ? "text-accent-300" : "text-fg/55"}`}
+                class={`hf-press flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${
+                  active ? "font-semibold text-fg" : "font-medium text-muted"
+                }`}
               >
                 <span
-                  aria-hidden="true"
-                  class={`absolute top-0 h-0.5 w-[22px] rounded-full transition-colors duration-200 ${
-                    active ? "bg-accent shadow-[0_0_12px_var(--color-accent)]" : "bg-transparent"
+                  class={`grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ${
+                    active ? "bg-accent-900 text-accent" : "bg-transparent"
                   }`}
-                />
-                <Icon name={icon} size={24} weight={active ? "fill" : "regular"} />
+                >
+                  <Icon name={icon} size={22} weight="regular" />
+                </span>
                 {label}
               </button>
             );
@@ -1032,7 +1033,7 @@ export function App({
         )}
       </Modal>
 
-      <Modal open={migrationOpen} title="Ajustar cartões" onClose={closeMigration}>
+      <Modal open={migrationOpen} title="Migrar cartões" onClose={closeMigration}>
         {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
         {migrationOpen && (
           <MigrationSheet
@@ -1131,7 +1132,7 @@ export function App({
       */}
       <Modal
         open={reserveForm !== null}
-        title={reserveForm?.id ? "Editar reserva" : "Nova reserva"}
+        title={reserveFormTitle}
         onClose={() => setReserveForm(null)}
       >
         {reserveForm !== null && !formReserveGone && (

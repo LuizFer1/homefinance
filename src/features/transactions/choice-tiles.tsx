@@ -1,5 +1,38 @@
 import { CardMark } from "../cards/card-mark";
-import { IconTile } from "../ui/tile";
+import { tileStyle } from "../colors/color-token";
+import { Icon } from "../icons/icon";
+
+/**
+ * Disco ou quadrado de ícone local: a prancha pede círculo de 40px na grade e
+ * quadrado de 36px com raio 12 na lista de pagamento, e o `IconTile` compartilhado
+ * é sempre raio 8. Uma classe `rounded-*` passada de fora não venceria a do
+ * primitivo (ordem do CSS gerado), então a forma mora aqui.
+ */
+function ChoiceTile({
+  icon,
+  color,
+  size,
+  iconSize,
+  round,
+}: {
+  icon: string;
+  color: string | null;
+  size: number;
+  iconSize: number;
+  round: "full" | "soft";
+}) {
+  return (
+    <span
+      aria-hidden="true"
+      class={`grid shrink-0 place-items-center ${round === "full" ? "rounded-full" : "rounded-xl"} ${
+        color === null ? "bg-surface-3 text-fg" : ""
+      }`}
+      style={{ width: size, height: size, ...(color === null ? {} : tileStyle(color)) }}
+    >
+      <Icon name={icon} size={iconSize} />
+    </span>
+  );
+}
 
 export interface ChoiceProps {
   name: string;
@@ -13,10 +46,11 @@ export interface ChoiceProps {
 }
 
 /**
- * Tile da grade de categoria (3 colunas, 80px): ícone em cima, nome embaixo.
+ * Tile da grade de categoria (4 colunas): disco de 40px em cima, nome embaixo.
  *
- * Rádio nativo escondido: o nome acessível é o texto do próprio `<label>`, então
- * nada de `aria-label` — ele venceria o texto e obrigaria a manter dois nomes.
+ * Marcado: fundo `accent-900` e anel de 2px `accent`, sem brilho. Rádio nativo
+ * escondido: o nome acessível é o texto do próprio `<label>`, então nada de
+ * `aria-label` — ele venceria o texto e obrigaria a manter dois nomes.
  */
 export function CategoryTile({
   name,
@@ -28,9 +62,9 @@ export function CategoryTile({
 }: ChoiceProps) {
   return (
     <label
-      class={`hf-press flex h-20 cursor-pointer flex-col justify-between rounded-lg p-2.5
-        has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-          checked ? "hf-selected" : "bg-bg hover:bg-fg/[0.04]"
+      class={`hf-press flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl px-1 py-3
+        text-xs font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+          checked ? "bg-accent-900 shadow-[inset_0_0_0_2px_var(--color-accent)]" : "bg-surface-2"
         }`}
     >
       <input
@@ -41,17 +75,13 @@ export function CategoryTile({
         onChange={onSelect}
         class="sr-only"
       />
-      <IconTile icon={icon} color={color} size={30} iconSize={17} />
-      <span
-        class={`truncate text-[12.5px] font-medium ${checked ? "text-accent-200" : "text-fg/85"}`}
-      >
-        {name}
-      </span>
+      <ChoiceTile icon={icon} color={color} size={40} iconSize={20} round="full" />
+      <span class="line-clamp-2 max-w-full text-ellipsis text-center leading-tight">{name}</span>
     </label>
   );
 }
 
-/** Linha de 52px da lista de pagamento: tile, nome e rádio à direita. */
+/** Linha de 56px da lista de pagamento: tile de 36px, nome e rádio à direita. */
 export function MethodRow({
   name,
   icon,
@@ -70,12 +100,10 @@ export function MethodRow({
 }) {
   return (
     <label
-      class="relative flex h-[52px] cursor-pointer items-center gap-3 px-3
-        has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2
-        has-[:focus-visible]:outline-accent hover:bg-fg/[0.03]"
+      class={`flex min-h-14 cursor-pointer items-center gap-3 py-2
+        has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2
+        has-[:focus-visible]:outline-accent ${first ? "" : "border-t border-divider"}`}
     >
-      {/* Régua recuada até o texto, que esmaece antes da borda. */}
-      {!first && <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-[54px]" />}
       <input
         type="radio"
         name={group}
@@ -85,23 +113,25 @@ export function MethodRow({
         class="sr-only"
       />
       {credit && color !== null ? (
-        <CardMark color={color} size={30} />
+        <CardMark color={color} size={36} />
       ) : (
-        <IconTile icon={icon} color={color} size={30} iconSize={17} />
+        <ChoiceTile icon={icon} color={color} size={36} iconSize={18} round="soft" />
       )}
       <span class="min-w-0 flex-1">
-        <span class={`block truncate text-[15px] ${color === null ? "text-fg/60" : ""}`}>
+        <span
+          class={`block truncate text-[15px] font-medium ${color === null ? "text-muted" : ""}`}
+        >
           {name}
         </span>
-        {detail != null && <span class="mt-px block truncate text-xs text-fg/55">{detail}</span>}
+        {detail != null && <span class="block truncate text-[13px] text-muted">{detail}</span>}
       </span>
       <span
         aria-hidden="true"
-        class="size-5 shrink-0 rounded-full"
+        class="size-[22px] shrink-0 rounded-full"
         style={{
           boxShadow: checked
-            ? "inset 0 0 0 1.5px var(--color-accent), inset 0 0 0 5px var(--color-bg), inset 0 0 0 10px var(--color-accent)"
-            : "inset 0 0 0 1.5px var(--color-neutral-700)",
+            ? "inset 0 0 0 2px var(--color-accent), inset 0 0 0 6px var(--color-surface), inset 0 0 0 11px var(--color-accent)"
+            : "inset 0 0 0 2px var(--color-muted)",
         }}
       />
     </label>

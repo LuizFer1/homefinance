@@ -19,15 +19,17 @@ import { Icon } from "../icons/icon";
 import { PICKABLE_ICONS } from "../icons/icon-set";
 import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetHeader } from "../ui/modal";
+import { IconField } from "../ui/icon-field";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { MINUS } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
-import { SummaryChip } from "../ui/summary-chip";
+import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
 import { IconTile } from "../ui/tile";
+import { useSwipeNav } from "../ui/use-swipe-nav";
 
 export type RegistryEntity = "category" | "paymentMethod";
 
@@ -88,6 +90,41 @@ const WHERE_CONTEXT: Record<CategoryKind, string> = {
 /** Comparação de duplicata: o usuário não distingue "Mercado" de " mercado ". */
 function normalize(name: string): string {
   return name.trim().toLocaleLowerCase("pt-BR");
+}
+
+/** Nome da etapa sob o título do sheet, como "Nome e tipo" na prancha. */
+const STEP_SUBTITLES: Record<string, string> = {
+  Nome: "Nome e tipo",
+  Ícone: "Ícone",
+  Cartão: "Dados do cartão",
+  Cor: "Cor",
+};
+
+/**
+ * Faixa-resumo do que já foi preenchido (tile, nome e contexto), no alto das etapas
+ * de ícone: a escolha só faz sentido com o nome à vista. Disco de 44px, com a cor atual.
+ * A etapa de cor não repete a faixa: a prévia dela já mostra tile, nome e valor.
+ */
+function SummaryCard({
+  icon,
+  color,
+  title,
+  context,
+}: {
+  icon: string;
+  color: string;
+  title: string;
+  context: string;
+}) {
+  return (
+    <div class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-3.5 py-3">
+      <IconTile shape="circle" icon={icon} color={color} size={44} iconSize={22} />
+      <span class="min-w-0 flex-1">
+        <span class="block truncate text-base font-semibold">{title}</span>
+        <span class="block truncate text-[13px] text-muted">{context}</span>
+      </span>
+    </div>
+  );
 }
 
 /**
@@ -227,14 +264,38 @@ export function RegistryWizard({
   }
 
   const isLast = step === steps.length - 1;
-  const noun = isPayment ? "forma de pagamento" : "categoria";
-  const title = editing === null ? `Nova ${noun}` : `Editar ${noun}`;
+  const swipe = useSwipeNav({
+    screens: steps,
+    screen: stepName,
+    enabled: true,
+    onChange: (label) => goTo(steps.indexOf(label)),
+  });
+  // O arraste do app inteiro mora no <main>: sem parar a propagação, arrastar o
+  // sheet trocaria de aba por baixo do modal.
+  const stop = (handler: (event: PointerEvent) => void) => (event: PointerEvent) => {
+    event.stopPropagation();
+    handler(event);
+  };
+  // Na edição o título divide a linha com a lixeira e o fechar: "Editar forma de pagamento"
+  // não cabe nos 390px, então cartão e forma ganham nomes curtos.
+  const title = !isPayment
+    ? editing === null
+      ? "Nova categoria"
+      : "Editar categoria"
+    : isCredit
+      ? editing === null
+        ? "Novo cartão"
+        : "Editar cartão"
+      : editing === null
+        ? "Nova forma de pagamento"
+        : "Editar forma";
   const context = isPayment ? PAYMENT_KIND_LABELS[kind] : WHERE_CONTEXT[categoryKind];
 
   return (
     <form onSubmit={handleSubmit} class="flex flex-col">
       <SheetHeader
         title={title}
+        subtitle={STEP_SUBTITLES[stepName]}
         onClose={onCancel}
         actions={
           editing !== null && onDelete !== undefined ? (
@@ -243,162 +304,182 @@ export function RegistryWizard({
         }
       />
 
-      <div class="mt-5">
-        <Progress steps={steps} current={step} maxReachable={maxReachable} onGo={goTo} />
+      <div class="mt-2.5">
+        <Progress
+          steps={steps}
+          current={step}
+          maxReachable={maxReachable}
+          onGo={goTo}
+          aside={<StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />}
+        />
       </div>
 
-      <div key={step} data-dir={dir} class="hf-step mt-5">
-        {stepName === "Nome" && (
-          <>
-            <label class={LABEL} for="registry-name">
-              Nome
-            </label>
-            <input
-              id="registry-name"
-              name="name"
-              type="text"
-              autocomplete="off"
-              placeholder={
-                isCredit
-                  ? "Opcional: sem nome, vale o banco"
-                  : isPayment
-                    ? "Nubank, vale refeição…"
-                    : "Mercado, transporte…"
-              }
-              class={`${FIELD_SHEET} mt-2`}
-              value={name}
-              onInput={(event) => setName(event.currentTarget.value)}
-            />
+      <div
+        class="touch-pan-y"
+        onPointerDown={stop(swipe.onPointerDown)}
+        onPointerMove={stop(swipe.onPointerMove)}
+        onPointerUp={stop(swipe.onPointerUp)}
+        onPointerCancel={stop(swipe.onPointerCancel)}
+        data-swiping={swipe["data-swiping"]}
+        style={swipe.style}
+      >
+        <div key={step} data-dir={dir} class="hf-step mt-4">
+          {stepName === "Nome" && (
+            <>
+              <label class={LABEL} for="registry-name">
+                Nome
+              </label>
+              <IconField
+                id="registry-name"
+                name="name"
+                icon={isCredit ? "credit-card" : "pencil-simple"}
+                type="text"
+                autocomplete="off"
+                placeholder={
+                  isCredit
+                    ? "Opcional: sem nome, vale o banco"
+                    : isPayment
+                      ? "Nubank, vale refeição…"
+                      : "Mercado, transporte…"
+                }
+                class="mt-2"
+                value={name}
+                onInput={(event) => setName(event.currentTarget.value)}
+              />
 
-            {isPayment ? (
-              <div class="mt-5">
-                <fieldset aria-label="Tipo de pagamento">
-                  <legend class={LABEL}>Tipo</legend>
-                  <div class="mt-2 flex flex-wrap gap-2">
-                    {PAYMENT_KIND_ORDER.map((value) => (
-                      <RadioChip
-                        key={value}
-                        name="kind"
-                        value={value}
-                        icon={PAYMENT_KIND_ICONS[value]}
-                        checked={kind === value}
-                        onSelect={() => setKind(value)}
-                      >
-                        {PAYMENT_KIND_LABELS[value]}
-                      </RadioChip>
-                    ))}
-                  </div>
-                </fieldset>
-                <p class={`${HINT} flex items-start gap-2`}>
-                  <Icon name="coins" size={16} class="mt-px text-accent-300" />
-                  Crédito e débito liberam o campo de cashback no lançamento.
-                </p>
-                {isCredit && (
+              {isPayment ? (
+                <div class="mt-4">
+                  <fieldset aria-label="Tipo de pagamento">
+                    <legend class={LABEL}>Tipo</legend>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                      {PAYMENT_KIND_ORDER.map((value) => (
+                        <RadioChip
+                          key={value}
+                          name="kind"
+                          value={value}
+                          icon={PAYMENT_KIND_ICONS[value]}
+                          checked={kind === value}
+                          onSelect={() => setKind(value)}
+                        >
+                          {PAYMENT_KIND_LABELS[value]}
+                        </RadioChip>
+                      ))}
+                    </div>
+                  </fieldset>
                   <p class={`${HINT} flex items-start gap-2`}>
-                    <Icon name="receipt" size={16} class="mt-px text-accent-300" />
-                    Cartão de crédito pede banco, fechamento e vencimento na próxima etapa.
+                    <Icon name="coins" size={16} class="mt-px text-accent-300" />
+                    Crédito e débito liberam o campo de cashback no lançamento.
                   </p>
-                )}
-              </div>
-            ) : (
-              <div class="mt-5">
-                <p class={LABEL}>Onde aparece</p>
-                <Segmented
-                  name="categoryKind"
-                  legend="Onde aparece"
-                  class="mt-2"
-                  options={WHERE}
-                  value={categoryKind}
-                  onChange={setCategoryKind}
-                />
-                <p class={HINT}>
-                  Decide em qual formulário a categoria é oferecida. "Ambos" serve aos dois —
-                  investimento e transferência costumam ser assim.
-                </p>
-              </div>
-            )}
-          </>
-        )}
-
-        {stepName === "Cartão" && <CardFields value={card} onChange={setCard} />}
-
-        {stepName === "Ícone" && (
-          <fieldset>
-            <SummaryChip title={trimmed} context={context} />
-            <legend class="sr-only">Ícone</legend>
-            <div class="mt-2 grid grid-cols-7 gap-1.5">
-              {PICKABLE_ICONS.map((key) => {
-                const on = icon === key;
-                return (
-                  <label
-                    key={key}
-                    class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-lg
-                      has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                        on ? "hf-selected text-accent-200" : "bg-bg text-fg/80 hover:bg-fg/[0.06]"
-                      }`}
-                  >
-                    <input
-                      type="radio"
-                      name="icon"
-                      value={key}
-                      aria-label={key}
-                      checked={on}
-                      onChange={() => setIcon(key)}
-                      class="sr-only"
-                    />
-                    <Icon name={key} size={21} />
-                  </label>
-                );
-              })}
-            </div>
-          </fieldset>
-        )}
-
-        {stepName === "Cor" && (
-          <>
-            <Swatches
-              name="color"
-              legend="Cor"
-              value={color}
-              onChange={setColor}
-              surface="surface"
-            />
-
-            {/* Prévia: primeira vez que a aparência aparece junta (no cartão, só a cor). */}
-            <p class={`${LABEL} mt-7`}>Prévia</p>
-            <div class="mt-2 flex h-16 items-center gap-3 rounded-lg bg-bg px-3.5">
-              {isCredit ? (
-                <CardMark color={color} size={38} />
+                  {isCredit && (
+                    <p class={`${HINT} flex items-start gap-2`}>
+                      <Icon name="receipt" size={16} class="mt-px text-accent-300" />
+                      Cartão de crédito pede banco, fechamento e vencimento na próxima etapa.
+                    </p>
+                  )}
+                </div>
               ) : (
-                <IconTile icon={icon} color={color} size={38} iconSize={19} />
+                <div class="mt-4">
+                  <p class={LABEL}>Tipo</p>
+                  <Segmented
+                    name="categoryKind"
+                    legend="Onde aparece"
+                    class="mt-2"
+                    options={WHERE}
+                    value={categoryKind}
+                    onChange={setCategoryKind}
+                  />
+                  <p class={HINT}>
+                    Decide em qual formulário a categoria é oferecida. "Ambos" serve aos dois —
+                    investimento e transferência costumam ser assim.
+                  </p>
+                </div>
               )}
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-medium">
-                  {isPayment ? "Mercado" : "Exemplo"}
+            </>
+          )}
+
+          {stepName === "Cartão" && <CardFields value={card} onChange={setCard} />}
+
+          {stepName === "Ícone" && (
+            <fieldset>
+              <SummaryCard icon={icon} color={color} title={trimmed} context={context} />
+              <legend class="sr-only">Ícone</legend>
+              <div class="mt-4 grid grid-cols-6 gap-2">
+                {PICKABLE_ICONS.map((key) => {
+                  const on = icon === key;
+                  return (
+                    <label
+                      key={key}
+                      class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-[14px]
+                      has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                        on
+                          ? "bg-accent-900 text-accent shadow-[inset_0_0_0_2px_var(--color-accent)]"
+                          : "bg-surface-2 text-fg"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="icon"
+                        value={key}
+                        aria-label={key}
+                        checked={on}
+                        onChange={() => setIcon(key)}
+                        class="sr-only"
+                      />
+                      <Icon name={key} size={22} />
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
+
+          {stepName === "Cor" && (
+            <>
+              <Swatches
+                name="color"
+                legend="Cor"
+                value={color}
+                onChange={setColor}
+                surface="surface"
+                class="mt-3"
+              />
+
+              {/* Prévia: primeira vez que a aparência aparece junta (no cartão, só a cor). */}
+              <p class={`${LABEL} mt-6`}>Prévia</p>
+              <div class="mt-2 flex h-16 items-center gap-3 rounded-[18px] bg-surface-2 px-3.5">
+                {isCredit ? (
+                  <CardMark color={color} size={40} />
+                ) : (
+                  <IconTile shape="circle" icon={icon} color={color} size={40} iconSize={20} />
+                )}
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[15px] font-medium">
+                    {isPayment ? "Mercado" : "Exemplo"}
+                  </span>
+                  <span class="mt-0.5 block truncate text-[13px] text-muted">
+                    {isPayment ? `Alimentação · ${trimmed}` : `${trimmed} · Pix`}
+                  </span>
                 </span>
-                <span class="mt-1 block truncate text-xs text-fg/55">
-                  {isPayment ? `Alimentação · ${trimmed}` : `${trimmed} · Pix`}
-                </span>
-              </span>
-              <span class="hf-num text-[15px] font-medium">{MINUS}R$ 42,90</span>
-            </div>
-            {isCredit && (
-              <p data-testid="card-preview" class="mt-2 text-xs text-fg/55">
-                {trimmed} ·{" "}
-                {cardCycleText({
-                  kind: "credit",
-                  bank: card.bank.trim(),
-                  closingDay: parseCardDay(card.closingDay),
-                  dueDay: parseCardDay(card.dueDay),
-                } as PaymentMethod) ?? ""}
-              </p>
-            )}
-          </>
-        )}
+                <span class="hf-num text-[15px] font-semibold">{MINUS}R$ 42,90</span>
+              </div>
+              {isCredit && (
+                <p data-testid="card-preview" class="mt-2 text-[13px] text-muted">
+                  {trimmed} ·{" "}
+                  {cardCycleText({
+                    kind: "credit",
+                    bank: card.bank.trim(),
+                    closingDay: parseCardDay(card.closingDay),
+                    dueDay: parseCardDay(card.dueDay),
+                  } as PaymentMethod) ?? ""}
+                </p>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-expense-fg">
+        <p role="alert" class="mt-4 text-sm text-danger-fg">
           {problem}
         </p>
       )}
@@ -410,22 +491,26 @@ export function RegistryWizard({
         do handler — então o clique em "Continuar" avançava a etapa, o nó virava
         `submit`, e o formulário era submetido, criando o item antes da hora.
       */}
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
-        {step > 0 && (
+      <SheetFooter>
+        {step === 0 ? (
+          <Button key="cancelar" variant="secondary" onClick={onCancel}>
+            Cancelar
+          </Button>
+        ) : (
           <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
             Voltar
           </Button>
         )}
         {isLast ? (
-          <Button key="enviar" type="submit" icon="check" iconSide="left" class="flex-1">
+          <Button key="enviar" type="submit" class="flex-1">
             {editing === null ? "Adicionar" : "Salvar"}
           </Button>
         ) : (
-          <Button key="avancar" icon="arrow-right" class="flex-1" onClick={() => goTo(step + 1)}>
+          <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>
             Continuar
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </form>
   );
 }

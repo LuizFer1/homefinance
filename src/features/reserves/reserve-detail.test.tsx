@@ -160,7 +160,7 @@ describe("ReserveDetail", () => {
     expect(names[1]).toContain("Primeiro");
   });
 
-  it("nome padrão: 'Guardado' e o motivo da retirada", () => {
+  it("nome padrão: 'Guardou' e o motivo da retirada", () => {
     const state = stateOf({
       reserves: [reserve(NO_TARGET_ID, { name: "Presentes" })],
       movements: [
@@ -173,7 +173,7 @@ describe("ReserveDetail", () => {
     const rows = screen.getAllByTestId("movement-row").map((r) => r.textContent ?? "");
     expect(rows[0]).toContain("Outro");
     expect(rows[1]).toContain("Carro");
-    expect(rows[2]).toContain("Guardado");
+    expect(rows[2]).toContain("Guardou");
   });
 
   it("Ver todos vira Ver menos e recolhe", () => {
@@ -201,15 +201,22 @@ describe("ReserveDetail", () => {
     expect(screen.getByText(/R\$\s?4\.000\/mês/)).toBeDefined();
   });
 
-  it("lista 3 movimentos e 'Ver todos' expande; retirada em cor de despesa", () => {
+  it("lista 3 movimentos e 'Ver todos' expande; retirada sem a cor de entrada", () => {
     render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2026-09-20" {...noop} />);
     expect(screen.getAllByTestId("movement-row")).toHaveLength(3);
-    expect(screen.getByText(/Ana · 18 ago/)).toBeDefined();
-    expect(screen.getByText("Mensal")).toBeDefined();
-    expect(screen.getByText("Conserto da geladeira")).toBeDefined();
-    expect(screen.getByText(/−R\$\s?640,00/).className).toContain("text-expense-fg");
+    expect(screen.getByText("18 ago")).toBeDefined();
+    expect(screen.getByText(/Automático · todo dia/)).toBeDefined();
+    expect(screen.getByText(/Conserto da geladeira/)).toBeDefined();
+    expect(screen.getByText(/−R\$\s?640,00/).className).toContain("text-fg");
     fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
     expect(screen.getAllByTestId("movement-row")).toHaveLength(4);
+  });
+
+  it("a sublinha começa pelo autor e o mês de outro ano leva o ano", () => {
+    render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2027-01-10" {...noop} />);
+    expect(screen.getByText(/^Ana · Conserto da geladeira$/)).toBeDefined();
+    expect(screen.getByText(/^(Ana|Luiz) · Automático · todo dia/)).toBeDefined();
+    expect(screen.getByText("Agosto 2026")).toBeDefined();
   });
 
   it("sem 'Ver todos' com até 3 movimentos", () => {
@@ -252,7 +259,7 @@ describe("ReserveDetail", () => {
     render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2026-09-20" {...cbs} />);
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     fireEvent.click(screen.getByRole("button", { name: "Retirar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar reserva" }));
     fireEvent.click(screen.getByRole("button", { name: /Reservas/ }));
     fireEvent.click(screen.getAllByTestId("movement-row")[0] as HTMLElement);
     expect(cbs.onDeposit).toHaveBeenCalled();

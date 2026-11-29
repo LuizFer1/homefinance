@@ -1,7 +1,7 @@
 import { EMERGENCY_MULTIPLES, type EmergencyMultiple } from "../../domain/model/reserve";
 import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
 import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
-import { Money, wholeBRL } from "../ui/money";
+import { brl, Money } from "../ui/money";
 import { Segmented } from "../ui/segmented";
 
 const OPTIONS = EMERGENCY_MULTIPLES.map((m) => ({ value: String(m), label: `${m} meses` }));
@@ -53,7 +53,9 @@ export function EmergencyGoalCard({
   const ready = cost > 0;
 
   return (
-    <section class={flat ? undefined : "mt-[18px] rounded-lg bg-surface p-4"}>
+    <section
+      class={flat ? undefined : "mt-[18px] rounded-3xl bg-surface p-5 shadow-[var(--hf-card-ring)]"}
+    >
       {costMinor === null ? (
         <>
           <label for="essential-cost" class={LABEL}>
@@ -80,7 +82,7 @@ export function EmergencyGoalCard({
           <h3 class="hf-label">Pelos seus lançamentos</h3>
           <p class="mt-2.5 flex items-baseline justify-between text-sm">
             <span>Custo essencial</span>
-            <span class="hf-num font-medium">{wholeBRL(costMinor)}/mês</span>
+            <span class="hf-num font-medium">{brl(costMinor)}/mês</span>
           </p>
         </>
       )}
@@ -88,8 +90,6 @@ export function EmergencyGoalCard({
       <Segmented
         name="emergency-multiple"
         legend="Meses de cobertura"
-        onSurface
-        variant="pill"
         class="mt-3"
         options={OPTIONS}
         value={String(multiple)}
@@ -97,7 +97,7 @@ export function EmergencyGoalCard({
       />
 
       <div class="mt-3.5 flex items-baseline justify-between">
-        <span class="text-sm text-fg/65">Meta sugerida</span>
+        <span class="text-sm text-muted">Meta sugerida</span>
         <Money minor={ready ? cost * multiple : 0} size={24} testId="suggested-target" />
       </div>
     </section>

@@ -121,13 +121,13 @@ describe("foto", () => {
     );
   });
 
-  it("remover foto volta o rascunho para nulo", async () => {
+  it("usar a inicial volta o rascunho para nulo", async () => {
     const { onComplete } = montar();
     ateAFoto();
     fireEvent.change(screen.getByLabelText(/escolher foto/i), { target: { files: [ARQUIVO] } });
-    await screen.findByRole("button", { name: /remover foto/i });
+    await screen.findByRole("button", { name: /usar a inicial/i, pressed: false });
 
-    fireEvent.click(screen.getByRole("button", { name: /remover foto/i }));
+    fireEvent.click(screen.getByRole("button", { name: /usar a inicial/i }));
     comecar();
 
     await waitFor(() =>
@@ -135,11 +135,30 @@ describe("foto", () => {
     );
   });
 
-  it("nao oferece remover foto quando nao ha foto", () => {
+  it("usar a inicial ja nasce marcado quando nao ha foto", () => {
     montar();
     ateAFoto();
 
-    expect(screen.queryByRole("button", { name: /remover foto/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /usar a inicial/i, pressed: true })).toBeDefined();
+  });
+});
+
+describe("enter", () => {
+  it("enter no nome avanca a etapa em vez de concluir", () => {
+    const { onComplete } = montar();
+    digitarNome("Luiz");
+    fireEvent.submit(screen.getByLabelText(/seu nome/i).closest("form") as HTMLFormElement);
+
+    expect(screen.getByRole("radio", { name: "Turquesa" })).toBeDefined();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("enter com o nome vazio nao avanca", () => {
+    montar();
+    fireEvent.submit(screen.getByLabelText(/seu nome/i).closest("form") as HTMLFormElement);
+
+    expect(screen.getByRole("alert").textContent).toMatch(/informe seu nome/i);
+    expect(screen.getByLabelText(/seu nome/i)).toBeDefined();
   });
 });
 
