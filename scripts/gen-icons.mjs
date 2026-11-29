@@ -62,6 +62,7 @@ const REGULAR = [
   "arrows-clockwise",
   "arrows-split",
   "arrow-up-right",
+  "arrow-down-right",
   "arrow-down-left",
   "calendar-check",
   "camera",
