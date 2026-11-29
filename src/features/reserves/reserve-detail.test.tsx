@@ -160,7 +160,7 @@ describe("ReserveDetail", () => {
     expect(names[1]).toContain("Primeiro");
   });
 
-  it("nome padrão: 'Guardado' e o motivo da retirada", () => {
+  it("nome padrão: 'Guardou' e o motivo da retirada", () => {
     const state = stateOf({
       reserves: [reserve(NO_TARGET_ID, { name: "Presentes" })],
       movements: [
@@ -173,7 +173,7 @@ describe("ReserveDetail", () => {
     const rows = screen.getAllByTestId("movement-row").map((r) => r.textContent ?? "");
     expect(rows[0]).toContain("Outro");
     expect(rows[1]).toContain("Carro");
-    expect(rows[2]).toContain("Guardado");
+    expect(rows[2]).toContain("Guardou");
   });
 
   it("Ver todos vira Ver menos e recolhe", () => {
