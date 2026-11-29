@@ -47,7 +47,7 @@ export function AmountField({
           value={shown}
           onInput={(event) => onDigits(digitsOf(event.currentTarget))}
           style={{ width: `${Math.max(4, shown.length) + 0.5}ch` }}
-          class="min-w-0 bg-transparent text-center caret-accent outline-none placeholder:text-muted/60"
+          class="min-w-0 bg-transparent text-center caret-accent outline-none placeholder:text-muted"
         />
       </div>
     </>

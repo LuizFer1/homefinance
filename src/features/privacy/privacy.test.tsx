@@ -198,6 +198,9 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
           today="2026-09-20"
           onOpen={vi.fn()}
           onNew={vi.fn()}
+          onDeposit={vi.fn()}
+          onWithdraw={vi.fn()}
+          onEdit={vi.fn()}
           onCreateEmergency={vi.fn()}
         />
       ),

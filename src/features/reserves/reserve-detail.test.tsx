@@ -204,10 +204,10 @@ describe("ReserveDetail", () => {
   it("lista 3 movimentos e 'Ver todos' expande; retirada sem a cor de entrada", () => {
     render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2026-09-20" {...noop} />);
     expect(screen.getAllByTestId("movement-row")).toHaveLength(3);
-    expect(screen.getByText(/Ana · 18 ago/)).toBeDefined();
-    expect(screen.getByText("Mensal")).toBeDefined();
+    expect(screen.getByText("18 ago")).toBeDefined();
+    expect(screen.getByText(/Automático · todo dia/)).toBeDefined();
     expect(screen.getByText("Conserto da geladeira")).toBeDefined();
-    expect(screen.getByText(/−R\$\s?640,00/).className).not.toContain("text-income-fg");
+    expect(screen.getByText(/−R\$\s?640,00/).className).toContain("text-fg");
     fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
     expect(screen.getAllByTestId("movement-row")).toHaveLength(4);
   });

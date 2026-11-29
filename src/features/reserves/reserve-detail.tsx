@@ -4,6 +4,7 @@ import type { AppState } from "../../domain/model/app-state";
 import { isAlive } from "../../domain/model/base";
 import type { Reserve, ReserveMovement } from "../../domain/model/reserve";
 import { reasonLabel } from "../../domain/model/reserve";
+import { monthOf } from "../../domain/projections/periods";
 import { findUser, resolveAuthorColor } from "../../domain/projections/selectors";
 import {
   actsAsEmergency,
@@ -18,7 +19,8 @@ import { Button } from "../ui/button";
 import { brl, compactBRL, Money, signedBRL, wholeBRL } from "../ui/money";
 import { IconTile } from "../ui/tile";
 import { BackLink } from "./back-link";
-import { deadlineLabel, movementDateLabel } from "./format";
+import { nextDepositLabel } from "./deposit-sheet";
+import { dayOfDate, deadlineLabel, monthName, movementDateLabel } from "./format";
 import { MonthsMeter } from "./months-meter";
 
 export interface ReserveDetailProps {
@@ -35,6 +37,12 @@ export interface ReserveDetailProps {
 /** Quantos movimentos aparecem antes de "Ver todos". */
 const COLLAPSED_COUNT = 3;
 
+/** "Novembro"; em ano diferente do de `today`, com o ano ("Setembro 2025"). */
+function monthTitle(month: string): string {
+  const name = monthName(month);
+  return `${name.charAt(0).toLocaleUpperCase("pt-BR")}${name.slice(1)}`;
+}
+
 /** Mais novo primeiro; no mesmo dia o id desempata, senão a ordem mudaria entre aparelhos. */
 function movementsOf(state: AppState, reserveId: Ulid): ReserveMovement[] {
   return Object.values(state.reserveMovements)
@@ -45,10 +53,12 @@ function movementsOf(state: AppState, reserveId: Ulid): ReserveMovement[] {
     });
 }
 
-function movementName(m: ReserveMovement): string {
+/** Sublinha do movimento: a descrição, ou "Automático · todo dia N" quando é o depósito mensal. */
+function movementSub(m: ReserveMovement, authorName: string | null): string {
   if (m.description !== null && m.description !== "") return m.description;
-  if (m.recurring) return "Guardado todo mês";
-  return m.amountMinor > 0 ? "Guardado" : reasonLabel(m.reason);
+  if (m.recurring) return `Automático · todo dia ${dayOfDate(m.occurredOn)}`;
+  if (m.amountMinor < 0) return reasonLabel(m.reason);
+  return authorName ?? "";
 }
 
 /**
@@ -137,24 +147,21 @@ function MovementRow({ state, movement, first, onOpen }: MovementRowProps) {
           <Icon name={out ? "arrow-up-right" : "arrow-down-left"} size={18} />
         </span>
         <span class="min-w-0 flex-1">
-          <span class="flex items-center gap-1.5">
-            <span class="truncate text-[15px] font-medium">{movementName(movement)}</span>
-            {movement.recurring && (
-              <span class="inline-flex shrink-0 items-center gap-[3px] rounded-full bg-accent-900 px-2 py-0.5 text-xs font-semibold text-accent-300">
-                <Icon name="repeat" size={10} />
-                Mensal
-              </span>
-            )}
-          </span>
+          <span class="block truncate text-[15px] font-medium">{out ? "Retirou" : "Guardou"}</span>
           <span class="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
             {author !== null && (
               <MiniAvatar name={author.name} color={resolveAuthorColor(state, movement.userId)} />
             )}
-            <span>{author !== null ? `${author.name} · ${date}` : date}</span>
+            <span class="truncate">{movementSub(movement, author?.name ?? null)}</span>
           </span>
         </span>
-        <span class={`hf-num shrink-0 text-[15px] font-semibold ${out ? "" : "text-income-fg"}`}>
-          {signedBRL(movement.amountMinor, "always")}
+        <span class="shrink-0 text-right">
+          <span
+            class={`hf-num block text-[15px] font-semibold ${out ? "text-fg" : "text-income-fg"}`}
+          >
+            {signedBRL(movement.amountMinor, "always")}
+          </span>
+          <span class="hf-num block text-xs text-muted">{date}</span>
         </span>
       </button>
     </li>
@@ -229,7 +236,19 @@ export function ReserveDetail({
 
   const all = movementsOf(state, reserve.id);
   const shown = expanded ? all : all.slice(0, COLLAPSED_COUNT);
+  // `shown` já vem do mais novo para o mais antigo: agrupar em ordem de chegada basta.
+  const groups: { month: string; items: ReserveMovement[] }[] = [];
+  for (const m of shown) {
+    const month = monthOf(m.occurredOn);
+    const last = groups[groups.length - 1];
+    if (last?.month === month) last.items.push(m);
+    else groups.push({ month, items: [m] });
+  }
 
+  const potCompletion =
+    isEmergency || targetMinor === null
+      ? null
+      : projectedCompletion(targetMinor, balance, reserve.recurring?.amountMinor ?? null, today);
   const remaining = targetMinor !== null && targetMinor > balance ? targetMinor - balance : null;
   const barPercent =
     targetMinor === null || targetMinor <= 0
@@ -290,7 +309,15 @@ export function ReserveDetail({
           </div>
         )}
         {remaining !== null && !isEmergency && (
-          <p class="hf-num text-[13px] text-muted text-balance">Faltam {brl(remaining)}.</p>
+          <p class="hf-num text-[13px] text-muted text-balance">
+            Faltam {brl(remaining)}.
+            {potCompletion !== null && (
+              <>
+                {" No ritmo atual, chega lá em "}
+                <b class="font-bold text-fg">{deadlineLabel(potCompletion, "0000-01-01")}</b>.
+              </>
+            )}
+          </p>
         )}
         {duplicate && (
           <p class="text-[13px] text-warning-fg">
@@ -335,7 +362,10 @@ export function ReserveDetail({
           <div class="min-w-0 flex-1">
             <div class="text-[13px] text-muted">Guardando todo mês</div>
             <div class="hf-num text-base font-semibold">
-              {compactBRL(reserve.recurring.amountMinor)} no dia {reserve.recurring.day}
+              {brl(reserve.recurring.amountMinor)} no dia {reserve.recurring.day}
+            </div>
+            <div class="text-[13px] text-muted">
+              Próxima: {nextDepositLabel(state, reserve, today)}
             </div>
           </div>
           <Button variant="small" onClick={onEdit}>
@@ -366,17 +396,24 @@ export function ReserveDetail({
           </button>
         )}
       </div>
-      <ul class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]">
-        {shown.map((m, index) => (
-          <MovementRow
-            key={m.id}
-            state={state}
-            movement={m}
-            first={index === 0}
-            onOpen={onOpenMovement}
-          />
+      <div class="flex flex-col gap-4">
+        {groups.map((group) => (
+          <section key={group.month} class="flex flex-col gap-1.5">
+            <h3 class="px-1 text-[13px] font-semibold text-muted">{monthTitle(group.month)}</h3>
+            <ul class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]">
+              {group.items.map((m, index) => (
+                <MovementRow
+                  key={m.id}
+                  state={state}
+                  movement={m}
+                  first={index === 0}
+                  onOpen={onOpenMovement}
+                />
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
     </>
   );
 }

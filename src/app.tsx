@@ -597,6 +597,9 @@ export function App({
         today={today}
         onOpen={(id) => setReserveView({ kind: "detail", id })}
         onNew={(kind) => setReserveForm({ id: null, initialKind: kind })}
+        onDeposit={(id) => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
+        onWithdraw={(id) => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
+        onEdit={(id) => setReserveForm({ id, initialKind: "emergency" })}
         onCreateEmergency={(multiple, essentialOverrideMinor) => {
           void reserves
             .create(

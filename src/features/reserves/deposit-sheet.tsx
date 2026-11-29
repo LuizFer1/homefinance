@@ -38,7 +38,7 @@ export interface DepositSheetProps {
  * ligar, ou o mês já tem o depósito) é no mês seguinte. Sem regra o dia é o de
  * hoje, porque ligar o toggle faz este próprio depósito ser o do mês.
  */
-function nextDepositLabel(state: AppState, reserve: Reserve, today: string): string {
+export function nextDepositLabel(state: AppState, reserve: Reserve, today: string): string {
   const month = monthOf(today);
   const day = reserve.recurring?.day ?? dayOfDate(today);
   // Regra que só vale a partir de um mês futuro: o próximo depósito é o do `since`.

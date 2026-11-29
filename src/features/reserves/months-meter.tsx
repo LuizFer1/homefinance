@@ -13,8 +13,8 @@ export interface MonthsMeterProps {
 const pct = (fraction: number) => `${Math.round(fraction * 100)}%`;
 
 /**
- * Seis segmentos, um por mês de cobertura. Decorativo: o texto "Cobre 3,9 meses"
- * ao lado é o que o leitor de tela lê, então a grade inteira sai da árvore.
+ * Seis segmentos, um por mês de cobertura. Decorativo: o texto de cobertura (ex.: "3,9 meses")
+ * ao lado (ou o `role="img"` do cartão) é o que o leitor de tela lê, então a grade inteira sai da árvore.
  */
 export function MonthsMeter({
   months,

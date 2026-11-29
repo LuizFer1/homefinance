@@ -29,6 +29,10 @@ export interface ReservesPageProps {
   today: string;
   onOpen: (id: Ulid) => void;
   onNew: (kind: ReserveKind) => void;
+  /** Atalhos do cartão da emergência: abrem os sheets sem passar pelo detalhe. */
+  onDeposit: (id: Ulid) => void;
+  onWithdraw: (id: Ulid) => void;
+  onEdit: (id: Ulid) => void;
   /** Estado vazio: cria a emergência direto com o múltiplo escolhido (e o custo manual, se houver). */
   onCreateEmergency: (multiple: EmergencyMultiple, essentialOverrideMinor: number | null) => void;
 }
@@ -40,29 +44,58 @@ interface RowProps {
   onOpen: (id: Ulid) => void;
 }
 
-function EmergencyCard({ state, reserve, today, onOpen }: RowProps) {
+interface EmergencyCardProps extends RowProps {
+  onDeposit: (id: Ulid) => void;
+  onWithdraw: (id: Ulid) => void;
+  onEdit: (id: Ulid) => void;
+}
+
+function EmergencyCard({
+  state,
+  reserve,
+  today,
+  onOpen,
+  onDeposit,
+  onWithdraw,
+  onEdit,
+}: EmergencyCardProps) {
   const goal = emergencyTarget(state, reserve, today);
   const balance = reserveBalance(state, reserve.id);
   const covered = goal === null ? 0 : monthsCovered(balance, goal.costMinor);
   const multiple = reserve.multiple ?? 6;
   const reached = goal !== null && balance >= goal.targetMinor;
+  // O medidor tem sempre 6 segmentos (um por mês); a meta vira um marcador na posição dela.
+  const goalAt = Math.min(1, multiple / 6) * 100;
 
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(reserve.id)}
-      class="hf-press flex w-full flex-col gap-3.5 rounded-3xl bg-surface p-5 text-left shadow-[var(--hf-card-ring)]"
+    <section
+      aria-label="Reserva de emergência"
+      class="flex flex-col gap-3.5 rounded-3xl bg-surface p-5 shadow-[var(--hf-card-ring)]"
     >
-      <span class="flex min-h-8 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2"
+      <div class="flex min-h-11 items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onOpen(reserve.id)}
+          class="hf-press -my-1 flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
         >
-          <Icon name="lifebuoy" size={16} />
-        </span>
-        <span class="min-w-0 flex-1 truncate text-base font-semibold">{reserve.name}</span>
-        <Icon name="caret-right" size={18} class="shrink-0 text-muted" />
-      </span>
+          <span
+            aria-hidden="true"
+            class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2"
+          >
+            <Icon name="lifebuoy" size={16} />
+          </span>
+          <span class="min-w-0 flex-1 truncate text-base font-semibold">{reserve.name}</span>
+          <Icon name="caret-right" size={18} class="shrink-0 text-muted" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onEdit(reserve.id)}
+          aria-label="Editar reserva de emergência"
+          class="hf-press grid size-11 shrink-0 place-items-center rounded-full text-fg"
+        >
+          <Icon name="pencil-simple" size={20} />
+        </button>
+      </div>
 
       {goal === null ? (
         <>
@@ -80,7 +113,7 @@ function EmergencyCard({ state, reserve, today, onOpen }: RowProps) {
             {reached ? (
               <span class="inline-flex h-7 items-center gap-[5px] rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold whitespace-nowrap text-income-fg">
                 <Icon name="check" size={13} />
-                Meta atingida
+                Emergência coberta
               </span>
             ) : (
               <span class="hf-num inline-flex h-7 items-center rounded-full bg-accent-900 px-2.5 text-xs font-semibold whitespace-nowrap text-accent-300">
@@ -91,13 +124,29 @@ function EmergencyCard({ state, reserve, today, onOpen }: RowProps) {
           <span class="-mt-2 text-sm text-muted">
             do custo essencial da casa já estão guardados
           </span>
-          <span class="block">
+          <div
+            role="img"
+            aria-label={`${formatMonths(covered)} meses guardados de uma meta de ${multiple} meses`}
+            class="relative pt-[22px]"
+          >
+            <span
+              aria-hidden="true"
+              class="absolute top-0 -translate-x-1/2 text-[11px] font-bold whitespace-nowrap text-accent-300"
+              style={{ left: `${goalAt}%` }}
+            >
+              meta {multiple}
+            </span>
+            <span
+              aria-hidden="true"
+              class="absolute top-4 bottom-[18px] w-0.5 -translate-x-1/2 rounded-[1px] bg-fg"
+              style={{ left: `${goalAt}%` }}
+            />
             <MonthsMeter months={covered} height={14} />
             <span aria-hidden="true" class="hf-num mt-1.5 flex justify-between text-xs text-muted">
               <span>0</span>
-              <span class="font-bold text-fg">{multiple} meses</span>
+              <span>6+</span>
             </span>
-          </span>
+          </div>
           <span class="flex flex-col">
             <span class="flex min-h-11 items-center justify-between border-b border-divider text-sm">
               <span class="text-muted">Guardado</span>
@@ -117,7 +166,27 @@ function EmergencyCard({ state, reserve, today, onOpen }: RowProps) {
           </span>
         </>
       )}
-    </button>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onClick={() => onDeposit(reserve.id)}
+          class="hf-press inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-accent-900 text-sm font-semibold text-accent-300"
+        >
+          <Icon name="plus" size={16} />
+          Guardar
+        </button>
+        <button
+          type="button"
+          disabled={balance <= 0}
+          onClick={() => onWithdraw(reserve.id)}
+          class="hf-press inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-surface-2 text-sm font-semibold text-fg disabled:pointer-events-none disabled:text-muted/60"
+        >
+          <Icon name="minus" size={16} />
+          Retirar
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -195,6 +264,9 @@ export function ReservesPage({
   today,
   onOpen,
   onNew,
+  onDeposit,
+  onWithdraw,
+  onEdit,
   onCreateEmergency,
 }: ReservesPageProps) {
   const emergency = emergencyOf(state);
@@ -234,11 +306,11 @@ export function ReservesPage({
               height="220"
               viewBox="0 0 100 100"
               aria-hidden="true"
-              class="pointer-events-none absolute -top-[60px] -right-[60px] opacity-[0.22]"
+              class="pointer-events-none absolute -top-[60px] -right-[60px] text-white opacity-[0.22]"
             >
               <path
                 d="M50 0C54 34 66 46 100 50 66 54 54 66 50 100 46 66 34 54 0 50 34 46 46 34 50 0z"
-                fill="#fff"
+                fill="currentColor"
               />
             </svg>
             <div class="relative">
@@ -281,7 +353,15 @@ export function ReservesPage({
           </section>
 
           {emergency !== null && (
-            <EmergencyCard state={state} reserve={emergency} today={today} onOpen={onOpen} />
+            <EmergencyCard
+              state={state}
+              reserve={emergency}
+              today={today}
+              onOpen={onOpen}
+              onDeposit={onDeposit}
+              onWithdraw={onWithdraw}
+              onEdit={onEdit}
+            />
           )}
 
           <div class="mt-2 flex items-baseline justify-between">
