@@ -704,6 +704,7 @@ export function ImportSheet({
             aria-label="Escolher PDF"
             disabled={needsCard}
             tabIndex={-1}
+            aria-hidden="true"
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";

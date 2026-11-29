@@ -122,6 +122,7 @@ describe("importação de PDF: cadastro rápido de cartão", () => {
       />,
     );
     expect((screen.getByLabelText("Escolher PDF") as HTMLInputElement).disabled).toBe(true);
+    $A;
 
     fireEvent.click(screen.getByRole("button", { name: "Novo cartão de crédito" }));
     fireEvent.input(screen.getByLabelText("Banco"), { target: { value: "Inter" } });
@@ -135,5 +136,6 @@ describe("importação de PDF: cadastro rápido de cartão", () => {
     expect(onCreateCard).toHaveBeenCalledTimes(1);
     // Com o cartão escolhido, o seletor de PDF deixa de estar travado.
     expect((screen.getByLabelText("Escolher PDF") as HTMLInputElement).disabled).toBe(false);
+    $B;
   });
 });

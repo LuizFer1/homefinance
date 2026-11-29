@@ -53,7 +53,7 @@ function QuestionRow({
         <Icon name="book-open" size={18} class="shrink-0 text-muted" />
         <span class="min-w-0 flex-1">
           {showTopic && (
-            <span class="mb-0.5 block text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+            <span class="mb-0.5 block text-xs font-medium tracking-[0.06em] text-muted uppercase">
               {HELP_TOPIC_LABELS_PT[entry.topic]}
             </span>
           )}
