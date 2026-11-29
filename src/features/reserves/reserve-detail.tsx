@@ -38,9 +38,10 @@ export interface ReserveDetailProps {
 const COLLAPSED_COUNT = 3;
 
 /** "Novembro"; em ano diferente do de `today`, com o ano ("Setembro 2025"). */
-function monthTitle(month: string): string {
+function monthTitle(month: string, today: string): string {
   const name = monthName(month);
-  return `${name.charAt(0).toLocaleUpperCase("pt-BR")}${name.slice(1)}`;
+  const title = `${name.charAt(0).toLocaleUpperCase("pt-BR")}${name.slice(1)}`;
+  return month.slice(0, 4) === today.slice(0, 4) ? title : `${title} ${month.slice(0, 4)}`;
 }
 
 /** Mais novo primeiro; no mesmo dia o id desempata, senão a ordem mudaria entre aparelhos. */
@@ -53,12 +54,16 @@ function movementsOf(state: AppState, reserveId: Ulid): ReserveMovement[] {
     });
 }
 
-/** Sublinha do movimento: a descrição, ou "Automático · todo dia N" quando é o depósito mensal. */
+/**
+ * Sublinha do movimento: "Autor · descrição", ou "Autor · Automático · todo dia N" no
+ * depósito mensal. Sem descrição, a retirada mostra o motivo; sem autor, só o texto.
+ */
 function movementSub(m: ReserveMovement, authorName: string | null): string {
-  if (m.description !== null && m.description !== "") return m.description;
-  if (m.recurring) return `Automático · todo dia ${dayOfDate(m.occurredOn)}`;
-  if (m.amountMinor < 0) return reasonLabel(m.reason);
-  return authorName ?? "";
+  let detail = "";
+  if (m.description !== null && m.description !== "") detail = m.description;
+  else if (m.recurring) detail = `Automático · todo dia ${dayOfDate(m.occurredOn)}`;
+  else if (m.amountMinor < 0) detail = reasonLabel(m.reason);
+  return [authorName, detail].filter((part) => part !== null && part !== "").join(" · ");
 }
 
 /**
@@ -399,7 +404,9 @@ export function ReserveDetail({
       <div class="flex flex-col gap-4">
         {groups.map((group) => (
           <section key={group.month} class="flex flex-col gap-1.5">
-            <h3 class="px-1 text-[13px] font-semibold text-muted">{monthTitle(group.month)}</h3>
+            <h3 class="px-1 text-[13px] font-semibold text-muted">
+              {monthTitle(group.month, today)}
+            </h3>
             <ul class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]">
               {group.items.map((m, index) => (
                 <MovementRow

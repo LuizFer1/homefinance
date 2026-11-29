@@ -206,10 +206,17 @@ describe("ReserveDetail", () => {
     expect(screen.getAllByTestId("movement-row")).toHaveLength(3);
     expect(screen.getByText("18 ago")).toBeDefined();
     expect(screen.getByText(/Automático · todo dia/)).toBeDefined();
-    expect(screen.getByText("Conserto da geladeira")).toBeDefined();
+    expect(screen.getByText(/Conserto da geladeira/)).toBeDefined();
     expect(screen.getByText(/−R\$\s?640,00/).className).toContain("text-fg");
     fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
     expect(screen.getAllByTestId("movement-row")).toHaveLength(4);
+  });
+
+  it("a sublinha começa pelo autor e o mês de outro ano leva o ano", () => {
+    render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2027-01-10" {...noop} />);
+    expect(screen.getByText(/^Ana · Conserto da geladeira$/)).toBeDefined();
+    expect(screen.getByText(/^(Ana|Luiz) · Automático · todo dia/)).toBeDefined();
+    expect(screen.getByText("Agosto 2026")).toBeDefined();
   });
 
   it("sem 'Ver todos' com até 3 movimentos", () => {
