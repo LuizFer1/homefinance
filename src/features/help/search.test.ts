@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_IDS } from "./accounts.fake";
-import { buildHelpEntries, searchHelp } from "./search";
+import { buildHelpEntries, readMinutes, relatedEntries, searchHelp } from "./search";
 
 const entries = buildHelpEntries();
 const ids = (query: string) => searchHelp(entries, query).map((entry) => entry.id);
@@ -65,5 +65,37 @@ describe("searchHelp", () => {
     expect(ids("capital aplicado")).toContain("accounts-capital");
     expect(ids("bloco negocio resumo")).toContain("accounts-panel");
     expect(ids("bens dividas receita despesa")).toContain("accounts-not-spending");
+  });
+});
+
+describe("readMinutes", () => {
+  const base = { id: "x", topic: "start", question: "q", haystack: "", title: "" } as const;
+  const words = (n: number) => Array.from({ length: n }, () => "a").join(" ");
+
+  it("palavras ÷ 200 para cima, no mínimo 1", () => {
+    expect(readMinutes({ ...base, answer: [words(3)] })).toBe(1);
+    expect(readMinutes({ ...base, answer: [words(200)] })).toBe(1);
+    expect(readMinutes({ ...base, answer: [words(201)] })).toBe(2);
+  });
+
+  it("soma os passos e, com variantes, conta a maior", () => {
+    const steps = [{ title: words(150) }];
+    expect(readMinutes({ ...base, answer: [words(60)], steps })).toBe(2);
+    const variants = { android: [{ title: words(10) }], iphone: [{ title: words(300) }] };
+    expect(readMinutes({ ...base, answer: [words(10)], variants })).toBe(2);
+  });
+
+  it("os passos entram na busca", () => {
+    expect(searchHelp(entries, "mesma rede wi-fi").map((e) => e.id)).toContain("sync-pair");
+  });
+});
+
+describe("relatedEntries", () => {
+  it("até 3 do mesmo tema, sem o próprio", () => {
+    const entry = entries.find((e) => e.id === "privacy-hide");
+    if (!entry) throw new Error("fixture");
+    const related = relatedEntries(entries, entry);
+    expect(related.length).toBe(3);
+    expect(related.every((e) => e.topic === "privacy" && e.id !== entry.id)).toBe(true);
   });
 });
