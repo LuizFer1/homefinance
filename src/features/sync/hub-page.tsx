@@ -10,7 +10,7 @@ import { StepCarets } from "../ui/step-carets";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { addressProblem, caGuideUrl, normalizeAddress, normalizeToken } from "./address";
 import type { HubDeepLink } from "./deep-link";
-import { QrScanner, type QrScannerDeps } from "./qr-scanner";
+import { BROWSER_DEPS, QrScanner, type QrScannerDeps } from "./qr-scanner";
 import { describeHubStatus } from "./status";
 import type { SyncStore } from "./store";
 
@@ -23,6 +23,8 @@ export interface HubPageProps {
   onHome?: () => void;
   /** Só o teste troca a câmera. */
   scannerDeps?: QrScannerDeps;
+  /** Leitor de QR velho demais: o app busca a versão nova. */
+  onStale?: () => void;
 }
 
 // Alerta e erro usam `danger`: `expense` é a cor de despesa, não de falha.
@@ -344,6 +346,7 @@ function PairWizard({
   initial,
   deviceNameGuess,
   scannerDeps,
+  onStale,
   skipIntro,
   fresh,
   setFresh,
@@ -353,6 +356,7 @@ function PairWizard({
   initial: HubDeepLink | null;
   deviceNameGuess: string;
   scannerDeps?: QrScannerDeps;
+  onStale?: () => void;
   /** Hub revogado: a pessoa já passou pelo "Antes" uma vez. */
   skipIntro: boolean;
   fresh: boolean;
@@ -364,6 +368,9 @@ function PairWizard({
   const [step, setStep] = useState<PairStep>(direct ? "parear" : "antes");
   const [mode, setMode] = useState<"qr" | "code">(direct ? "code" : "qr");
   const [scanned, setScanned] = useState<HubDeepLink | null>(initial);
+  // Sem câmera utilizável, "Digitar o código" é o único caminho: vira o botão principal.
+  const [noCamera, setNoCamera] = useState(false);
+  const deps = scannerDeps ?? (onStale === undefined ? undefined : { ...BROWSER_DEPS, onStale });
   const done = fresh && sync.link.value !== null;
   const current: PairStep = done ? "pronto" : step;
   const index = PAIR_STEPS.indexOf(current);
@@ -400,7 +407,10 @@ function PairWizard({
         maxReachable={maxReachable}
         onGo={go}
         aside={
-          done ? undefined : <StepCarets current={index} maxReachable={maxReachable} onGo={go} />
+          // Na etapa Pronto as setas ficam invisíveis, e não somem: a barra não pula de lugar.
+          <span class={done ? "invisible" : undefined} aria-hidden={done ? true : undefined}>
+            <StepCarets current={index} maxReachable={maxReachable} onGo={go} />
+          </span>
         }
       />
       <div
@@ -419,10 +429,11 @@ function PairWizard({
               <h2 class={H1}>Leia o QR code</h2>
               <p class="-mt-1.5 text-[15px] leading-normal text-muted">
                 No computador, abra <b class="text-fg">Conexão</b> e clique em{" "}
-                <b class="text-fg">Gerar código</b>.
+                <b class="text-fg">Gerar código</b>. Aponte a câmera para o QR code.
               </p>
               <QrScanner
-                deps={scannerDeps}
+                deps={deps}
+                onUnavailable={setNoCamera}
                 onLink={(link) => {
                   setScanned(link);
                   setMode("code");
@@ -430,7 +441,7 @@ function PairWizard({
               />
             </div>
             <Button
-              variant="secondary"
+              variant={noCamera ? "primary" : "secondary"}
               icon="keyboard"
               iconSide="left"
               class="mt-6 w-full"
@@ -624,7 +635,14 @@ function PairedCard({ sync }: { sync: SyncStore }) {
  * de certificado e permissão de rede não cabem num bottom sheet, e o deep link
  * do QR precisa de um destino para abrir.
  */
-export function HubPage({ sync, deviceNameGuess, onBack, onHome, scannerDeps }: HubPageProps) {
+export function HubPage({
+  sync,
+  deviceNameGuess,
+  onBack,
+  onHome,
+  scannerDeps,
+  onStale,
+}: HubPageProps) {
   // O deep link é consumido uma vez: montou com ele preenchido, não precisa
   // dele de novo — e um token na signal depois disso só poderia vazar.
   const [initial] = useState(() => sync.pendingDeepLink.value);
@@ -659,6 +677,7 @@ export function HubPage({ sync, deviceNameGuess, onBack, onHome, scannerDeps }: 
             initial={initial}
             deviceNameGuess={deviceNameGuess}
             scannerDeps={scannerDeps}
+            onStale={onStale}
             skipIntro={revoked}
             fresh={fresh}
             setFresh={setFresh}

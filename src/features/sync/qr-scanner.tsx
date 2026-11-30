@@ -15,6 +15,23 @@ export interface QrScannerDeps {
   createDetector: () => Promise<QrDetector>;
   /** Intervalo entre leituras, em ms. */
   intervalMs: number;
+  isOnline: () => boolean;
+  /** Versão aberta velha demais: hora de buscar a nova (`update.check(true)`). */
+  onStale: () => void;
+}
+
+/**
+ * O leitor (chunk `qr-scan`) não carregou. Offline é arquivo não baixado;
+ * online é uma aba velha pedindo um arquivo que o último deploy apagou.
+ */
+export class QrReaderUnavailableError extends Error {
+  readonly offline: boolean;
+
+  constructor(offline: boolean, cause: unknown) {
+    super(offline ? "Leitor de QR não baixado" : "Leitor de QR da versão anterior", { cause });
+    this.name = "QrReaderUnavailableError";
+    this.offline = offline;
+  }
 }
 
 /** Largura máxima do quadro entregue ao decodificador JS: mais que isso só custa CPU. */
@@ -24,11 +41,21 @@ interface NativeDetector {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
 }
 
-function nativeDetector(): QrDetector | null {
-  const Native = (
-    globalThis as { BarcodeDetector?: new (options: { formats: string[] }) => NativeDetector }
-  ).BarcodeDetector;
+type NativeCtor = (new (options: {
+  formats: string[];
+}) => NativeDetector) & {
+  getSupportedFormats?: () => Promise<string[]>;
+};
+
+/**
+ * Só vale se o `BarcodeDetector` declara `qr_code`: em alguns navegadores ele
+ * existe sem o formato, e o leitor ficaria procurando para sempre.
+ */
+async function nativeDetector(): Promise<QrDetector | null> {
+  const Native = (globalThis as { BarcodeDetector?: NativeCtor }).BarcodeDetector;
   if (Native === undefined) return null;
+  const formats = await Native.getSupportedFormats?.().catch((): string[] => []);
+  if (!formats?.includes("qr_code")) return null;
   const detector = new Native({ formats: ["qr_code"] });
   return { detect: async (video) => (await detector.detect(video))[0]?.rawValue ?? null };
 }
@@ -54,18 +81,23 @@ async function scriptDetector(): Promise<QrDetector> {
 export const BROWSER_DEPS: QrScannerDeps = {
   getStream: () => {
     const devices = navigator.mediaDevices;
-    if (devices === undefined) return Promise.reject(new DOMException("", "NotFoundError"));
+    // Sem `mediaDevices` (página fora de https): tela própria, o texto de permissão mentiria.
+    if (devices === undefined) return Promise.reject(new DOMException("", "NotSupportedError"));
     return devices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
   },
-  createDetector: async () => nativeDetector() ?? (await scriptDetector()),
+  createDetector: async () => (await nativeDetector()) ?? (await scriptDetector()),
   intervalMs: 250,
+  isOnline: () => navigator.onLine,
+  onStale: () => {},
 };
 
-type Phase = "starting" | "scanning" | "unavailable";
+type Phase = "starting" | "scanning" | "denied" | "insecure" | "reader-offline" | "reader-stale";
 
 export interface QrScannerProps {
   onLink: (link: HubDeepLink) => void;
   deps?: QrScannerDeps;
+  /** Sem câmera utilizável: quem chama promove "Digitar o código" a botão principal. */
+  onUnavailable?: (unavailable: boolean) => void;
 }
 
 const CORNERS = {
@@ -81,7 +113,7 @@ const CORNERS = {
  * luz de privacidade acesa sem motivo. Nenhum quadro sai do aparelho e nada é
  * gravado: o `<video>` só alimenta o decodificador.
  */
-export function QrScanner({ onLink, deps = BROWSER_DEPS }: QrScannerProps) {
+export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable }: QrScannerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>("starting");
   const [foreign, setForeign] = useState(false);
@@ -127,7 +159,14 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS }: QrScannerProps) {
         if (element === null) return;
         element.srcObject = opened;
         await Promise.resolve(element.play?.()).catch(() => {});
-        const detector = await deps.createDetector();
+        let detector: QrDetector;
+        try {
+          detector = await deps.createDetector();
+        } catch (cause) {
+          const offline = !deps.isOnline();
+          if (!offline) deps.onStale();
+          throw new QrReaderUnavailableError(offline, cause);
+        }
         if (cancelled) return;
         setPhase("scanning");
 
@@ -151,9 +190,17 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS }: QrScannerProps) {
           timer = setTimeout(tick, deps.intervalMs);
         };
         void tick();
-      } catch {
-        // Permissão negada, sem câmera ou sem `mediaDevices`: o mesmo estado, a mesma saída.
-        if (!cancelled) setPhase("unavailable");
+      } catch (error) {
+        // O stream já pode estar aberto (o leitor falhou depois): câmera acesa sem uso não fica.
+        stop();
+        if (cancelled) return;
+        if (error instanceof QrReaderUnavailableError) {
+          setPhase(error.offline ? "reader-offline" : "reader-stale");
+        } else if (error instanceof DOMException && error.name === "NotSupportedError") {
+          setPhase("insecure");
+        } else {
+          setPhase("denied");
+        }
       }
     }
     void run();
@@ -164,19 +211,46 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS }: QrScannerProps) {
     };
   }, [visible, attempt, deps]);
 
-  if (phase === "unavailable") {
+  const unavailable = phase !== "starting" && phase !== "scanning";
+  const notify = useRef(onUnavailable);
+  notify.current = onUnavailable;
+  useEffect(() => {
+    notify.current?.(unavailable);
+    return () => notify.current?.(false);
+  }, [unavailable]);
+
+  if (unavailable) {
+    const copy = {
+      denied: [
+        "Sem acesso à câmera",
+        "Libere a câmera para o HomeFinance nos ajustes do celular, ou digite o código.",
+      ],
+      insecure: [
+        "Câmera indisponível neste endereço",
+        "O navegador só libera a câmera em páginas seguras. Digite o código.",
+      ],
+      "reader-offline": [
+        "Leitor de QR não baixado",
+        "Ele é baixado uma vez, com internet. Sem rede agora, digite o código.",
+      ],
+      "reader-stale": [
+        "Leitor de QR indisponível",
+        "Esta versão do app ficou velha. Buscamos a nova; ao atualizar, tente de novo, ou digite o código.",
+      ],
+    } as const;
+    const [title, text] = copy[phase as keyof typeof copy];
     return (
       <div class="flex h-[300px] flex-col items-center justify-center gap-3 rounded-[28px] bg-surface p-6 text-center shadow-[var(--hf-card-ring)]">
         <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted">
           <Icon name="camera-slash" size={26} />
         </span>
-        <b class="text-base">Sem acesso à câmera</b>
-        <span class="text-sm text-muted">
-          Libere a câmera para o HomeFinance nos ajustes do celular, ou digite o código.
-        </span>
-        <Button variant="secondary" class="h-11" onClick={() => setAttempt((n) => n + 1)}>
-          Permitir a câmera
-        </Button>
+        <b class="text-base">{title}</b>
+        <span class="text-sm text-muted">{text}</span>
+        {phase !== "insecure" && (
+          <Button variant="secondary" class="h-11" onClick={() => setAttempt((n) => n + 1)}>
+            {phase === "denied" ? "Permitir a câmera" : "Tentar de novo"}
+          </Button>
+        )}
       </div>
     );
   }
@@ -192,9 +266,9 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS }: QrScannerProps) {
       />
       <div aria-hidden="true" class="relative size-[200px]">
         {(Object.keys(CORNERS) as Array<keyof typeof CORNERS>).map((at) => (
-          <span key={at} class={`absolute size-9 border-accent ${CORNERS[at]}`} />
+          <span key={at} class={`absolute size-9 border-scan ${CORNERS[at]}`} />
         ))}
-        <div class="absolute top-24 right-3.5 left-3.5 h-0.5 bg-accent shadow-[0_0_12px_var(--color-accent)]" />
+        <div class="absolute top-24 right-3.5 left-3.5 h-0.5 bg-scan shadow-[0_0_12px_var(--color-scan)]" />
       </div>
       <span
         role="status"

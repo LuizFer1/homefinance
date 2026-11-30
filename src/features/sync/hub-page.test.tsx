@@ -5,7 +5,7 @@ import type { HubLink } from "../../data/hub-link";
 import type { SyncSummary } from "../../sync/engine";
 import type { HubDeepLink } from "./deep-link";
 import { HubPage } from "./hub-page";
-import type { QrScannerDeps } from "./qr-scanner";
+import { BROWSER_DEPS, type QrScannerDeps } from "./qr-scanner";
 import type { SyncFailure, SyncStatus } from "./status";
 import type { SyncStore } from "./store";
 
@@ -262,6 +262,8 @@ describe("HubPage — pareamento em etapas", () => {
       getStream: vi.fn(async () => fakeStream(stop)),
       createDetector: async () => ({ detect: async () => text }),
       intervalMs: 5,
+      isOnline: () => true,
+      onStale: () => {},
     };
     return { deps, stop };
   }
@@ -358,6 +360,8 @@ describe("HubPage — pareamento em etapas", () => {
       getStream,
       createDetector: async () => ({ detect: async () => null }),
       intervalMs: 5,
+      isOnline: () => true,
+      onStale: () => {},
     });
     fireEvent.click(screen.getByRole("button", { name: "Começar" }));
 
@@ -365,6 +369,64 @@ describe("HubPage — pareamento em etapas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Permitir a câmera" }));
     await waitFor(() => expect(screen.getByText("Procurando o código…")).toBeDefined());
     expect(getStream).toHaveBeenCalledTimes(2);
+  });
+
+  it("falha do leitor depois de abrir o stream desliga a câmera e não culpa a permissão", async () => {
+    const stop = vi.fn();
+    const onStale = vi.fn();
+    montarEtapas(fakeStore(), {
+      getStream: async () => fakeStream(stop),
+      createDetector: async () => {
+        throw new Error("chunk sumiu");
+      },
+      intervalMs: 5,
+      isOnline: () => true,
+      onStale,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+
+    await waitFor(() => expect(screen.getByText("Leitor de QR indisponível")).toBeDefined());
+    expect(stop).toHaveBeenCalled();
+    expect(onStale).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Sem acesso à câmera")).toBeNull();
+    // Sem câmera, digitar é o caminho principal.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Digitar o código" }).className).toContain(
+        "bg-highlight",
+      ),
+    );
+  });
+
+  it("offline, o leitor não baixado não aciona a busca de versão", async () => {
+    const onStale = vi.fn();
+    montarEtapas(fakeStore(), {
+      getStream: async () => fakeStream(() => {}),
+      createDetector: async () => {
+        throw new Error("offline");
+      },
+      intervalMs: 5,
+      isOnline: () => false,
+      onStale,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    await waitFor(() => expect(screen.getByText("Leitor de QR não baixado")).toBeDefined());
+    expect(onStale).not.toHaveBeenCalled();
+  });
+
+  it("sem mediaDevices diz que a câmera não existe neste endereço", async () => {
+    montarEtapas(fakeStore(), {
+      getStream: async () => {
+        throw new DOMException("", "NotSupportedError");
+      },
+      createDetector: async () => ({ detect: async () => null }),
+      intervalMs: 5,
+      isOnline: () => true,
+      onStale: () => {},
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    await waitFor(() =>
+      expect(screen.getByText("Câmera indisponível neste endereço")).toBeDefined(),
+    );
   });
 
   it("o stream para ao sair da etapa e com a aba oculta", async () => {
@@ -400,5 +462,35 @@ describe("HubPage — pareamento em etapas", () => {
     expect(screen.getByText("HubFinance").tagName).toBe("B");
     fireEvent.click(screen.getByRole("button", { name: "Ir para o Início" }));
     expect(onHome).toHaveBeenCalled();
+  });
+});
+
+describe("BROWSER_DEPS.createDetector", () => {
+  it("BarcodeDetector sem qr_code cai no jsqr; com qr_code usa o nativo", async () => {
+    const g = globalThis as { BarcodeDetector?: unknown };
+    const before = g.BarcodeDetector;
+    const native = vi.fn();
+    class Sem {
+      static getSupportedFormats = async () => ["ean_13"];
+      constructor() {
+        native();
+      }
+    }
+    g.BarcodeDetector = Sem;
+    const jsqr = await BROWSER_DEPS.createDetector();
+    expect(native).not.toHaveBeenCalled();
+    expect(jsqr).toBeDefined();
+
+    class Com {
+      static getSupportedFormats = async () => ["qr_code"];
+      constructor() {
+        native();
+      }
+      detect = async () => [{ rawValue: "x" }];
+    }
+    g.BarcodeDetector = Com;
+    await BROWSER_DEPS.createDetector();
+    expect(native).toHaveBeenCalledTimes(1);
+    g.BarcodeDetector = before;
   });
 });

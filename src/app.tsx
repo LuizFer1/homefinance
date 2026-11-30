@@ -819,6 +819,7 @@ export function App({
               deviceNameGuess={deviceNameGuess}
               onBack={() => setSection(null)}
               onHome={() => goToScreen("inicio")}
+              onStale={() => void update.check(true)}
             />
           ) : (
             <RegistryPage
