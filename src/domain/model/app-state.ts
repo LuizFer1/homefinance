@@ -4,6 +4,7 @@ import type { BookAccount } from "./book-account";
 import type { Budget } from "./budget";
 import type { Category } from "./category";
 import type { Debt } from "./debt";
+import type { InvoicePayment } from "./invoice-payment";
 import type { PaymentMethod } from "./payment-method";
 import type { Recurrence } from "./recurrence";
 import type { RecurrenceAdjustment } from "./recurrence-adjustment";
@@ -25,6 +26,7 @@ export interface RowMap {
   books: BookAccount;
   assets: Asset;
   debts: Debt;
+  invoicePayments: InvoicePayment;
 }
 
 export type TableName = keyof RowMap;
@@ -54,6 +56,7 @@ const TABLES: Record<TableName, true> = {
   books: true,
   assets: true,
   debts: true,
+  invoicePayments: true,
 };
 
 export const TABLE_NAMES: readonly TableName[] = Object.keys(TABLES) as TableName[];
@@ -77,6 +80,7 @@ const BOOK_SCOPED: Record<TableName, boolean> = {
   books: false,
   assets: true,
   debts: true,
+  invoicePayments: true,
 };
 
 export function isBookScoped(table: TableName): boolean {
@@ -102,4 +106,5 @@ export const EMPTY_APP_STATE: AppState = Object.freeze({
   books: Object.freeze({}),
   assets: Object.freeze({}),
   debts: Object.freeze({}),
+  invoicePayments: Object.freeze({}),
 }) as AppState;

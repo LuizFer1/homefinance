@@ -26,6 +26,7 @@ export const TABLE_LABELS: Record<TableName, string> = {
   books: "Contas",
   assets: "Bens do negócio",
   debts: "Dívidas do negócio",
+  invoicePayments: "Pagamentos de fatura",
 };
 
 export interface ExportSheetProps {
