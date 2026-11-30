@@ -336,6 +336,8 @@ export function App({
       // sync, e não antes: com dados parciais o autor deduzido poderia sair
       // errado, e uma vez gravado na série ele não é mais deduzido.
       .then(() => recurrence.repairAuthors().catch(ignoreHandled))
+      // Séries parceladas de antes da coluna `installments` ganham o número de parcelas.
+      .then(() => recurrence.repairInstallments().catch(ignoreHandled))
       .catch(ignoreHandled);
   }, [session, registry, recurrence, reserves, sync, cards, today]);
 

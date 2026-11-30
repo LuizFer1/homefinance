@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeFinanceDb } from "../../data/db";
 import { buildRow } from "../../data/repository";
 import { openTestDb, testSessionDeps } from "../../data/test-db.fake";
-import { floorHlc } from "../../domain/clock/hlc";
+import { ANCHOR_DEVICE_ID, bumpHlc, floorHlc } from "../../domain/clock/hlc";
 import { collidingId } from "../../domain/ids/collision.fake";
 import { stableEntityIdV1, stableEntityIdV2 } from "../../domain/ids/stable-id";
 import type { AppState } from "../../domain/model/app-state";
@@ -14,6 +14,7 @@ import type { ReserveMovement } from "../../domain/model/reserve";
 import type { Transaction, TransactionDraft } from "../../domain/model/transaction";
 import { MAX_MINOR } from "../../domain/money/mask";
 import { adjustmentId, adjustmentSeed } from "../../domain/recurrence/adjustments";
+import { installmentRule } from "../../domain/recurrence/installments";
 import { recoveryCandidates } from "../../domain/recurrence/recovery";
 import { occurrenceKey } from "../../domain/recurrence/schedule";
 import { depositSeed } from "../../domain/reserves/deposits";
@@ -649,6 +650,7 @@ describe("parcelamento", () => {
     const serie = onlySeries();
     expect(serie).toMatchObject({
       description: "Geladeira (3x)",
+      installments: 3,
       amountMinor: 3_333,
       firstAmountMinor: 3_334,
       userId: "AUTOR-1",
@@ -668,6 +670,72 @@ describe("parcelamento", () => {
     await store.createSeries(COMPRA, { ...MENSAL, installments: 2 }, "2026-06-20");
     expect(onlySeries().amountMinor).toBe(5_000);
     expect(onlySeries()).not.toHaveProperty("firstAmountMinor");
+    expect(onlySeries().installments).toBe(2);
+  });
+
+  it("série comum não grava a coluna installments", async () => {
+    await store.createSeries(DRAFT, MENSAL, "2026-06-10");
+    expect(onlySeries()).not.toHaveProperty("installments");
+  });
+});
+
+describe("repairInstallments", () => {
+  /** Série parcelada como o app anterior gravava: sufixo e data final, sem a coluna. */
+  async function legada(id = "PARC-1") {
+    const rule = installmentRule("2026-06-15", 3);
+    await session.mutate("recurrences", (repo) =>
+      repo.create(
+        {
+          ...mensalDraft(),
+          description: "Geladeira (3x)",
+          startOn: "2026-06-15",
+          scheduleN: 15,
+          endOn: rule.endOn,
+        },
+        id,
+      ),
+    );
+    return id;
+  }
+
+  it("marca a série antiga, carimba logo acima da versão lida e é idempotente", async () => {
+    const id = await legada();
+    const antes = session.state.value.recurrences[id];
+    if (antes === undefined) throw new Error("sem série");
+
+    await store.repairInstallments();
+
+    const depois = session.state.value.recurrences[id];
+    expect(depois).toMatchObject({ installments: 3, dirty: 1 });
+    expect(depois?.updatedAt).toBe(bumpHlc(antes.updatedAt, ANCHOR_DEVICE_ID));
+    expect((await db.recurrences.get(id))?.installments).toBe(3);
+
+    const estado = session.state.value;
+    await store.repairInstallments();
+    expect(session.state.value).toBe(estado);
+  });
+
+  it("não grava se o sync mudou a série desde a leitura", async () => {
+    const id = await legada();
+    const lida = session.state.value.recurrences[id];
+    if (lida === undefined) throw new Error("sem série");
+    // Alguém grava a linha por baixo da sessão: o reparo espera o próximo gatilho.
+    await db.recurrences.put({
+      ...lida,
+      description: "Geladeira (3x) editada",
+      updatedAt: bumpHlc(lida.updatedAt, "01J9F3K2M7QX8YB4TVWZ0DCEHR"),
+    });
+
+    await expect(store.repairInstallments()).resolves.toBeUndefined();
+    expect((await db.recurrences.get(id))?.installments).toBeUndefined();
+  });
+
+  it("série mensal comum com sufixo mas sem data final igual fica como está", async () => {
+    await session.mutate("recurrences", (repo) =>
+      repo.create({ ...mensalDraft(), description: "Clube (3x)", endOn: null }, "COMUM"),
+    );
+    await store.repairInstallments();
+    expect(session.state.value.recurrences.COMUM).not.toHaveProperty("installments");
   });
 });
 

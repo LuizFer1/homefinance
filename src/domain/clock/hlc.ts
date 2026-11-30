@@ -174,3 +174,15 @@ export function createHlcClock(deviceId: Ulid, initial?: string | null): HlcCloc
     },
   };
 }
+
+/**
+ * O HLC logo acima de `value`, para o reparo que grava uma linha **sem** ser uma
+ * edição da pessoa (`planInstallmentRepair`): qualquer edição real, feita depois
+ * noutro aparelho, vence o reparo, e o reparo roda de novo no boot seguinte.
+ *
+ * É `bumpHlc` com o nome do que ele faz aqui. Passe `ANCHOR_DEVICE_ID` para que
+ * dois aparelhos que reparam a mesma versão gravem o mesmo carimbo.
+ */
+export function justAfter(value: string, deviceId: Ulid): string {
+  return bumpHlc(value, deviceId);
+}

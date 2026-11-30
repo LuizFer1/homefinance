@@ -4,6 +4,7 @@ import {
   bumpHlc,
   compareHlc,
   floorHlc,
+  justAfter,
   recoveryHlc,
 } from "../../domain/clock/hlc";
 import { planDuplicateRepair } from "../../domain/ids/duplicate-repair";
@@ -22,6 +23,7 @@ import { planSeriesEdit } from "../../domain/recurrence/edit-plan";
 import {
   installmentDescription,
   installmentRule,
+  planInstallmentRepair,
   splitInstallments,
 } from "../../domain/recurrence/installments";
 import { occurrenceIndex } from "../../domain/recurrence/occurrence-index";
@@ -73,6 +75,12 @@ export interface RecurrenceStore {
    * Idempotente: com tudo certo não grava nada. Roda no boot e depois do sync.
    */
   repairAuthors: () => Promise<void>;
+  /**
+   * Grava `installments` nas séries parceladas antigas (`planInstallmentRepair`),
+   * com um HLC logo acima da versão lida: uma edição real feita noutro aparelho
+   * vence o reparo. Idempotente. Roda no boot e depois do sync.
+   */
+  repairInstallments: () => Promise<void>;
   /**
    * Apaga a cópia v2 das ocorrências e depósitos mensais que ficaram duas vezes
    * (`planDuplicateRepair`). Idempotente: sem duplicata não grava nada. Roda no
@@ -469,6 +477,36 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
     }
   }
 
+  async function repairInstallments(): Promise<void> {
+    try {
+      // A tabela inteira: o reparo é de forma, e preserva `book` pelo spread.
+      const plan = planInstallmentRepair(session.fullState.value);
+      if (plan.length === 0) return;
+      // `justAfter` com o aparelho-âncora, e nunca `stamp()`: dois aparelhos que
+      // reparam a mesma versão gravam o mesmo carimbo, e qualquer edição real
+      // (que nasce num milissegundo seguinte) vence. O reparo roda de novo no
+      // boot seguinte se perder.
+      const rows: Recurrence[] = plan.map(({ row, installments }) => ({
+        ...row,
+        installments,
+        updatedAt: justAfter(row.updatedAt, ANCHOR_DEVICE_ID),
+        dirty: 1,
+      }));
+      // O relógio do aparelho precisa ter visto o que gravou: sem isto a próxima
+      // edição local poderia nascer abaixo do carimbo do reparo.
+      for (const row of rows) session.clock().observe(row.updatedAt);
+      await session.putRowsIfCurrent(
+        { recurrences: rows },
+        { recurrences: Object.fromEntries(plan.map(({ row }) => [row.id, row.updatedAt])) },
+      );
+    } catch (cause) {
+      // Linha mudada por fora não é falha a mostrar: o reparo refaz no próximo gatilho.
+      if (cause instanceof StaleRowsError) return;
+      session.error.value = describeError(cause);
+      throw cause;
+    }
+  }
+
   async function repairDuplicates(): Promise<void> {
     // Trabalho de fundo: um `StaleRowsError` aqui não é falha da pessoa, e o aviso
     // que a sessão põe nele não pode tomar o lugar de um erro que já estava lá.
@@ -586,6 +624,9 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
         active: true,
         // Só na variável: série fixa continua sem a coluna, como antes dela.
         ...(rule.variable ? { variable: true } : {}),
+        // A coluna que o rótulo "Parcela k/N" lê; sem ela a série só se reconhece
+        // pelo sufixo da descrição.
+        ...(rule.installments === undefined ? {} : { installments: rule.installments }),
         ...(split !== null && split.firstAmountMinor !== split.amountMinor
           ? { firstAmountMinor: split.firstAmountMinor }
           : {}),
@@ -612,6 +653,7 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
     editFollowing,
     removeAdjustment,
     repairAuthors,
+    repairInstallments,
     repairDuplicates,
     recoverOccurrences,
   };
