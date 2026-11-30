@@ -1149,7 +1149,7 @@ describe("perfil e reset nas configuracoes", () => {
   it("abre a importacao em Seus dados, em duas etapas, sem gravar nada", async () => {
     await emAjustes();
 
-    fireEvent.click(screen.getByRole("button", { name: /^importar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^importar backup/i }));
     const sheet = screen.getByRole("dialog", { name: "Importar dados" });
 
     expect(within(sheet).getByLabelText("Escolher arquivo")).toBeDefined();

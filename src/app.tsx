@@ -62,6 +62,7 @@ import type { ReservesStore } from "./features/reserves/store";
 import { WithdrawSheet } from "./features/reserves/withdraw-sheet";
 import { ignoreHandled, type Session } from "./features/session/session";
 import { SettingsPage, type SettingsSection } from "./features/settings/settings-page";
+import { readUsage } from "./features/settings/storage-usage";
 import { HubPage } from "./features/sync/hub-page";
 import type { SyncStore } from "./features/sync/store";
 import type { EditScope } from "./features/transactions/series-scope-choice";
@@ -73,6 +74,10 @@ import { Modal } from "./features/ui/modal";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
 import { UpdateBanner } from "./features/update/update-banner";
+
+/** Referência estável: a página refaz a leitura só quando a contagem muda. */
+const estimateUsage = () =>
+  readUsage(typeof navigator === "undefined" ? undefined : navigator.storage);
 
 export interface AppProps {
   /**
@@ -778,6 +783,10 @@ export function App({
               onImportPrepare={onImportPrepare}
               onImportApply={onImportApply}
               sync={sync}
+              deviceName={sync.link.value?.deviceName ?? deviceNameGuess}
+              transactionCount={listTransactions(session.fullState.value).length}
+              estimate={estimateUsage}
+              onImportPdf={() => setImporting(true)}
             />
           ) : section === "profile" ? (
             profile !== null ? (
