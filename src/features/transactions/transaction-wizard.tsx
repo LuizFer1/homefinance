@@ -21,11 +21,12 @@ import {
   type TransactionDraft,
   type TransactionKind,
 } from "../../domain/model/transaction";
-import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
+import { digitsOf, MAX_DIGITS, maskDigits, minorOf, onlyDigits } from "../../domain/money/mask";
 import { dayMonth } from "../../domain/projections/periods";
 import {
+  type InstallmentPosition,
   installmentRule,
-  MIN_INSTALLMENTS,
+  MAX_INSTALLMENTS,
   maxInstallmentsFor,
   splitInstallments,
 } from "../../domain/recurrence/installments";
@@ -42,6 +43,7 @@ import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
+import { MoneyKeypad } from "../ui/money-keypad";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
 import { Toggle } from "../ui/toggle";
@@ -87,6 +89,8 @@ export interface TransactionWizardProps {
    * pagamento oferece "Novo cartão de crédito" e seleciona o cartão salvo.
    */
   onCreateCard?: (draft: PaymentMethodDraft) => Promise<PaymentMethod>;
+  /** Só na edição: qual parcela é o registro ("Parcela 3 de 10", em leitura). */
+  installment?: InstallmentPosition | null;
 }
 
 /**
@@ -112,22 +116,18 @@ const KINDS = [
 const STEP_TITLES = ["Novo lançamento", "Categoria", "Pagamento", "Repetição"] as const;
 
 /**
- * Um segmento e não dois toggles: "parcelado" e "repete" juntos permitiriam
- * parcelamento com valor variável ou data final própria, combinações sem sentido.
+ * Parcelar e repetir são exclusivos: juntos permitiriam parcelamento com valor
+ * variável ou data final própria, combinações sem sentido. As parcelas vivem no
+ * passo Pagamento; aqui só resta repetir ou não.
  */
-type RepeatMode = "once" | "installments" | "repeats";
-
-const REPEAT_OPTIONS: readonly { value: RepeatMode; label: string }[] = [
-  { value: "once", label: "Não repete" },
-  { value: "installments", label: "Parcelado" },
-  { value: "repeats", label: "Repete" },
-];
+type RepeatMode = "once" | "repeats";
 
 const REPEAT_HINTS: Record<RepeatMode, string> = {
   once: "Acontece uma vez só.",
-  installments: "O valor informado é o total da compra, dividido em parcelas mensais.",
   repeats: "Gera as próximas vezes sozinho.",
 };
+
+const INSTALLED_HINT = "Compra parcelada: as parcelas já se repetem todo mês";
 
 /** Como o lançamento entra nas contas; `counts` é a ausência de `reportState`. */
 type CountMode = "counts" | ReportState;
@@ -175,6 +175,7 @@ export function TransactionWizard({
   categoryIndex,
   onCreateCard,
   askScope,
+  installment,
 }: TransactionWizardProps) {
   const [step, setStep] = useState(0);
   // Rascunho à espera de "só este / este e os próximos". A escolha substitui o
@@ -190,10 +191,12 @@ export function TransactionWizard({
   const [description, setDescription] = useState(editing?.description ?? "");
   // Dígitos, não texto formatado: a máscara é quem decide como o número aparece.
   const [amount, setAmount] = useState(editing === null ? "" : String(editing.amountMinor));
+  // O teclado do app recolhe com o foco na Descrição, para não empilhar com o do
+  // sistema; tocar no valor o traz de volta.
+  const [keypadOpen, setKeypadOpen] = useState(true);
   // Na edição o registro manda; na criação, o botão que abriu o sheet.
   const [kind, setKind] = useState<TransactionKind>(editing?.kind ?? initialKind ?? "expense");
   const [occurredOn, setOccurredOn] = useState(editing?.occurredOn ?? today);
-  const [calendarOpen, setCalendarOpen] = useState(false);
   const [categoryId, setCategoryId] = useState<Ulid | null>(editing?.categoryId ?? null);
   const [paymentMethodId, setPaymentMethodId] = useState<Ulid | null>(
     editing?.paymentMethodId ?? null,
@@ -203,9 +206,9 @@ export function TransactionWizard({
   );
   // Série só na criação: editar ocorrência materializada não reescreve a regra.
   const [repeatMode, setRepeatMode] = useState<RepeatMode>("once");
-  // Texto cru, como o `scheduleN` do dia: guardar o número já limitado faria o
-  // "1" de "10" virar "2" no meio da digitação.
-  const [installmentsText, setInstallmentsText] = useState(String(MIN_INSTALLMENTS));
+  // 1 é à vista. O valor guardado é a escolha; o que vale é limitado ao total e à
+  // forma de pagamento (`installmentCount`), sem apagar a escolha.
+  const [installmentsChoice, setInstallmentsChoice] = useState(1);
   const [frequency, setFrequency] = useState<RecurrenceFrequency>("monthly");
   const [scheduleType, setScheduleType] = useState<ScheduleType>("dayOfMonth");
   const [scheduleN, setScheduleN] = useState(() => Number(occurredOn.slice(8, 10)) || 1);
@@ -305,14 +308,20 @@ export function TransactionWizard({
   const clampedN = Math.min(31, Math.max(1, Math.trunc(scheduleN) || 1));
   // Mudar o valor depois de escolher as vezes não pode deixar parcela de zero
   // centavo: o número efetivo é limitado pelo total, sem apagar a escolha.
-  const maxInstallments = maxInstallmentsFor(amountMinor);
-  const installmentCount = Math.min(
-    maxInstallments,
-    Math.max(MIN_INSTALLMENTS, Math.trunc(Number(installmentsText)) || MIN_INSTALLMENTS),
-  );
-  const parcelled = canConfigureRecurrence && repeatMode === "installments";
-  const canSplit = amountMinor >= MIN_INSTALLMENTS;
-  const split = canSplit ? splitInstallments(amountMinor, installmentCount) : null;
+  const canSplit = amountMinor >= 2;
+  const maxInstallments = canSplit ? maxInstallmentsFor(amountMinor) : 1;
+  // Dinheiro, Pix e débito não parcelam: a escolha some e volta a 1× (a prévia
+  // e o submit leem a contagem efetiva, nunca o estado cru).
+  const offersInstallments =
+    canConfigureRecurrence &&
+    (selectedMethod === null ||
+      selectedMethod.kind === "credit" ||
+      selectedMethod.kind === "other");
+  const installmentCount = offersInstallments
+    ? Math.min(MAX_INSTALLMENTS, maxInstallments, Math.max(1, installmentsChoice))
+    : 1;
+  const parcelled = installmentCount > 1;
+  const split = parcelled && canSplit ? splitInstallments(amountMinor, installmentCount) : null;
 
   function validateDetails(): boolean {
     if (trimmed === "") {
@@ -325,6 +334,28 @@ export function TransactionWizard({
     }
     setProblem(null);
     return true;
+  }
+
+  /**
+   * Teclado físico (desktop): dígitos e Backspace na etapa do valor vão para o
+   * valor, menos quando o foco está num campo de texto. Sem isso o teclado do app
+   * seria o único jeito de digitar, e a Descrição engoliria os números.
+   */
+  function handleKeyDown(event: KeyboardEvent) {
+    if (step !== 0 || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA") return;
+    if (event.key === "Backspace") {
+      event.preventDefault();
+      setAmount((current) => onlyDigits(current.slice(0, -1)));
+      return;
+    }
+    if (!/^[0-9]$/.test(event.key)) return;
+    event.preventDefault();
+    setAmount((current) => {
+      const joined = (current + event.key).replace(/^0+/, "");
+      return joined.length > MAX_DIGITS ? current : onlyDigits(joined);
+    });
   }
 
   function goTo(index: number) {
@@ -350,21 +381,19 @@ export function TransactionWizard({
   }
 
   function recurrenceForSubmit(): RecurrenceRule | null {
-    if (!canConfigureRecurrence || repeatMode === "once") return null;
-    if (repeatMode === "repeats") return recurrenceInput();
+    if (!canConfigureRecurrence) return null;
     // A store recalcula a regra a partir de `installments`; mandar a regra
     // completa mantém o contrato de `onSubmit` para quem só lê a regra.
-    return { ...installmentRule(occurredOn, installmentCount), installments: installmentCount };
+    if (parcelled) {
+      return { ...installmentRule(occurredOn, installmentCount), installments: installmentCount };
+    }
+    return repeatMode === "repeats" ? recurrenceInput() : null;
   }
 
   function handleSubmit(event: Event) {
     event.preventDefault();
     if (!validateDetails()) {
       setStep(0);
-      return;
-    }
-    if (parcelled && !canSplit) {
-      setProblem("Valor pequeno demais para parcelar.");
       return;
     }
 
@@ -443,7 +472,7 @@ export function TransactionWizard({
   }
 
   return (
-    <form onSubmit={handleSubmit} class="flex flex-col">
+    <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} class="flex flex-col">
       <SheetHeader
         title={editing === null ? (STEP_TITLES[step] ?? STEP_TITLES[0]) : "Editar lançamento"}
         onClose={onCancel}
@@ -482,87 +511,68 @@ export function TransactionWizard({
             <Segmented name="kind" legend="Tipo" options={KINDS} value={kind} onChange={setKind} />
 
             {/*
-              Com o calendário aberto, valor e descrição encolhem para uma linha
-              de duas colunas: o sheet não pode passar da tela e empurrar o
-              "Continuar" para fora do alcance.
+              Valor em grupo e não em <input>: quem digita é o teclado do app, e o
+              <output> anuncia o número mascarado. O cursor é só desenho.
             */}
-            <div class={calendarOpen ? "mt-5 grid grid-cols-2 items-start gap-3" : "mt-4"}>
-              <div class={calendarOpen ? "" : "py-2.5 text-center"}>
-                <label class={LABEL} for="amount">
-                  Valor
-                </label>
-                <div
-                  class={`flex gap-0.5 ${calendarOpen ? "mt-2 h-[52px] items-center" : "mt-1.5 items-baseline justify-center"}`}
+            <div class="mt-4 py-2.5 text-center">
+              <span class={LABEL}>Valor</span>
+              {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
+              <div role="group" aria-label="Valor" class="mt-1.5">
+                <button
+                  type="button"
+                  onClick={() => setKeypadOpen(true)}
+                  class={`hf-num inline-flex items-baseline justify-center gap-1.5 bg-transparent
+                    font-bold tracking-[-0.03em] text-[48px] leading-[1.1] ${amountTone}`}
                 >
-                  <span
-                    aria-hidden="true"
-                    class={`font-medium text-muted ${calendarOpen ? "text-base" : "text-[29px]"}`}
-                  >
+                  <span aria-hidden="true" class="text-[0.6em] font-medium text-muted">
                     R$
                   </span>
-                  {/*
-                    `inputMode="numeric"` e não `"decimal"`: a vírgula deixou de
-                    existir para quem digita — a máscara põe os centavos sozinha.
-                    A largura acompanha o texto (em `ch`) para o "R$" ficar colado
-                    ao número e o conjunto centralizado.
-                  */}
-                  <input
-                    id="amount"
-                    name="amount"
-                    type="text"
-                    inputMode="numeric"
-                    autocomplete="off"
-                    placeholder="0,00"
-                    value={maskDigits(amount)}
-                    onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-                    style={{ width: `${Math.max(4, maskDigits(amount).length)}ch` }}
-                    class={`hf-num min-w-0 max-w-full bg-transparent font-bold tracking-[-0.03em]
-                      caret-accent outline-none placeholder:text-muted focus-visible:outline-none ${amountTone} ${
-                        calendarOpen ? "text-3xl" : "text-[48px] leading-[1.1]"
-                      } ${calendarOpen ? "" : "text-center"}`}
+                  <span aria-hidden="true" class={amount === "" ? "text-muted" : ""}>
+                    {amount === "" ? "0,00" : maskDigits(amount)}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    class="ml-0.5 inline-block h-[0.85em] w-[3px] translate-y-[0.1em] self-center bg-accent"
                   />
-                </div>
-              </div>
-
-              <div class={calendarOpen ? "" : "mt-4"}>
-                <label class={`${LABEL} mb-2`} for="description">
-                  Descrição
-                </label>
-                <div
-                  class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
-                    shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
-                    focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                >
-                  <Icon name="pencil-simple" size={18} class="text-muted" />
-                  <input
-                    id="description"
-                    name="description"
-                    type="text"
-                    autocomplete="off"
-                    placeholder="Mercado, aluguel, salário..."
-                    class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
-                      placeholder:text-muted focus-visible:outline-none"
-                    value={description}
-                    onInput={(event) => setDescription(event.currentTarget.value)}
-                  />
-                </div>
+                </button>
+                <output aria-live="polite" class="sr-only">
+                  {amount === "" ? "" : `R$ ${maskDigits(amount)}`}
+                </output>
               </div>
             </div>
 
-            {!calendarOpen && suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
-
-            <div class="mt-5">
-              <DateChips
-                value={occurredOn}
-                today={today}
-                onCalendarToggle={setCalendarOpen}
-                onChange={(next) => {
-                  setOccurredOn(next);
-                  // Na etapa Repetir, o dia default acompanha a data escolhida aqui.
-                  if (repeatMode !== "repeats") setScheduleN(Number(next.slice(8, 10)) || 1);
-                }}
-              />
+            <div class="mt-4">
+              <label class={`${LABEL} mb-2`} for="description">
+                Descrição
+              </label>
+              <div
+                class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
+                  shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
+                  focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
+              >
+                <Icon name="pencil-simple" size={18} class="text-muted" />
+                <input
+                  id="description"
+                  name="description"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Mercado, aluguel, salário..."
+                  class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
+                    placeholder:text-muted focus-visible:outline-none"
+                  value={description}
+                  onFocus={() => setKeypadOpen(false)}
+                  onInput={(event) => setDescription(event.currentTarget.value)}
+                />
+              </div>
             </div>
+
+            {suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
+
+            {keypadOpen && (
+              <div class="mt-4">
+                <MoneyKeypad digits={amount} onDigits={setAmount} />
+              </div>
+            )}
 
             {editing?.recurrenceId != null && (
               <p class={`${HINT} flex items-center gap-1.5`}>
@@ -620,8 +630,11 @@ export function TransactionWizard({
               <Segmented
                 name="repeat-mode"
                 legend="Repetir"
-                options={REPEAT_OPTIONS}
-                value={repeatMode}
+                options={[
+                  { value: "once", label: "Não repete" },
+                  { value: "repeats", label: "Repete", disabled: parcelled },
+                ]}
+                value={parcelled ? "once" : repeatMode}
                 onChange={(mode) => {
                   if (mode === "repeats" && repeatMode !== "repeats") {
                     setScheduleN(Number(occurredOn.slice(8, 10)) || 1);
@@ -629,21 +642,10 @@ export function TransactionWizard({
                   setRepeatMode(mode);
                 }}
               />
-              <p class={HINT}>{REPEAT_HINTS[repeatMode]}</p>
+              <p class={HINT}>{parcelled ? INSTALLED_HINT : REPEAT_HINTS[repeatMode]}</p>
             </div>
 
-            {repeatMode === "installments" && (
-              <InstallmentFields
-                count={installmentCount}
-                text={installmentsText}
-                max={maxInstallments}
-                split={split}
-                firstOn={occurredOn}
-                onText={setInstallmentsText}
-              />
-            )}
-
-            {repeatMode === "repeats" && (
+            {repeatMode === "repeats" && !parcelled && (
               <div key="recurrence-fields" class="hf-disclose mt-5 space-y-5">
                 <div>
                   <p class={LABEL}>Frequência</p>
@@ -941,6 +943,34 @@ export function TransactionWizard({
               )}
             </fieldset>
 
+            <div class="mt-5">
+              <DateChips
+                value={occurredOn}
+                today={today}
+                onChange={(next) => {
+                  setOccurredOn(next);
+                  // Na etapa Repetir, o dia default acompanha a data escolhida aqui.
+                  if (repeatMode !== "repeats") setScheduleN(Number(next.slice(8, 10)) || 1);
+                }}
+              />
+            </div>
+
+            {offersInstallments && (
+              <InstallmentStepper
+                count={installmentCount}
+                max={maxInstallments}
+                split={split}
+                firstOn={occurredOn}
+                onCount={setInstallmentsChoice}
+              />
+            )}
+            {editing !== null && installment != null && (
+              <p class={`${HINT} flex items-center gap-1.5`} data-testid="installment-position">
+                <Icon name="repeat" size={14} />
+                Parcela {installment.k} de {installment.n}
+              </p>
+            )}
+
             <fieldset class="mt-5">
               <legend class={LABEL}>Nas contas</legend>
               <Segmented
@@ -1038,101 +1068,70 @@ export function TransactionWizard({
   );
 }
 
-interface InstallmentFieldsProps {
+interface InstallmentStepperProps {
   count: number;
   max: number;
-  /** `null`: o total não chega a um centavo por parcela. */
+  /** `null`: à vista, ou o total não chega a um centavo por parcela. */
   split: { amountMinor: number; firstAmountMinor: number } | null;
   /** Data da compra, que é a da 1ª parcela. */
   firstOn: string;
-  /** O que está no campo, ainda sem limite (pode estar vazio no meio da digitação). */
-  text: string;
-  onText: (text: string) => void;
+  onCount: (count: number) => void;
 }
 
-/** Quantas vezes, quanto fica cada parcela e quando elas caem. */
-function InstallmentFields({ count, text, max, split, firstOn, onText }: InstallmentFieldsProps) {
-  if (split === null) {
-    return <p class={`${HINT} mt-5`}>Valor pequeno demais para parcelar.</p>;
-  }
+const STEP_BUTTON =
+  "hf-press grid size-10 place-items-center rounded-full bg-surface-3 text-fg disabled:opacity-40";
+
+/**
+ * "Parcelas": de À vista (1×) a 48×, com a prévia de quanto fica cada uma e
+ * quando caem. O valor digitado é o total, e a prévia usa a mesma aritmética da
+ * materialização: o que ela promete é o que será gravado.
+ */
+function InstallmentStepper({ count, max, split, firstOn, onCount }: InstallmentStepperProps) {
   const rule = installmentRule(firstOn, count);
-  // A mesma aritmética da materialização: o que a prévia promete é o que será gravado.
-  const dates = [
-    firstOn,
-    ...nextOccurrences({ ...rule, startOn: firstOn }, Math.min(3, count - 1)),
-  ];
   const last = rule.endOn ?? firstOn;
   return (
-    <div key="installment-fields" class="hf-disclose mt-5 space-y-5">
-      <div>
-        <label class={LABEL} for="installment-count">
-          Em quantas vezes
-        </label>
-        {/* Stepper como o do dia: o número quase sempre anda pouco a partir de 2. */}
-        <div class="mt-2 flex h-12 items-center rounded-[18px] border border-divider bg-surface-2">
-          <button
-            type="button"
-            aria-label="Menos parcelas"
-            disabled={count <= MIN_INSTALLMENTS}
-            onClick={() => onText(String(Math.max(MIN_INSTALLMENTS, count - 1)))}
-            class="hf-press grid h-full w-12 place-items-center text-muted disabled:opacity-40"
-          >
-            <Icon name="minus" size={16} />
-          </button>
-          <input
-            id="installment-count"
-            type="number"
-            min={MIN_INSTALLMENTS}
-            max={max}
-            inputMode="numeric"
-            class="hf-num w-full min-w-0 appearance-none bg-transparent text-center text-base
-              outline-none [&::-webkit-inner-spin-button]:appearance-none"
-            value={text}
-            onInput={(event) => onText(event.currentTarget.value.replace(/\D/g, "").slice(0, 3))}
-            // Ao sair do campo ele mostra o número que vale (vazio vira 2, 99 vira 48).
-            onBlur={() => onText(String(count))}
-          />
-          <button
-            type="button"
-            aria-label="Mais parcelas"
-            disabled={count >= max}
-            onClick={() => onText(String(Math.min(max, count + 1)))}
-            class="hf-press grid h-full w-12 place-items-center text-muted disabled:opacity-40"
-          >
-            <Icon name="plus" size={16} />
-          </button>
+    <div class="mt-5">
+      <div class="flex items-center gap-3 rounded-2xl bg-surface-2 px-4 py-3.5">
+        <div class="min-w-0 flex-1">
+          <p class="text-[15px] font-semibold">Parcelas</p>
+          <p class="text-[13px] text-muted">{count === 1 ? "À vista" : `Em ${count} vezes`}</p>
         </div>
+        <button
+          type="button"
+          aria-label="Menos parcelas"
+          disabled={count <= 1}
+          onClick={() => onCount(count - 1)}
+          class={STEP_BUTTON}
+        >
+          <Icon name="minus" size={16} />
+        </button>
+        <output aria-live="polite" class="hf-num w-9 text-center text-base font-medium">
+          {count}×
+        </output>
+        <button
+          type="button"
+          aria-label="Mais parcelas"
+          disabled={count >= max}
+          onClick={() => onCount(count + 1)}
+          class={STEP_BUTTON}
+        >
+          <Icon name="plus" size={16} />
+        </button>
       </div>
 
-      <div class="rounded-2xl bg-surface-2 px-4 py-3" data-testid="installment-preview">
-        <p class="hf-num text-[15px] font-medium">
-          {count}x de {brl(split.amountMinor)}
-        </p>
-        {split.firstAmountMinor !== split.amountMinor && (
-          <p class={HINT}>
-            1ª parcela de {brl(split.firstAmountMinor)}, com os centavos que sobram.
+      {split !== null && (
+        <div class="mt-3 rounded-2xl bg-surface-2 px-4 py-3" data-testid="installment-preview">
+          <p class="hf-num text-[15px] font-medium">
+            {count}× de {brl(split.amountMinor)} · 1ª em {dayMonth(firstOn)}, última em{" "}
+            {dayMonth(last)} {last.slice(0, 4)}
           </p>
-        )}
-      </div>
-
-      <div>
-        <span class={LABEL}>Parcelas</span>
-        <div class="mt-2 flex flex-wrap gap-1.5">
-          {dates.map((date) => (
-            <span
-              key={date}
-              class="hf-num rounded-md bg-surface-2 px-2.5 py-1.5 text-[13px] text-muted"
-            >
-              {dayMonth(date)}
-            </span>
-          ))}
-          {count > dates.length && (
-            <span class="px-1 py-1.5 text-[13px] text-muted">
-              … última em {dayMonth(last)} de {last.slice(0, 4)}
-            </span>
+          {split.firstAmountMinor !== split.amountMinor && (
+            <p class={HINT}>
+              1ª parcela de {brl(split.firstAmountMinor)}, com os centavos que sobram.
+            </p>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }

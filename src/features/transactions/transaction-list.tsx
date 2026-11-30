@@ -18,6 +18,7 @@ import { Icon } from "../icons/icon";
 import { Button } from "../ui/button";
 import { brl, signedBRL } from "../ui/money";
 import { IconTile } from "../ui/tile";
+import { installmentFor } from "./installment-label";
 import { AuthorBadge, DashedTile } from "./pick-parts";
 
 export interface TransactionListProps {
@@ -117,6 +118,7 @@ function Row({
     item.reportState === "transfer" || item.reportState === "hidden" ? item.reportState : null;
   const authorId = useId();
   const unclassified = item.categoryId === null;
+  const installment = installmentFor(state, item);
 
   return (
     /*
@@ -205,7 +207,9 @@ function Row({
           {item.recurrenceId !== null && (
             <span class="inline-flex items-center gap-[3px] text-xs text-muted">
               <Icon name="repeat" size={12} />
-              {repeatLabel(state, item)}
+              {installment === null
+                ? repeatLabel(state, item)
+                : `Parcela ${installment.k}/${installment.n}`}
             </span>
           )}
           {/*

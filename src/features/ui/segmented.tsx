@@ -12,6 +12,8 @@ export interface SegmentOption<T extends string> {
    * do acento. Só o segmentado Despesa/Receita usa — lá a cor **é** a resposta.
    */
   tone?: "income" | "expense";
+  /** Fora de alcance: continua visível, mas não recebe toque nem foco. */
+  disabled?: boolean;
 }
 
 export interface SegmentedProps<T extends string> {
@@ -78,13 +80,15 @@ export function Segmented<T extends string>({
               class={`hf-press flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5
                 ${dense ? "px-0.5 text-[13px]" : "text-sm"} has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent
                 h-10 rounded-full
-                ${on ? toneOn : "font-semibold text-muted"}`}
+                ${on ? toneOn : "font-semibold text-muted"}
+                ${option.disabled === true ? "cursor-not-allowed opacity-40" : ""}`}
             >
               <input
                 type="radio"
                 name={name}
                 value={option.value}
                 checked={on}
+                disabled={option.disabled}
                 onChange={() => onChange(option.value)}
                 class="sr-only"
               />

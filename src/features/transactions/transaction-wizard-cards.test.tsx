@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Category } from "../../domain/model/category";
 import type { PaymentMethod, PaymentMethodDraft } from "../../domain/model/payment-method";
 import { ALIVE } from "../../domain/model/row.fake";
+import { tapAmount } from "./amount-keys.fake";
 import { TransactionWizard } from "./transaction-wizard";
 
 afterEach(cleanup);
@@ -54,7 +55,7 @@ function montar() {
 
 function ateOPagamento() {
   fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Padaria" } });
-  fireEvent.input(screen.getByLabelText("Valor"), { target: { value: "10,00" } });
+  tapAmount("10,00");
   fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
 }
 
