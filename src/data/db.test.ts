@@ -140,7 +140,13 @@ describe("HomeFinanceDb", () => {
       debts: "id, dirty",
       meta: "key",
     });
-    const antiga = { id: "T1", occurredOn: "2026-08-05", recurrenceId: null, dirty: 0, book: "business" };
+    const antiga = {
+      id: "T1",
+      occurredOn: "2026-08-05",
+      recurrenceId: null,
+      dirty: 0,
+      book: "business",
+    };
     await v6.table("transactions").put(antiga);
     await v6.table("meta").put({ key: "localUserId", value: "U1" });
     v6.close();

@@ -19,7 +19,7 @@ export interface UpcomingInvoice {
   /** Mês em que a fatura fecha ('YYYY-MM'). */
   month: string;
   dueOn: string;
-  /** Aberta = estimativa (ainda recebe compras); fechada = valor certo. */
+  /** Aberta = estimativa (ainda recebe compras); fechada = valor certo. Nunca `paid`. */
   status: Invoice["status"];
   totalMinor: number;
   /** Fatura ÷ renda fixa do mês do vencimento, em %; `null` sem renda fixa. */
@@ -41,6 +41,9 @@ export function upcomingInvoices(state: AppState, today: string, days: number): 
   for (const method of Object.values(state.paymentMethods)) {
     if (!isAlive(method) || !isCompleteCard(method)) continue;
     for (const invoice of cardInvoices(state, method, today)) {
+      // Paga sai: o painel não pode cobrar o que o celular já mostra como pago. A
+      // vencida sem pagamento também sai, só pela janela (começa hoje).
+      if (invoice.status === "paid") continue;
       if (invoice.dueOn < today || invoice.dueOn > limit || invoice.totalMinor <= 0) continue;
       const income = recurringMonth(state, monthOf(invoice.dueOn)).incomeMinor;
       found.push({

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AppState } from "../model/app-state";
 import { EMPTY_APP_STATE } from "../model/app-state";
+import { DELETED_AT } from "../model/row.fake";
 import { filterByMonth } from "../projections/breakdown";
 import { forecast } from "../projections/forecast";
 import { GRAFITE_TODAY, grafiteState, PMP } from "../projections/grafite.fake";
 import { listTransactions, totals } from "../projections/selectors";
-import { card, legacyCard, purchase, series } from "./fixtures.fake";
+import { card, legacyCard, payment, purchase, series } from "./fixtures.fake";
 import { upcomingInvoices } from "./upcoming-invoices";
 
 const TODAY = "2026-11-19";
@@ -125,5 +126,30 @@ describe("upcomingInvoices", () => {
     expect(upcomingInvoices(stateOf([C], rows), TODAY, 30)[0]?.incomePercent).toBeNull();
     // 130000 ÷ 400000 = 32,5% → 33.
     expect(upcomingInvoices(stateOf([C], rows, [salary]), TODAY, 30)[0]?.incomePercent).toBe(33);
+  });
+});
+
+describe("upcomingInvoices: fatura paga", () => {
+  const nu = card("nu", { closingDay: 5, dueDay: 25 });
+
+  it("a paga some de Próximas saídas e a não paga fica", () => {
+    const rows = [purchase("a", "nu", "2026-11-02", 5_000)];
+    expect(upcomingInvoices(stateOf([nu], rows), TODAY, 30).map((i) => i.month)).toEqual([
+      "2026-11",
+    ]);
+
+    const paga = {
+      ...stateOf([nu], rows),
+      invoicePayments: { p: payment("p", "nu", "2026-11") },
+    };
+    expect(upcomingInvoices(paga, TODAY, 30)).toEqual([]);
+  });
+
+  it("pagamento apagado devolve a fatura às próximas saídas", () => {
+    const state = {
+      ...stateOf([nu], [purchase("a", "nu", "2026-11-02", 5_000)]),
+      invoicePayments: { p: payment("p", "nu", "2026-11", { deletedAt: DELETED_AT }) },
+    };
+    expect(upcomingInvoices(state, TODAY, 30)).toHaveLength(1);
   });
 });
