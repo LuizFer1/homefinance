@@ -1,6 +1,8 @@
 import { dayOfMonthClamped } from "../dates/business-day";
 import { shiftMonth } from "../dates/calendar";
-import type { RecurrenceRule } from "../model/recurrence";
+import type { AppState } from "../model/app-state";
+import { isAlive } from "../model/base";
+import type { Recurrence, RecurrenceRule } from "../model/recurrence";
 
 /** Maior parcelamento aceito: o mesmo teto da importação de PDF. */
 export const MAX_INSTALLMENTS = 48;
@@ -59,4 +61,80 @@ export function installmentRule(firstOn: string, count: number): RecurrenceRule 
 /** Sufixo da descrição da série, o mesmo da importação de PDF: "Loja (3x)". */
 export function installmentDescription(description: string, count: number): string {
   return `${description} (${count}x)`;
+}
+
+/**
+ * `Recurrence.installments` lido com desconfiança: só inteiro de 2 a 48 vale. Um
+ * valor de versão futura, de um escritor estranho ou de uma linha corrompida vira
+ * `null` e a série volta a ser uma série comum, em vez de derrubar a tela.
+ */
+export function validInstallments(value: unknown): number | null {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= MIN_INSTALLMENTS &&
+    value <= MAX_INSTALLMENTS
+    ? value
+    : null;
+}
+
+export interface InstallmentPosition {
+  /** Parcela desta competência, de 1 a `n`. */
+  k: number;
+  /** Total de parcelas. */
+  n: number;
+}
+
+/**
+ * Qual parcela a competência `period` ('YYYY-MM' ou 'YYYY-MM-DD') é: meses entre o
+ * início da série e ela, mais 1. Conta pelo mês, e não pela data: a compra do dia
+ * 31 cai no dia 28 de fevereiro e continua sendo a parcela daquele mês.
+ *
+ * `null` quando a série não é parcelada (sem `installments` válido, ou não
+ * mensal) ou a competência está fora de 1..N: a linha volta para "↻ Mensal".
+ */
+export function installmentOf(
+  series: Pick<Recurrence, "startOn"> & Partial<Pick<Recurrence, "installments" | "frequency">>,
+  period: string,
+): InstallmentPosition | null {
+  const n = validInstallments(series.installments);
+  if (n === null) return null;
+  if (series.frequency !== undefined && series.frequency !== "monthly") return null;
+  const k = monthIndex(period) - monthIndex(series.startOn) + 1;
+  return k >= 1 && k <= n ? { k, n } : null;
+}
+
+function monthIndex(date: string): number {
+  return Number(date.slice(0, 4)) * 12 + (Number(date.slice(5, 7)) - 1);
+}
+
+const INSTALLMENT_SUFFIX = /\((\d{1,3})x\)$/;
+
+export interface InstallmentRepairItem {
+  row: Recurrence;
+  installments: number;
+}
+
+/**
+ * Séries antigas que são parcelamento mas não têm a coluna: descrição termina em
+ * "(Nx)" com N de 2 a 48, mensal por dia do mês e `endOn` exatamente o de
+ * `installmentRule(startOn, N)`. A data final é o que separa o parcelamento de uma
+ * série mensal que alguém chamou de "(3x)" à mão.
+ *
+ * Só `installments === undefined` é reparável: valor de versão futura ou `null` explícito
+ * não se regrava. Puro e idempotente: depois de gravada a coluna, a série sai do plano. Olha a
+ * tabela inteira (as duas contas) e só as linhas vivas. Quem grava carimba com
+ * `justAfter`, nunca com o relógio: uma edição real vence o reparo.
+ */
+export function planInstallmentRepair(state: AppState): InstallmentRepairItem[] {
+  const found: InstallmentRepairItem[] = [];
+  for (const row of Object.values(state.recurrences)) {
+    if (!isAlive(row) || row.installments !== undefined) continue;
+    if (row.frequency !== "monthly" || row.scheduleType !== "dayOfMonth") continue;
+    const match = INSTALLMENT_SUFFIX.exec(row.description);
+    const n = validInstallments(match === null ? null : Number(match[1]));
+    if (n === null) continue;
+    if (row.endOn !== installmentRule(row.startOn, n).endOn) continue;
+    found.push({ row, installments: n });
+  }
+  return found.sort((a, b) => (a.row.id < b.row.id ? -1 : a.row.id > b.row.id ? 1 : 0));
 }

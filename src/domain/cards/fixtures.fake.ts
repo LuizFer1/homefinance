@@ -1,5 +1,6 @@
 import type { AppState } from "../model/app-state";
 import { EMPTY_APP_STATE } from "../model/app-state";
+import type { InvoicePayment } from "../model/invoice-payment";
 import type { PaymentMethod } from "../model/payment-method";
 import type { Recurrence } from "../model/recurrence";
 import { ALIVE } from "../model/row.fake";
@@ -79,7 +80,26 @@ export function series(
   };
 }
 
+export function payment(
+  id: string,
+  paymentMethodId: string,
+  invoiceMonth: string,
+  extra: Partial<InvoicePayment> = {},
+): InvoicePayment {
+  return {
+    ...ALIVE,
+    id,
+    paymentMethodId,
+    invoiceMonth,
+    paidOn: "2026-11-10",
+    amountMinor: 1_000,
+    userId: null,
+    ...extra,
+  };
+}
+
 export function world(parts: {
+  payments?: InvoicePayment[];
   methods?: PaymentMethod[];
   transactions?: Transaction[];
   recurrences?: Recurrence[];
@@ -91,5 +111,6 @@ export function world(parts: {
     paymentMethods: byId(parts.methods),
     transactions: byId(parts.transactions),
     recurrences: byId(parts.recurrences),
+    invoicePayments: byId(parts.payments),
   };
 }

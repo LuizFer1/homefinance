@@ -75,11 +75,12 @@ describe("BudgetsPage", () => {
 
     const food = metas.getByRole("progressbar", { name: "Meta de Alimentação" });
     expect(food.getAttribute("aria-valuenow")).toBe("85");
-    expect(food.getAttribute("aria-valuetext")).toBe("85% da meta usada");
+    expect(food.getAttribute("aria-valuetext")).toBe("Perto da meta: 85% usado");
     const row = food.closest("li");
     expect(row?.textContent).toContain("850,00");
     expect(row?.textContent).toContain("1.000,00");
     expect(row?.textContent).toContain("sobram");
+    expect(row?.textContent).toContain("85% · perto da meta");
     expect(row?.textContent).toContain("1 lançamento");
   });
 
@@ -303,7 +304,7 @@ describe("BudgetsPage", () => {
       screen
         .getByRole("progressbar", { name: "Meta de Alimentação" })
         .getAttribute("aria-valuetext"),
-    ).toBe("85% da meta usada");
+    ).toBe("Perto da meta: 85% usado");
   });
 
   it("o seletor de mês recalcula: agosto não tem gasto", () => {

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   applyPreference,
   DATA_THEME,
+  effectiveTheme,
   readPreference,
   resolveTheme,
   syncThemeColor,
@@ -201,5 +202,19 @@ describe("script pré-paint do index.html", () => {
   // Sem o try/catch, uma aba privada derruba o app antes do primeiro render.
   it("protege o acesso ao localStorage", () => {
     expect(html).toMatch(/try\s*\{[\s\S]*localStorage[\s\S]*\}\s*catch/);
+  });
+});
+
+describe("effectiveTheme", () => {
+  const mm = (dark: boolean) => () => ({ matches: dark });
+
+  it("preferência explícita vence o sistema", () => {
+    expect(effectiveTheme("light", mm(true))).toBe("light");
+    expect(effectiveTheme("dark", mm(false))).toBe("dark");
+  });
+
+  it("'system' resolve pelo prefers-color-scheme", () => {
+    expect(effectiveTheme("system", mm(true))).toBe("dark");
+    expect(effectiveTheme("system", mm(false))).toBe("light");
   });
 });

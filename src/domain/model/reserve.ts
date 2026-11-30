@@ -106,6 +106,13 @@ export interface ReserveMovement extends BaseRow, BookScoped {
    * mesmo nome em `Transaction`). Ausente nas linhas de antes do campo.
    */
   mergedInto?: Ulid | null;
+  /**
+   * Só em retirada: o lançamento de despesa criado junto ("Lançar também como
+   * despesa"). A ligação mora só aqui, e não também na transação: dois lados
+   * divergiriam depois de um merge entre aparelhos. Lançamento apagado depois
+   * desfaz o chip, mas não apaga a retirada (exclusão não cascateia).
+   */
+  expenseId?: Ulid | null;
 }
 
 export type ReserveMovementDraft = Draft<ReserveMovement>;

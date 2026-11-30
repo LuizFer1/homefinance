@@ -1,9 +1,20 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it } from "vitest";
-import { DATA_THEME, THEME_KEY } from "./theme";
+import { DATA_THEME, initTheme, THEME_KEY } from "./theme";
 import { ThemeToggle } from "./theme-toggle";
 
-afterEach(cleanup);
+let stop: (() => void) | null = null;
+afterEach(() => {
+  cleanup();
+  stop?.();
+  stop = null;
+});
+
+/** Monta o tema com storage e documento falsos, como o `main.tsx` faz de verdade. */
+function mount(storage: ReturnType<typeof fakeStorage>, doc: Document) {
+  stop = initTheme({ storage, doc, matchMedia: () => ({ matches: false }) });
+  render(<ThemeToggle />);
+}
 
 function fakeStorage(initial?: Record<string, string>) {
   const map = new Map(Object.entries(initial ?? {}));
@@ -27,7 +38,7 @@ function fakeDoc(): Document {
 
 describe("ThemeToggle", () => {
   it("oferece as três opções com nome acessível", () => {
-    render(<ThemeToggle storage={fakeStorage()} doc={fakeDoc()} />);
+    mount(fakeStorage(), fakeDoc());
 
     expect(screen.getByRole("radio", { name: "Claro" })).toBeDefined();
     expect(screen.getByRole("radio", { name: "Escuro" })).toBeDefined();
@@ -35,13 +46,13 @@ describe("ThemeToggle", () => {
   });
 
   it("começa em 'Sistema' quando nada foi escolhido antes", () => {
-    render(<ThemeToggle storage={fakeStorage()} doc={fakeDoc()} />);
+    mount(fakeStorage(), fakeDoc());
 
     expect((screen.getByRole("radio", { name: "Sistema" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("começa na preferência já gravada", () => {
-    render(<ThemeToggle storage={fakeStorage({ [THEME_KEY]: "dark" })} doc={fakeDoc()} />);
+    mount(fakeStorage({ [THEME_KEY]: "dark" }), fakeDoc());
 
     expect((screen.getByRole("radio", { name: "Escuro" }) as HTMLInputElement).checked).toBe(true);
   });
@@ -49,7 +60,7 @@ describe("ThemeToggle", () => {
   it("aplica o tema no documento e persiste a escolha", () => {
     const storage = fakeStorage();
     const doc = fakeDoc();
-    render(<ThemeToggle storage={storage} doc={doc} />);
+    mount(storage, doc);
 
     fireEvent.click(screen.getByRole("radio", { name: "Escuro" }));
 
@@ -59,7 +70,7 @@ describe("ThemeToggle", () => {
 
   it("acerta a cor da barra do navegador junto com o tema", () => {
     const doc = fakeDoc();
-    render(<ThemeToggle storage={fakeStorage()} doc={doc} />);
+    mount(fakeStorage(), doc);
 
     fireEvent.click(screen.getByRole("radio", { name: "Claro" }));
 
@@ -69,7 +80,7 @@ describe("ThemeToggle", () => {
 
   it("volta a seguir o sistema, sem deixar tema nem cor fixados", () => {
     const doc = fakeDoc();
-    render(<ThemeToggle storage={fakeStorage({ [THEME_KEY]: "light" })} doc={doc} />);
+    mount(fakeStorage({ [THEME_KEY]: "light" }), doc);
 
     fireEvent.click(screen.getByRole("radio", { name: "Sistema" }));
 

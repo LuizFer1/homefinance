@@ -14,6 +14,7 @@ import {
   daysInMonth,
   firstMonthOf,
   monthComparison,
+  previousMonthComparison,
   spendingPace,
 } from "./insights";
 import { lastMonths } from "./periods";
@@ -449,5 +450,146 @@ describe("averageSurplus", () => {
       averageMinor: 141_029,
       months: 1,
     });
+  });
+});
+
+describe("previousMonthComparison", () => {
+  function gasto(id: string, occurredOn: string, amountMinor: number, extra = {}) {
+    return record({ id, occurredOn, amountMinor, ...extra });
+  }
+  function ganho(id: string, occurredOn: string, amountMinor: number, extra = {}) {
+    return record({ id, kind: "income", occurredOn, amountMinor, ...extra });
+  }
+
+  it("acumula os dois meses até o mesmo dia, e o que vem depois do corte fica fora", () => {
+    const items = [
+      ganho("r1", "2026-10-05", 500_000),
+      gasto("a", "2026-10-10", 10_000),
+      gasto("b", "2026-10-27", 20_000),
+      gasto("c", "2026-10-28", 99_000),
+      ganho("r2", "2026-11-05", 500_000),
+      gasto("d", "2026-11-10", 10_000),
+      gasto("e", "2026-11-27", 18_000),
+      gasto("f", "2026-11-29", 77_000),
+    ];
+
+    const result = previousMonthComparison(items, "2026-11", "2026-11-27");
+
+    expect(result).toMatchObject({
+      cutoff: 27,
+      previousMonth: "2026-10",
+      current: { incomeMinor: 500_000, expenseMinor: 28_000, balanceMinor: 472_000 },
+      previous: { incomeMinor: 500_000, expenseMinor: 30_000, balanceMinor: 470_000 },
+      // 28/30 - 1 = -6,67% e (472 - 470) / 470 = +0,43%.
+      expenseChangePercent: -7,
+      balanceChangePercent: 0,
+    });
+  });
+
+  it("arredonda com sinal, como o ritmo", () => {
+    const abaixo = previousMonthComparison(
+      [gasto("p", "2026-10-03", 200), gasto("c", "2026-11-03", 190)],
+      "2026-11",
+      "2026-11-10",
+    );
+    expect(abaixo.expenseChangePercent).toBe(-5);
+    const acima = previousMonthComparison(
+      [gasto("p", "2026-10-03", 200), gasto("c", "2026-11-03", 210)],
+      "2026-11",
+      "2026-11-10",
+    );
+    // Negativo mantém o sinal: -1%, nunca "1% abaixo" sem sinal.
+    expect(acima.expenseChangePercent).toBe(5);
+    const meio = previousMonthComparison(
+      [gasto("p", "2026-10-03", 200), gasto("c", "2026-11-03", 198)],
+      "2026-11",
+      "2026-11-10",
+    );
+    expect(meio.expenseChangePercent).toBe(-1);
+  });
+
+  it("31 de março contra fevereiro limita o corte ao último dia de fevereiro", () => {
+    const items = [
+      gasto("f1", "2027-02-10", 1_000),
+      gasto("f28", "2027-02-28", 2_000),
+      gasto("m1", "2027-03-10", 3_000),
+      gasto("m31", "2027-03-31", 4_000),
+    ];
+
+    const result = previousMonthComparison(items, "2027-03", "2027-03-31");
+
+    expect(result.cutoff).toBe(31);
+    expect(result.previous?.expenseMinor).toBe(3_000);
+    expect(result.current.expenseMinor).toBe(7_000);
+    expect(result.expenseChangePercent).toBe(133);
+  });
+
+  it("ano bissexto: o corte de 31 de março chega ao dia 29 de fevereiro", () => {
+    const items = [gasto("f29", "2028-02-29", 5_000), gasto("m", "2028-03-31", 5_000)];
+    const result = previousMonthComparison(items, "2028-03", "2028-03-31");
+    expect(result.previous?.expenseMinor).toBe(5_000);
+  });
+
+  it("virada de ano: dezembro é o mês anterior de janeiro", () => {
+    const items = [gasto("d", "2026-12-05", 1_000), gasto("j", "2027-01-05", 1_500)];
+    const result = previousMonthComparison(items, "2027-01", "2027-01-10");
+    expect(result.previousMonth).toBe("2026-12");
+    expect(result.expenseChangePercent).toBe(50);
+  });
+
+  it("mês anterior ao primeiro lançamento é primeiro mês: previous e percentuais null", () => {
+    const items = [gasto("a", "2026-11-03", 1_000)];
+    const result = previousMonthComparison(items, "2026-11", "2026-11-10");
+    expect(result.previous).toBeNull();
+    expect(result.expenseChangePercent).toBeNull();
+    expect(result.balanceChangePercent).toBeNull();
+    expect(result.current.expenseMinor).toBe(1_000);
+  });
+
+  it("mês anterior vazio depois do primeiro lançamento: zerado e percentuais null (sem base)", () => {
+    const items = [gasto("ant", "2026-09-03", 1_000), gasto("a", "2026-11-03", 1_000)];
+    const result = previousMonthComparison(items, "2026-11", "2026-11-10");
+    expect(result.previous).toEqual({ incomeMinor: 0, expenseMinor: 0, balanceMinor: 0 });
+    expect(result.expenseChangePercent).toBeNull();
+    expect(result.balanceChangePercent).toBeNull();
+  });
+
+  it("transferência e oculto ficam fora dos dois lados", () => {
+    const items = [
+      gasto("p", "2026-10-03", 1_000),
+      gasto("pt", "2026-10-03", 9_000, { reportState: "transfer" }),
+      gasto("c", "2026-11-03", 2_000),
+      gasto("ch", "2026-11-03", 9_000, { reportState: "hidden" }),
+    ];
+    const result = previousMonthComparison(items, "2026-11", "2026-11-10");
+    expect(result.previous?.expenseMinor).toBe(1_000);
+    expect(result.current.expenseMinor).toBe(2_000);
+    expect(result.expenseChangePercent).toBe(100);
+  });
+
+  it("mês fechado compara o mês inteiro com o anterior inteiro", () => {
+    const items = [
+      gasto("p1", "2026-09-05", 1_000),
+      gasto("p2", "2026-09-30", 1_000),
+      gasto("c1", "2026-10-05", 1_000),
+      gasto("c2", "2026-10-31", 3_000),
+    ];
+    const result = previousMonthComparison(items, "2026-10", "2026-11-15");
+    expect(result.cutoff).toBe(31);
+    expect(result.previous?.expenseMinor).toBe(2_000);
+    expect(result.current.expenseMinor).toBe(4_000);
+    expect(result.expenseChangePercent).toBe(100);
+  });
+
+  it("saldo com base negativa usa o módulo da base: sair de -100 para -50 é +50%", () => {
+    const items = [gasto("p", "2026-10-03", 10_000), gasto("c", "2026-11-03", 5_000)];
+    const result = previousMonthComparison(items, "2026-11", "2026-11-10");
+    expect(result.balanceChangePercent).toBe(50);
+  });
+
+  it("sem nenhum lançamento: tudo zerado e sem histórico", () => {
+    const result = previousMonthComparison([], "2026-11", "2026-11-10");
+    expect(result.previous).toBeNull();
+    expect(result.current).toEqual({ incomeMinor: 0, expenseMinor: 0, balanceMinor: 0 });
   });
 });

@@ -12,7 +12,7 @@ import { Avatar } from "../profile/avatar-view";
 import { ignoreHandled } from "../session/session";
 import { describeHubStatus } from "../sync/status";
 import type { SyncStore } from "../sync/store";
-import { ThemeToggle, type ThemeToggleProps } from "../theme/theme-toggle";
+import { ThemeToggle } from "../theme/theme-toggle";
 import { Modal, SheetHeader } from "../ui/modal";
 import { PageHeader } from "../ui/page-header";
 import { SettingsTile } from "../ui/settings-tile";
@@ -40,7 +40,6 @@ export interface SettingsPageProps {
   budgetCount: number;
   /** Perfil local, ou null enquanto ele não existe. */
   profile: User | null;
-  theme: ThemeToggleProps;
   update: UpdateStore;
   onOpen: (section: SettingsSection) => void;
   onReset: () => Promise<void>;
@@ -104,7 +103,6 @@ export function SettingsPage({
   cardCount = 0,
   budgetCount,
   profile,
-  theme,
   update,
   onOpen,
   onReset,
@@ -159,7 +157,7 @@ export function SettingsPage({
       <section aria-label="Aparência" class="mt-6">
         <h2 class={`${LABEL_CLASS} text-muted`}>Aparência</h2>
         <div class="mt-3">
-          <ThemeToggle storage={theme.storage} doc={theme.doc} />
+          <ThemeToggle />
         </div>
       </section>
 
