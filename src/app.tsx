@@ -821,6 +821,7 @@ export function App({
               sync={sync}
               deviceNameGuess={deviceNameGuess}
               onBack={() => setSection(null)}
+              onHome={() => goToScreen("inicio")}
             />
           ) : (
             <RegistryPage

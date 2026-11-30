@@ -985,6 +985,9 @@ describe("as quatro telas", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Sincronizar com o hub/ }));
     expect(screen.getByRole("region", { name: "Hub de sincronização" })).toBeDefined();
+    // O pareamento abre em "Antes de parear"; o formulário vem dois toques depois.
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Digitar o código" }));
     expect(screen.getByRole("button", { name: "Parear" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Voltar para configurações" }));

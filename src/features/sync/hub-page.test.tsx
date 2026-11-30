@@ -1,10 +1,11 @@
 import { signal } from "@preact/signals";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { HubLink } from "../../data/hub-link";
 import type { SyncSummary } from "../../sync/engine";
 import type { HubDeepLink } from "./deep-link";
 import { HubPage } from "./hub-page";
+import type { QrScannerDeps } from "./qr-scanner";
 import type { SyncFailure, SyncStatus } from "./status";
 import type { SyncStore } from "./store";
 
@@ -54,6 +55,12 @@ function montar(store: SyncStore) {
   return onBack;
 }
 
+/** Do "Antes de parear" ao formulário de código, como a pessoa faz. */
+function irParaCodigo() {
+  fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+  fireEvent.click(screen.getByRole("button", { name: "Digitar o código" }));
+}
+
 function preencher(address: string, token: string) {
   fireEvent.input(screen.getByLabelText("Endereço do hub"), { target: { value: address } });
   fireEvent.input(screen.getByLabelText("Código"), { target: { value: token } });
@@ -63,6 +70,7 @@ describe("HubPage — não pareado", () => {
   it("formulário desabilitado até endereço e código válidos; pareia normalizado", async () => {
     const store = fakeStore();
     montar(store);
+    irParaCodigo();
     const parear = screen.getByRole("button", { name: "Parear" }) as HTMLButtonElement;
     expect(parear.disabled).toBe(true);
     expect((screen.getByLabelText("Nome deste aparelho") as HTMLInputElement).value).toBe(
@@ -84,6 +92,7 @@ describe("HubPage — não pareado", () => {
 
   it("endereço fora da rede de casa explica o motivo e não deixa parear", () => {
     montar(fakeStore());
+    irParaCodigo();
     preencher("evil.example:443", "ABCDEF");
 
     expect(screen.getByText(/Endereços da internet são recusados/)).toBeDefined();
@@ -105,6 +114,7 @@ describe("HubPage — não pareado", () => {
 
   it("o guia do certificado aponta para a porta 7778 do endereço digitado", () => {
     montar(fakeStore());
+    irParaCodigo();
     preencher("192.168.0.5:7777", "");
     const guia = screen.getByRole("link", {
       name: "Abrir o guia do certificado",
@@ -120,6 +130,7 @@ describe("HubPage — não pareado", () => {
       throw new Error("x");
     });
     montar(store);
+    irParaCodigo();
     preencher("192.168.0.5", "ABCDEF");
     fireEvent.click(screen.getByRole("button", { name: "Parear" }));
 
@@ -232,5 +243,162 @@ describe("HubPage — desconectado", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Esquecer este hub" }));
     expect(store.unpair).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("HubPage — pareamento em etapas", () => {
+  const QR = "http://192.168.0.5:7778/p/ABC234?https=8443";
+
+  // O happy-dom só aceita um MediaStream de verdade em `srcObject`.
+  function fakeStream(stop: () => void): MediaStream {
+    const stream = new MediaStream();
+    stream.getTracks = () => [{ stop }] as unknown as MediaStreamTrack[];
+    return stream;
+  }
+
+  function fakeCamera(text: string | null) {
+    const stop = vi.fn();
+    const deps: QrScannerDeps = {
+      getStream: vi.fn(async () => fakeStream(stop)),
+      createDetector: async () => ({ detect: async () => text }),
+      intervalMs: 5,
+    };
+    return { deps, stop };
+  }
+
+  function montarEtapas(store: SyncStore, deps: QrScannerDeps, onHome = vi.fn()) {
+    render(
+      <HubPage
+        sync={store}
+        deviceNameGuess="Android"
+        onBack={vi.fn()}
+        onHome={onHome}
+        scannerDeps={deps}
+      />,
+    );
+    return onHome;
+  }
+
+  // O happy-dom não decodifica vídeo: sem isto o quadro nunca "está pronto" para a leitura.
+  const ready = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "readyState");
+  beforeAll(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, "readyState", { get: () => 4 });
+    // A leitura é um laço com temporizador: com a máquina carregada 1s de espera não basta.
+    configure({ asyncUtilTimeout: 5000 });
+  });
+  afterAll(() => {
+    configure({ asyncUtilTimeout: 1000 });
+    if (ready) Object.defineProperty(HTMLMediaElement.prototype, "readyState", ready);
+  });
+
+  it("começa em Antes de parear, 1 de 3, e avança para o QR", () => {
+    montarEtapas(fakeStore(), fakeCamera(null).deps);
+    expect(screen.getByText("1 de 3")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Antes de parear" })).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    expect(screen.getByText("2 de 3")).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Leia o QR code" })).toBeDefined();
+  });
+
+  it("Digitar o código abre o formulário, e Ler o QR code volta para a câmera", () => {
+    montarEtapas(fakeStore(), fakeCamera(null).deps);
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Digitar o código" }));
+    expect(screen.getByLabelText("Endereço do hub")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Ler o QR code" }));
+    expect(screen.getByRole("heading", { name: "Leia o QR code" })).toBeDefined();
+  });
+
+  it("o detector que devolve o QR leva à tela preenchida, espera Parear e para o stream", async () => {
+    const store = fakeStore();
+    const { deps, stop } = fakeCamera(QR);
+    montarEtapas(store, deps);
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+
+    await waitFor(() =>
+      expect((screen.getByLabelText("Endereço do hub") as HTMLInputElement).value).toBe(
+        "192.168.0.5:8443",
+      ),
+    );
+    expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("ABC234");
+    // Ler não pareia: quem confirma é o toque em Parear.
+    expect(store.pair).not.toHaveBeenCalled();
+    expect(stop).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Parear" })),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Parear" }));
+    await waitFor(() =>
+      expect(store.pair).toHaveBeenCalledWith({
+        address: "192.168.0.5:8443",
+        token: "ABC234",
+        deviceName: "Android",
+      }),
+    );
+  });
+
+  it("QR de outra coisa avisa e continua procurando", async () => {
+    const { deps } = fakeCamera("https://example.com/");
+    montarEtapas(fakeStore(), deps);
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+
+    await waitFor(() => expect(screen.getByText("Esse QR não é do HubFinance")).toBeDefined());
+    expect(screen.queryByLabelText("Endereço do hub")).toBeNull();
+  });
+
+  it("NotAllowedError mostra o estado sem câmera, e Permitir a câmera tenta de novo", async () => {
+    const getStream = vi
+      .fn<QrScannerDeps["getStream"]>()
+      .mockRejectedValueOnce(new DOMException("", "NotAllowedError"))
+      .mockResolvedValue(fakeStream(() => {}));
+    montarEtapas(fakeStore(), {
+      getStream,
+      createDetector: async () => ({ detect: async () => null }),
+      intervalMs: 5,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+
+    await waitFor(() => expect(screen.getByText("Sem acesso à câmera")).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: "Permitir a câmera" }));
+    await waitFor(() => expect(screen.getByText("Procurando o código…")).toBeDefined());
+    expect(getStream).toHaveBeenCalledTimes(2);
+  });
+
+  it("o stream para ao sair da etapa e com a aba oculta", async () => {
+    const { deps, stop } = fakeCamera(null);
+    montarEtapas(fakeStore(), deps);
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    await waitFor(() => expect(screen.getByText("Procurando o código…")).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: "Digitar o código" }));
+    expect(stop).toHaveBeenCalledTimes(1);
+
+    // Aba oculta: volta para a câmera e esconde a aba.
+    fireEvent.click(screen.getByRole("button", { name: "Ler o QR code" }));
+    await waitFor(() => expect(screen.getByText("Procurando o código…")).toBeDefined());
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitFor(() => expect(stop).toHaveBeenCalledTimes(2));
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+  });
+
+  it("depois de parear mostra Pronto com o nome do hub e vai para o Início", async () => {
+    const store = fakeStore();
+    store.pair.mockImplementation(async () => {
+      store.link.value = LINK;
+    });
+    const onHome = montarEtapas(store, fakeCamera(QR).deps);
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    await waitFor(() => screen.getByLabelText("Código"));
+    fireEvent.click(screen.getByRole("button", { name: "Parear" }));
+
+    await waitFor(() => expect(screen.getByText("3 de 3")).toBeDefined());
+    expect(screen.getByRole("heading", { name: "Pronto!" })).toBeDefined();
+    expect(screen.getByText("HubFinance").tagName).toBe("B");
+    fireEvent.click(screen.getByRole("button", { name: "Ir para o Início" }));
+    expect(onHome).toHaveBeenCalled();
   });
 });
