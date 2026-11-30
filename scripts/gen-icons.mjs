@@ -56,6 +56,7 @@ const REGULAR = [
   "lightning",
   "paw-print",
   // Interface.
+  "backspace",
   "question",
   "database",
   "arrow-right",

@@ -120,7 +120,11 @@
   --color-income: #17663a;
   --color-income-fg: #17663a;
   --color-expense: #d0564a;
-  --color-expense-fg: #d0564a;
+  /*
+   * Texto de despesa no claro: #b5473c, contraste medido de 5,34 (fundo), 4,90
+   * (surface) e 4,60 (surface-2). O #d0564a ficava abaixo de 4,5 nos cartoes.
+   */
+  --color-expense-fg: #b5473c;
 
   /*
    * Paleta de categoria e da pessoa: 12 tokens de nome fixo, gravados na linha.

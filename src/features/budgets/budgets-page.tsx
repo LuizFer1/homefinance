@@ -140,6 +140,9 @@ function BudgetRow({
       <p class="hf-num mt-2 flex items-center justify-between text-xs text-muted">
         <span>
           {Math.floor(row.usedRatio * 100)}%
+          {row.level === "warning" && (
+            <span class="font-semibold text-warning-fg"> · perto da meta</span>
+          )}
           <span class="opacity-80"> · {countLabel(row.count)}</span>
         </span>
         {over ? (
