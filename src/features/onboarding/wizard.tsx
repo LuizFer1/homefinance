@@ -2,12 +2,14 @@ import { useState } from "preact/hooks";
 import type { ColorToken } from "../../domain/model/tokens";
 import type { UserDraft } from "../../domain/model/user";
 import { BrandMark } from "../brand/brand-mark";
-import { cssVarForToken } from "../colors/color-token";
+import { cssVarForToken, tileStyle } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { Avatar, initialsFor } from "../profile/avatar-view";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
+import { StatusChip } from "../ui/chip";
 import { LABEL } from "../ui/field";
+import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
@@ -19,15 +21,33 @@ export interface OnboardingWizardProps {
   processFile: (file: Blob) => Promise<string>;
 }
 
-const STEPS = ["Nome", "Cor", "Foto"] as const;
+const STEPS = ["Nome", "Foto", "Cor", "Prévia"] as const;
 
-/** Título e apoio por etapa, como nas pranchas (Nome, Cor e Foto). */
-const TITLES = ["Como quer ser chamado?", "Escolha sua cor", "Foto ou inicial?"] as const;
+/** Título e apoio por etapa, na ordem das pranchas (Nome, Foto, Cor e Prévia). */
+const TITLES = [
+  "Como quer ser chamado?",
+  "Foto ou inicial?",
+  "Escolha sua cor",
+  "Assim seus lançamentos vão aparecer",
+] as const;
 
 const SUPPORT = [
   "É assim que o app fala com você e mostra quem lançou cada coisa.",
-  "Ajuda a ver de longe quem lançou o quê.",
   "Aparece no Início e ao lado do que você lança.",
+  "Ajuda a ver de longe quem lançou o quê.",
+  "Uma prévia com o seu nome e a sua cor.",
+] as const;
+
+/** Linhas de exemplo da Prévia: valores fixos, só para mostrar a forma da linha. */
+const SAMPLES = [
+  {
+    title: "Supermercado",
+    sub: "Mercado · Nubank",
+    minor: 41238,
+    icon: "shopping-cart",
+    tag: "sky",
+  },
+  { title: "Combustível", sub: "Transporte · Pix", minor: 25000, icon: "car", tag: "fuchsia" },
 ] as const;
 
 const NOTE =
@@ -37,6 +57,8 @@ const OPTION = "flex items-center gap-3.5 rounded-[18px] px-4 py-3.5 text-left";
 const OPTION_ON = "bg-accent-900 shadow-[inset_0_0_0_2px_var(--color-accent)]";
 const OPTION_OFF = "bg-surface shadow-[var(--hf-card-ring)]";
 const OPTION_TILE = "grid size-10 shrink-0 place-items-center rounded-xl bg-surface-2";
+const OPTION_FOCUS =
+  "cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent";
 
 /** Bolinha de seleção da prancha: anel de 2px, miolo de acento quando marcada. */
 function Radio({ on }: { on: boolean }) {
@@ -52,11 +74,30 @@ function Radio({ on }: { on: boolean }) {
   );
 }
 
+/** Bolinha de autor da Prévia: a cor é da pessoa; a inicial usa `bg` para contrastar. */
+function Dot({ color, size, children }: { color: string; size: number; children: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        width: `${size}px`,
+        height: `${size}px`,
+        backgroundColor: color,
+        fontSize: `${size === 18 ? 10 : 12}px`,
+      }}
+      class="inline-grid shrink-0 place-items-center rounded-full leading-none font-bold text-bg"
+    >
+      {children}
+    </span>
+  );
+}
+
 /**
- * Boas-vindas em três decisões: nome, cor, foto.
+ * Boas-vindas em quatro etapas: nome, foto, cor e prévia.
  *
  * Bloqueia o app enquanto não concluído — não há tela por trás dele que faça
- * sentido sem um autor. A **foto é a única etapa pulável**: exigi-la contraria
+ * sentido sem um autor. **Só a Prévia grava** ("Começar"): é a última chance de
+ * ver o resultado antes de virar perfil. A foto é pulável: exigi-la contraria
  * "nenhuma conta obrigatória" do README. Sem foto, o avatar é a inicial sobre a
  * cor escolhida, e isso é um estado final legítimo, não degradação.
  *
@@ -69,14 +110,19 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
   const [name, setName] = useState("");
   const [color, setColor] = useState<ColorToken>("slate");
   const [avatar, setAvatar] = useState<string | null>(null);
+  // Galeria e câmera caem no mesmo pipeline; a origem só decide qual opção fica marcada.
+  const [source, setSource] = useState<"gallery" | "camera">("gallery");
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const trimmed = name.trim();
   const nameValid = trimmed !== "";
-  // Cor já nasce com um padrão e a foto é opcional, então só o nome bloqueia.
+  // Foto e cor já nascem com um padrão, então só o nome bloqueia.
   const maxReachable = nameValid ? STEPS.length - 1 : 0;
   const isLast = step === STEPS.length - 1;
+  const initial = initialsFor(trimmed).slice(0, 1);
+  const fromGallery = avatar !== null && source === "gallery";
+  const fromCamera = avatar !== null && source === "camera";
 
   function validateName(): boolean {
     if (!nameValid) {
@@ -95,13 +141,14 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
     setStep(index);
   }
 
-  async function handleFile(event: Event) {
+  async function handleFile(event: Event, from: "gallery" | "camera") {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (file === undefined) return;
 
     try {
       setAvatar(await processFile(file));
+      setSource(from);
       setProblem(null);
     } catch (cause) {
       // A foto anterior fica: uma tentativa falha não pode apagar o que já valia.
@@ -115,7 +162,7 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
   async function handleSubmit(event: Event) {
     event.preventDefault();
     // Enter no campo do nome submete o form: nas etapas de antes da última isso
-    // é "continuar", e só a última conclui o cadastro.
+    // é "continuar", e só a Prévia conclui o cadastro.
     if (!isLast) {
       goTo(step + 1);
       return;
@@ -225,6 +272,78 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
           {step === 1 && (
             <div class="mt-[22px]">
               <div class="grid place-items-center py-1.5">
+                <Avatar name={trimmed} color={color} avatar={avatar} size={128} />
+              </div>
+
+              <div class="mt-[22px] flex flex-col gap-2.5">
+                <button
+                  type="button"
+                  aria-pressed={avatar === null}
+                  onClick={() => setAvatar(null)}
+                  class={`hf-press ${OPTION} ${avatar === null ? OPTION_ON : OPTION_OFF}`}
+                >
+                  <span class={OPTION_TILE}>
+                    <Avatar name={trimmed} color={color} avatar={null} size={24} />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-[15px] font-semibold">Usar a inicial</span>
+                    <span class="block text-[13px] text-muted">A letra {initial} na sua cor</span>
+                  </span>
+                  <Radio on={avatar === null} />
+                </button>
+
+                <label
+                  class={`hf-press ${OPTION} ${fromGallery ? OPTION_ON : OPTION_OFF} ${OPTION_FOCUS}`}
+                >
+                  <span class={OPTION_TILE}>
+                    <Icon name="image" size={20} />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-[15px] font-semibold">
+                      {fromGallery ? "Trocar a foto" : "Escolher uma foto"}
+                    </span>
+                    <span class="block text-[13px] text-muted">Da galeria do celular</span>
+                  </span>
+                  <Radio on={fromGallery} />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    aria-label="Escolher foto"
+                    onChange={(event) => handleFile(event, "gallery")}
+                    class="sr-only"
+                  />
+                </label>
+
+                <label
+                  class={`hf-press ${OPTION} ${fromCamera ? OPTION_ON : OPTION_OFF} ${OPTION_FOCUS}`}
+                >
+                  <span class={OPTION_TILE}>
+                    <Icon name="camera" size={20} />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-[15px] font-semibold">
+                      {fromCamera ? "Tirar outra foto" : "Tirar uma foto"}
+                    </span>
+                    <span class="block text-[13px] text-muted">Com a câmera agora</span>
+                  </span>
+                  <Radio on={fromCamera} />
+                  {/* `capture="user"` abre a câmera frontal; sem câmera o navegador cai na galeria. */}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="user"
+                    aria-label="Tirar foto"
+                    onChange={(event) => handleFile(event, "camera")}
+                    class="sr-only"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div class="mt-[22px]">
+              <div class="grid place-items-center py-1.5">
                 <span
                   class="rounded-full"
                   style={{
@@ -245,64 +364,85 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                 class="mt-[22px]"
               />
 
+              {/* Sem a frase "se já estiver em uso…": o pareamento não pergunta cor. */}
               <div class={`${NOTE} mt-[22px]`}>
                 <Icon name="users" size={20} class="mt-0.5 shrink-0 text-accent" />
-                <p>
-                  Cada pessoa da casa tem a sua cor. Se ela já estiver em uso, você escolhe outra ao
-                  parear com o hub.
-                </p>
+                <p>Cada pessoa da casa tem a sua cor.</p>
               </div>
             </div>
           )}
 
-          {step === 2 && (
-            <div class="mt-[22px]">
-              <div class="grid place-items-center py-1.5">
-                <Avatar name={trimmed} color={color} avatar={avatar} size={128} />
+          {step === 3 && (
+            <div class="mt-[22px] flex flex-col gap-[22px]">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between px-1">
+                  <h2 class="text-[13px] font-semibold text-muted">Hoje · sex, 27 nov</h2>
+                  <StatusChip tone="outline">Exemplo</StatusChip>
+                </div>
+                <div class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]">
+                  {SAMPLES.map((row, index) => (
+                    <div
+                      key={row.title}
+                      class={`flex min-h-16 items-center gap-3 py-3 ${
+                        index === 0 ? "border-b border-divider" : ""
+                      }`}
+                    >
+                      <span class="relative block shrink-0">
+                        <span
+                          class="grid size-10 place-items-center rounded-full"
+                          style={tileStyle(row.tag)}
+                        >
+                          <Icon name={row.icon} size={18} />
+                        </span>
+                        <span class="absolute -right-[3px] -bottom-[3px] grid rounded-full shadow-[0_0_0_2px_var(--color-surface)]">
+                          {index === 0 ? (
+                            <Dot color={cssVarForToken(color)} size={18}>
+                              {initial}
+                            </Dot>
+                          ) : (
+                            <Dot color="var(--color-neutral-500)" size={18}>
+                              ?
+                            </Dot>
+                          )}
+                        </span>
+                      </span>
+                      <div class="min-w-0 flex-1">
+                        <div class="truncate text-[15px] font-medium">{row.title}</div>
+                        <div class="mt-0.5 truncate text-[13px] text-muted">{row.sub}</div>
+                      </div>
+                      <span class="hf-num shrink-0 text-[15px] font-semibold whitespace-nowrap">
+                        {signedBRL(-row.minor)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <div class="mt-[22px] flex flex-col gap-2.5">
-                <button
-                  type="button"
-                  aria-pressed={avatar === null}
-                  onClick={() => setAvatar(null)}
-                  class={`hf-press ${OPTION} ${avatar === null ? OPTION_ON : OPTION_OFF}`}
-                >
-                  <span class={OPTION_TILE}>
-                    <Avatar name={trimmed} color={color} avatar={null} size={24} />
+              <ul class="flex flex-col gap-3 text-sm">
+                <li class="flex items-center gap-3">
+                  <Dot color={cssVarForToken(color)} size={24}>
+                    {initial}
+                  </Dot>
+                  <span>
+                    A bolinha com a sua inicial e a sua cor marca o que <b>você</b> lançou.
                   </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-[15px] font-semibold">Usar a inicial</span>
-                    <span class="block text-[13px] text-muted">
-                      A letra {initialsFor(trimmed).slice(0, 1)} na sua cor
-                    </span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <Dot color="var(--color-neutral-500)" size={24}>
+                    ?
+                  </Dot>
+                  <span>Os lançamentos de quem divide o hub chegam com a cor da pessoa.</span>
+                </li>
+                <li class="flex items-center gap-3">
+                  <span
+                    class="grid size-6 shrink-0 place-items-center rounded-full"
+                    style={tileStyle("sky")}
+                  >
+                    <Icon name="shopping-cart" size={13} />
                   </span>
-                  <Radio on={avatar === null} />
-                </button>
-
-                <label
-                  class={`hf-press ${OPTION} ${avatar !== null ? OPTION_ON : OPTION_OFF} cursor-pointer
-                    has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent`}
-                >
-                  <span class={OPTION_TILE}>
-                    <Icon name="image" size={20} />
-                  </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-[15px] font-semibold">
-                      {avatar === null ? "Escolher uma foto" : "Trocar a foto"}
-                    </span>
-                    <span class="block text-[13px] text-muted">Da galeria do celular</span>
-                  </span>
-                  <Radio on={avatar !== null} />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    aria-label="Escolher foto"
-                    onChange={handleFile}
-                    class="sr-only"
-                  />
-                </label>
-              </div>
+                  <span>O círculo maior mostra a categoria.</span>
+                </li>
+              </ul>
             </div>
           )}
         </div>
@@ -316,8 +456,8 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
 
       {/*
         As `key` distintas não são decoração — ver o comentário gêmeo em
-        `transaction-wizard.tsx`. Sem elas, ir da cor para a foto concluía o
-        cadastro na hora: a etapa da foto nunca chegava a aparecer.
+        `transaction-wizard.tsx`. Sem elas, ir da cor para a prévia concluía o
+        cadastro na hora: a etapa da prévia nunca chegava a aparecer.
       */}
       <div class="mt-auto flex gap-2.5 pt-8">
         {step > 0 && (
