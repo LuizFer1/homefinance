@@ -6,6 +6,7 @@ import { cssVarForToken, tileStyle } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { Avatar, initialsFor } from "../profile/avatar-view";
 import { describeError } from "../session/session";
+import { AuthorBadge } from "../transactions/pick-parts";
 import { Button } from "../ui/button";
 import { StatusChip } from "../ui/chip";
 import { LABEL } from "../ui/field";
@@ -376,7 +377,7 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
             <div class="mt-[22px] flex flex-col gap-[22px]">
               <div class="flex flex-col gap-2">
                 <div class="flex items-center justify-between px-1">
-                  <h2 class="text-[13px] font-semibold text-muted">Hoje · sex, 27 nov</h2>
+                  <h2 class="text-[13px] font-semibold text-muted">Hoje</h2>
                   <StatusChip tone="outline">Exemplo</StatusChip>
                 </div>
                 <div class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]">
@@ -394,17 +395,15 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                         >
                           <Icon name={row.icon} size={18} />
                         </span>
-                        <span class="absolute -right-[3px] -bottom-[3px] grid rounded-full shadow-[0_0_0_2px_var(--color-surface)]">
-                          {index === 0 ? (
-                            <Dot color={cssVarForToken(color)} size={18}>
-                              {initial}
-                            </Dot>
-                          ) : (
+                        {index === 0 ? (
+                          <AuthorBadge name={trimmed} color={color} avatar={avatar} />
+                        ) : (
+                          <span class="absolute -right-[3px] -bottom-[3px] grid rounded-full shadow-[0_0_0_2px_var(--color-surface)]">
                             <Dot color="var(--color-neutral-500)" size={18}>
                               ?
                             </Dot>
-                          )}
-                        </span>
+                          </span>
+                        )}
                       </span>
                       <div class="min-w-0 flex-1">
                         <div class="truncate text-[15px] font-medium">{row.title}</div>

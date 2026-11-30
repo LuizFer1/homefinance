@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { hideValues } from "../privacy/privacy";
 import { OnboardingWizard } from "./wizard";
 
 afterEach(cleanup);
@@ -316,6 +317,32 @@ describe("previa", () => {
     const bolinha = screen.getAllByText("A")[0] as HTMLElement;
 
     expect(bolinha.getAttribute("style")).toContain("--color-tag-teal");
+  });
+
+  it("mostra a foto na bolinha da pessoa quando ha avatar", async () => {
+    montar();
+    ateAFoto();
+    fireEvent.change(screen.getByLabelText(/escolher foto/i), { target: { files: [ARQUIVO] } });
+    await screen.findByRole("button", { name: /usar a inicial/i, pressed: false });
+    ateAPrevia();
+
+    const foto = screen.getByTestId("author-avatar");
+
+    expect(foto.tagName).toBe("IMG");
+    expect(foto.getAttribute("src")).toBe(FOTO);
+  });
+
+  it("mascara os valores quando estao ocultos", () => {
+    hideValues.value = true;
+    try {
+      montar();
+      ateComecar();
+
+      expect(screen.queryByText(/412,38/)).toBeNull();
+      expect(screen.queryByText(/250,00/)).toBeNull();
+    } finally {
+      hideValues.value = false;
+    }
   });
 
   it("nao grava antes do Comecar", () => {
