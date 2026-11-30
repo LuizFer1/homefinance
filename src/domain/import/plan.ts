@@ -335,6 +335,7 @@ export function planImport(
         endOn: rule.endOn,
         active: true,
         importKey,
+        installments: n,
       },
     });
   });

@@ -6,6 +6,7 @@ import {
   createHlcClock,
   floorHlc,
   formatHlc,
+  justAfter,
   parseHlc,
   recoveryHlc,
 } from "./hlc";
@@ -229,5 +230,26 @@ describe("bumpHlc", () => {
 
   it("rejeita HLC fora do formato", () => {
     expect(() => bumpHlc("não é um hlc", DEVICE_A)).toThrow(/HLC/);
+  });
+});
+
+describe("justAfter", () => {
+  it("fica logo acima, em largura fixa, e vence só a versão que ancorou", () => {
+    const base = formatHlc({ millis: WALL, counter: 0xfe, deviceId: DEVICE_B });
+    const above = justAfter(base, ANCHOR_DEVICE_ID);
+
+    expect(above).toBe(formatHlc({ millis: WALL, counter: 0xff, deviceId: ANCHOR_DEVICE_ID }));
+    expect(above).toHaveLength(base.length);
+    expect(compareHlc(above, base)).toBeGreaterThan(0);
+    // Uma edição real, mesmo no milissegundo seguinte, vence o reparo.
+    expect(compareHlc(above, createHlcClock(DEVICE_A).tick(WALL + 1))).toBeLessThan(0);
+  });
+
+  it("contador no teto vai para o milissegundo seguinte sem estourar a largura", () => {
+    const base = formatHlc({ millis: WALL, counter: 0xffff, deviceId: DEVICE_A });
+    const above = justAfter(base, ANCHOR_DEVICE_ID);
+
+    expect(above).toHaveLength(base.length);
+    expect(compareHlc(above, base)).toBeGreaterThan(0);
   });
 });

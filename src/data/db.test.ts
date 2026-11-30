@@ -121,4 +121,44 @@ describe("HomeFinanceDb", () => {
     expect(await db.debts.count()).toBe(0);
     await db.delete();
   });
+
+  it("upgrade da v6 cria invoicePayments e não muda as linhas existentes", async () => {
+    const name = `homefinance-v6-${Date.now()}`;
+    const v6 = new Dexie(name);
+    v6.version(6).stores({
+      users: "id, dirty",
+      categories: "id, dirty",
+      paymentMethods: "id, dirty",
+      transactions: "id, occurredOn, recurrenceId, dirty",
+      recurrences: "id, dirty",
+      recurrenceAdjustments: "id, recurrenceId, dirty",
+      reserves: "id, dirty",
+      reserveMovements: "id, reserveId, dirty",
+      budgets: "id, dirty",
+      books: "id, dirty",
+      assets: "id, dirty",
+      debts: "id, dirty",
+      meta: "key",
+    });
+    const antiga = {
+      id: "T1",
+      occurredOn: "2026-08-05",
+      recurrenceId: null,
+      dirty: 0,
+      book: "business",
+    };
+    await v6.table("transactions").put(antiga);
+    await v6.table("meta").put({ key: "localUserId", value: "U1" });
+    v6.close();
+
+    const db = new HomeFinanceDb(name);
+    await db.open();
+
+    expect(await db.transactions.get("T1")).toEqual(antiga);
+    expect(await db.meta.get("localUserId")).toEqual({ key: "localUserId", value: "U1" });
+    expect(await db.invoicePayments.count()).toBe(0);
+    await db.invoicePayments.put({ id: "P1", dirty: 1 } as never);
+    expect(await db.invoicePayments.where("dirty").equals(1).count()).toBe(1);
+    await db.delete();
+  });
 });
