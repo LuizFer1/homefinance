@@ -34,6 +34,7 @@ import {
   adjustmentsOf,
   amountFor,
 } from "../domain/recurrence/adjustments";
+import { installmentRule } from "../domain/recurrence/installments";
 import { recoveryCandidates } from "../domain/recurrence/recovery";
 import { occurrenceKey } from "../domain/recurrence/schedule";
 import { depositId, depositSeed } from "../domain/reserves/deposits";
@@ -1256,6 +1257,94 @@ describe("reparo de duplicatas entre dois aparelhos", () => {
 
     expect(vivas(a)).toEqual([V1]);
     expect(vivas(b)).toEqual([V1]);
+  });
+});
+
+describe("reparo de parcelas entre dois aparelhos", () => {
+  const ID = "01JC0000000000000000000009";
+
+  function legada(d: Device): Recurrence {
+    return buildRow<Recurrence>(
+      d.session.clock(),
+      {
+        kind: "expense",
+        description: "Geladeira (3x)",
+        amountMinor: 10_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: null,
+        cashbackMinor: null,
+        frequency: "monthly",
+        scheduleType: "dayOfMonth",
+        scheduleN: 15,
+        startOn: "2026-06-15",
+        endOn: installmentRule("2026-06-15", 3).endOn,
+        active: true,
+      },
+      ID,
+    );
+  }
+
+  async function dois() {
+    const hub = createFakeHub();
+    const a = await device(hub, "A", 0);
+    const b = await device(hub, "B", 60_000);
+    await a.session.putRows({ recurrences: [legada(a)] });
+    await a.sync.sync();
+    await b.sync.sync();
+    return { a, b };
+  }
+
+  const linha = (d: Device) => d.session.state.value.recurrences[ID];
+
+  it("A repara e B edita a mesma versão: a edição vence nos dois e o reparo remarca por cima", async () => {
+    const { a, b } = await dois();
+    const lida = linha(b);
+    if (lida === undefined) throw new Error("sem série");
+
+    await createRecurrenceStore(a.session).repairInstallments();
+    // Edição real de B: nasce no relógio de B, depois do carimbo do reparo.
+    await b.session.putRows({
+      recurrences: [
+        {
+          ...lida,
+          description: "Geladeira nova (3x)",
+          updatedAt: b.session.clock().stamp().hlc,
+          dirty: 1,
+        },
+      ],
+    });
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.sync.sync();
+
+    for (const d of [a, b]) {
+      expect(linha(d)?.description).toBe("Geladeira nova (3x)");
+      expect(linha(d)?.installments).toBeUndefined();
+    }
+
+    // O que o `afterPull` faz em cada aparelho que recebeu a edição.
+    await createRecurrenceStore(a.session).repairInstallments();
+    await a.sync.sync();
+    await b.sync.sync();
+    for (const d of [a, b]) {
+      expect(linha(d)).toMatchObject({ description: "Geladeira nova (3x)", installments: 3 });
+    }
+    expect(linha(a)?.updatedAt).toBe(linha(b)?.updatedAt);
+  });
+
+  it("os dois reparam a mesma versão: linha e carimbo idênticos, sem divergência", async () => {
+    const { a, b } = await dois();
+
+    await createRecurrenceStore(a.session).repairInstallments();
+    await createRecurrenceStore(b.session).repairInstallments();
+    expect(linha(a)).toEqual(linha(b));
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.sync.sync();
+
+    expect(linha(a)).toMatchObject({ installments: 3 });
+    expect(linha(a)).toEqual(linha(b));
   });
 });
 
