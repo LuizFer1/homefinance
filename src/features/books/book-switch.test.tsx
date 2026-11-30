@@ -69,7 +69,7 @@ describe("BookSwitchButton", () => {
 });
 
 describe("cabeçalho da Home", () => {
-  it("o avatar vem antes do chip e o olho fecha a linha, nas duas contas", () => {
+  it("o avatar vem antes do chip e o tema e o olho fecham a linha, nas duas contas", () => {
     const place = (book: "personal" | "business") => {
       const { container, unmount } = renderHome({
         book,
@@ -78,7 +78,10 @@ describe("cabeçalho da Home", () => {
       });
       const header = container.querySelector("header");
       const buttons = [...(header?.querySelectorAll("button") ?? [])].map((b) =>
-        b.getAttribute("aria-label"),
+        // O rótulo do tema depende do tema em vigor; aqui só importa a posição.
+        b.getAttribute("aria-label")?.startsWith("Mudar para o tema")
+          ? "Tema"
+          : b.getAttribute("aria-label"),
       );
       unmount();
       return buttons;
@@ -87,11 +90,13 @@ describe("cabeçalho da Home", () => {
     expect(place("personal")).toEqual([
       "Editar perfil",
       "Casa · Pessoal, ir para a conta comercial",
+      "Tema",
       "Ocultar valores",
     ]);
     expect(place("business")).toEqual([
       "Editar perfil",
       "Padaria · Comercial, voltar para a conta pessoal",
+      "Tema",
       "Ocultar valores",
     ]);
   });
