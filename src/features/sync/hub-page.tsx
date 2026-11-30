@@ -10,7 +10,7 @@ import { StepCarets } from "../ui/step-carets";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { addressProblem, caGuideUrl, normalizeAddress, normalizeToken } from "./address";
 import type { HubDeepLink } from "./deep-link";
-import { BROWSER_DEPS, QrScanner, type QrScannerDeps } from "./qr-scanner";
+import { QrScanner, type QrScannerDeps } from "./qr-scanner";
 import { describeHubStatus } from "./status";
 import type { SyncStore } from "./store";
 
@@ -370,7 +370,6 @@ function PairWizard({
   const [scanned, setScanned] = useState<HubDeepLink | null>(initial);
   // Sem câmera utilizável, "Digitar o código" é o único caminho: vira o botão principal.
   const [noCamera, setNoCamera] = useState(false);
-  const deps = scannerDeps ?? (onStale === undefined ? undefined : { ...BROWSER_DEPS, onStale });
   const done = fresh && sync.link.value !== null;
   const current: PairStep = done ? "pronto" : step;
   const index = PAIR_STEPS.indexOf(current);
@@ -432,7 +431,8 @@ function PairWizard({
                 <b class="text-fg">Gerar código</b>. Aponte a câmera para o QR code.
               </p>
               <QrScanner
-                deps={deps}
+                deps={scannerDeps}
+                onStale={onStale}
                 onUnavailable={setNoCamera}
                 onLink={(link) => {
                   setScanned(link);

@@ -16,8 +16,6 @@ export interface QrScannerDeps {
   /** Intervalo entre leituras, em ms. */
   intervalMs: number;
   isOnline: () => boolean;
-  /** Versão aberta velha demais: hora de buscar a nova (`update.check(true)`). */
-  onStale: () => void;
 }
 
 /**
@@ -88,7 +86,6 @@ export const BROWSER_DEPS: QrScannerDeps = {
   createDetector: async () => (await nativeDetector()) ?? (await scriptDetector()),
   intervalMs: 250,
   isOnline: () => navigator.onLine,
-  onStale: () => {},
 };
 
 type Phase = "starting" | "scanning" | "denied" | "insecure" | "reader-offline" | "reader-stale";
@@ -98,6 +95,8 @@ export interface QrScannerProps {
   deps?: QrScannerDeps;
   /** Sem câmera utilizável: quem chama promove "Digitar o código" a botão principal. */
   onUnavailable?: (unavailable: boolean) => void;
+  /** Versão aberta velha demais: hora de buscar a nova (`update.check(true)`). */
+  onStale?: () => void;
 }
 
 const CORNERS = {
@@ -113,7 +112,7 @@ const CORNERS = {
  * luz de privacidade acesa sem motivo. Nenhum quadro sai do aparelho e nada é
  * gravado: o `<video>` só alimenta o decodificador.
  */
-export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable }: QrScannerProps) {
+export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable, onStale }: QrScannerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>("starting");
   const [foreign, setForeign] = useState(false);
@@ -123,6 +122,12 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable }: QrScan
   // Ref e não dependência: um `onLink` novo a cada render reabriria a câmera.
   const found = useRef(onLink);
   found.current = onLink;
+  // Tudo o que o chamador pode recriar a cada render fica em ref: como dependência do efeito,
+  // cada render reabriria a câmera, e uma falha viraria um laço de getUserMedia.
+  const depsRef = useRef(deps);
+  depsRef.current = deps;
+  const staleRef = useRef(onStale);
+  staleRef.current = onStale;
 
   useEffect(() => {
     const onVisibility = () => setVisible(document.visibilityState !== "hidden");
@@ -133,6 +138,7 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable }: QrScan
   // `attempt` só existe para refazer a leitura em "Permitir a câmera".
   useEffect(() => {
     if (!visible) return;
+    const deps = depsRef.current;
     let cancelled = false;
     let stream: MediaStream | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -164,7 +170,7 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable }: QrScan
           detector = await deps.createDetector();
         } catch (cause) {
           const offline = !deps.isOnline();
-          if (!offline) deps.onStale();
+          if (!offline) staleRef.current?.();
           throw new QrReaderUnavailableError(offline, cause);
         }
         if (cancelled) return;
@@ -209,15 +215,15 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable }: QrScan
       cancelled = true;
       stop();
     };
-  }, [visible, attempt, deps]);
+  }, [visible, attempt]);
 
   const unavailable = phase !== "starting" && phase !== "scanning";
   const notify = useRef(onUnavailable);
   notify.current = onUnavailable;
   useEffect(() => {
     notify.current?.(unavailable);
-    return () => notify.current?.(false);
   }, [unavailable]);
+  useEffect(() => () => notify.current?.(false), []);
 
   if (unavailable) {
     const copy = {

@@ -263,12 +263,16 @@ describe("HubPage — pareamento em etapas", () => {
       createDetector: async () => ({ detect: async () => text }),
       intervalMs: 5,
       isOnline: () => true,
-      onStale: () => {},
     };
     return { deps, stop };
   }
 
-  function montarEtapas(store: SyncStore, deps: QrScannerDeps, onHome = vi.fn()) {
+  function montarEtapas(
+    store: SyncStore,
+    deps: QrScannerDeps,
+    onHome = vi.fn(),
+    onStale?: () => void,
+  ) {
     render(
       <HubPage
         sync={store}
@@ -276,6 +280,7 @@ describe("HubPage — pareamento em etapas", () => {
         onBack={vi.fn()}
         onHome={onHome}
         scannerDeps={deps}
+        onStale={onStale}
       />,
     );
     return onHome;
@@ -361,7 +366,6 @@ describe("HubPage — pareamento em etapas", () => {
       createDetector: async () => ({ detect: async () => null }),
       intervalMs: 5,
       isOnline: () => true,
-      onStale: () => {},
     });
     fireEvent.click(screen.getByRole("button", { name: "Começar" }));
 
@@ -374,19 +378,25 @@ describe("HubPage — pareamento em etapas", () => {
   it("falha do leitor depois de abrir o stream desliga a câmera e não culpa a permissão", async () => {
     const stop = vi.fn();
     const onStale = vi.fn();
-    montarEtapas(fakeStore(), {
-      getStream: async () => fakeStream(stop),
-      createDetector: async () => {
-        throw new Error("chunk sumiu");
+    montarEtapas(
+      fakeStore(),
+      {
+        getStream: async () => fakeStream(stop),
+        createDetector: async () => {
+          throw new Error("chunk sumiu");
+        },
+        intervalMs: 5,
+        isOnline: () => true,
       },
-      intervalMs: 5,
-      isOnline: () => true,
+      undefined,
       onStale,
-    });
+    );
     fireEvent.click(screen.getByRole("button", { name: "Começar" }));
 
     await waitFor(() => expect(screen.getByText("Leitor de QR indisponível")).toBeDefined());
-    expect(stop).toHaveBeenCalled();
+    // Espera o laço, se houvesse: câmera abrindo e fechando sem parar era a regressão.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(stop).toHaveBeenCalledTimes(1);
     expect(onStale).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Sem acesso à câmera")).toBeNull();
     // Sem câmera, digitar é o caminho principal.
@@ -399,18 +409,67 @@ describe("HubPage — pareamento em etapas", () => {
 
   it("offline, o leitor não baixado não aciona a busca de versão", async () => {
     const onStale = vi.fn();
-    montarEtapas(fakeStore(), {
-      getStream: async () => fakeStream(() => {}),
-      createDetector: async () => {
-        throw new Error("offline");
+    montarEtapas(
+      fakeStore(),
+      {
+        getStream: async () => fakeStream(() => {}),
+        createDetector: async () => {
+          throw new Error("offline");
+        },
+        intervalMs: 5,
+        isOnline: () => false,
       },
-      intervalMs: 5,
-      isOnline: () => false,
+      undefined,
       onStale,
-    });
+    );
     fireEvent.click(screen.getByRole("button", { name: "Começar" }));
     await waitFor(() => expect(screen.getByText("Leitor de QR não baixado")).toBeDefined());
     expect(onStale).not.toHaveBeenCalled();
+  });
+
+  it("no app real (sem scannerDeps e com onStale novo a cada render) o botão fica primário e estável", async () => {
+    // Sem `scannerDeps` estável e com `onStale` novo a cada render, como no app.
+    render(
+      <HubPage sync={fakeStore()} deviceNameGuess="Android" onBack={vi.fn()} onStale={() => {}} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(screen.getByText("Câmera indisponível neste endereço")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Digitar o código" }).className).toContain(
+      "bg-highlight",
+    );
+  });
+
+  it("com deps recriadas a cada render a câmera negada é pedida uma vez", async () => {
+    const getStream = vi.fn(async () => {
+      throw new DOMException("", "NotAllowedError");
+    });
+    const store = fakeStore();
+    const view = (n: number) => (
+      <HubPage
+        sync={store}
+        deviceNameGuess="Android"
+        onBack={vi.fn()}
+        onStale={() => {}}
+        scannerDeps={{
+          getStream,
+          createDetector: async () => ({ detect: async () => null }),
+          intervalMs: 5,
+          isOnline: () => true,
+        }}
+        key={0 * n}
+      />
+    );
+    const { rerender } = render(view(1));
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    await waitFor(() => expect(screen.getByText("Sem acesso à câmera")).toBeDefined());
+    rerender(view(2));
+    rerender(view(3));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(getStream).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Digitar o código" }).className).toContain(
+      "bg-highlight",
+    );
   });
 
   it("sem mediaDevices diz que a câmera não existe neste endereço", async () => {
@@ -421,7 +480,6 @@ describe("HubPage — pareamento em etapas", () => {
       createDetector: async () => ({ detect: async () => null }),
       intervalMs: 5,
       isOnline: () => true,
-      onStale: () => {},
     });
     fireEvent.click(screen.getByRole("button", { name: "Começar" }));
     await waitFor(() =>
