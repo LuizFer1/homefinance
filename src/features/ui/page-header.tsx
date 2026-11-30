@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { Icon } from "../icons/icon";
+import { ThemeButton } from "../theme/theme-button";
 
 export interface PageHeaderProps {
   title: string;
@@ -40,6 +41,7 @@ export function PageHeader({ title, subtitle, onBack, action }: PageHeaderProps)
         </h1>
         {subtitle !== undefined && <p class="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
       </div>
+      {!sub && <ThemeButton />}
       {action}
     </div>
   );

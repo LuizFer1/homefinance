@@ -64,6 +64,18 @@ export function resolveTheme(preference: ThemePreference, prefersDark: boolean):
 }
 
 /**
+ * Tema em vigor agora, resolvendo 'system' pelo `prefers-color-scheme`. Recebe o
+ * `matchMedia` em vez de importá-lo, para o teste decidir o que o sistema diz.
+ */
+export function effectiveTheme(
+  preference: ThemePreference,
+  matchMedia: (query: string) => { matches: boolean },
+): "light" | "dark" {
+  if (preference !== "system") return preference;
+  return resolveTheme(preference, matchMedia("(prefers-color-scheme: dark)").matches);
+}
+
+/**
  * Mantém a cor da barra do navegador coerente com o tema escolhido.
  *
  * As duas cores moram no `index.html`, nas metas com `media` — aqui elas são
