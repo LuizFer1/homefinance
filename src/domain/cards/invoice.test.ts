@@ -204,6 +204,16 @@ describe("cardInvoices", () => {
     expect(cardInvoices(state, nu, "2026-10-13")[1]).toMatchObject({ status: "overdue" });
   });
 
+  it("fatura só de estorno (total <= 0) não vence", () => {
+    const state = world({
+      methods: [nu],
+      transactions: [purchase("a", "nu", "2026-10-02", 500, { kind: "income" })],
+    });
+    const fatura = cardInvoices(state, nu, "2026-10-20")[1];
+    expect(fatura?.totalMinor).toBe(-500);
+    expect(fatura?.status).toBe("closed");
+  });
+
   it("o pagamento vence qualquer outro status, inclusive da fatura aberta", () => {
     const state = world({
       methods: [nu],

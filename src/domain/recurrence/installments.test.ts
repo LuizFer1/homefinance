@@ -178,9 +178,11 @@ describe("planInstallmentRepair", () => {
     expect(planInstallmentRepair(depois)).toEqual([]);
   });
 
-  it("série com installments inválido (versão futura) volta a ser candidata", () => {
-    const state = world({ recurrences: [legada("a", { installments: 99 })] });
-    expect(planInstallmentRepair(state)).toHaveLength(1);
+  it("installments de versão futura ou null explícito fica de fora", () => {
+    const state = world({
+      recurrences: [legada("a", { installments: 99 }), legada("b", { installments: null })],
+    });
+    expect(planInstallmentRepair(state)).toEqual([]);
   });
 
   it("olha as duas contas", () => {

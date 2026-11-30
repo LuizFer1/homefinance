@@ -728,6 +728,7 @@ describe("repairInstallments", () => {
 
     await expect(store.repairInstallments()).resolves.toBeUndefined();
     expect((await db.recurrences.get(id))?.installments).toBeUndefined();
+    expect(session.error.value).toBeNull();
   });
 
   it("série mensal comum com sufixo mas sem data final igual fica como está", async () => {

@@ -120,14 +120,15 @@ export interface InstallmentRepairItem {
  * `installmentRule(startOn, N)`. A data final é o que separa o parcelamento de uma
  * série mensal que alguém chamou de "(3x)" à mão.
  *
- * Puro e idempotente: depois de gravada a coluna, a série sai do plano. Olha a
+ * Só `installments === undefined` é reparável: valor de versão futura ou `null` explícito
+ * não se regrava. Puro e idempotente: depois de gravada a coluna, a série sai do plano. Olha a
  * tabela inteira (as duas contas) e só as linhas vivas. Quem grava carimba com
  * `justAfter`, nunca com o relógio: uma edição real vence o reparo.
  */
 export function planInstallmentRepair(state: AppState): InstallmentRepairItem[] {
   const found: InstallmentRepairItem[] = [];
   for (const row of Object.values(state.recurrences)) {
-    if (!isAlive(row) || validInstallments(row.installments) !== null) continue;
+    if (!isAlive(row) || row.installments !== undefined) continue;
     if (row.frequency !== "monthly" || row.scheduleType !== "dayOfMonth") continue;
     const match = INSTALLMENT_SUFFIX.exec(row.description);
     const n = validInstallments(match === null ? null : Number(match[1]));

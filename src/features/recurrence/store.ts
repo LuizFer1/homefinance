@@ -478,6 +478,8 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
   }
 
   async function repairInstallments(): Promise<void> {
+    // Trabalho de fundo: o aviso de linha velha da sessão não pode ficar na tela.
+    const before = session.error.value;
     try {
       // A tabela inteira: o reparo é de forma, e preserva `book` pelo spread.
       const plan = planInstallmentRepair(session.fullState.value);
@@ -492,16 +494,21 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
         updatedAt: justAfter(row.updatedAt, ANCHOR_DEVICE_ID),
         dirty: 1,
       }));
-      // O relógio do aparelho precisa ter visto o que gravou: sem isto a próxima
-      // edição local poderia nascer abaixo do carimbo do reparo.
-      for (const row of rows) session.clock().observe(row.updatedAt);
       await session.putRowsIfCurrent(
         { recurrences: rows },
         { recurrences: Object.fromEntries(plan.map(({ row }) => [row.id, row.updatedAt])) },
       );
+      // Só depois de gravar: o relógio precisa ter visto o carimbo para a próxima
+      // edição local não nascer abaixo dele, mas não por um reparo que não gravou.
+      for (const row of rows) session.clock().observe(row.updatedAt);
+      // `putRowsIfCurrent` zera o erro: devolve o que a pessoa ainda não viu.
+      session.error.value = before;
     } catch (cause) {
       // Linha mudada por fora não é falha a mostrar: o reparo refaz no próximo gatilho.
-      if (cause instanceof StaleRowsError) return;
+      if (cause instanceof StaleRowsError) {
+        session.error.value = before;
+        return;
+      }
       session.error.value = describeError(cause);
       throw cause;
     }

@@ -387,7 +387,7 @@ export function previousMonthComparison(
     previousMonth,
     current,
     previous,
-    expenseChangePercent: expenseChange === null ? null : Math.round(expenseChange * 100),
-    balanceChangePercent: balanceChange === null ? null : Math.round(balanceChange * 100),
+    expenseChangePercent: expenseChange === null ? null : Math.round(expenseChange * 100) || 0,
+    balanceChangePercent: balanceChange === null ? null : Math.round(balanceChange * 100) || 0,
   };
 }

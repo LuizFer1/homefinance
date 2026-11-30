@@ -146,7 +146,7 @@ export function cardInvoices(state: AppState, card: PaymentMethod, today: string
           ? "paid"
           : dates.closesOn >= today
             ? "open"
-            : dates.dueOn < today
+            : dates.dueOn < today && totalMinor > 0
               ? "overdue"
               : "closed";
       return { cardId: card.id, month, ...dates, status, payment: paid, totalMinor, items };
