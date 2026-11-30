@@ -41,8 +41,8 @@ export function PageHeader({ title, subtitle, onBack, action }: PageHeaderProps)
         </h1>
         {subtitle !== undefined && <p class="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
       </div>
-      {!sub && <ThemeButton />}
       {action}
+      {!sub && <ThemeButton />}
     </div>
   );
 }

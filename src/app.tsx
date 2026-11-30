@@ -64,7 +64,6 @@ import { ignoreHandled, type Session } from "./features/session/session";
 import { SettingsPage, type SettingsSection } from "./features/settings/settings-page";
 import { HubPage } from "./features/sync/hub-page";
 import type { SyncStore } from "./features/sync/store";
-import type { ThemeToggleProps } from "./features/theme/theme-toggle";
 import type { EditScope } from "./features/transactions/series-scope-choice";
 import { SimilarSheet } from "./features/transactions/similar-sheet";
 import type { TransactionsStore } from "./features/transactions/store";
@@ -118,8 +117,6 @@ export interface AppProps {
   today: string;
   /** Hora local 0..23, injetada pelo mesmo motivo que `today`. */
   hour: number;
-  /** `localStorage` e `document` vêm de fora pelo mesmo motivo que o relógio. */
-  theme: ThemeToggleProps;
 }
 
 const SHELL = "hf-backdrop min-h-dvh text-fg";
@@ -211,7 +208,6 @@ export function App({
   onImportApply,
   today,
   hour,
-  theme,
 }: AppProps) {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [composing, setComposing] = useState<TransactionKind | null>(null);
@@ -769,7 +765,6 @@ export function App({
               cardCount={listCreditCards(state).filter(isCompleteCard).length}
               budgetCount={listBudgets(state).length}
               profile={profile}
-              theme={theme}
               update={update}
               onOpen={openSection}
               onReset={onReset}

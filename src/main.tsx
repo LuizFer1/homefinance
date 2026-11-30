@@ -24,7 +24,7 @@ import { type ResetDeps, resetDevice } from "./features/settings/reset";
 import { consumeHubDeepLink } from "./features/sync/deep-link";
 import { guessDeviceName } from "./features/sync/device-name";
 import { createSyncStore } from "./features/sync/store";
-import type { ThemeStorage } from "./features/theme/theme";
+import { initTheme, type ThemeStorage } from "./features/theme/theme";
 import { createTransactionsStore } from "./features/transactions/store";
 import { createUpdateStore, type SwContainer } from "./features/update/store";
 
@@ -175,6 +175,7 @@ const readPdf = createReadPdf({
 
 // Antes do primeiro render: valor nunca aparece e some.
 initPrivacy(safeStorage());
+initTheme({ storage: safeStorage(), doc: document, matchMedia: (q) => window.matchMedia(q) });
 
 render(
   <App
@@ -227,7 +228,6 @@ render(
     }
     today={todayISO()}
     hour={new Date().getHours()}
-    theme={{ storage: safeStorage(), doc: document }}
   />,
   root,
 );
