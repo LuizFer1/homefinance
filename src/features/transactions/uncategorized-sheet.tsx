@@ -21,6 +21,11 @@ export interface UncategorizedSheetProps {
   /** Grava a categoria nos lançamentos de uma vez; rejeita se nada foi gravado. */
   onApply: (ids: Ulid[], categoryId: Ulid) => Promise<number>;
   onClose: () => void;
+  /**
+   * Restringe a fila a estes lançamentos (o Classificar do resumo da importação
+   * só mostra o que acabou de entrar). Ausente, vale a fila inteira.
+   */
+  ids?: readonly Ulid[];
 }
 
 /**
@@ -31,8 +36,13 @@ export interface UncategorizedSheetProps {
  * o campo de categoria quando todos os marcados concordam. Nunca é aplicada
  * sozinha: o usuário confirma com "Aplicar categoria".
  */
-export function UncategorizedSheet({ state, onApply, onClose }: UncategorizedSheetProps) {
-  const items = useMemo(() => uncategorized(listTransactions(state), state), [state]);
+export function UncategorizedSheet({ state, onApply, onClose, ids }: UncategorizedSheetProps) {
+  const items = useMemo(() => {
+    const queue = uncategorized(listTransactions(state), state);
+    if (ids === undefined) return queue;
+    const only = new Set<Ulid>(ids);
+    return queue.filter((item) => only.has(item.id));
+  }, [state, ids]);
   const suggestions = useMemo(() => suggestionsFor(items, state), [items, state]);
   const [picked, setPicked] = useState<ReadonlySet<Ulid>>(new Set());
   const [chosen, setChosen] = useState<Ulid | null>(null);
