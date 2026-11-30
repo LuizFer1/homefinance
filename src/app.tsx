@@ -221,6 +221,8 @@ export function App({
   // Estimativa em confirmação, ou null. Aberta pelo bloco "A confirmar".
   const [confirming, setConfirming] = useState<Transaction | null>(null);
   const [classifying, setClassifying] = useState(false);
+  // Ids vindos do resumo da importação: restringem o Classificar ao que acabou de entrar.
+  const [classifyIds, setClassifyIds] = useState<Ulid[] | undefined>(undefined);
   // Assistente "Criar conta comercial" aberto. Só abre sem conta comercial.
   const [creatingBusiness, setCreatingBusiness] = useState(false);
   // "Ajustar cartões" aberto à mão (pelas Faturas), mesmo depois de um "Depois".
@@ -884,6 +886,11 @@ export function App({
             readPdf={readPdf}
             onCreateCard={registry.addPaymentMethod}
             onImport={(plan) => importer.commit(plan, today)}
+            onClassify={(ids) => {
+              setImporting(false);
+              setClassifyIds(ids);
+              setClassifying(true);
+            }}
             onClose={() => setImporting(false)}
           />
         )}
@@ -1006,12 +1013,23 @@ export function App({
         )}
       </Modal>
 
-      <Modal open={classifying} title="Sem categoria" onClose={() => setClassifying(false)}>
+      <Modal
+        open={classifying}
+        title="Sem categoria"
+        onClose={() => {
+          setClassifying(false);
+          setClassifyIds(undefined);
+        }}
+      >
         {classifying && (
           <UncategorizedSheet
             state={state}
+            ids={classifyIds}
             onApply={(ids, categoryId) => store.setCategory(ids, categoryId)}
-            onClose={() => setClassifying(false)}
+            onClose={() => {
+              setClassifying(false);
+              setClassifyIds(undefined);
+            }}
           />
         )}
       </Modal>
