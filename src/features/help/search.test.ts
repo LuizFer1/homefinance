@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_IDS } from "./accounts.fake";
+import { HELP_EMPTY_HINTS, HELP_SUGGESTIONS } from "./content";
 import { buildHelpEntries, readMinutes, relatedEntries, searchHelp } from "./search";
 
 const entries = buildHelpEntries();
@@ -97,5 +98,23 @@ describe("relatedEntries", () => {
     const related = relatedEntries(entries, entry);
     expect(related.length).toBe(3);
     expect(related.every((e) => e.topic === "privacy" && e.id !== entry.id)).toBe(true);
+  });
+});
+
+describe("busca vazia e Talvez ajude", () => {
+  it("cada termo da dica devolve ao menos um resultado", () => {
+    for (const term of HELP_EMPTY_HINTS) {
+      expect(searchHelp(entries, term).length, term).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("tema de um artigo só completa até 3 com sugestões e outros temas", () => {
+    const entry = entries.find((e) => e.id === "dashboard-heatmap");
+    if (!entry) throw new Error("fixture");
+    const related = relatedEntries(entries, entry, HELP_SUGGESTIONS);
+    expect(related.length).toBe(3);
+    expect(related.map((e) => e.id)).toContain(HELP_SUGGESTIONS[0]);
+    expect(related.some((e) => e.id === entry.id)).toBe(false);
+    expect(new Set(related.map((e) => e.id)).size).toBe(3);
   });
 });

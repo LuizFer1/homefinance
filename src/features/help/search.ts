@@ -75,9 +75,22 @@ export function readMinutes(entry: HelpEntry): number {
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 }
 
-/** Até 3 artigos do mesmo tema, fora o próprio, para o "Talvez ajude" do "Não". */
-export function relatedEntries(entries: readonly HelpEntry[], entry: HelpEntry): HelpEntry[] {
-  return entries
-    .filter((other) => other.topic === entry.topic && other.id !== entry.id)
-    .slice(0, 3);
+/**
+ * Até 3 artigos para o "Talvez ajude" do "Não": primeiro os do mesmo tema, depois
+ * as sugestões fixas e por fim os demais. Um tema com um artigo só (Resumo)
+ * ficaria sem nada embaixo do título.
+ */
+export function relatedEntries(
+  entries: readonly HelpEntry[],
+  entry: HelpEntry,
+  suggestions: readonly string[] = [],
+): HelpEntry[] {
+  const others = entries.filter((other) => other.id !== entry.id);
+  const suggested = suggestions.flatMap((id) => others.filter((other) => other.id === id));
+  const ordered = [
+    ...others.filter((other) => other.topic === entry.topic),
+    ...suggested,
+    ...others,
+  ];
+  return [...new Set(ordered)].slice(0, 3);
 }

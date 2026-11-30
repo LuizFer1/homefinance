@@ -5,6 +5,7 @@ import { pendingHelp } from "./deep-link";
 import type { HelpFeedback, HelpVote } from "./feedback";
 import { HelpPage } from "./help-page";
 import { PHASE_3_IDS } from "./phase-3.fake";
+import { buildHelpEntries, type HelpEntry } from "./search";
 
 afterEach(() => {
   cleanup();
@@ -161,6 +162,77 @@ describe("HelpPage", () => {
     expect(rows.length).toBeGreaterThanOrEqual(2);
     fireEvent.click(rows[0] as HTMLElement);
     expect(screen.getByRole("article")).toBeTruthy();
+  });
+
+  it("ao abrir o artigo o foco vai ao título, e ao voltar a rolagem e o foco retornam à linha", () => {
+    const scrollTo = vi.fn();
+    Object.defineProperty(window, "scrollTo", { value: scrollTo, configurable: true });
+    Object.defineProperty(window, "scrollY", { value: 420, configurable: true });
+    render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
+    const row = screen.getByRole("button", { name: /Onde ficam meus dados/ });
+    fireEvent.click(row);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Voltar para a Ajuda" }));
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 420);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /Onde ficam meus dados/ }),
+    );
+  });
+
+  it("Não num tema de um artigo só completa o Talvez ajude com outros temas", () => {
+    pendingHelp.value = "dashboard-heatmap";
+    render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Não" }));
+    const section = screen.getByRole("region", { name: "Talvez ajude" });
+    expect(section.querySelectorAll("li button").length).toBe(3);
+  });
+
+  describe("variantes por plataforma", () => {
+    const fake: HelpEntry = {
+      id: "fake-cert",
+      topic: "sync",
+      question: "Instalar o certificado",
+      answer: ["Texto."],
+      variants: {
+        android: [{ title: "Passo Android" }],
+        iphone: [{ title: "Passo iPhone" }],
+      },
+      haystack: "",
+      title: "",
+    };
+    const entries = [fake, ...buildHelpEntries()];
+
+    it("o padrão vem do user agent e a troca muda os passos", () => {
+      pendingHelp.value = "fake-cert";
+      render(
+        <HelpPage
+          onBack={() => {}}
+          feedback={memoryFeedback()}
+          entries={entries}
+          userAgent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"
+        />,
+      );
+      expect(screen.getByText("Passo iPhone")).toBeTruthy();
+      expect(screen.queryByText("Passo Android")).toBeNull();
+      fireEvent.click(screen.getByRole("radio", { name: "Android" }));
+      expect(screen.getByText("Passo Android")).toBeTruthy();
+      expect(screen.queryByText("Passo iPhone")).toBeNull();
+    });
+
+    it("fora do iPhone o padrão é Android", () => {
+      pendingHelp.value = "fake-cert";
+      render(
+        <HelpPage
+          onBack={() => {}}
+          feedback={memoryFeedback()}
+          entries={entries}
+          userAgent="Mozilla/5.0 (Linux; Android 14)"
+        />,
+      );
+      expect(screen.getByText("Passo Android")).toBeTruthy();
+    });
   });
 
   it("o voltar chama onBack", () => {

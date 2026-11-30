@@ -5,6 +5,7 @@ import { chipClass, RadioChip } from "../ui/chip";
 import { PageHeader } from "../ui/page-header";
 import {
   HELP_CHIPS,
+  HELP_EMPTY_HINTS,
   HELP_SUGGESTIONS,
   HELP_TOPIC_LABELS_PT,
   HELP_TOPICS,
@@ -27,6 +28,8 @@ export interface HelpPageProps {
   feedback?: HelpFeedback;
   /** User agent para escolher Android ou iPhone nos artigos com variante. */
   userAgent?: string;
+  /** Artigos; o padrão é o conteúdo real. Injetável para o teste usar uma entrada com variantes. */
+  entries?: readonly HelpEntry[];
 }
 
 const CARD = "overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]";
@@ -57,7 +60,9 @@ function ArticleRow({
               {HELP_TOPIC_LABELS_PT[entry.topic]}
             </span>
           )}
-          <span class="block text-[15px] leading-snug font-medium">{entry.question}</span>
+          <span class={`block text-[15px] leading-snug ${compact ? "font-normal" : "font-medium"}`}>
+            {entry.question}
+          </span>
           {!compact && entry.answer[0] !== undefined && (
             <span class="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">
               {entry.answer[0]}
@@ -112,6 +117,13 @@ function Article({
 }) {
   const [vote, setVote] = useState<HelpVote | null>(() => feedback.get(entry.id));
   const [copied, setCopied] = useState(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+
+  // Abrir o artigo troca a tela inteira: sem levar o foco ao título, quem usa
+  // leitor de tela ou teclado ficaria num botão que sumiu.
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, []);
 
   async function copyLink() {
     const url = `${location.origin}${location.pathname}${helpLink(entry.id)}`;
@@ -131,7 +143,7 @@ function Article({
   }
 
   const steps = entry.variants ? entry.variants[platform] : entry.steps;
-  const related = vote === "no" ? relatedEntries(entries, entry) : [];
+  const related = vote === "no" ? relatedEntries(entries, entry, HELP_SUGGESTIONS) : [];
 
   return (
     <article aria-label={entry.question}>
@@ -145,7 +157,11 @@ function Article({
           <Icon name="caret-left" size={20} />
         </button>
         <div class="min-w-0 flex-1">
-          <h1 class="text-xl leading-tight font-bold tracking-[-0.01em] text-balance">
+          <h1
+            ref={titleRef}
+            tabIndex={-1}
+            class="text-xl leading-tight font-bold tracking-[-0.01em] text-balance outline-none"
+          >
             {entry.question}
           </h1>
           <p class="mt-0.5 text-[13px] text-muted">
@@ -183,7 +199,7 @@ function Article({
         ))}
         {steps !== undefined && steps.length > 0 && <Steps steps={steps} />}
 
-        <div class={`${CARD} flex items-center gap-3 px-4 py-3.5`}>
+        <div class={`${CARD} flex items-center gap-3 rounded-[18px] px-4 py-3.5`}>
           <span id="ajuda-ajudou" class="flex-1 text-sm">
             Este artigo ajudou?
           </span>
@@ -214,34 +230,29 @@ function Article({
             Que bom.
           </p>
         )}
-        {vote === "no" && (
+        {vote === "no" && related.length > 0 && (
           <section aria-label="Talvez ajude" class="-mt-2">
             <h2 class="px-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
               Talvez ajude
             </h2>
-            {related.length > 0 && (
-              <ul class={`mt-2.5 divide-y divide-divider ${CARD}`}>
-                {related.map((other) => (
-                  <ArticleRow
-                    key={other.id}
-                    entry={other}
-                    compact
-                    onOpen={() => onOpen(other.id)}
-                  />
-                ))}
-              </ul>
-            )}
+            <ul class={`mt-2.5 divide-y divide-divider ${CARD}`}>
+              {related.map((other) => (
+                <ArticleRow key={other.id} entry={other} compact onOpen={() => onOpen(other.id)} />
+              ))}
+            </ul>
           </section>
         )}
 
-        <button
-          type="button"
-          onClick={() => void copyLink()}
-          class="hf-press flex h-9 items-center gap-1.5 self-start rounded-md pr-2 text-sm font-semibold text-accent-300"
-        >
-          <Icon name="arrow-up-right" size={14} />
-          <span role="status">{copied ? "Link copiado" : "Copiar link deste artigo"}</span>
-        </button>
+        <div aria-live="polite" class="self-start">
+          <button
+            type="button"
+            onClick={() => void copyLink()}
+            class="hf-press flex h-9 items-center gap-1.5 rounded-md pr-2 text-sm font-semibold text-accent-300"
+          >
+            <Icon name="arrow-up-right" size={14} />
+            <span>{copied ? "Link copiado" : "Copiar link deste artigo"}</span>
+          </button>
+        </div>
       </div>
     </article>
   );
@@ -256,8 +267,8 @@ function Article({
  * (Modal, Progress, prévia) não se aplica. O único campo é a busca, que filtra
  * a lista na hora, e o voto de "ajudou?" fica só no aparelho.
  */
-export function HelpPage({ onBack, feedback, userAgent }: HelpPageProps) {
-  const entries = useMemo(() => buildHelpEntries(), []);
+export function HelpPage({ onBack, feedback, userAgent, entries: injected }: HelpPageProps) {
+  const entries = useMemo(() => injected ?? buildHelpEntries(), [injected]);
   const store = useMemo(() => feedback ?? browserFeedback(), [feedback]);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -267,6 +278,20 @@ export function HelpPage({ onBack, feedback, userAgent }: HelpPageProps) {
     return device === "iPhone" || device === "iPad" ? "iphone" : "android";
   });
   const searchRef = useRef<HTMLInputElement>(null);
+  // Rolagem da lista e artigo de onde se saiu, para devolver a pessoa ao mesmo
+  // ponto (e ao mesmo botão) ao voltar.
+  const listScroll = useRef(0);
+  const cameFrom = useRef<string | null>(null);
+
+  function openArticle(id: string) {
+    // Só guarda a partir da lista: abrir um "Talvez ajude" de dentro de um
+    // artigo sobrescreveria a posição da lista com a do artigo.
+    if (openId === null) {
+      listScroll.current = window.scrollY ?? 0;
+      cameFrom.current = id;
+    }
+    setOpenId(id);
+  }
 
   // Pedido de link: abre o artigo e zera o sinal. Sem zerar, voltar para a
   // Ajuda depois reabriria o mesmo artigo. Lido do sinal (e não de uma prop)
@@ -279,11 +304,19 @@ export function HelpPage({ onBack, feedback, userAgent }: HelpPageProps) {
     pendingHelp.value = null;
   }, [requested]);
 
-  // Abrir ou fechar um artigo troca a tela inteira: sem voltar ao topo, o
-  // artigo abriria no meio da rolagem da lista. `scrollTo` falta em alguns
-  // ambientes de teste, daí a guarda.
+  // Abrir um artigo troca a tela inteira: sem ir ao topo, ele abriria no meio
+  // da rolagem da lista. Ao voltar, restaura a rolagem e devolve o foco à
+  // linha que abriu o artigo. `scrollTo` falta em alguns ambientes de teste.
   useEffect(() => {
-    window.scrollTo?.(0, 0);
+    if (openId !== null) {
+      window.scrollTo?.(0, 0);
+      return;
+    }
+    const from = cameFrom.current;
+    if (from === null) return;
+    cameFrom.current = null;
+    window.scrollTo?.(0, listScroll.current);
+    document.querySelector<HTMLElement>(`#ajuda-${from} button`)?.focus({ preventScroll: true });
   }, [openId]);
 
   const open = openId === null ? undefined : entries.find((entry) => entry.id === openId);
@@ -313,7 +346,14 @@ export function HelpPage({ onBack, feedback, userAgent }: HelpPageProps) {
     const target =
       (first !== undefined ? document.getElementById(`ajuda-${first}`) : null) ??
       document.getElementById(`ajuda-topico-${chip.topic}`);
-    target?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    target?.scrollIntoView?.({ block: "start", behavior: calm ? "auto" : "smooth" });
+    // O foco vai ao título da seção (ou à linha de Backup), não fica no chip.
+    const focusable =
+      first !== undefined
+        ? target?.querySelector<HTMLElement>("button")
+        : target?.querySelector<HTMLElement>("h2");
+    focusable?.focus({ preventScroll: true });
   }
 
   return (
@@ -377,7 +417,7 @@ export function HelpPage({ onBack, feedback, userAgent }: HelpPageProps) {
                 </span>
                 <h2 class="text-[17px] font-bold">Nada sobre “{query.trim()}”</h2>
                 <p class="text-sm text-muted">
-                  Tente outras palavras, como “recorrência” ou “data futura”.
+                  Tente outras palavras, como “{HELP_EMPTY_HINTS[0]}” ou “{HELP_EMPTY_HINTS[1]}”.
                 </p>
               </div>
               {suggestions.length > 0 && (
@@ -391,7 +431,7 @@ export function HelpPage({ onBack, feedback, userAgent }: HelpPageProps) {
                         key={entry.id}
                         entry={entry}
                         compact
-                        onOpen={() => setOpenId(entry.id)}
+                        onOpen={() => openArticle(entry.id)}
                       />
                     ))}
                   </ul>
@@ -406,7 +446,7 @@ export function HelpPage({ onBack, feedback, userAgent }: HelpPageProps) {
                   key={entry.id}
                   entry={entry}
                   showTopic
-                  onOpen={() => setOpenId(entry.id)}
+                  onOpen={() => openArticle(entry.id)}
                 />
               ))}
             </ul>
@@ -437,12 +477,15 @@ export function HelpPage({ onBack, feedback, userAgent }: HelpPageProps) {
                 aria-label={label}
                 class="mt-6 scroll-mt-4"
               >
-                <h2 class="px-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+                <h2
+                  tabIndex={-1}
+                  class="px-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase outline-none"
+                >
                   {label}
                 </h2>
                 <ul class={`mt-2.5 divide-y divide-divider ${CARD}`}>
                   {rows.map((entry) => (
-                    <ArticleRow key={entry.id} entry={entry} onOpen={() => setOpenId(entry.id)} />
+                    <ArticleRow key={entry.id} entry={entry} onOpen={() => openArticle(entry.id)} />
                   ))}
                 </ul>
               </section>

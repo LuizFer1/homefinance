@@ -131,6 +131,9 @@ export const HELP_CHIPS: readonly HelpChip[] = [
   { label: "Conta comercial", topic: "accounts" },
 ];
 
+/** Termos sugeridos na busca vazia; cada um precisa achar ao menos um artigo (há teste). */
+export const HELP_EMPTY_HINTS = ["recorrência", "reserva"] as const;
+
 /** Artigos de "Talvez ajude" na busca sem resultado: ids fixos que existem em `HELP_STRUCTURE`. */
 export const HELP_SUGGESTIONS: readonly string[] = ["recurrence-create", "start-first-entry"];
 
