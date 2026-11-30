@@ -26,20 +26,26 @@ export function MoneyKeypad({ digits, onDigits }: MoneyKeypadProps) {
   }
 
   return (
-    <div class="grid grid-cols-3 gap-2">
+    <fieldset aria-label="Teclado de valor" class="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0">
       {KEYS.map((key) => (
-        <button key={key} type="button" onClick={() => press(key)} class={KEY_CLASS}>
+        <button
+          key={key}
+          type="button"
+          aria-label={key === "00" ? "Dois zeros" : undefined}
+          onClick={() => press(key)}
+          class={KEY_CLASS}
+        >
           {key}
         </button>
       ))}
       <button
         type="button"
         aria-label="Apagar"
-        onClick={() => onDigits(onlyDigits(digits.slice(0, -1)))}
+        onClick={() => digits !== "" && onDigits(onlyDigits(digits.slice(0, -1)))}
         class={KEY_CLASS}
       >
         <Icon name="backspace" size={24} />
       </button>
-    </div>
+    </fieldset>
   );
 }

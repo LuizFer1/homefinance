@@ -72,7 +72,7 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
   return (
     <div class="flex items-center gap-1.5">
       <div class="min-w-0 flex-1">{bar}</div>
-      <span class="text-warning-fg" data-testid="budget-warning-icon">
+      <span class="text-warning-fg">
         <Icon name="warning-circle" size={12} />
       </span>
     </div>

@@ -19,11 +19,11 @@ describe("MoneyKeypad", () => {
 
   it("'00' acrescenta dois zeros e zeros à esquerda somem", () => {
     const onDigits = setup("12");
-    fireEvent.click(screen.getByRole("button", { name: "00" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dois zeros" }));
     expect(onDigits).toHaveBeenCalledWith("1200");
     cleanup();
     const vazio = setup("");
-    fireEvent.click(screen.getByRole("button", { name: "00" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dois zeros" }));
     expect(vazio).toHaveBeenCalledWith("");
   });
 
@@ -33,13 +33,19 @@ describe("MoneyKeypad", () => {
     expect(onDigits).toHaveBeenCalledWith("12");
   });
 
+  it("Apagar com o valor vazio não faz nada", () => {
+    const onDigits = setup("");
+    fireEvent.click(screen.getByRole("button", { name: "Apagar" }));
+    expect(onDigits).not.toHaveBeenCalled();
+  });
+
   it("recusa a tecla que passaria do teto", () => {
     const onDigits = setup("99999999999");
     fireEvent.click(screen.getByRole("button", { name: "1" }));
     expect(onDigits).not.toHaveBeenCalled();
     cleanup();
     const quase = setup("9999999999");
-    fireEvent.click(screen.getByRole("button", { name: "00" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dois zeros" }));
     expect(quase).not.toHaveBeenCalled();
   });
 });
