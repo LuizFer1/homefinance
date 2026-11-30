@@ -19,6 +19,9 @@ const FIELD_LABELS: Record<SeriesEditField, string> = {
   categoryId: "a categoria",
   paymentMethodId: "a forma de pagamento",
   amountMinor: "o valor",
+  scheduleN: "o dia do vencimento",
+  endOn: "o fim da recorrência",
+  variable: "se o valor varia",
 };
 
 /** "a categoria e o valor"; "a descrição, a categoria e o valor". */

@@ -18,11 +18,26 @@ import { isKnownFrequency, occurrenceOn, periodOfKey, stepPeriod } from "./sched
 export const SERIES_FIELDS = ["kind", "description", "categoryId", "paymentMethodId"] as const;
 export type SeriesField = (typeof SERIES_FIELDS)[number];
 
-/** O que a edição pode levar à série: os campos copiados e o valor. */
-export type SeriesEditField = SeriesField | "amountMinor";
+/**
+ * O que a edição pode levar à série: os campos copiados, o valor e os três que
+ * só a série tem (dia, fim e "valor varia").
+ */
+export type SeriesEditField = SeriesField | "amountMinor" | "scheduleN" | "endOn" | "variable";
 
 /** `cashbackMinor` só entra como `null`, pela limpeza de cashback. */
-export type SeriesPatch = Partial<Pick<Recurrence, SeriesField | "cashbackMinor">>;
+export type SeriesPatch = Partial<
+  Pick<Recurrence, SeriesField | "cashbackMinor" | "scheduleN" | "endOn" | "variable">
+>;
+
+/**
+ * Campos da série que não existem na ocorrência e por isso não cabem no
+ * rascunho: ausente é "não mexi"; `endOn: null` é "tirar a data final".
+ */
+export interface SeriesExtras {
+  scheduleN?: number;
+  endOn?: string | null;
+  variable?: boolean;
+}
 
 export interface SeriesEditPlan {
   /** A série como foi lida: `updatedAt` é a versão esperada na gravação. */
@@ -121,6 +136,7 @@ export function planSeriesEdit(
   state: AppState,
   transactionId: Ulid,
   draft: TransactionDraft,
+  extras: SeriesExtras = {},
 ): SeriesEditPlan | null {
   const origin = originOf(state, transactionId);
   if (origin === null) return null;
@@ -132,16 +148,29 @@ export function planSeriesEdit(
       (seriesPatch as Record<SeriesField, unknown>)[field] = draft[field];
     }
   }
-  // Na variável o valor é a média das confirmadas: trocá-lo é confirmar o mês.
+  if (extras.scheduleN !== undefined && extras.scheduleN !== series.scheduleN) {
+    seriesPatch.scheduleN = extras.scheduleN;
+  }
+  if (extras.endOn !== undefined && extras.endOn !== series.endOn) {
+    seriesPatch.endOn = extras.endOn;
+  }
+  if (extras.variable !== undefined && extras.variable !== (series.variable === true)) {
+    seriesPatch.variable = extras.variable;
+  }
+  // Na variável o valor é a média das confirmadas: trocá-lo é confirmar o mês. Só
+  // deixa de valer na edição que a torna fixa, que traz o valor novo. Ligar
+  // "varia" não leva valor: o que o usuário vê é só a estimativa.
   // Na fixa, voltar ao valor que a série já prevê para a competência não muda a
   // série, e um reajuste igual ao vigente seria uma linha a mais sem efeito.
   const adjustments = adjustmentsOf(state, series.id);
   const amountChanged =
-    series.variable !== true &&
+    (series.variable !== true || extras.variable === false) &&
+    extras.variable !== true &&
     draft.amountMinor !== current.amountMinor &&
     amountFor(series, adjustments, period) !== draft.amountMinor;
   const fields: SeriesEditField[] = [
     ...SERIES_FIELDS.filter((field) => field in seriesPatch),
+    ...(["scheduleN", "endOn", "variable"] as const).filter((field) => field in seriesPatch),
     ...(amountChanged ? (["amountMinor"] as const) : []),
   ];
   if (fields.length === 0) return null;
@@ -176,6 +205,14 @@ export function planSeriesEdit(
   );
   const keptIds = new Set((adjustmentPlan?.kept ?? []).map((row) => row.id));
 
+  // Mudar o dia leva a data de cada ocorrência que ainda cai no dia antigo da
+  // série; a que o usuário moveu à mão naquele mês fica onde está. A competência
+  // não muda, então a chave e o id da ocorrência continuam os mesmos.
+  const movedDay = seriesPatch.scheduleN !== undefined;
+  const oldDateOf = (key: string) => occurrenceOn(key, series.scheduleType, series.scheduleN);
+  const newDateOf = (key: string) =>
+    occurrenceOn(key, series.scheduleType, seriesPatch.scheduleN ?? series.scheduleN);
+
   const following: Transaction[] = [];
   const kept: Transaction[] = [];
   for (const row of Object.values(state.transactions)) {
@@ -196,6 +233,12 @@ export function planSeriesEdit(
     }
     const amount = newAmounts.get(row.id);
     if (amount !== undefined) next.amountMinor = amount;
+    if (movedDay) {
+      const rowPeriod = periodOfKey(row.occurrenceKey);
+      const moved = newDateOf(rowPeriod);
+      if (row.occurredOn === oldDateOf(rowPeriod)) next.occurredOn = moved;
+      else if (row.occurredOn !== moved) handEdited = true;
+    }
 
     const changed = (Object.keys(next) as (keyof Transaction)[]).some(
       (key) => next[key] !== row[key],
@@ -206,6 +249,17 @@ export function planSeriesEdit(
   following.sort(byDate);
   kept.sort(byDate);
 
+  const edited: Transaction = { ...current, ...cleanDraft(draft) };
+  // A ocorrência editada acompanha o dia novo se ainda caía no dia da série e o
+  // rascunho não escolheu outra data.
+  if (
+    movedDay &&
+    edited.occurredOn === current.occurredOn &&
+    current.occurredOn === oldDateOf(period)
+  ) {
+    edited.occurredOn = newDateOf(period);
+  }
+
   return {
     series,
     period,
@@ -213,7 +267,7 @@ export function planSeriesEdit(
     seriesPatch,
     adjustment,
     adjustmentPlan,
-    transaction: { ...current, ...cleanDraft(draft) },
+    transaction: edited,
     following,
     kept,
   };
