@@ -1067,6 +1067,7 @@ describe("primeiro uso", () => {
 
     fireEvent.input(screen.getByLabelText(/seu nome/i), { target: { value: "Luiz" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("radio", { name: "Turquesa" }));
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: /começar/i }));
@@ -1096,11 +1097,12 @@ describe("primeiro uso", () => {
     fireEvent.input(screen.getByLabelText(/seu nome/i), { target: { value: "Luiz" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: /começar/i }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("QuotaExceededError");
     expect(falha).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText(/escolher foto/i)).toBeDefined();
+    expect(screen.getByRole("button", { name: /começar/i })).toBeDefined();
     expect(await db.users.count()).toBe(0);
     expect(await db.categories.count()).toBe(0);
     expect(await db.meta.get(LOCAL_USER_ID_KEY)).toBeUndefined();
