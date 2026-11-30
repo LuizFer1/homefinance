@@ -19,7 +19,7 @@ import { MAX_MINOR } from "../../domain/money/mask";
 import { type AdjustmentInput, planAdjustment } from "../../domain/recurrence/adjust-plan";
 import { adjustmentForKey, adjustmentTargetId } from "../../domain/recurrence/adjustments";
 import { planAuthorRepair } from "../../domain/recurrence/author";
-import { planSeriesEdit } from "../../domain/recurrence/edit-plan";
+import { planSeriesEdit, type SeriesExtras } from "../../domain/recurrence/edit-plan";
 import {
   installmentDescription,
   installmentRule,
@@ -58,6 +58,12 @@ export interface RecurrenceStore {
    */
   makeVariable: (id: Ulid) => Promise<Recurrence>;
   /**
+   * Liga ou desliga "o valor muda todo mês". Desligar grava só `variable: false`:
+   * nada já lançado é reescrito, e as estimativas ainda abertas seguem pedindo
+   * confirmação.
+   */
+  setVariable: (id: Ulid, variable: boolean) => Promise<Recurrence>;
+  /**
    * Reajusta a série a partir de uma competência e atualiza as ocorrências já
    * lançadas que ainda seguem a série (ver `planAdjustment`).
    */
@@ -66,8 +72,13 @@ export interface RecurrenceStore {
    * "Este e os próximos": grava a ocorrência editada e leva à série, num lote só,
    * o que mudou nela (valor por reajuste a partir da competência). As próximas já
    * lançadas seguem onde ainda têm o valor da série (ver `planSeriesEdit`).
+   * `extras` leva à série o que a ocorrência não tem: dia, fim e "valor varia".
    */
-  editFollowing: (transactionId: Ulid, draft: TransactionDraft) => Promise<void>;
+  editFollowing: (
+    transactionId: Ulid,
+    draft: TransactionDraft,
+    extras?: SeriesExtras,
+  ) => Promise<void>;
   /** Desfaz um reajuste (exclusão lógica). Ocorrências já lançadas ficam como estão. */
   removeAdjustment: (id: Ulid) => Promise<RecurrenceAdjustment>;
   /**
@@ -156,13 +167,17 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
     return { adjustment, existing };
   }
 
-  async function editFollowing(transactionId: Ulid, draft: TransactionDraft): Promise<void> {
+  async function editFollowing(
+    transactionId: Ulid,
+    draft: TransactionDraft,
+    extras: SeriesExtras = {},
+  ): Promise<void> {
     // Mesma proteção de `transactions/store.ts`: autoria não muda numa edição,
     // nem com `userId` contrabandeado no draft por um cast.
     const { userId: _userId, ...semAutor } = draft as TransactionDraft & { userId?: unknown };
     try {
       const state = session.state.value;
-      const plan = planSeriesEdit(state, transactionId, semAutor);
+      const plan = planSeriesEdit(state, transactionId, semAutor, extras);
       // O estado pode ter mudado entre a pergunta e o toque (o sync pausou a
       // série, por exemplo): sem o que levar à série, é a edição comum.
       if (plan === null) {
@@ -656,6 +671,8 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
     removeSeries: (id) => session.mutate("recurrences", (repo) => repo.remove(id)),
     makeVariable: (id) =>
       session.mutate("recurrences", (repo) => repo.update(id, { variable: true })),
+    setVariable: (id, variable) =>
+      session.mutate("recurrences", (repo) => repo.update(id, { variable })),
     adjustSeries,
     editFollowing,
     removeAdjustment,
