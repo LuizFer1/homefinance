@@ -61,7 +61,7 @@ export function monthComparison(items: Transaction[], month: string): MonthCompa
 }
 
 /** Despesa acumulada ao fim de cada dia do mês (índice 0 = dia 1). */
-function cumulativeExpense(items: Transaction[], month: string): number[] {
+export function cumulativeExpense(items: Transaction[], month: string): number[] {
   const daily = new Array<number>(daysInMonth(month)).fill(0);
 
   for (const item of filterByMonth(items, month)) {

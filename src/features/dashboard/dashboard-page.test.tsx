@@ -374,7 +374,7 @@ describe("DashboardPage", () => {
     expect(screen.queryByText(/a (mais|menos) que/)).toBeNull();
   });
 
-  it("o ritmo compara com o seu normal no mesmo dia", () => {
+  it("o ritmo compara com o mês anterior no mesmo dia", () => {
     render(
       <DashboardPage
         items={[
@@ -387,23 +387,29 @@ describe("DashboardPage", () => {
       />,
     );
 
-    // Só julho tem dado (o primeiro lançamento é de julho): o normal é julho sozinho.
-    // Frase curta não leva ponto final.
+    // Julho até o dia 10 tem só R$ 100,00 (o de 99.999 é do dia 25): 92 contra 100 = 8% abaixo.
     expect(screen.getByTestId("pace-sentence").textContent).toMatch(
-      /^R\$\s92,00 até o dia 10 — 8% abaixo do seu normal$/u,
+      /^R\$\s92,00 até o dia 10 — 8% abaixo de julho$/u,
     );
     expect(screen.getByText(/8% abaixo/).className).toContain("text-income-fg");
-    expect(screen.getByText("seu normal")).toBeDefined();
+    expect(screen.getByText("Até hoje, dia 10")).toBeDefined();
+    expect(screen.getByText("Julho, no dia 10")).toBeDefined();
+    expect(screen.getByTestId("pace-chip").getAttribute("data-text")).toBe("8% abaixo de julho");
+    expect(screen.getByText("mesmo dia do mês")).toBeDefined();
+    expect(screen.getByTestId("pace-previous")).toBeDefined();
+    // Legenda: mês escolhido, mês anterior (sem previsão: Agosto ainda tem poucos dias).
+    expect(screen.getByText("Agosto")).toBeDefined();
+    expect(screen.getByText("Julho")).toBeDefined();
   });
 
-  it("fixture grafite: 15% acima do seu normal, em atenção", () => {
+  it("fixture grafite: acima do mês anterior, em atenção", () => {
     const state = grafiteState();
     render(<DashboardPage items={listTransactions(state)} state={state} today={GRAFITE_TODAY} />);
 
     expect(screen.getByTestId("pace-sentence").textContent).toMatch(
-      /^R\$\s3\.113,41 até o dia 19 — 15% acima do seu normal$/u,
+      /^R\$\s3\.113,41 até o dia 19 — 15% acima de outubro$/u,
     );
-    // Acima do normal é atenção, não erro: `warning`, não `expense-fg`.
+    // Acima do mês anterior é atenção, não erro: `warning`, não `expense-fg`.
     expect(screen.getByText("15% acima").className).toContain("text-warning");
   });
 
@@ -584,7 +590,7 @@ describe("DashboardPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
 
     expect(screen.getByTestId("pace-sentence").textContent).toMatch(
-      /^R\$\s92,00 no mês — igual ao seu normal$/u,
+      /^R\$\s92,00 no mês — igual a junho$/u,
     );
   });
 
@@ -598,7 +604,8 @@ describe("DashboardPage", () => {
     );
 
     expect(screen.getByTestId("pace-sentence").textContent).toMatch(/^R\$\s92,00 até o dia 10$/u);
-    expect(screen.queryByText("seu normal")).toBeNull();
+    expect(screen.queryByTestId("pace-previous")).toBeNull();
+    expect(screen.queryByText(/no dia 10$/)).toBeNull();
     expect(screen.getByRole("img", { name: "Gasto acumulado por dia" })).toBeDefined();
   });
 
@@ -698,7 +705,7 @@ describe("DashboardPage", () => {
 
       expect(over.getByText("120% da meta").className).toContain("text-warning");
       expect(over.getByTestId("category-fill").className).toContain("bg-expense");
-      expect(warning.getByText("83% da meta").className).not.toContain("text-warning");
+      expect(warning.getByText("83% · perto da meta").className).toContain("text-warning-fg");
       expect(warning.getByTestId("category-fill").className).toContain("bg-warning");
       // Sem meta: barra neutra, sem traço, e a legenda é a fatia do total.
       expect(plain.getByTestId("category-fill").className).toContain("bg-chart-neutral");
@@ -1131,6 +1138,40 @@ describe("DashboardPage", () => {
         expect(sheet.getByText("Academia")).toBeDefined();
       });
 
+      it("série parcelada diz parcela k de N, e a comum segue com a frequência", () => {
+        const method = {
+          ...ALIVE,
+          id: "01J9F3K2M7QX8YB4TVWZ0DCEM1",
+          name: "Nubank",
+        } as unknown as AppState["paymentMethods"][string];
+        const parcel = recurrence({
+          id: "01J9F3K2M7QX8YB4TVWZ0DCEH6",
+          description: "Geladeira",
+          scheduleN: 12,
+          startOn: "2026-03-12",
+          endOn: "2026-12-12",
+          installments: 10,
+          paymentMethodId: method.id,
+        });
+        const plain = recurrence({
+          id: "01J9F3K2M7QX8YB4TVWZ0DCEH7",
+          description: "Aluguel",
+          scheduleN: 13,
+          paymentMethodId: method.id,
+        });
+        const state: AppState = {
+          ...stateWith(),
+          paymentMethods: { [method.id]: method },
+          recurrences: { [parcel.id]: parcel, [plain.id]: plain },
+        };
+        render(<DashboardPage items={[record({ id: "a" })]} state={state} today={TODAY} />);
+
+        const card = screen.getByRole("region", { name: "Próximas saídas" });
+        expect(card.textContent).toContain("Nubank · parcela 6 de 10");
+        expect(card.textContent).toContain("Nubank · ↻ mensal");
+        expect(card.textContent).not.toContain("parcela 7");
+      });
+
       it("com três ou menos não oferece ver todas", () => {
         const few: AppState = {
           ...stateWith(),
@@ -1201,6 +1242,26 @@ describe("DashboardPage: bloco Negócio", () => {
 
   const blockText = (testId: string) =>
     (screen.getByTestId(testId).textContent ?? "").replace(/ /g, " ");
+
+  it("o resultado diz a variação contra o mês anterior no mesmo dia", () => {
+    const july = record({
+      id: "j",
+      kind: "income",
+      description: "Venda",
+      amountMinor: 100_000,
+      occurredOn: "2026-07-05",
+    });
+    render(
+      <DashboardPage items={[july, sales, supply]} state={withPatrimony} today={TODAY} business />,
+    );
+    // Saldo até o dia 10: 1.200 contra 1.000 em julho.
+    expect(blockText("business-change")).toBe("+20% vs. jul");
+  });
+
+  it("sem mês anterior o resultado não leva variação", () => {
+    render(<DashboardPage items={[sales, supply]} state={withPatrimony} today={TODAY} business />);
+    expect(screen.queryByTestId("business-change")).toBeNull();
+  });
 
   it("na conta comercial mostra o bloco com resultado, capital por tipo, total aplicado e dívidas", () => {
     render(<DashboardPage items={[sales, supply]} state={withPatrimony} today={TODAY} business />);
