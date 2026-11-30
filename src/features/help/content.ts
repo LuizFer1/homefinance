@@ -93,11 +93,49 @@ export const HELP_STRUCTURE: readonly HelpEntryShape[] = [
   { id: "privacy-reset", topic: "privacy" },
 ];
 
+export interface HelpStep {
+  title: string;
+  detail?: string;
+  /** Endereço ou comando para ler à mão, em fonte monoespaçada. */
+  code?: string;
+}
+
+export type HelpPlatform = "android" | "iphone";
+
 export interface HelpText {
   question: string;
   /** Um item por parágrafo. */
   answer: readonly string[];
+  /** Passo a passo numerado, só nos artigos que descrevem um procedimento. */
+  steps?: readonly HelpStep[];
+  /** Passos por plataforma; quando existe, o artigo mostra "Android | iPhone" no lugar de `steps`. */
+  variants?: Record<HelpPlatform, readonly HelpStep[]>;
 }
+
+/**
+ * Chips do topo da Ajuda, na ordem da prancha. O rótulo não é o do tema
+ * ("Recorrências" x "Lançamentos que se repetem"), e "Backup" não é tema:
+ * aponta para as perguntas de exportar e importar (`ids`), que moram em
+ * Privacidade. O toque leva à seção do tema, ou à primeira pergunta de `ids`.
+ */
+export interface HelpChip {
+  label: string;
+  topic: HelpTopic;
+  ids?: readonly string[];
+}
+
+export const HELP_CHIPS: readonly HelpChip[] = [
+  { label: "Reservas", topic: "reserves" },
+  { label: "Recorrências", topic: "recurrence" },
+  { label: "Backup", topic: "privacy", ids: ["privacy-export", "privacy-import"] },
+  { label: "Conta comercial", topic: "accounts" },
+];
+
+/** Termos sugeridos na busca vazia; cada um precisa achar ao menos um artigo (há teste). */
+export const HELP_EMPTY_HINTS = ["recorrência", "reserva"] as const;
+
+/** Artigos de "Talvez ajude" na busca sem resultado: ids fixos que existem em `HELP_STRUCTURE`. */
+export const HELP_SUGGESTIONS: readonly string[] = ["recurrence-create", "start-first-entry"];
 
 export const HELP_TEXT_PT: Record<string, HelpText> = {
   "start-first-entry": {
@@ -345,6 +383,19 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       "Na aba Início, toque em Importar fatura ou extrato. Escolha o tipo, a forma de pagamento (a fatura exige um cartão de crédito; se não houver, toque em Novo cartão de crédito ali mesmo) e o PDF baixado do app ou do site do banco.",
       "O app lista o que reconheceu, com categorias sugeridas pelo seu histórico. Revise, desmarque o que não quer, ajuste descrições e importe. Reimportar o mesmo PDF não duplica lançamentos. Ao final, o app mostra um resumo do que entrou.",
     ],
+    steps: [
+      { title: "Toque em Importar fatura ou extrato", detail: "Na aba Início." },
+      {
+        title: "Escolha o tipo, a forma de pagamento e o PDF",
+        detail:
+          "A fatura exige um cartão de crédito; se não houver, toque em Novo cartão de crédito.",
+      },
+      {
+        title: "Revise o que o app reconheceu",
+        detail: "Desmarque o que não quer e ajuste as descrições.",
+      },
+      { title: "Importe", detail: "O app mostra um resumo do que entrou." },
+    ],
   },
   "import-installments": {
     question: "O que acontece com compras parceladas?",
@@ -385,6 +436,21 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     answer: [
       "Conecte o celular na mesma rede Wi-Fi do computador com o hub aberto. Em Ajustes, abra Sincronizar com o hub e informe o endereço (algo como 192.168.0.5:7777) e o código que a janela do hub mostra ao lado do QR code. O código vale cinco minutos.",
       "Depois de pareado, o app sincroniza sozinho ao voltar para ele, e o botão Sincronizar faz isso na hora.",
+    ],
+    steps: [
+      {
+        title: "Use a mesma rede Wi-Fi",
+        detail: "O computador com o hub aberto e o celular na mesma rede.",
+      },
+      {
+        title: "Abra Sincronizar com o hub",
+        detail: "Em Ajustes, toque em Sincronizar com o hub.",
+      },
+      {
+        title: "Informe o endereço e o código",
+        detail:
+          "O endereço é algo como 192.168.0.5:7777. O código está na janela do hub, ao lado do QR code, e vale cinco minutos.",
+      },
     ],
   },
   "sync-hub-off": {
