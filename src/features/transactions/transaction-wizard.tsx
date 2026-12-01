@@ -113,7 +113,7 @@ const KINDS = [
 ] as const;
 
 /** Título do sheet por etapa, como nas pranchas (a criação tem a quarta, "Repetição"). */
-const STEP_TITLES = ["Novo lançamento", "Categoria", "Pagamento", "Repetição"] as const;
+const STEP_TITLES = ["Novo lançamento", "Categoria", "Pagamento e data", "Repetição"] as const;
 
 /**
  * Parcelar e repetir são exclusivos: juntos permitiriam parcelamento com valor
