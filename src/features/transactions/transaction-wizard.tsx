@@ -450,6 +450,7 @@ export function TransactionWizard({
           ) : undefined
         }
       />
+
       <div class="mt-5">
         <Progress
           steps={steps}
@@ -466,6 +467,7 @@ export function TransactionWizard({
           }
         />
       </div>
+
       {/*
         A `key` é o que faz a etapa remontar, e a remontagem é o que dispara a
         animação de entrada. Sem ela o Preact reaproveitaria o nó e a troca
@@ -971,11 +973,13 @@ export function TransactionWizard({
           </>
         )}
       </div>
-      problem !== null && (
-      <p role="alert" class="mt-4 text-sm text-danger-fg">
-        {problem}
-      </p>
-      )
+
+      {problem !== null && (
+        <p role="alert" class="mt-4 text-sm text-danger-fg">
+          {problem}
+        </p>
+      )}
+
       {/*
         Ações presas no rodapé do sheet: o polegar as acha no mesmo lugar em
         todos os passos, por mais que o conteúdo acima cresça.

@@ -672,6 +672,13 @@ describe("edição", () => {
     expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty("estimated");
   });
 
+  it("sem problema não há alerta nem texto de código solto", () => {
+    montar({ editing: RECORD });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.body.textContent).not.toContain("problem !== null");
+  });
+
   it("lançamento avulso não oferece ajustar a recorrência", () => {
     montar({ editing: RECORD, onAdjustRecurrence: vi.fn() });
 
