@@ -178,13 +178,13 @@ function naBarra() {
   return within(screen.getByRole("navigation", { name: "Seções" }));
 }
 
-function naFila() {
-  return within(screen.getByRole("navigation", { name: "Ações rápidas" }));
+function fab() {
+  return screen.getByRole("button", { name: "Lançamento" });
 }
 
 /** Abre o modal pela acao rapida de despesa e espera a primeira etapa. */
 async function abrirModal() {
-  fireEvent.click(naFila().getByRole("button", { name: "Despesa" }));
+  fireEvent.click(fab());
   await waitFor(() => expect(screen.getByLabelText("Descrição")).toBeDefined());
 }
 
@@ -324,9 +324,7 @@ describe("App", () => {
 
   it("adiciona um lançamento e atualiza os totais", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
 
     await addTransaction("Mercado", "12,34");
 
@@ -340,9 +338,7 @@ describe("App", () => {
     const stores = buildStores(db);
     const edit = vi.spyOn(stores.store, "edit");
     render(<App {...stores} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     await addTransaction("Mercado", "12,34");
 
     await abrirEdicao("Mercado");
@@ -422,9 +418,7 @@ describe("App", () => {
     const stores = buildStores(db);
     const edit = vi.spyOn(stores.store, "edit");
     render(<App {...stores} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     await addTransaction("Mercado", "12,34");
     const [antes] = await db.transactions.toArray();
 
@@ -443,9 +437,7 @@ describe("App", () => {
     // `ignoreHandled` impede a promise rejeitada de escapar (o Vitest acusaria).
     const db = await cadastrado();
     render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     vi.spyOn(db.transactions, "put").mockRejectedValueOnce(new Error("disco cheio"));
 
     await abrirModal();
@@ -460,9 +452,7 @@ describe("App", () => {
 
   it("remove o lançamento da lista", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     await addTransaction("Mercado", "12,34");
 
     /*
@@ -531,9 +521,7 @@ function arrastarHorizontal(main: Element, fromX: number, toX: number) {
 describe("navegacao", () => {
   it("arrastar para a esquerda vai de Inicio para Reservas", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
 
     const main = document.querySelector("main.hf-swipe");
     expect(main).not.toBeNull();
@@ -547,9 +535,7 @@ describe("navegacao", () => {
 
   it("arrastar para a direita vai de Inicio para Resumo", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
 
     const main = document.querySelector("main.hf-swipe");
     expect(main).not.toBeNull();
@@ -563,15 +549,13 @@ describe("navegacao", () => {
 
   it("troca para categorias e volta para lancamentos", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
 
     irParaCadastro(/^Categorias/);
     expect(screen.getByRole("region", { name: "Categorias" })).toBeDefined();
 
     fireEvent.click(naBarra().getByRole("button", { name: "Início" }));
-    expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined();
     expect(screen.queryByRole("region", { name: "Categorias" })).toBeNull();
   });
 
@@ -581,9 +565,7 @@ describe("navegacao", () => {
     // mesmo estado.
     const db = await cadastrado();
     render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     await addTransaction("Mercado", "12,34");
 
     irParaCadastro(/^Categorias/);
@@ -606,9 +588,7 @@ describe("navegacao", () => {
 
   it("a tela de pagamentos oferece o tipo e a de categorias nao", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
 
     irParaCadastro(/^Categorias/);
     fireEvent.click(screen.getByRole("button", { name: /\+ Nova categoria/ }));
@@ -625,9 +605,7 @@ describe("modal de lançamento", () => {
   it("reajustar série troca o lançamento pelo sheet de reajuste", async () => {
     const stores = buildStores(await cadastrado());
     render(<App {...stores} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     await act(() =>
       stores.recurrence.createSeries(
         {
@@ -654,7 +632,11 @@ describe("modal de lançamento", () => {
     );
 
     await abrirEdicao("Aluguel");
-    fireEvent.click(screen.getByRole("button", { name: "Reajustar série" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
+    await waitFor(() =>
+      expect(screen.getByRole("dialog", { name: "Ajustar recorrência" })).toBeDefined(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reajustar por percentual" }));
 
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Confirmar reajuste" })).toBeDefined(),
@@ -669,9 +651,7 @@ describe("modal de lançamento", () => {
     const db = await cadastrado();
     const stores = buildStores(db);
     render(<App {...stores} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     await act(() =>
       stores.recurrence.createSeries(
         {
@@ -718,17 +698,13 @@ describe("modal de lançamento", () => {
 
   async function pronto() {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
   }
 
   it("série variável: a estimativa aparece em A confirmar e sai de lá ao confirmar", async () => {
     const stores = buildStores(await cadastrado());
     render(<App {...stores} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     await act(() =>
       stores.recurrence.createSeries(
         {
@@ -758,10 +734,11 @@ describe("modal de lançamento", () => {
     expect(bloco.textContent).toContain("A confirmar (1)");
     expect(screen.getByTestId("month-estimated").textContent).toContain("200,00");
 
-    // Série variável não tem reajuste nem "tornar variável".
+    // Série variável abre o ajuste, mas não tem reajuste por percentual.
     await abrirEdicao("Conta de luz");
-    expect(screen.queryByRole("button", { name: "Reajustar série" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Tornar valor variável" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
+    await screen.findByRole("dialog", { name: "Ajustar recorrência" });
+    expect(screen.queryByRole("button", { name: "Reajustar por percentual" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
 
     fireEvent.click(within(bloco).getByRole("button", { name: "Confirmar Conta de luz" }));
@@ -781,7 +758,7 @@ describe("modal de lançamento", () => {
 
     expect(screen.queryByLabelText("Descrição")).toBeNull();
 
-    fireEvent.click(naFila().getByRole("button", { name: "Despesa" }));
+    fireEvent.click(fab());
 
     expect(screen.getByLabelText("Descrição")).toBeDefined();
   });
@@ -823,9 +800,7 @@ describe("modal de lançamento", () => {
 describe("fila de ações rápidas", () => {
   async function pronto() {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
   }
 
   it("saúda conforme a hora injetada e o nome do perfil", async () => {
@@ -838,49 +813,38 @@ describe("fila de ações rápidas", () => {
     // Economiza um toque no caso mais comum: o tipo ja vem escolhido.
     await pronto();
 
-    fireEvent.click(naFila().getByRole("button", { name: "Despesa" }));
+    fireEvent.click(fab());
 
     await waitFor(() => expect(screen.getByLabelText("Descrição")).toBeDefined());
     expect((screen.getByRole("radio", { name: "Despesa" }) as HTMLInputElement).checked).toBe(true);
   });
 
-  it("Receita abre o modal já em receita", async () => {
+  it("o tipo é escolhido na primeira etapa: Receita marca o radio", async () => {
     await pronto();
 
-    fireEvent.click(naFila().getByRole("button", { name: "Receita" }));
-
+    fireEvent.click(fab());
     await waitFor(() => expect(screen.getByLabelText("Descrição")).toBeDefined());
+    fireEvent.click(screen.getByRole("radio", { name: "Receita" }));
+
     expect((screen.getByRole("radio", { name: "Receita" }) as HTMLInputElement).checked).toBe(true);
   });
 
-  it("a fila de Inicio so oferece despesa e receita", async () => {
-    // Cadastro de categoria e forma fica em Ajustes: na home competia com o
-    // fluxo diario e pedia atalho para uma acao ocasional.
+  it("o Início não tem mais a fila de Despesa e Receita", async () => {
     await pronto();
-
-    expect(naFila().getByRole("button", { name: "Despesa" })).toBeDefined();
-    expect(naFila().getByRole("button", { name: "Receita" })).toBeDefined();
-    expect(naFila().queryByRole("button", { name: "Nova categoria" })).toBeNull();
-    expect(naFila().queryByRole("button", { name: /Nova forma/ })).toBeNull();
-  });
-
-  it("a fila some fora da tela de lançamentos", async () => {
-    await pronto();
-
-    fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
 
     expect(screen.queryByRole("navigation", { name: "Ações rápidas" })).toBeNull();
   });
 
-  it("o tipo escolhido na fila não vaza para a próxima abertura", async () => {
-    // A wizard e remontada por key a cada abertura. Sem isso, abrir por Receita
-    // e depois pelo botao flutuante manteria receita selecionada.
+  it("o tipo escolhido não vaza para a próxima abertura", async () => {
+    // A wizard e remontada por key a cada abertura. Sem isso, abrir e trocar para
+    // receita manteria receita selecionada na seguinte.
     await pronto();
-    fireEvent.click(naFila().getByRole("button", { name: "Receita" }));
+    fireEvent.click(fab());
     await waitFor(() => expect(screen.getByLabelText("Descrição")).toBeDefined());
+    fireEvent.click(screen.getByRole("radio", { name: "Receita" }));
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
 
-    fireEvent.click(naFila().getByRole("button", { name: "Despesa" }));
+    fireEvent.click(fab());
 
     await waitFor(() => expect(screen.getByLabelText("Descrição")).toBeDefined());
     expect((screen.getByRole("radio", { name: "Despesa" }) as HTMLInputElement).checked).toBe(true);
@@ -890,9 +854,7 @@ describe("fila de ações rápidas", () => {
 describe("as quatro telas", () => {
   async function pronto() {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
   }
 
   it("abre em Início", async () => {
@@ -950,6 +912,9 @@ describe("as quatro telas", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Sincronizar com o hub/ }));
     expect(screen.getByRole("region", { name: "Hub de sincronização" })).toBeDefined();
+    // O pareamento abre em "Antes de parear"; o formulário vem dois toques depois.
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Digitar o código" }));
     expect(screen.getByRole("button", { name: "Parear" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Voltar para configurações" }));
@@ -1009,12 +974,25 @@ describe("as quatro telas", () => {
     expect(screen.getByRole("region", { name: "Configurações" })).toBeDefined();
   });
 
-  it("não existe mais botão flutuante em tela nenhuma", async () => {
+  it("o FAB aparece em Início e Resumo, e some em Reservas e Ajustes", async () => {
     await pronto();
-    for (const aba of ["Resumo", "Início", "Reservas", "Ajustes"]) {
+    for (const [aba, visivel] of [
+      ["Resumo", true],
+      ["Início", true],
+      ["Reservas", false],
+      ["Ajustes", false],
+    ] as const) {
       fireEvent.click(naBarra().getByRole("button", { name: aba }));
-      expect(screen.queryByRole("button", { name: "Novo lançamento" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Lançamento" }) !== null).toBe(visivel);
     }
+  });
+
+  it("o FAB some com o sheet de lançamento aberto", async () => {
+    await pronto();
+    fireEvent.click(fab());
+    await waitFor(() => expect(screen.getByLabelText("Descrição")).toBeDefined());
+
+    expect(screen.queryByRole("button", { name: "Lançamento" })).toBeNull();
   });
 });
 
@@ -1032,16 +1010,14 @@ describe("primeiro uso", () => {
     novoAparelho();
 
     await waitFor(() => expect(screen.getByLabelText(/seu nome/i)).toBeDefined());
-    expect(screen.queryByRole("navigation", { name: "Ações rápidas" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lançamento" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Seções" })).toBeNull();
   });
 
   it("nao pede cadastro quando o aparelho ja tem perfil local", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
 
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     expect(screen.queryByLabelText(/seu nome/i)).toBeNull();
   });
 
@@ -1073,9 +1049,7 @@ describe("primeiro uso", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: /começar/i }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     expect(screen.getByRole("heading", { name: /bom dia, luiz/i })).toBeDefined();
     // Perfil, as três formas padrao e as categorias padrao, numa escrita so.
     const [perfil] = await db.users.toArray();
@@ -1114,8 +1088,10 @@ describe("perfil e reset nas configuracoes", () => {
   async function emAjustes(
     onReset: () => Promise<void> = async () => {},
     onExport: () => Promise<void> = async () => {},
+    preparar: (db: HomeFinanceDb) => Promise<void> = async () => {},
   ) {
     const db = await cadastrado();
+    await preparar(db);
     render(
       <App
         {...buildStores(db)}
@@ -1125,12 +1101,33 @@ describe("perfil e reset nas configuracoes", () => {
         hour={9}
       />,
     );
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
     return db;
   }
+
+  it("sem hub, o cartao do perfil mostra a cor e o palpite do aparelho", async () => {
+    await emAjustes();
+    expect(await screen.findByText("Turquesa · Celular de teste")).toBeDefined();
+  });
+
+  it("pareado, o cartao do perfil mostra o nome do aparelho do pareamento", async () => {
+    await emAjustes(undefined, undefined, async (db) => {
+      await db.meta.bulkPut([
+        { key: "hubAddress", value: "192.168.0.5:7777" },
+        { key: "hubKey", value: "a".repeat(64) },
+        { key: "hubEpoch", value: "E1" },
+        { key: "hubDeviceName", value: "Pixel da Ana" },
+      ]);
+    });
+    expect(await screen.findByText("Turquesa · Pixel da Ana")).toBeDefined();
+  });
+
+  it("importar extrato ou fatura abre o dialogo de PDF", async () => {
+    await emAjustes();
+    fireEvent.click(await screen.findByRole("button", { name: /importar extrato ou fatura/i }));
+    expect(await screen.findByRole("dialog", { name: "Importar PDF" })).toBeDefined();
+  });
 
   it("exporta os dados em duas etapas: aviso e depois o download", async () => {
     const onExport = vi.fn(async () => {});
@@ -1150,7 +1147,7 @@ describe("perfil e reset nas configuracoes", () => {
   it("abre a importacao em Seus dados, em duas etapas, sem gravar nada", async () => {
     await emAjustes();
 
-    fireEvent.click(screen.getByRole("button", { name: /^importar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^importar backup/i }));
     const sheet = screen.getByRole("dialog", { name: "Importar dados" });
 
     expect(within(sheet).getByLabelText("Escolher arquivo")).toBeDefined();
@@ -1227,9 +1224,7 @@ describe("reservas", () => {
   async function pronto(db?: HomeFinanceDb) {
     const stores = buildStores(db ?? (await cadastrado()));
     render(<App {...stores} today="2026-08-08" hour={9} />);
-    await waitFor(() =>
-      expect(screen.getByRole("navigation", { name: "Ações rápidas" })).toBeDefined(),
-    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     return stores;
   }
 

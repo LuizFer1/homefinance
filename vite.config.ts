@@ -106,7 +106,12 @@ export default defineConfig({
         // precache: todo mundo que instala o app baixaria o pdf.js para um
         // recurso mensal, e quem nunca pareou não baixa um byte do sync. Os
         // dois entram no cache na primeira vez e daí em diante funcionam offline.
-        globIgnores: ["**/pdf-text-*.js", "**/pdf.worker*.mjs", "**/sync-hub-*.js"],
+        globIgnores: [
+          "**/pdf-text-*.js",
+          "**/pdf.worker*.mjs",
+          "**/sync-hub-*.js",
+          "**/qr-scan-*.js",
+        ],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/pdf(-text-|\.worker)[^/]*\.m?js$/,
@@ -118,6 +123,12 @@ export default defineConfig({
             urlPattern: /\/assets\/sync-hub-[^/]*\.js$/,
             handler: "CacheFirst",
             options: { cacheName: "sync-hub", expiration: { maxEntries: 2 } },
+          },
+          {
+            // O decodificador de QR (jsqr): so o Safari o baixa, na etapa de leitura.
+            urlPattern: /\/assets\/qr-scan-[^/]*\.js$/,
+            handler: "CacheFirst",
+            options: { cacheName: "qr-scan", expiration: { maxEntries: 2 } },
           },
         ],
       },

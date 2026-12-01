@@ -634,28 +634,19 @@ describe("recorrência", () => {
 });
 
 describe("edição", () => {
-  it("ocorrência de série oferece reajustar a série", () => {
-    const onAdjustSeries = vi.fn();
+  it("ocorrência de série oferece ajustar a recorrência", () => {
+    const onAdjustRecurrence = vi.fn();
     montar({
       editing: { ...RECORD, recurrenceId: "SERIE-1", occurrenceKey: "SERIE-1:2026-08" },
-      onAdjustSeries,
+      onAdjustRecurrence,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Reajustar série" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
 
-    expect(onAdjustSeries).toHaveBeenCalledTimes(1);
-  });
-
-  it("ocorrência de série fixa oferece tornar o valor variável", () => {
-    const onMakeVariable = vi.fn();
-    montar({
-      editing: { ...RECORD, recurrenceId: "SERIE-1", occurrenceKey: "SERIE-1:2026-08" },
-      onMakeVariable,
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "Tornar valor variável" }));
-
-    expect(onMakeVariable).toHaveBeenCalledTimes(1);
+    expect(onAdjustRecurrence).toHaveBeenCalledTimes(1);
+    // Os dois botões antigos deram lugar a esta linha.
+    expect(screen.queryByRole("button", { name: "Reajustar série" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tornar valor variável" })).toBeNull();
   });
 
   it("salvar uma estimativa a confirma, mesmo sem mudar o valor", () => {
@@ -682,10 +673,17 @@ describe("edição", () => {
     expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty("estimated");
   });
 
-  it("lançamento avulso não oferece reajuste", () => {
-    montar({ editing: RECORD, onAdjustSeries: vi.fn() });
+  it("sem problema não há alerta nem texto de código solto", () => {
+    montar({ editing: RECORD });
 
-    expect(screen.queryByRole("button", { name: "Reajustar série" })).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(document.body.textContent).not.toContain("problem !== null");
+  });
+
+  it("lançamento avulso não oferece ajustar a recorrência", () => {
+    montar({ editing: RECORD, onAdjustRecurrence: vi.fn() });
+
+    expect(screen.queryByRole("button", { name: "Ajustar recorrência" })).toBeNull();
   });
 
   it("salva direto do primeiro passo, sem percorrer os outros", () => {

@@ -10,6 +10,8 @@ import { useSwipeNav } from "../ui/use-swipe-nav";
 
 export interface StepSheetProps {
   title: string;
+  /** Linha sob o título (ex.: "Conta de água · mensal"). */
+  subtitle?: string;
   /** Nomes das etapas, na ordem. A última é a prévia, onde mora o botão que grava. */
   steps: readonly string[];
   /** Por que a etapa `index` não deixa avançar, ou nulo. Só olha os campos dela. */
@@ -37,6 +39,7 @@ export interface StepSheetProps {
  */
 export function StepSheet({
   title,
+  subtitle,
   steps,
   validate,
   liveProblem = null,
@@ -113,6 +116,7 @@ export function StepSheet({
     <div class="flex flex-col">
       <SheetHeader
         title={title}
+        subtitle={subtitle}
         onClose={onClose}
         actions={
           onDelete === undefined ? undefined : (

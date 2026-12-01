@@ -51,6 +51,7 @@ import type { ProfileStore } from "./features/profile/store";
 import { AdjustSheet } from "./features/recurrence/adjust-sheet";
 import { ConfirmSheet } from "./features/recurrence/confirm-sheet";
 import { RecoveryBanner, RecoverySheet } from "./features/recurrence/recovery-sheet";
+import { SeriesSheet } from "./features/recurrence/series-sheet";
 import type { RecurrenceStore } from "./features/recurrence/store";
 import { RegistryPage } from "./features/registry/registry-page";
 import type { RegistryStore } from "./features/registry/store";
@@ -70,7 +71,9 @@ import { SimilarSheet } from "./features/transactions/similar-sheet";
 import type { TransactionsStore } from "./features/transactions/store";
 import { TransactionWizard } from "./features/transactions/transaction-wizard";
 import { UncategorizedSheet } from "./features/transactions/uncategorized-sheet";
+import { Fab } from "./features/ui/fab";
 import { Modal } from "./features/ui/modal";
+import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
 import { UpdateBanner } from "./features/update/update-banner";
@@ -102,6 +105,8 @@ export interface AppProps {
   sync: SyncStore;
   /** Sugestão para "Nome deste aparelho" ao parear (`guessDeviceName`). */
   deviceNameGuess: string;
+  /** Bytes usados pelo site (`readUsage`); injetado, o happy-dom não tem `navigator.storage`. */
+  estimate?: () => Promise<number | null>;
   /** Leitor de PDF sob demanda. Injetado: o `happy-dom` não roda o pdf.js. */
   readPdf: ReadPdf;
   /** Pipeline da foto já ligado ao canvas. Injetado: `happy-dom` não tem um. */
@@ -201,6 +206,7 @@ export function App({
   update,
   sync,
   deviceNameGuess,
+  estimate,
   readPdf,
   processFile,
   onReset,
@@ -221,6 +227,9 @@ export function App({
   const [adjusting, setAdjusting] = useState<Ulid | null>(null);
   // Estimativa em confirmação, ou null. Aberta pelo bloco "A confirmar".
   const [confirming, setConfirming] = useState<Transaction | null>(null);
+  // Ocorrência a partir da qual se ajusta a recorrência, ou null. Aberto pelo
+  // Confirmar valor e pelo formulário de edição, que fecham antes.
+  const [seriesOf, setSeriesOf] = useState<Transaction | null>(null);
   const [classifying, setClassifying] = useState(false);
   // Assistente "Criar conta comercial" aberto. Só abre sem conta comercial.
   const [creatingBusiness, setCreatingBusiness] = useState(false);
@@ -399,6 +408,7 @@ export function App({
   // (`editing` nulo) ou para editar. Dois estados independentes permitiriam
   // abrir os dois ao mesmo tempo.
   const modalOpen = composing !== null || editing !== null;
+  const keyboardOpen = useKeyboardOpen();
 
   function goToScreen(id: ScreenId) {
     setScreen(id);
@@ -468,6 +478,7 @@ export function App({
     importing ||
     adjusting !== null ||
     confirming !== null ||
+    seriesOf !== null ||
     classifying ||
     recovering ||
     creatingBusiness ||
@@ -660,10 +671,23 @@ export function App({
 
   const editingAuthor = editing === null ? null : findUser(state, editing.userId);
   const editingSeriesId = editing?.recurrenceId ?? null;
-  // Variável não tem reajuste (a estimativa é a média) nem volta a ser fixa:
-  // as duas ações só existem na ocorrência de série fixa.
-  const editingSeriesFixed =
-    editingSeriesId !== null && state.recurrences[editingSeriesId]?.variable !== true;
+
+  // Um só lugar para "há sheet por cima": o FAB some com qualquer um. Sheet novo
+  // entra aqui, ou o botão ficaria sobre ele.
+  const anySheetOpen =
+    modalOpen ||
+    importing ||
+    adjusting !== null ||
+    similar !== null ||
+    (recovering && lost.length > 0) ||
+    classifying ||
+    creatingBusiness ||
+    migrationOpen ||
+    confirming !== null ||
+    reserveSheet !== null ||
+    reserveForm !== null ||
+    assetSheet !== null ||
+    debtSheet !== null;
 
   return (
     <div class={SHELL} style={glow === null ? undefined : { "--hf-glow": cssVarForToken(glow) }}>
@@ -683,7 +707,7 @@ export function App({
       )}
       <main
         class="hf-swipe mx-auto w-full max-w-md px-5 pt-[max(1.25rem,env(safe-area-inset-top))]
-          pb-[calc(var(--hf-nav-h)+env(safe-area-inset-bottom)+2rem)]"
+          pb-[calc(var(--hf-nav-h)+env(safe-area-inset-bottom)+6rem)]"
         onPointerDown={swipe.onPointerDown}
         onPointerMove={swipe.onPointerMove}
         onPointerUp={swipe.onPointerUp}
@@ -779,6 +803,14 @@ export function App({
               onImportPrepare={onImportPrepare}
               onImportApply={onImportApply}
               sync={sync}
+              deviceName={sync.link.value?.deviceName || deviceNameGuess}
+              transactionCount={
+                Object.values(session.fullState.value.transactions).filter(
+                  (row) => row.deletedAt === null,
+                ).length
+              }
+              estimate={estimate}
+              onImportPdf={() => setImporting(true)}
             />
           ) : section === "profile" ? (
             profile !== null ? (
@@ -819,6 +851,8 @@ export function App({
               sync={sync}
               deviceNameGuess={deviceNameGuess}
               onBack={() => setSection(null)}
+              onHome={() => goToScreen("inicio")}
+              onStale={() => void update.check(true)}
             />
           ) : (
             <RegistryPage
@@ -873,6 +907,19 @@ export function App({
           })}
         </div>
       </nav>
+
+      {/* FAB: só em Início e Resumo, e nunca sobre um sheet ou o teclado. */}
+      {(currentScreen === "inicio" || currentScreen === "dashboard") &&
+        !keyboardOpen &&
+        !anySheetOpen && (
+          <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]">
+            <div class="mx-auto flex w-full max-w-md justify-end px-5">
+              <div class="pointer-events-auto">
+                <Fab onClick={() => setComposing("expense")}>Lançamento</Fab>
+              </div>
+            </div>
+          </div>
+        )}
 
       <Modal open={importing} title="Importar PDF" onClose={() => setImporting(false)}>
         {/* Montada só enquanto aberta: fechar descarta a revisão pela metade. */}
@@ -934,20 +981,12 @@ export function App({
               closeModal();
               openSection("category");
             }}
-            onAdjustSeries={
-              editingSeriesId === null || !editingSeriesFixed
+            onAdjustRecurrence={
+              editing === null || editingSeriesId === null
                 ? undefined
                 : () => {
                     closeModal();
-                    setAdjusting(editingSeriesId);
-                  }
-            }
-            onMakeVariable={
-              editingSeriesId === null || !editingSeriesFixed
-                ? undefined
-                : () => {
-                    closeModal();
-                    void recurrence.makeVariable(editingSeriesId).catch(ignoreHandled);
+                    setSeriesOf(editing);
                   }
             }
           />
@@ -1057,7 +1096,35 @@ export function App({
               setConfirming(null);
               void store.confirm(id, actual).catch(ignoreHandled);
             }}
+            onAdjust={() => {
+              const record = confirming;
+              setConfirming(null);
+              setSeriesOf(record);
+            }}
             onClose={() => setConfirming(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal open={seriesOf !== null} title="Ajustar recorrência" onClose={() => setSeriesOf(null)}>
+        {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
+        {seriesOf !== null && (
+          <SeriesSheet
+            key={seriesOf.id}
+            state={state}
+            record={seriesOf}
+            today={today}
+            paymentMethods={pickableMethods}
+            onSave={(change) =>
+              change.scope === "following"
+                ? recurrence.editFollowing(seriesOf.id, change.draft, change.extras)
+                : store.edit(seriesOf.id, change.draft)
+            }
+            onReadjust={(recurrenceId) => {
+              setSeriesOf(null);
+              setAdjusting(recurrenceId);
+            }}
+            onClose={() => setSeriesOf(null)}
           />
         )}
       </Modal>
