@@ -219,7 +219,7 @@ describe("InvoicesPage: pagamento", () => {
       expect(screen.getByTestId("invoice-paid").textContent).toContain("Paga em");
       expect(screen.getByTestId("invoice-paid").textContent).toContain("95,00");
       expect(screen.getByTestId("invoice-paid").textContent).toContain(
-        "a mais que o total calculado",
+        "a menos que o total calculado",
       );
       expect(screen.getByTestId("invoice-paid").textContent).toContain("Paga em 8 out");
       expect(screen.queryByRole("button", { name: "Pagar fatura" })).toBeNull();
