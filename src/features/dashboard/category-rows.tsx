@@ -14,8 +14,8 @@ export interface CategoryRow extends CategoryShare {
 }
 
 /**
- * "N% da meta": só a meta estourada ganha o aviso (ícone e warning); abaixo do limite
- * é informação, não alarme. Só a porcentagem, para "Ocultar valores" não ter o que esconder.
+ * "N% da meta": a estourada ganha ícone e warning; perto da meta (nível `warning`)
+ * vira "N% · perto da meta" em `warning-fg`; abaixo disso é só informação. Só a porcentagem, para "Ocultar valores" não ter o que esconder.
  */
 function MetaText({ level, used }: { level: BudgetLevel; used: number }) {
   const over = level === "over";

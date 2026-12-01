@@ -12,6 +12,7 @@ import type {
   PreviousMonthComparison,
   SpendingPace,
 } from "../../domain/projections/insights";
+import { daysInMonth } from "../../domain/projections/insights";
 import { monthLabelShort } from "../../domain/projections/periods";
 import { Icon } from "../icons/icon";
 import { brl, compactBRL, MINUS, Money, wholeBRL } from "../ui/money";
@@ -312,7 +313,9 @@ export function SummaryCard({
             {previous.previous !== null && (
               <div class="rounded-2xl bg-surface-2 px-3.5 py-3">
                 <p class="text-xs text-muted">
-                  {isCurrent ? `${prevTitle}, no dia ${previous.cutoff}` : `${prevTitle}, no mês`}
+                  {isCurrent
+                    ? `${prevTitle}, no dia ${Math.min(previous.cutoff, daysInMonth(previous.previousMonth))}`
+                    : `${prevTitle}, no mês`}
                 </p>
                 <p class="hf-num mt-1 text-lg font-semibold tracking-[-0.01em]">
                   {brl(previous.previous.expenseMinor)}
@@ -333,10 +336,10 @@ export function SummaryCard({
                     change > 0 ? "bg-warning/15 text-warning" : "bg-income/15 text-income-fg"
                   }`}
               >
-                <Icon name={change > 0 ? "trend-up" : "trend-down"} size={14} />
+                <Icon name={change > 0 ? "trend-up" : "trend-down"} size={13} />
               </span>
             )}
-            {change !== null && change !== 0 && (
+            {isCurrent && change !== null && change !== 0 && (
               <span class="text-[13px] text-muted">mesmo dia do mês</span>
             )}
             <p data-testid="pace-sentence" class="sr-only">

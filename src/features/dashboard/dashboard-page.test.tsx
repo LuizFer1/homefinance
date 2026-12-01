@@ -402,6 +402,37 @@ describe("DashboardPage", () => {
     expect(screen.getByText("Julho")).toBeDefined();
   });
 
+  it("dia 31 contra fevereiro: o tile do mês anterior usa o último dia dele", () => {
+    render(
+      <DashboardPage
+        items={[
+          record({ id: "a", amountMinor: 5000, occurredOn: "2026-03-05" }),
+          record({ id: "b", amountMinor: 10_000, occurredOn: "2026-02-04" }),
+        ]}
+        state={stateWith()}
+        today="2026-03-31"
+      />,
+    );
+    expect(screen.getByText("Fevereiro, no dia 28")).toBeDefined();
+    expect(screen.queryByText(/no dia 31$/)).toBe(null);
+  });
+
+  it("mês fechado compara o mês inteiro e não diz 'mesmo dia do mês'", () => {
+    render(
+      <DashboardPage
+        items={[
+          record({ id: "a", amountMinor: 5000, occurredOn: "2026-07-05" }),
+          record({ id: "b", amountMinor: 10_000, occurredOn: "2026-06-04" }),
+        ]}
+        state={stateWith()}
+        today={TODAY}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
+    expect(screen.getByText("Junho, no mês")).toBeDefined();
+    expect(screen.queryByText("mesmo dia do mês")).toBe(null);
+  });
+
   it("fixture grafite: acima do mês anterior, em atenção", () => {
     const state = grafiteState();
     render(<DashboardPage items={listTransactions(state)} state={state} today={GRAFITE_TODAY} />);
@@ -1256,6 +1287,15 @@ describe("DashboardPage: bloco Negócio", () => {
     );
     // Saldo até o dia 10: 1.200 contra 1.000 em julho.
     expect(blockText("business-change")).toBe("+20% vs. jul");
+  });
+
+  it("base negativa: sair de prejuízo para lucro é variação positiva", () => {
+    const loss = record({ id: "l", amountMinor: 50_000, occurredOn: "2026-07-05" });
+    render(
+      <DashboardPage items={[loss, sales, supply]} state={withPatrimony} today={TODAY} business />,
+    );
+    // De -500 para +1.200: (1200 + 500) / 500 = +340%.
+    expect(blockText("business-change")).toBe("+340% vs. jul");
   });
 
   it("sem mês anterior o resultado não leva variação", () => {

@@ -74,7 +74,7 @@ export function BusinessBlock({
         <h3 class="text-sm font-medium text-on-highlight-muted">
           {monthName === undefined ? "Resultado do mês" : `Resultado de ${monthName}`}
         </h3>
-        <p class="mt-2 flex items-center gap-2.5">
+        <p class="mt-2 flex flex-wrap items-center gap-2.5">
           <Money
             minor={month.balanceMinor}
             size={32}
@@ -84,7 +84,7 @@ export function BusinessBlock({
           {changePercent !== null && previousMonthShort !== "" && (
             <span
               data-testid="business-change"
-              class="rounded-full bg-white/34 px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+              class="inline-flex h-7 items-center rounded-full bg-white/45 px-2.5 text-xs font-semibold whitespace-nowrap"
             >
               {changePercent > 0 ? "+" : changePercent < 0 ? MINUS : ""}
               {Math.abs(changePercent)}% vs. {previousMonthShort}
