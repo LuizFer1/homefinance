@@ -1,4 +1,4 @@
-import { goalMarkerAt, meterFractions } from "../../domain/reserves/goals";
+import { goalMarkerAt, METER_SEGMENTS, meterFractions } from "../../domain/reserves/goals";
 
 export interface MonthsMeterProps {
   /** Meses cobertos agora (já sem a parte removida). */
@@ -77,8 +77,10 @@ export function MeterGoal({ multiple }: { multiple: number }) {
       <span
         aria-hidden="true"
         data-goal-label
-        class="absolute top-0 -translate-x-1/2 text-[11px] font-bold whitespace-nowrap text-accent-300"
-        style={{ left, ...(multiple > 8 ? { transform: "translateX(-100%)" } : {}) }}
+        class={`absolute top-0 text-[11px] font-bold whitespace-nowrap text-accent-300 ${
+          multiple > METER_SEGMENTS ? "-translate-x-full" : "-translate-x-1/2"
+        }`}
+        style={{ left }}
       >
         meta {multiple}
       </span>

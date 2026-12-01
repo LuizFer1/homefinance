@@ -377,6 +377,8 @@ export function createReservesStore(session: Session): ReservesStore {
         if (moving && current.recurring) {
           throw new Error("O depósito automático não troca de reserva");
         }
+        // A troca acontece dentro da conta: a reserva de outra conta não é vista
+        // aqui (o state é o da conta ativa), então o `book` do movimento não muda.
         if (moving) aliveReserve(targetId);
         // O sinal é da operação original: editar não transforma retirada em
         // depósito. Autor e `recurring` ficam como estão.
@@ -397,8 +399,6 @@ export function createReservesStore(session: Session): ReservesStore {
         return session.mutate("reserveMovements", (repo) =>
           repo.update(id, {
             reserveId: targetId,
-            // A conta acompanha a reserva: o saldo do mês é por conta.
-            book: bookOf(state.reserves[targetId]),
             amountMinor: signed,
             description: input.description?.trim() || null,
             occurredOn: input.occurredOn,

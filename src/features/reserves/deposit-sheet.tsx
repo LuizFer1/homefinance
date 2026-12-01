@@ -13,6 +13,7 @@ import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/r
 import { StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { DateButton } from "../ui/date-field";
+import { FIELD_ERROR } from "../ui/field";
 import { IconField } from "../ui/icon-field";
 import { brl } from "../ui/money";
 import { SettingsTile } from "../ui/settings-tile";
@@ -127,11 +128,16 @@ export function DepositSheet({
             id="deposit-amount"
             digits={digits}
             onDigits={setDigits}
-            describedBy={over ? "deposit-warning" : undefined}
+            describedBy={negative ? "deposit-error" : over ? "deposit-warning" : undefined}
           />
           {editing !== null && !deletable && (
             <p class="mt-1.5 text-center text-xs text-muted">
               Já foi retirado: exclua a retirada antes
+            </p>
+          )}
+          {negative && (
+            <p id="deposit-error" class={`${FIELD_ERROR} justify-center`}>
+              A reserva ficaria negativa
             </p>
           )}
           {over && (

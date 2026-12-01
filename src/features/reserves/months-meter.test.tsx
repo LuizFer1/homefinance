@@ -48,7 +48,12 @@ describe("MonthsMeter", () => {
   it("meta 12 fica presa na ponta e o rótulo acessível diz 12 meses", () => {
     const { container } = render(<MeterGoal multiple={12} />);
     expect(container.querySelector<HTMLElement>("[data-goal-line]")?.style.left).toBe("100%");
-    expect(container.querySelector("[data-goal-label]")?.textContent).toBe("meta 12");
+    const label = container.querySelector<HTMLElement>("[data-goal-label]");
+    expect(label?.textContent).toBe("meta 12");
+    // Preso na ponta: o rótulo termina na borda, sem transform inline somando ao da classe.
+    expect(label?.className).toContain("-translate-x-full");
+    expect(label?.className).not.toContain("-translate-x-1/2");
+    expect(label?.style.transform).toBe("");
     expect(goalAriaLabel("6,2", 12)).toContain("meta: 12 meses");
   });
 

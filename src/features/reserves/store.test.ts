@@ -264,6 +264,35 @@ describe("editMovement com reserveId", () => {
     ).rejects.toThrow("Maior que o saldo da reserva");
   });
 
+  it("mover retirada confere o saldo das duas reservas", async () => {
+    const a = await store.create(GOAL, "2026-10-10");
+    const b = await store.create({ ...GOAL, name: "Carro" }, "2026-10-10");
+    await store.deposit(a.id, { ...input, amountMinor: 50_000 });
+    await store.deposit(b.id, { ...input, amountMinor: 30_000 });
+    const w = await store.withdraw(a.id, { ...input, amountMinor: 20_000, reason: "home" });
+    expect(reserveBalance(session.state.value, a.id)).toBe(30_000);
+    await store.editMovement(w.id, {
+      ...input,
+      amountMinor: 20_000,
+      reason: "home",
+      reserveId: b.id,
+    });
+    expect(reserveBalance(session.state.value, a.id)).toBe(50_000);
+    expect(reserveBalance(session.state.value, b.id)).toBe(10_000);
+  });
+
+  it("mover para reserva de outra conta é recusado", async () => {
+    const a = await store.create(GOAL, "2026-10-10");
+    await store.deposit(a.id, { ...input, amountMinor: 50_000 });
+    const id = movementId((v) => v === 50_000);
+    await session.putRows({
+      reserves: [{ ...a, id: "OUTRA", book: "business" }],
+    });
+    await expect(
+      store.editMovement(id, { ...input, amountMinor: 50_000, reason: null, reserveId: "OUTRA" }),
+    ).rejects.toThrow("Reserva não existe");
+  });
+
   it("depósito automático não troca de reserva", async () => {
     const a = await store.create(GOAL, "2026-10-10");
     const b = await store.create({ ...GOAL, name: "Carro" }, "2026-10-10");

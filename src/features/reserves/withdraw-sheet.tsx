@@ -10,14 +10,15 @@ import { MAX_MINOR, minorOf, onlyDigits } from "../../domain/money/mask";
 import { monthOf } from "../../domain/projections/periods";
 import { actsAsEmergency, reserveBalance } from "../../domain/reserves/balances";
 import { emergencyTarget } from "../../domain/reserves/essential";
-import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
+import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/reserves/goals";
 import { StepSheet } from "../business/step-sheet";
+import { Icon } from "../icons/icon";
 import { DateButton } from "../ui/date-field";
 import { FIELD_ERROR, LABEL } from "../ui/field";
 import { IconField } from "../ui/icon-field";
 import { brl, compactBRL } from "../ui/money";
-import { monthName } from "./format";
-import { MonthsMeter } from "./months-meter";
+import { deadlineLabel, monthName } from "./format";
+import { MeterGoal, MonthsMeter } from "./months-meter";
 import { AmountField, ReservePicker } from "./sheet-parts";
 import type { MovementInput } from "./store";
 
@@ -131,11 +132,6 @@ export function WithdrawSheet({
             value={target}
             label="Retirar de"
             showBalance
-            lockedHint={
-              editing?.recurring === true
-                ? `Depósito automático de ${emergency ? "Reserva de emergência" : target.name}`
-                : undefined
-            }
             onChange={setTarget}
           />
 
@@ -190,6 +186,11 @@ export function WithdrawSheet({
       );
     }
 
+    const monthly = target.recurring?.amountMinor ?? null;
+    const reachedAt =
+      targetMinor !== null && targetMinor > 0
+        ? projectedCompletion(targetMinor, after, monthly, today)
+        : null;
     return (
       <div class="rounded-2xl bg-warning/[0.12] px-3.5 py-3">
         <div class="hf-num flex justify-between text-sm">
@@ -197,7 +198,8 @@ export function WithdrawSheet({
           <span class="font-semibold">{brl(after)}</span>
         </div>
         {goal !== null && (
-          <div class="mt-2.5">
+          <div class="relative mt-2.5 pt-[22px]">
+            <MeterGoal multiple={target.multiple ?? 6} />
             <MonthsMeter
               months={monthsCovered(after, goal.costMinor)}
               removedMonths={monthsCovered(returned, goal.costMinor)}
@@ -205,19 +207,25 @@ export function WithdrawSheet({
             />
           </div>
         )}
-        <div class="hf-num mt-2 flex justify-between gap-3 text-[13px]">
+        <div class="hf-num mt-2 flex items-baseline justify-between gap-3 text-[13px]">
           {goal !== null && (
-            <span class="font-semibold text-warning-fg">
+            <span class="shrink-0 font-semibold whitespace-nowrap text-warning-fg">
               Cobre {formatMonths(monthsCovered(after, goal.costMinor))} meses
             </span>
           )}
-          <span class="ml-auto text-right text-muted">
+          <span class="ml-auto min-w-0 text-right text-muted">
             volta {compactBRL(returned)} ao saldo de {monthName(monthOf(occurredOn))}
           </span>
         </div>
         {targetMinor !== null && targetMinor > 0 && (
           <p class="hf-num mt-2 text-[13px] text-muted">
             {Math.round((after / targetMinor) * 100)}% da meta
+          </p>
+        )}
+        {reachedAt !== null && (
+          <p class="mt-2 flex items-start gap-2 text-[13px] text-warning-fg">
+            <Icon name="warning" size={16} class="mt-px shrink-0" />A data prevista passa para{" "}
+            {deadlineLabel(reachedAt, today)}
           </p>
         )}
       </div>
