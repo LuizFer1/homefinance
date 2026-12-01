@@ -631,7 +631,11 @@ describe("modal de lançamento", () => {
     );
 
     await abrirEdicao("Aluguel");
-    fireEvent.click(screen.getByRole("button", { name: "Reajustar série" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
+    await waitFor(() =>
+      expect(screen.getByRole("dialog", { name: "Ajustar recorrência" })).toBeDefined(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reajustar por percentual" }));
 
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Confirmar reajuste" })).toBeDefined(),
@@ -729,10 +733,11 @@ describe("modal de lançamento", () => {
     expect(bloco.textContent).toContain("A confirmar (1)");
     expect(screen.getByTestId("month-estimated").textContent).toContain("200,00");
 
-    // Série variável não tem reajuste nem "tornar variável".
+    // Série variável abre o ajuste, mas não tem reajuste por percentual.
     await abrirEdicao("Conta de luz");
-    expect(screen.queryByRole("button", { name: "Reajustar série" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Tornar valor variável" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
+    await screen.findByRole("dialog", { name: "Ajustar recorrência" });
+    expect(screen.queryByRole("button", { name: "Reajustar por percentual" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
 
     fireEvent.click(within(bloco).getByRole("button", { name: "Confirmar Conta de luz" }));

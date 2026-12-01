@@ -51,6 +51,7 @@ import type { ProfileStore } from "./features/profile/store";
 import { AdjustSheet } from "./features/recurrence/adjust-sheet";
 import { ConfirmSheet } from "./features/recurrence/confirm-sheet";
 import { RecoveryBanner, RecoverySheet } from "./features/recurrence/recovery-sheet";
+import { SeriesSheet } from "./features/recurrence/series-sheet";
 import type { RecurrenceStore } from "./features/recurrence/store";
 import { RegistryPage } from "./features/registry/registry-page";
 import type { RegistryStore } from "./features/registry/store";
@@ -225,6 +226,9 @@ export function App({
   const [adjusting, setAdjusting] = useState<Ulid | null>(null);
   // Estimativa em confirmação, ou null. Aberta pelo bloco "A confirmar".
   const [confirming, setConfirming] = useState<Transaction | null>(null);
+  // Ocorrência a partir da qual se ajusta a recorrência, ou null. Aberto pelo
+  // Confirmar valor e pelo formulário de edição, que fecham antes.
+  const [seriesOf, setSeriesOf] = useState<Transaction | null>(null);
   const [classifying, setClassifying] = useState(false);
   // Assistente "Criar conta comercial" aberto. Só abre sem conta comercial.
   const [creatingBusiness, setCreatingBusiness] = useState(false);
@@ -473,6 +477,7 @@ export function App({
     importing ||
     adjusting !== null ||
     confirming !== null ||
+    seriesOf !== null ||
     classifying ||
     recovering ||
     creatingBusiness ||
@@ -665,10 +670,6 @@ export function App({
 
   const editingAuthor = editing === null ? null : findUser(state, editing.userId);
   const editingSeriesId = editing?.recurrenceId ?? null;
-  // Variável não tem reajuste (a estimativa é a média) nem volta a ser fixa:
-  // as duas ações só existem na ocorrência de série fixa.
-  const editingSeriesFixed =
-    editingSeriesId !== null && state.recurrences[editingSeriesId]?.variable !== true;
 
   // Um só lugar para "há sheet por cima": o FAB some com qualquer um. Sheet novo
   // entra aqui, ou o botão ficaria sobre ele.
@@ -978,20 +979,12 @@ export function App({
               closeModal();
               openSection("category");
             }}
-            onAdjustSeries={
-              editingSeriesId === null || !editingSeriesFixed
+            onAdjustRecurrence={
+              editing === null || editingSeriesId === null
                 ? undefined
                 : () => {
                     closeModal();
-                    setAdjusting(editingSeriesId);
-                  }
-            }
-            onMakeVariable={
-              editingSeriesId === null || !editingSeriesFixed
-                ? undefined
-                : () => {
-                    closeModal();
-                    void recurrence.makeVariable(editingSeriesId).catch(ignoreHandled);
+                    setSeriesOf(editing);
                   }
             }
           />
@@ -1101,7 +1094,35 @@ export function App({
               setConfirming(null);
               void store.confirm(id, actual).catch(ignoreHandled);
             }}
+            onAdjust={() => {
+              const record = confirming;
+              setConfirming(null);
+              setSeriesOf(record);
+            }}
             onClose={() => setConfirming(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal open={seriesOf !== null} title="Ajustar recorrência" onClose={() => setSeriesOf(null)}>
+        {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
+        {seriesOf !== null && (
+          <SeriesSheet
+            key={seriesOf.id}
+            state={state}
+            record={seriesOf}
+            today={today}
+            paymentMethods={pickableMethods}
+            onSave={(change) =>
+              change.scope === "following"
+                ? recurrence.editFollowing(seriesOf.id, change.draft, change.extras)
+                : store.edit(seriesOf.id, change.draft)
+            }
+            onReadjust={(recurrenceId) => {
+              setSeriesOf(null);
+              setAdjusting(recurrenceId);
+            }}
+            onClose={() => setSeriesOf(null)}
           />
         )}
       </Modal>

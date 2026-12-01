@@ -13,6 +13,8 @@ export interface ConfirmSheetProps {
   record: Transaction;
   today: string;
   onConfirm: (actual: Pick<Transaction, "amountMinor" | "occurredOn">) => void;
+  /** Abre o "Ajustar recorrência" desta série; sem ele o botão não aparece. */
+  onAdjust?: () => void;
   onClose: () => void;
 }
 
@@ -23,7 +25,7 @@ export interface ConfirmSheetProps {
  * A data é editável porque a ração não tem dia: a ocorrência nasce no dia
  * escolhido para a série, e a compra de verdade foi quando o saco acabou.
  */
-export function ConfirmSheet({ record, today, onConfirm, onClose }: ConfirmSheetProps) {
+export function ConfirmSheet({ record, today, onConfirm, onAdjust, onClose }: ConfirmSheetProps) {
   const [amount, setAmount] = useState(String(record.amountMinor));
   const [occurredOn, setOccurredOn] = useState(record.occurredOn);
   const amountMinor = minorOf(amount);
@@ -88,9 +90,15 @@ export function ConfirmSheet({ record, today, onConfirm, onClose }: ConfirmSheet
       </div>
 
       <SheetFooter>
-        <Button variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
+        {onAdjust === undefined ? (
+          <Button variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+        ) : (
+          <Button variant="secondary" icon="repeat" iconSide="left" onClick={onAdjust}>
+            Ajustar
+          </Button>
+        )}
         <Button
           class="flex-1"
           icon="check"
