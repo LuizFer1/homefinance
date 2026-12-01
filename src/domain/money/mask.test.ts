@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { digitsOf, MAX_DIGITS, maskDigits, minorOf, onlyDigits } from "./mask";
+import { appendKey, digitsOf, MAX_DIGITS, maskDigits, minorOf, onlyDigits } from "./mask";
 
 /** Simula digitar caractere a caractere num campo controlado pela máscara. */
 function digitar(teclas: string): string {
@@ -90,5 +90,19 @@ describe("digitsOf", () => {
     field.value = "1,23a";
     expect(digitsOf(field)).toBe("123");
     expect(field.value).toBe("1,23");
+  });
+});
+
+describe("appendKey", () => {
+  it("acrescenta, derruba zero à esquerda e trata 00", () => {
+    expect(appendKey("12", "3")).toBe("123");
+    expect(appendKey("12", "00")).toBe("1200");
+    expect(appendKey("", "0")).toBe("");
+    expect(appendKey("", "00")).toBe("");
+  });
+
+  it("recusa a tecla inteira que passaria do teto", () => {
+    expect(appendKey("99999999999", "1")).toBe("99999999999");
+    expect(appendKey("9999999999", "00")).toBe("9999999999");
   });
 });

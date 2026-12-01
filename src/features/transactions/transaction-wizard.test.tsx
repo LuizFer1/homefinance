@@ -885,7 +885,7 @@ describe("parcelas no passo Pagamento", () => {
     expect(previa).toMatch(/1ª em 15 ago, última em 15 out 2026/);
     expect(previa).toMatch(/1ª parcela de R\$\s33,34/);
     avancarAteOFim();
-    expect(screen.getByRole("button", { name: /Lançar 3x de R\$\s33,33/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /Lançar 3× de R\$\s33,33/ })).toBeDefined();
   });
 
   it("divisão exata não fala em sobra", () => {
@@ -898,7 +898,7 @@ describe("parcelas no passo Pagamento", () => {
     const { onSubmit } = abrirParcelas();
     maisParcelas(9);
     avancarAteOFim();
-    fireEvent.click(screen.getByRole("button", { name: /Lançar 10x/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Lançar 10×/ }));
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ description: "Geladeira", amountMinor: 10_000 }),
@@ -923,6 +923,20 @@ describe("parcelas no passo Pagamento", () => {
     tapAmount("0,05");
     fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
     expect(screen.getByTestId("installment-preview").textContent).toMatch(/^5× de R\$\s0,01/);
+  });
+
+  it("12× a partir de 15 ago mostra a última em 15 jul 2027", () => {
+    abrirParcelas();
+    maisParcelas(11);
+    expect(screen.getByTestId("installment-preview").textContent).toMatch(/última em 15 jul 2027/);
+  });
+
+  it("trocar para Pix zera a escolha: voltar ao crédito começa em 1×", () => {
+    abrirParcelas();
+    maisParcelas(4);
+    escolher(/Pix/);
+    escolher(/Cartao credito/);
+    expect(screen.getByText("1×")).toBeDefined();
   });
 
   it("valor de um centavo não parcela", () => {
@@ -993,6 +1007,41 @@ describe("teclado de valor", () => {
 
     fireEvent.click(within(screen.getByRole("group", { name: "Valor" })).getByRole("button"));
     expect(screen.getByRole("group", { name: "Teclado de valor" })).toBeDefined();
+  });
+
+  it("o teclado físico continua valendo depois de tocar em Despesa/Receita", () => {
+    montar();
+    const receita = screen.getByRole("radio", { name: "Receita" });
+    fireEvent.click(receita);
+    fireEvent.keyDown(receita, { key: "4" });
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("0,04");
+  });
+
+  it("Enter na Descrição avança de etapa e não grava", () => {
+    const { onSubmit } = montar();
+    fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Padaria" } });
+    tapAmount("10,00");
+    fireEvent.keyDown(screen.getByLabelText("Descrição"), { key: "Enter" });
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Sem categoria" })).toBeDefined();
+  });
+
+  it("o botão do valor anuncia o teclado e se está aberto", () => {
+    montar();
+    const botao = within(screen.getByRole("group", { name: "Valor" })).getByRole("button", {
+      name: "Mostrar teclado",
+    });
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.focus(screen.getByLabelText("Descrição"));
+    expect(botao.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("as setas do Progress avançam e voltam de etapa", () => {
+    montar();
+    ateOPagamento();
+    fireEvent.click(screen.getByRole("button", { name: /Anterior|Voltar etapa|Etapa anterior/i }));
+    expect(screen.getByRole("radio", { name: "Sem categoria" })).toBeDefined();
   });
 
   it("digitar na Descrição não mexe no valor", () => {

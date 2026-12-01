@@ -21,7 +21,7 @@ import {
   type TransactionDraft,
   type TransactionKind,
 } from "../../domain/model/transaction";
-import { digitsOf, MAX_DIGITS, maskDigits, minorOf, onlyDigits } from "../../domain/money/mask";
+import { appendKey, digitsOf, maskDigits, minorOf, onlyDigits } from "../../domain/money/mask";
 import { dayMonth } from "../../domain/projections/periods";
 import {
   type InstallmentPosition,
@@ -46,7 +46,9 @@ import { brl } from "../ui/money";
 import { MoneyKeypad } from "../ui/money-keypad";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
+import { StepCarets } from "../ui/step-carets";
 import { Toggle } from "../ui/toggle";
+import { useSwipeNav } from "../ui/use-swipe-nav";
 import { CategoryTile, MethodRow } from "./choice-tiles";
 import { type EditScope, SeriesScopeChoice, type SeriesScopeSummary } from "./series-scope-choice";
 
@@ -228,7 +230,7 @@ export function TransactionWizard({
   const selectedMethod = paymentMethods.find((method) => method.id === paymentMethodId) ?? null;
   const showsCashback = offersCashback(selectedMethod?.kind ?? null, kind);
   const canConfigureRecurrence = editing === null;
-  const steps = canConfigureRecurrence ? CREATE_STEPS : EDIT_STEPS;
+  const steps: readonly string[] = canConfigureRecurrence ? CREATE_STEPS : EDIT_STEPS;
   // "Repetir" só existe na criação e vem por último, então não desloca os outros.
   const categoryStep = 1;
   const paymentStep = 2;
@@ -340,8 +342,13 @@ export function TransactionWizard({
    */
   function handleKeyDown(event: KeyboardEvent) {
     if (step !== 0 || event.ctrlKey || event.metaKey || event.altKey) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA") return;
+    // Só campos de texto ficam com as teclas; rádio e checkbox (Despesa/Receita
+    // depois de tocados) não digitam nada e não podem calar o teclado físico.
+    const target = event.target as HTMLInputElement | null;
+    if (target?.tagName === "TEXTAREA") return;
+    if (target?.tagName === "INPUT" && !["radio", "checkbox", "button"].includes(target.type)) {
+      return;
+    }
     if (event.key === "Backspace") {
       event.preventDefault();
       setAmount((current) => onlyDigits(current.slice(0, -1)));
@@ -349,10 +356,29 @@ export function TransactionWizard({
     }
     if (!/^[0-9]$/.test(event.key)) return;
     event.preventDefault();
-    setAmount((current) => {
-      const joined = (current + event.key).replace(/^0+/, "");
-      return joined.length > MAX_DIGITS ? current : onlyDigits(joined);
-    });
+    setAmount((current) => appendKey(current, event.key));
+  }
+
+  /**
+   * Enter num campo de texto avança de etapa em vez de enviar o formulário: o
+   * envio nativo gravaria o lançamento já na primeira etapa, sem categoria nem
+   * pagamento. Na última etapa o Enter envia, como o botão.
+   */
+  function handleEnter(event: KeyboardEvent) {
+    const target = event.target as HTMLInputElement | null;
+    if (event.key !== "Enter" || target?.tagName !== "INPUT" || target.type !== "text") return;
+    if (step >= steps.length - 1) return;
+    event.preventDefault();
+    goTo(step + 1);
+  }
+
+  /** Forma que não parcela zera a escolha: voltar ao crédito não ressuscita o 10x. */
+  function selectMethod(id: Ulid | null) {
+    const next = paymentMethods.find((method) => method.id === id);
+    if (next !== undefined && next.kind !== "credit" && next.kind !== "other") {
+      setInstallmentsChoice(1);
+    }
+    setPaymentMethodId(id);
   }
 
   function goTo(index: number) {
@@ -432,6 +458,18 @@ export function TransactionWizard({
   }
 
   const isLast = step === steps.length - 1;
+  const swipe = useSwipeNav({
+    screens: steps,
+    screen: steps[step] ?? "Dados",
+    enabled: true,
+    onChange: (label) => goTo(steps.indexOf(label)),
+  });
+  // O arraste do app inteiro mora no <main>: sem parar a propagação, arrastar o
+  // sheet trocaria de aba por baixo do modal.
+  const stop = (handler: (event: PointerEvent) => void) => (event: PointerEvent) => {
+    event.stopPropagation();
+    handler(event);
+  };
   const upcoming = nextOccurrences(
     {
       startOn: occurredOn,
@@ -469,7 +507,14 @@ export function TransactionWizard({
   }
 
   return (
-    <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} class="flex flex-col">
+    <form
+      onSubmit={handleSubmit}
+      onKeyDown={(event) => {
+        handleEnter(event);
+        handleKeyDown(event);
+      }}
+      class="flex flex-col"
+    >
       <SheetHeader
         title={editing === null ? (STEP_TITLES[step] ?? STEP_TITLES[0]) : "Editar lançamento"}
         onClose={onCancel}
@@ -487,12 +532,15 @@ export function TransactionWizard({
           maxReachable={maxReachable}
           onGo={goTo}
           aside={
-            editing !== null && author != null ? (
-              <>
-                <MiniAvatar name={author.name} color={author.color} />
-                Criado por {author.name}
-              </>
-            ) : undefined
+            <>
+              {editing !== null && author != null && (
+                <>
+                  <MiniAvatar name={author.name} color={author.color} />
+                  Criado por {author.name}
+                </>
+              )}
+              <StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />
+            </>
           }
         />
       </div>
@@ -502,506 +550,530 @@ export function TransactionWizard({
         animação de entrada. Sem ela o Preact reaproveitaria o nó e a troca
         continuaria instantânea.
       */}
-      <div key={step} data-dir={dir} class="hf-step mt-5">
-        {step === 0 && (
-          <>
-            <Segmented name="kind" legend="Tipo" options={KINDS} value={kind} onChange={setKind} />
+      <div
+        class="touch-pan-y"
+        onPointerDown={stop(swipe.onPointerDown)}
+        onPointerMove={stop(swipe.onPointerMove)}
+        onPointerUp={stop(swipe.onPointerUp)}
+        onPointerCancel={stop(swipe.onPointerCancel)}
+        data-swiping={swipe["data-swiping"]}
+        style={swipe.style}
+      >
+        <div key={step} data-dir={dir} class="hf-step mt-5">
+          {step === 0 && (
+            <>
+              <Segmented
+                name="kind"
+                legend="Tipo"
+                options={KINDS}
+                value={kind}
+                onChange={setKind}
+              />
 
-            {/*
+              {/*
               Valor em grupo e não em <input>: quem digita é o teclado do app, e o
               <output> anuncia o número mascarado. O cursor é só desenho.
             */}
-            <div class="mt-4 py-2.5 text-center">
-              <span class={LABEL}>Valor</span>
-              {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
-              <div role="group" aria-label="Valor" class="mt-1.5">
-                <button
-                  type="button"
-                  onClick={() => setKeypadOpen(true)}
-                  class={`hf-num inline-flex items-baseline justify-center gap-1.5 bg-transparent
+              <div class="mt-4 py-2.5 text-center">
+                <span class={LABEL}>Valor</span>
+                {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
+                <div role="group" aria-label="Valor" class="mt-1.5">
+                  <button
+                    type="button"
+                    aria-label="Mostrar teclado"
+                    aria-expanded={keypadOpen}
+                    onClick={() => setKeypadOpen(true)}
+                    class={`hf-num inline-flex items-baseline justify-center gap-1.5 bg-transparent
                     font-bold tracking-[-0.03em] text-[48px] leading-[1.1] ${amountTone}`}
-                >
-                  <span aria-hidden="true" class="text-[0.6em] font-medium text-muted">
-                    R$
-                  </span>
-                  <span aria-hidden="true" class={amount === "" ? "text-muted" : ""}>
-                    {amount === "" ? "0,00" : maskDigits(amount)}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    class="ml-0.5 inline-block h-[0.85em] w-[3px] translate-y-[0.1em] self-center bg-accent"
-                  />
-                </button>
-                <output aria-live="polite" class="sr-only">
-                  {amount === "" ? "" : `R$ ${maskDigits(amount)}`}
-                </output>
+                  >
+                    <span aria-hidden="true" class="text-[0.6em] font-medium text-muted">
+                      R$
+                    </span>
+                    <span aria-hidden="true" class={amount === "" ? "text-muted" : ""}>
+                      {amount === "" ? "0,00" : maskDigits(amount)}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      class="ml-0.5 inline-block h-[0.85em] w-[3px] translate-y-[0.1em] self-center bg-accent"
+                    />
+                  </button>
+                  <output aria-live="polite" class="sr-only">
+                    {amount === "" ? "" : `R$ ${maskDigits(amount)}`}
+                  </output>
+                </div>
               </div>
-            </div>
 
-            <div class="mt-4">
-              <label class={`${LABEL} mb-2`} for="description">
-                Descrição
-              </label>
-              <div
-                class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
+              <div class="mt-4">
+                <label class={`${LABEL} mb-2`} for="description">
+                  Descrição
+                </label>
+                <div
+                  class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
                   shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
                   focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-              >
-                <Icon name="pencil-simple" size={18} class="text-muted" />
-                <input
-                  id="description"
-                  name="description"
-                  type="text"
-                  autocomplete="off"
-                  placeholder="Mercado, aluguel, salário..."
-                  class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
+                >
+                  <Icon name="pencil-simple" size={18} class="text-muted" />
+                  <input
+                    id="description"
+                    name="description"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Mercado, aluguel, salário..."
+                    class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
                     placeholder:text-muted focus-visible:outline-none"
-                  value={description}
-                  onFocus={() => setKeypadOpen(false)}
-                  onInput={(event) => setDescription(event.currentTarget.value)}
-                />
+                    value={description}
+                    onFocus={() => setKeypadOpen(false)}
+                    onInput={(event) => setDescription(event.currentTarget.value)}
+                  />
+                </div>
               </div>
-            </div>
 
-            {suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
+              {suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
 
-            {keypadOpen && (
-              <div class="mt-4">
-                <MoneyKeypad digits={amount} onDigits={setAmount} />
-              </div>
-            )}
+              {keypadOpen && (
+                <div class="mt-4">
+                  <MoneyKeypad digits={amount} onDigits={setAmount} />
+                </div>
+              )}
 
-            {editing?.recurrenceId != null && (
-              <p class={`${HINT} flex items-center gap-1.5`}>
-                <Icon name="repeat" size={14} />
-                {askScope === undefined
-                  ? "Faz parte de uma série. Alterar aqui muda só esta ocorrência."
-                  : "Faz parte de uma série. Ao salvar, você escolhe se a mudança vale só para este ou também para os próximos."}
-              </p>
-            )}
-            {/*
+              {editing?.recurrenceId != null && (
+                <p class={`${HINT} flex items-center gap-1.5`}>
+                  <Icon name="repeat" size={14} />
+                  {askScope === undefined
+                    ? "Faz parte de uma série. Alterar aqui muda só esta ocorrência."
+                    : "Faz parte de uma série. Ao salvar, você escolhe se a mudança vale só para este ou também para os próximos."}
+                </p>
+              )}
+              {/*
               `type="button"`: dentro do <form>, um botão sem tipo é submit e
               gravaria a edição em curso no caminho para o reajuste.
             */}
-            {editing?.estimated === true && (
-              <p class={`${HINT} flex items-center gap-1.5`}>
-                <Icon name="info" size={14} />
-                Valor estimado. Salvar confirma este lançamento.
-              </p>
-            )}
-            {editing?.recurrenceId != null && onAdjustRecurrence !== undefined && (
-              <div class="mt-2 flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  onClick={onAdjustRecurrence}
-                  class="hf-press inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5
+              {editing?.estimated === true && (
+                <p class={`${HINT} flex items-center gap-1.5`}>
+                  <Icon name="info" size={14} />
+                  Valor estimado. Salvar confirma este lançamento.
+                </p>
+              )}
+              {editing?.recurrenceId != null && onAdjustRecurrence !== undefined && (
+                <div class="mt-2 flex flex-wrap gap-1">
+                  <button
+                    type="button"
+                    onClick={onAdjustRecurrence}
+                    class="hf-press inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5
                     text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
-                >
-                  <Icon name="repeat" size={14} />
-                  Ajustar recorrência
-                </button>
-              </div>
-            )}
-          </>
-        )}
-
-        {canConfigureRecurrence && step === recurrenceStep && (
-          <fieldset>
-            <legend class="sr-only">Recorrência</legend>
-
-            <div>
-              <Segmented
-                name="repeat-mode"
-                legend="Repetir"
-                options={[
-                  { value: "once", label: "Não repete" },
-                  { value: "repeats", label: "Repete", disabled: parcelled },
-                ]}
-                value={parcelled ? "once" : repeatMode}
-                onChange={(mode) => {
-                  if (mode === "repeats" && repeatMode !== "repeats") {
-                    setScheduleN(Number(occurredOn.slice(8, 10)) || 1);
-                  }
-                  setRepeatMode(mode);
-                }}
-              />
-              <p class={HINT}>{parcelled ? INSTALLED_HINT : REPEAT_HINTS[repeatMode]}</p>
-            </div>
-
-            {repeatMode === "repeats" && !parcelled && (
-              <div key="recurrence-fields" class="hf-disclose mt-5 space-y-5">
-                <div>
-                  <p class={LABEL}>Frequência</p>
-                  {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o flex dos chips no Safari */}
-                  <div role="group" aria-label="Frequência" class="mt-2 flex flex-wrap gap-2">
-                    {OFFERED_FREQUENCIES.map((value) => (
-                      <RadioChip
-                        key={value}
-                        name="frequency"
-                        value={value}
-                        checked={frequency === value}
-                        onSelect={() => setFrequency(value)}
-                      >
-                        {FREQUENCY_LABELS[value]}
-                      </RadioChip>
-                    ))}
-                  </div>
+                  >
+                    <Icon name="repeat" size={14} />
+                    Ajustar recorrência
+                  </button>
                 </div>
+              )}
+            </>
+          )}
 
-                {isDayStep(frequency) ? (
-                  <p class={HINT}>
-                    {frequency === "weekly"
-                      ? "Repete a cada 7 dias, a partir da data do lançamento."
-                      : "Repete a cada 14 dias, a partir da data do lançamento."}
-                  </p>
-                ) : (
+          {canConfigureRecurrence && step === recurrenceStep && (
+            <fieldset>
+              <legend class="sr-only">Recorrência</legend>
+
+              <div>
+                <Segmented
+                  name="repeat-mode"
+                  legend="Repetir"
+                  options={[
+                    { value: "once", label: "Não repete" },
+                    { value: "repeats", label: "Repete", disabled: parcelled },
+                  ]}
+                  value={parcelled ? "once" : repeatMode}
+                  onChange={(mode) => {
+                    if (mode === "repeats" && repeatMode !== "repeats") {
+                      setScheduleN(Number(occurredOn.slice(8, 10)) || 1);
+                    }
+                    setRepeatMode(mode);
+                  }}
+                />
+                <p class={HINT}>{parcelled ? INSTALLED_HINT : REPEAT_HINTS[repeatMode]}</p>
+              </div>
+
+              {repeatMode === "repeats" && !parcelled && (
+                <div key="recurrence-fields" class="hf-disclose mt-5 space-y-5">
                   <div>
-                    <div class="grid grid-cols-[1.4fr_1fr] gap-3">
-                      <div>
-                        <label class={LABEL} for="recurrence-schedule-type">
-                          Quando
-                        </label>
-                        <div class="relative mt-2">
-                          <select
-                            id="recurrence-schedule-type"
-                            class={`${FIELD_SHEET} appearance-none pr-9 text-[15px]`}
-                            value={scheduleType}
-                            onChange={(event) =>
-                              setScheduleType(event.currentTarget.value as ScheduleType)
-                            }
-                          >
-                            {SCHEDULE_TYPES.map((value) => (
-                              <option key={value} value={value}>
-                                {SCHEDULE_TYPE_LABELS[value]}
-                              </option>
-                            ))}
-                          </select>
-                          <Icon
-                            name="caret-down"
-                            size={16}
-                            class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
-                          />
-                        </div>
-                      </div>
+                    <p class={LABEL}>Frequência</p>
+                    {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o flex dos chips no Safari */}
+                    <div role="group" aria-label="Frequência" class="mt-2 flex flex-wrap gap-2">
+                      {OFFERED_FREQUENCIES.map((value) => (
+                        <RadioChip
+                          key={value}
+                          name="frequency"
+                          value={value}
+                          checked={frequency === value}
+                          onSelect={() => setFrequency(value)}
+                        >
+                          {FREQUENCY_LABELS[value]}
+                        </RadioChip>
+                      ))}
+                    </div>
+                  </div>
 
-                      <div>
-                        <label class={LABEL} for="recurrence-schedule-n">
-                          {scheduleType === "nthBusinessDay" ? "Nº do dia útil" : "Dia"}
-                        </label>
-                        {/*
+                  {isDayStep(frequency) ? (
+                    <p class={HINT}>
+                      {frequency === "weekly"
+                        ? "Repete a cada 7 dias, a partir da data do lançamento."
+                        : "Repete a cada 14 dias, a partir da data do lançamento."}
+                    </p>
+                  ) : (
+                    <div>
+                      <div class="grid grid-cols-[1.4fr_1fr] gap-3">
+                        <div>
+                          <label class={LABEL} for="recurrence-schedule-type">
+                            Quando
+                          </label>
+                          <div class="relative mt-2">
+                            <select
+                              id="recurrence-schedule-type"
+                              class={`${FIELD_SHEET} appearance-none pr-9 text-[15px]`}
+                              value={scheduleType}
+                              onChange={(event) =>
+                                setScheduleType(event.currentTarget.value as ScheduleType)
+                              }
+                            >
+                              {SCHEDULE_TYPES.map((value) => (
+                                <option key={value} value={value}>
+                                  {SCHEDULE_TYPE_LABELS[value]}
+                                </option>
+                              ))}
+                            </select>
+                            <Icon
+                              name="caret-down"
+                              size={16}
+                              class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label class={LABEL} for="recurrence-schedule-n">
+                            {scheduleType === "nthBusinessDay" ? "Nº do dia útil" : "Dia"}
+                          </label>
+                          {/*
                       Stepper em vez do teclado: o valor quase sempre anda um ou
                       dois dias a partir da data do lançamento.
                     */}
-                        <div class="mt-2 flex h-12 items-center rounded-[18px] border border-divider bg-surface-2">
-                          <button
-                            type="button"
-                            aria-label="Diminuir dia"
-                            onClick={() => setScheduleN(Math.max(1, clampedN - 1))}
-                            class="hf-press grid h-full w-10 place-items-center text-muted"
-                          >
-                            <Icon name="minus" size={16} />
-                          </button>
-                          <input
-                            id="recurrence-schedule-n"
-                            type="number"
-                            min={1}
-                            max={31}
-                            inputMode="numeric"
-                            class="hf-num w-full min-w-0 appearance-none bg-transparent text-center text-base
+                          <div class="mt-2 flex h-12 items-center rounded-[18px] border border-divider bg-surface-2">
+                            <button
+                              type="button"
+                              aria-label="Diminuir dia"
+                              onClick={() => setScheduleN(Math.max(1, clampedN - 1))}
+                              class="hf-press grid h-full w-10 place-items-center text-muted"
+                            >
+                              <Icon name="minus" size={16} />
+                            </button>
+                            <input
+                              id="recurrence-schedule-n"
+                              type="number"
+                              min={1}
+                              max={31}
+                              inputMode="numeric"
+                              class="hf-num w-full min-w-0 appearance-none bg-transparent text-center text-base
                           outline-none [&::-webkit-inner-spin-button]:appearance-none"
-                            value={scheduleN}
-                            onInput={(event) =>
-                              setScheduleN(Number(event.currentTarget.value) || 1)
-                            }
-                          />
-                          <button
-                            type="button"
-                            aria-label="Aumentar dia"
-                            onClick={() => setScheduleN(Math.min(31, clampedN + 1))}
-                            class="hf-press grid h-full w-10 place-items-center text-muted"
-                          >
-                            <Icon name="plus" size={16} />
-                          </button>
+                              value={scheduleN}
+                              onInput={(event) =>
+                                setScheduleN(Number(event.currentTarget.value) || 1)
+                              }
+                            />
+                            <button
+                              type="button"
+                              aria-label="Aumentar dia"
+                              onClick={() => setScheduleN(Math.min(31, clampedN + 1))}
+                              class="hf-press grid h-full w-10 place-items-center text-muted"
+                            >
+                              <Icon name="plus" size={16} />
+                            </button>
+                          </div>
                         </div>
                       </div>
+                      <p class={HINT}>
+                        {scheduleType === "nthBusinessDay"
+                          ? "Dia útil = segunda a sexta (sem feriados nesta versão)."
+                          : "Se o mês for mais curto, usa o último dia."}
+                      </p>
                     </div>
-                    <p class={HINT}>
-                      {scheduleType === "nthBusinessDay"
-                        ? "Dia útil = segunda a sexta (sem feriados nesta versão)."
-                        : "Se o mês for mais curto, usa o último dia."}
-                    </p>
+                  )}
+
+                  <div class="rounded-[18px] bg-surface-2 px-4 py-3">
+                    <Toggle
+                      label={VARIABLE_COPY[frequency].label}
+                      hint={
+                        variable
+                          ? VARIABLE_COPY[frequency].hintOn
+                          : VARIABLE_COPY[frequency].hintOff
+                      }
+                      checked={variable}
+                      onChange={setVariable}
+                    />
                   </div>
-                )}
 
-                <div class="rounded-[18px] bg-surface-2 px-4 py-3">
-                  <Toggle
-                    label={VARIABLE_COPY[frequency].label}
-                    hint={
-                      variable ? VARIABLE_COPY[frequency].hintOn : VARIABLE_COPY[frequency].hintOff
-                    }
-                    checked={variable}
-                    onChange={setVariable}
-                  />
+                  <fieldset>
+                    <legend class={LABEL}>Termina</legend>
+                    <EndOption checked={!hasEnd} onSelect={() => setHasEnd(false)}>
+                      Sem data final
+                    </EndOption>
+                    <EndOption checked={hasEnd} onSelect={() => setHasEnd(true)}>
+                      Em uma data
+                    </EndOption>
+                    {hasEnd && (
+                      <div key="recurrence-end" class="hf-disclose mt-1 pb-1">
+                        <DateButton
+                          id="recurrence-end"
+                          label="Termina em"
+                          value={endOn}
+                          today={today}
+                          onChange={setEndOn}
+                        />
+                      </div>
+                    )}
+                  </fieldset>
+
+                  <div>
+                    <span class={LABEL}>Próximas vezes</span>
+                    {upcoming.length === 0 ? (
+                      <p class={HINT}>Nenhuma antes da data final.</p>
+                    ) : (
+                      <ul class="mt-1">
+                        {upcoming.map((date) => (
+                          <li
+                            key={date}
+                            class="flex justify-between border-b border-divider py-2 text-sm"
+                          >
+                            <span class="hf-num">{dayMonth(date)}</span>
+                            {!variable && (
+                              <span class="hf-num font-medium">{brl(amountMinor)}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
-
-                <fieldset>
-                  <legend class={LABEL}>Termina</legend>
-                  <EndOption checked={!hasEnd} onSelect={() => setHasEnd(false)}>
-                    Sem data final
-                  </EndOption>
-                  <EndOption checked={hasEnd} onSelect={() => setHasEnd(true)}>
-                    Em uma data
-                  </EndOption>
-                  {hasEnd && (
-                    <div key="recurrence-end" class="hf-disclose mt-1 pb-1">
-                      <DateButton
-                        id="recurrence-end"
-                        label="Termina em"
-                        value={endOn}
-                        today={today}
-                        onChange={setEndOn}
-                      />
-                    </div>
-                  )}
-                </fieldset>
-
-                <div>
-                  <span class={LABEL}>Próximas vezes</span>
-                  {upcoming.length === 0 ? (
-                    <p class={HINT}>Nenhuma antes da data final.</p>
-                  ) : (
-                    <ul class="mt-1">
-                      {upcoming.map((date) => (
-                        <li
-                          key={date}
-                          class="flex justify-between border-b border-divider py-2 text-sm"
-                        >
-                          <span class="hf-num">{dayMonth(date)}</span>
-                          {!variable && <span class="hf-num font-medium">{brl(amountMinor)}</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              </div>
-            )}
-          </fieldset>
-        )}
-
-        {step === categoryStep && (
-          <fieldset>
-            {suggestionChip}
-
-            <div
-              class={`${suggestionChip === null ? "" : "mt-4"} flex items-center justify-between`}
-            >
-              <legend class={LABEL}>Categoria</legend>
-              {onManageCategories !== undefined && (
-                <button
-                  type="button"
-                  onClick={onManageCategories}
-                  class="hf-press text-[13px] font-semibold text-accent"
-                >
-                  Gerenciar
-                </button>
               )}
-            </div>
+            </fieldset>
+          )}
 
-            {categories.length === 0 && !categoryIsDead ? (
-              <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
-                Nenhuma categoria ainda. Cadastre em Categorias.
-              </p>
-            ) : (
-              <div class="mt-2 grid grid-cols-4 gap-2">
-                <CategoryTile
-                  name="Sem categoria"
-                  icon="prohibit"
-                  color={null}
-                  checked={categoryId === null}
-                  onSelect={() => setCategoryId(null)}
-                />
-                {categoryIsDead && (
-                  <CategoryTile
-                    name="Categoria removida"
-                    icon="tag"
-                    color={null}
-                    checked
-                    onSelect={() => setCategoryId(categoryId)}
-                  />
-                )}
-                {categoryItems.map((category) => (
-                  <CategoryTile
-                    key={category.id}
-                    name={category.name}
-                    icon={category.icon}
-                    color={category.color}
-                    checked={categoryId === category.id}
-                    onSelect={() => setCategoryId(category.id)}
-                  />
-                ))}
+          {step === categoryStep && (
+            <fieldset>
+              {suggestionChip}
+
+              <div
+                class={`${suggestionChip === null ? "" : "mt-4"} flex items-center justify-between`}
+              >
+                <legend class={LABEL}>Categoria</legend>
                 {onManageCategories !== undefined && (
                   <button
                     type="button"
                     onClick={onManageCategories}
-                    class="hf-press flex min-w-0 flex-col items-center gap-1.5 px-1 py-3 text-xs
-                      font-semibold text-muted"
+                    class="hf-press text-[13px] font-semibold text-accent"
                   >
-                    <span
-                      aria-hidden="true"
-                      class="grid size-10 place-items-center rounded-full border border-dashed border-muted"
-                    >
-                      <Icon name="plus" size={18} />
-                    </span>
-                    Nova
+                    Gerenciar
                   </button>
                 )}
               </div>
-            )}
 
-            {/* O resumo do que já foi digitado: a prancha o põe sob a grade. */}
-            <p class="mt-4 flex items-center gap-2 text-[13px] text-muted">
-              <Icon name="info" size={16} />
-              <span class="min-w-0 truncate">
-                {kind === "income" ? "Receita de" : "Despesa de"}{" "}
-                <span class="hf-num font-bold text-fg">{brl(amountMinor)}</span> ·{" "}
-                <span>{trimmed}</span>
-              </span>
-            </p>
-          </fieldset>
-        )}
-
-        {step === paymentStep && (
-          <>
-            {/* O que foi decidido na etapa anterior, no mesmo registro da linha da etapa 2. */}
-            <p class="flex items-center gap-2 text-[13px] text-muted">
-              <Icon name="info" size={16} />
-              <span class="min-w-0 truncate">
-                <span>{chosenCategory?.name ?? "Sem categoria"}</span> ·{" "}
-                <span class="hf-num font-bold text-fg">{brl(amountMinor)}</span> ·{" "}
-                <span>{trimmed}</span>
-              </span>
-            </p>
-
-            <fieldset class="mt-4">
-              <legend class={LABEL}>Forma de pagamento</legend>
-              {paymentMethods.length === 0 && !methodIsDead ? (
+              {categories.length === 0 && !categoryIsDead ? (
                 <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
-                  Nenhuma forma de pagamento ainda. Cadastre em Pagamentos.
+                  Nenhuma categoria ainda. Cadastre em Categorias.
                 </p>
               ) : (
-                <div class="mt-1">
-                  <MethodRow
-                    first
-                    name="Sem forma de pagamento"
+                <div class="mt-2 grid grid-cols-4 gap-2">
+                  <CategoryTile
+                    name="Sem categoria"
                     icon="prohibit"
                     color={null}
-                    checked={paymentMethodId === null}
-                    onSelect={() => setPaymentMethodId(null)}
+                    checked={categoryId === null}
+                    onSelect={() => setCategoryId(null)}
                   />
-                  {methodIsDead && (
-                    <MethodRow
-                      name="Forma removida"
-                      icon="wallet"
+                  {categoryIsDead && (
+                    <CategoryTile
+                      name="Categoria removida"
+                      icon="tag"
                       color={null}
                       checked
-                      onSelect={() => setPaymentMethodId(paymentMethodId)}
+                      onSelect={() => setCategoryId(categoryId)}
                     />
                   )}
-                  {paymentMethods.map((method) => (
-                    <MethodRow
-                      key={method.id}
-                      name={method.name}
-                      icon={method.icon}
-                      color={method.color}
-                      credit={isCreditCard(method)}
-                      detail={cardDetail(method)}
-                      checked={paymentMethodId === method.id}
-                      onSelect={() => setPaymentMethodId(method.id)}
+                  {categoryItems.map((category) => (
+                    <CategoryTile
+                      key={category.id}
+                      name={category.name}
+                      icon={category.icon}
+                      color={category.color}
+                      checked={categoryId === category.id}
+                      onSelect={() => setCategoryId(category.id)}
                     />
                   ))}
+                  {onManageCategories !== undefined && (
+                    <button
+                      type="button"
+                      onClick={onManageCategories}
+                      class="hf-press flex min-w-0 flex-col items-center gap-1.5 px-1 py-3 text-xs
+                      font-semibold text-muted"
+                    >
+                      <span
+                        aria-hidden="true"
+                        class="grid size-10 place-items-center rounded-full border border-dashed border-muted"
+                      >
+                        <Icon name="plus" size={18} />
+                      </span>
+                      Nova
+                    </button>
+                  )}
                 </div>
               )}
-              {onCreateCard !== undefined && (
-                <NewCardButton class="mt-3" onClick={() => setCreatingCard(true)} />
-              )}
-            </fieldset>
 
-            <div class="mt-5">
-              <DateChips
-                value={occurredOn}
-                today={today}
-                onChange={(next) => {
-                  setOccurredOn(next);
-                  // Na etapa Repetir, o dia default acompanha a data escolhida aqui.
-                  if (repeatMode !== "repeats") setScheduleN(Number(next.slice(8, 10)) || 1);
-                }}
-              />
-            </div>
-
-            {offersInstallments && (
-              <InstallmentStepper
-                count={installmentCount}
-                max={maxInstallments}
-                split={split}
-                firstOn={occurredOn}
-                onCount={setInstallmentsChoice}
-              />
-            )}
-            {editing !== null && installment != null && (
-              <p class={`${HINT} flex items-center gap-1.5`} data-testid="installment-position">
-                <Icon name="repeat" size={14} />
-                Parcela {installment.k} de {installment.n}
+              {/* O resumo do que já foi digitado: a prancha o põe sob a grade. */}
+              <p class="mt-4 flex items-center gap-2 text-[13px] text-muted">
+                <Icon name="info" size={16} />
+                <span class="min-w-0 truncate">
+                  {kind === "income" ? "Receita de" : "Despesa de"}{" "}
+                  <span class="hf-num font-bold text-fg">{brl(amountMinor)}</span> ·{" "}
+                  <span>{trimmed}</span>
+                </span>
               </p>
-            )}
-
-            <fieldset class="mt-5">
-              <legend class={LABEL}>Nas contas</legend>
-              <Segmented
-                name="count-mode"
-                legend="Nas contas"
-                dense
-                class="mt-2"
-                options={COUNT_OPTIONS}
-                value={countMode}
-                onChange={setCountMode}
-              />
-              <p class={HINT}>{COUNT_HINTS[countMode]}</p>
             </fieldset>
+          )}
 
-            {showsCashback && (
-              <div class="hf-disclose mt-5">
-                <div class="flex items-center gap-2">
-                  <label class={LABEL} for="cashback">
-                    Cashback
-                  </label>
-                  <span class="rounded bg-accent-900 px-1.5 py-0.5 text-[10px] font-semibold text-accent-200">
-                    {CASHBACK_SOURCE[selectedMethod?.kind ?? ""] ?? ""}
-                  </span>
-                </div>
-                <div class="relative mt-2">
-                  <span
-                    aria-hidden="true"
-                    class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted"
-                  >
-                    R$
-                  </span>
-                  <input
-                    id="cashback"
-                    name="cashback"
-                    type="text"
-                    inputMode="numeric"
-                    autocomplete="off"
-                    placeholder="0,00"
-                    class={`${FIELD_SHEET} hf-num pl-10`}
-                    value={maskDigits(cashback)}
-                    onInput={(event) => setCashback(digitsOf(event.currentTarget))}
-                  />
-                </div>
-                <p class={HINT}>Quanto voltou. Não entra no saldo — fica registrado na despesa.</p>
+          {step === paymentStep && (
+            <>
+              {/* O que foi decidido na etapa anterior, no mesmo registro da linha da etapa 2. */}
+              <p class="flex items-center gap-2 text-[13px] text-muted">
+                <Icon name="info" size={16} />
+                <span class="min-w-0 truncate">
+                  <span>{chosenCategory?.name ?? "Sem categoria"}</span> ·{" "}
+                  <span class="hf-num font-bold text-fg">{brl(amountMinor)}</span> ·{" "}
+                  <span>{trimmed}</span>
+                </span>
+              </p>
+
+              <fieldset class="mt-4">
+                <legend class={LABEL}>Forma de pagamento</legend>
+                {paymentMethods.length === 0 && !methodIsDead ? (
+                  <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
+                    Nenhuma forma de pagamento ainda. Cadastre em Pagamentos.
+                  </p>
+                ) : (
+                  <div class="mt-1">
+                    <MethodRow
+                      first
+                      name="Sem forma de pagamento"
+                      icon="prohibit"
+                      color={null}
+                      checked={paymentMethodId === null}
+                      onSelect={() => selectMethod(null)}
+                    />
+                    {methodIsDead && (
+                      <MethodRow
+                        name="Forma removida"
+                        icon="wallet"
+                        color={null}
+                        checked
+                        onSelect={() => setPaymentMethodId(paymentMethodId)}
+                      />
+                    )}
+                    {paymentMethods.map((method) => (
+                      <MethodRow
+                        key={method.id}
+                        name={method.name}
+                        icon={method.icon}
+                        color={method.color}
+                        credit={isCreditCard(method)}
+                        detail={cardDetail(method)}
+                        checked={paymentMethodId === method.id}
+                        onSelect={() => selectMethod(method.id)}
+                      />
+                    ))}
+                  </div>
+                )}
+                {onCreateCard !== undefined && (
+                  <NewCardButton class="mt-3" onClick={() => setCreatingCard(true)} />
+                )}
+              </fieldset>
+
+              <div class="mt-5">
+                <DateChips
+                  value={occurredOn}
+                  today={today}
+                  onChange={(next) => {
+                    setOccurredOn(next);
+                    // Na etapa Repetir, o dia default acompanha a data escolhida aqui.
+                    if (repeatMode !== "repeats") setScheduleN(Number(next.slice(8, 10)) || 1);
+                  }}
+                />
               </div>
-            )}
-          </>
-        )}
+
+              {offersInstallments && (
+                <InstallmentStepper
+                  count={installmentCount}
+                  max={maxInstallments}
+                  split={split}
+                  firstOn={occurredOn}
+                  onCount={setInstallmentsChoice}
+                />
+              )}
+              {editing !== null && installment != null && (
+                <p class={`${HINT} flex items-center gap-1.5`} data-testid="installment-position">
+                  <Icon name="repeat" size={14} />
+                  Parcela {installment.k} de {installment.n}
+                </p>
+              )}
+
+              <fieldset class="mt-5">
+                <legend class={LABEL}>Nas contas</legend>
+                <Segmented
+                  name="count-mode"
+                  legend="Nas contas"
+                  dense
+                  class="mt-2"
+                  options={COUNT_OPTIONS}
+                  value={countMode}
+                  onChange={setCountMode}
+                />
+                <p class={HINT}>{COUNT_HINTS[countMode]}</p>
+              </fieldset>
+
+              {showsCashback && (
+                <div class="hf-disclose mt-5">
+                  <div class="flex items-center gap-2">
+                    <label class={LABEL} for="cashback">
+                      Cashback
+                    </label>
+                    <span class="rounded bg-accent-900 px-1.5 py-0.5 text-[10px] font-semibold text-accent-200">
+                      {CASHBACK_SOURCE[selectedMethod?.kind ?? ""] ?? ""}
+                    </span>
+                  </div>
+                  <div class="relative mt-2">
+                    <span
+                      aria-hidden="true"
+                      class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted"
+                    >
+                      R$
+                    </span>
+                    <input
+                      id="cashback"
+                      name="cashback"
+                      type="text"
+                      inputMode="numeric"
+                      autocomplete="off"
+                      placeholder="0,00"
+                      class={`${FIELD_SHEET} hf-num pl-10`}
+                      value={maskDigits(cashback)}
+                      onInput={(event) => setCashback(digitsOf(event.currentTarget))}
+                    />
+                  </div>
+                  <p class={HINT}>
+                    Quanto voltou. Não entra no saldo — fica registrado na despesa.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {problem !== null && (
@@ -1032,11 +1104,17 @@ export function TransactionWizard({
           </Button>
         )}
         {isLast ? (
-          <Button key="enviar" type="submit" icon="check" iconSide="left" class="flex-1">
+          <Button
+            key="enviar"
+            type="submit"
+            icon="check"
+            iconSide="left"
+            class="min-w-0 flex-1 whitespace-nowrap px-3"
+          >
             {editing !== null
               ? "Salvar"
               : parcelled && split !== null
-                ? `Lançar ${installmentCount}x de ${brl(split.amountMinor)}`
+                ? `Lançar ${installmentCount}× de ${brl(split.amountMinor)}`
                 : kind === "income"
                   ? "Adicionar receita"
                   : "Adicionar despesa"}
