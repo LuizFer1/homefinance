@@ -6,6 +6,7 @@ import { openTestDb } from "../data/test-db.fake";
 import { budgetIdFor, budgetSeed } from "../domain/budgets/budget-id";
 import { budgetOf, listBudgets } from "../domain/budgets/list";
 import { pendingCardGroups } from "../domain/cards/migration";
+import { upcomingInvoices } from "../domain/cards/upcoming-invoices";
 import { compareHlc } from "../domain/clock/hlc";
 import {
   buildDefaultRows,
@@ -472,6 +473,72 @@ describe("migração de cartões entre dois aparelhos", () => {
     await a.sync.sync();
     await b.sync.sync();
     expect(hub.maxSeq()).toBe(seq);
+  });
+});
+
+describe("pagamento de fatura entre dois aparelhos", () => {
+  it("os dois marcam a mesma fatura e convergem numa linha; a paga sai de Próximas saídas", async () => {
+    const hub = createFakeHub();
+    const a = await device(hub, "A", 0);
+    const b = await device(hub, "B", 60_000);
+    const nu = await a.registry.addPaymentMethod({
+      name: "Nubank",
+      icon: "credit-card",
+      color: "violet",
+      kind: "credit",
+      bank: "Nubank",
+      closingDay: 5,
+      dueDay: 12,
+    });
+    await a.session.mutate("transactions", (repo) =>
+      repo.create({
+        kind: "expense",
+        description: "Mercado",
+        amountMinor: 5_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: nu.id,
+        cashbackMinor: null,
+        occurredOn: "2026-10-02",
+        userId: null,
+        recurrenceId: null,
+        occurrenceKey: null,
+      }),
+    );
+    await a.sync.sync();
+    await b.sync.sync();
+    const today = "2026-10-08";
+    // A fatura de outubro vence em 12/10: está na janela de Próximas saídas.
+    expect(upcomingInvoices(a.session.state.value, today, 30)).toHaveLength(1);
+
+    // Cada aparelho marca a mesma fatura, offline, com datas diferentes.
+    await createCardsStore(a.session, a.db).payInvoice(nu.id, "2026-10", {
+      amountMinor: 5_000,
+      paidOn: "2026-10-07",
+    });
+    await createCardsStore(b.session, b.db).payInvoice(nu.id, "2026-10", {
+      amountMinor: 4_900,
+      paidOn: "2026-10-08",
+    });
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.sync.sync();
+
+    for (const d of [a, b]) {
+      const rows = Object.values(d.session.state.value.invoicePayments);
+      expect(rows).toHaveLength(1);
+      expect(upcomingInvoices(d.session.state.value, today, 30)).toEqual([]);
+    }
+    expect(a.session.state.value.invoicePayments).toEqual(b.session.state.value.invoicePayments);
+
+    // Desfazer num aparelho volta a fatura às próximas saídas nos dois.
+    await createCardsStore(a.session, a.db).unpayInvoice(nu.id, "2026-10");
+    await a.sync.sync();
+    await b.sync.sync();
+    for (const d of [a, b]) {
+      expect(upcomingInvoices(d.session.state.value, today, 30)).toHaveLength(1);
+    }
+    expect(Object.values(b.session.state.value.invoicePayments)[0]?.deletedAt).not.toBeNull();
   });
 });
 

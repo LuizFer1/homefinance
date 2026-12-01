@@ -3,8 +3,12 @@ import { readCardMigrationDeferral } from "../../data/card-migration";
 import type { HomeFinanceDb } from "../../data/db";
 import { openTestDb, testSessionDeps } from "../../data/test-db.fake";
 import { card, legacyCard, purchase, series } from "../../domain/cards/fixtures.fake";
+import { cardInvoices } from "../../domain/cards/invoice";
+import { invoicePaymentId } from "../../domain/cards/invoice-payment-id";
 import { pendingCardGroups } from "../../domain/cards/migration";
+import { compareHlc } from "../../domain/clock/hlc";
 import { LEGACY_CREDIT_METHOD_ID } from "../../domain/defaults/defaults";
+import type { InvoicePayment } from "../../domain/model/invoice-payment";
 import type { PaymentMethod } from "../../domain/model/payment-method";
 import type { Transaction } from "../../domain/model/transaction";
 import { createSession, type Session, StaleRowsError } from "../session/session";
@@ -349,5 +353,105 @@ describe("migração de cartões com duas contas", () => {
       store.migrate({ [OLD]: { kind: "existing", cardId: "NUBANK-COMERCIAL" } }),
     ).rejects.toThrow("não existe mais");
     expect((await db.transactions.get("a"))?.paymentMethodId).toBe(OLD);
+  });
+});
+
+describe("pagamento de fatura", () => {
+  const PAY = { amountMinor: 21_000, paidOn: "2026-11-10" };
+
+  it("grava uma linha viva na conta do cartão, com id estável", async () => {
+    await seed({ methods: [card("nu", { book: "business" })] });
+    const { session, store } = await open();
+
+    await store.payInvoice("nu", "2026-10", PAY);
+
+    const rows = await db.invoicePayments.toArray();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      paymentMethodId: "nu",
+      invoiceMonth: "2026-10",
+      paidOn: "2026-11-10",
+      amountMinor: 21_000,
+      book: "business",
+      deletedAt: null,
+      dirty: 1,
+    });
+    expect(rows[0]?.id).toBe(invoicePaymentId(session.fullState.value, "nu", "2026-10"));
+  });
+
+  it("pagar de novo a mesma fatura edita a linha, sem criar outra", async () => {
+    await seed({ methods: [card("nu")] });
+    const { store } = await open();
+
+    await store.payInvoice("nu", "2026-10", PAY);
+    await store.payInvoice("nu", "2026-10", { amountMinor: 5_000, paidOn: "2026-11-11" });
+
+    const rows = await db.invoicePayments.toArray();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ amountMinor: 5_000, paidOn: "2026-11-11" });
+  });
+
+  it("desfazer apaga a linha logicamente, e pagar de novo a revive no mesmo id", async () => {
+    await seed({ methods: [card("nu")], transactions: [purchase("a", "nu", "2026-09-20")] });
+    const { session, store } = await open();
+    await store.payInvoice("nu", "2026-10", PAY);
+    const [first] = await db.invoicePayments.toArray();
+
+    await store.unpayInvoice("nu", "2026-10");
+    const [apagada] = await db.invoicePayments.toArray();
+    expect(apagada?.deletedAt).not.toBeNull();
+    expect(compareHlc(apagada?.updatedAt ?? "", first?.updatedAt ?? "")).toBeGreaterThan(0);
+
+    await store.payInvoice("nu", "2026-10", PAY);
+    const rows = await db.invoicePayments.toArray();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: first?.id, deletedAt: null });
+    const status = cardInvoices(session.state.value, card("nu"), "2026-11-12").find(
+      (item) => item.month === "2026-10",
+    )?.status;
+    expect(status).toBe("paid");
+  });
+
+  it("desfazer sem pagamento vivo não grava nada", async () => {
+    await seed({ methods: [card("nu")] });
+    const { store } = await open();
+
+    await store.unpayInvoice("nu", "2026-10");
+
+    expect(await db.invoicePayments.count()).toBe(0);
+  });
+
+  it("valor, data, mês ou cartão inválidos rejeitam e não gravam", async () => {
+    await seed({ methods: [card("nu"), card("dinheiro", { kind: "cash" })] });
+    const { session, store } = await open();
+
+    await expect(store.payInvoice("nu", "2026-10", { ...PAY, amountMinor: 0 })).rejects.toThrow();
+    await expect(store.payInvoice("nu", "2026-10", { ...PAY, amountMinor: 1.5 })).rejects.toThrow();
+    await expect(store.payInvoice("nu", "2026-10", { ...PAY, paidOn: "10/11" })).rejects.toThrow();
+    await expect(store.payInvoice("nu", "out", PAY)).rejects.toThrow();
+    await expect(store.payInvoice("fantasma", "2026-10", PAY)).rejects.toThrow("Cartão");
+    await expect(store.payInvoice("dinheiro", "2026-10", PAY)).rejects.toThrow("Cartão");
+
+    expect(await db.invoicePayments.count()).toBe(0);
+    expect(session.error.value).not.toBeNull();
+  });
+
+  it("linha mexida por outro aparelho desde a abertura: StaleRowsError, nada é gravado", async () => {
+    await seed({ methods: [card("nu")] });
+    const { session, store } = await open();
+    await store.payInvoice("nu", "2026-10", PAY);
+    const row = (await db.invoicePayments.toArray())[0] as InvoicePayment;
+    // Outra aba apagou a linha depois do boot: o banco passa a ter versão mais nova.
+    await db.invoicePayments.put({
+      ...row,
+      deletedAt: "9999999999999-0000-X",
+      updatedAt: "9999999999999-0000-X",
+    });
+
+    await expect(
+      store.payInvoice("nu", "2026-10", { ...PAY, amountMinor: 1 }),
+    ).rejects.toBeInstanceOf(StaleRowsError);
+    expect((await db.invoicePayments.get(row.id))?.amountMinor).toBe(21_000);
+    expect(session.error.value).not.toBeNull();
   });
 });

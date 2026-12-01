@@ -810,6 +810,7 @@ export function App({
               onBack={() => setSection(null)}
               onFixCards={() => setFixingCards(true)}
               onOpenPayments={() => openSection("paymentMethod")}
+              store={cards}
             />
           ) : section === "help" ? (
             <HelpPage onBack={() => setSection(null)} />

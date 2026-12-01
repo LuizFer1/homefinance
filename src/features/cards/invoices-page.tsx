@@ -6,11 +6,17 @@ import type { AppState } from "../../domain/model/app-state";
 import type { PaymentMethod } from "../../domain/model/payment-method";
 import { monthLabelLong, monthLabelShort, shortDate } from "../../domain/projections/periods";
 import { cssVarForToken } from "../colors/color-token";
-import { RadioChip } from "../ui/chip";
-import { Money, signedBRL } from "../ui/money";
+import { ignoreHandled } from "../session/session";
+import { Button } from "../ui/button";
+import { RadioChip, StatusChip } from "../ui/chip";
+import { HoldToDelete } from "../ui/hold-button";
+import { Modal } from "../ui/modal";
+import { brl, Money, signedBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { Segmented } from "../ui/segmented";
 import { IconTile } from "../ui/tile";
+import { PaySheet } from "./pay-sheet";
+import type { CardsStore } from "./store";
 
 export interface InvoicesPageProps {
   state: AppState;
@@ -20,16 +26,24 @@ export interface InvoicesPageProps {
   onFixCards?: () => void;
   /** Abre o cadastro de formas de pagamento (criar o primeiro cartão). */
   onOpenPayments?: () => void;
+  /** Sem a store não há como registrar nem desfazer o pagamento: a tela só mostra. */
+  store?: Pick<CardsStore, "payInvoice" | "unpayInvoice">;
 }
 
 function capitalize(text: string): string {
   return text.charAt(0).toLocaleUpperCase("pt-BR") + text.slice(1);
 }
 
-/** "Dez · aberta". Fechada não é "paga": o app não registra o pagamento da fatura. */
+const STATUS_TEXT: Record<Invoice["status"], string> = {
+  open: "aberta",
+  closed: "fechada",
+  overdue: "vencida",
+  paid: "paga",
+};
+
+/** "Dez · aberta", "Nov · paga": o status vem do pagamento registrado, não do calendário. */
 function chipLabel(invoice: Invoice): string {
-  const month = capitalize(monthLabelShort(invoice.month));
-  return `${month} · ${invoice.status === "open" ? "aberta" : "fechada"}`;
+  return `${capitalize(monthLabelShort(invoice.month))} · ${STATUS_TEXT[invoice.status]}`;
 }
 
 function invoiceTitle(card: PaymentMethod, invoice: Invoice): string {
@@ -95,6 +109,7 @@ export function InvoicesPage({
   onBack,
   onFixCards,
   onOpenPayments,
+  store,
 }: InvoicesPageProps) {
   const cards = listCreditCards(state);
   const complete = cards.filter(isCompleteCard);
@@ -105,6 +120,7 @@ export function InvoicesPage({
   );
   const [cardId, setCardId] = useState<string | null>(null);
   // Por cartão: trocar de aba e voltar reabre a fatura que se olhava.
+  const [paying, setPaying] = useState(false);
   const [months, setMonths] = useState<Readonly<Record<string, string>>>({});
 
   const card = complete.find((item) => item.id === cardId) ?? complete[0];
@@ -227,6 +243,12 @@ export function InvoicesPage({
                 <h2 class="min-w-0 flex-1 truncate text-[15px] font-semibold">
                   {invoiceTitle(card, invoice)}
                 </h2>
+                {invoice.status === "overdue" && <StatusChip tone="danger">Vencida</StatusChip>}
+                {invoice.status === "paid" && (
+                  <StatusChip tone="ok" icon="check">
+                    Paga
+                  </StatusChip>
+                )}
               </div>
               <div data-testid="invoice" data-status={invoice.status}>
                 <Money minor={invoice.totalMinor} size={34} />
@@ -241,6 +263,35 @@ export function InvoicesPage({
                   <p class="text-[15px] font-semibold">{shortDate(invoice.dueOn, today)}</p>
                 </div>
               </div>
+              {invoice.payment !== null && (
+                <div
+                  data-testid="invoice-paid"
+                  class="flex items-center gap-3 rounded-[14px] bg-surface-2 py-1.5 pr-1.5 pl-3"
+                >
+                  <p class="min-w-0 flex-1 text-[15px] font-medium">
+                    Paga em {shortDate(invoice.payment.paidOn, today)} ·{" "}
+                    <span class="hf-num">{brl(invoice.payment.amountMinor)}</span>
+                  </p>
+                  {store !== undefined && (
+                    <HoldToDelete
+                      label="Desfazer pagamento"
+                      onConfirm={() =>
+                        void store.unpayInvoice(card.id, invoice.month).catch(ignoreHandled)
+                      }
+                    />
+                  )}
+                </div>
+              )}
+              {store !== undefined && invoice.status !== "paid" && invoice.totalMinor > 0 && (
+                <Button
+                  variant="secondary"
+                  icon="check"
+                  iconSide="left"
+                  onClick={() => setPaying(true)}
+                >
+                  Pagar fatura
+                </Button>
+              )}
               {/* O valor aberto muda a cada compra e ainda não é o que o banco fecha. */}
               {invoice.status === "open" && (
                 <p data-testid="invoice-estimate" class="text-[13px] text-warning-fg">
@@ -274,6 +325,25 @@ export function InvoicesPage({
               </ul>
             )}
           </>
+        )}
+
+        {store !== undefined && card !== undefined && invoice !== undefined && (
+          <Modal open={paying} title="Pagar fatura" onClose={() => setPaying(false)}>
+            {/* Montada só enquanto aberta: fechar descarta o que se digitou. */}
+            {paying && (
+              <PaySheet
+                key={`${card.id}:${invoice.month}`}
+                card={card}
+                invoice={invoice}
+                today={today}
+                onSubmit={async (input) => {
+                  await store.payInvoice(card.id, invoice.month, input);
+                  setPaying(false);
+                }}
+                onClose={() => setPaying(false)}
+              />
+            )}
+          </Modal>
         )}
 
         {incomplete.length > 0 && (
