@@ -73,10 +73,8 @@ export interface TransactionWizardProps {
   author?: { name: string; color: string } | null;
   /** "Gerenciar" e "+ Nova" da grade de categorias levam aos cadastros. */
   onManageCategories?: () => void;
-  /** Só em ocorrência de série fixa: abre o reajuste da série. */
-  onAdjustSeries?: () => void;
-  /** Só em ocorrência de série fixa: passa a série a ter valor variável. */
-  onMakeVariable?: () => void;
+  /** Só em ocorrência de série: abre o "Ajustar recorrência" (valor, dia, forma, fim). */
+  onAdjustRecurrence?: () => void;
   /**
    * Índice descrição → categoria do histórico (o mesmo da importação de PDF).
    * Sem ele não há sugestão: o formulário funciona igual.
@@ -170,8 +168,7 @@ export function TransactionWizard({
   onDelete,
   author,
   onManageCategories,
-  onAdjustSeries,
-  onMakeVariable,
+  onAdjustRecurrence,
   categoryIndex,
   onCreateCard,
   askScope,
@@ -453,7 +450,6 @@ export function TransactionWizard({
           ) : undefined
         }
       />
-
       <div class="mt-5">
         <Progress
           steps={steps}
@@ -470,7 +466,6 @@ export function TransactionWizard({
           }
         />
       </div>
-
       {/*
         A `key` é o que faz a etapa remontar, e a remontagem é o que dispara a
         animação de entrada. Sem ela o Preact reaproveitaria o nó e a troca
@@ -582,33 +577,19 @@ export function TransactionWizard({
                 Valor estimado. Salvar confirma este lançamento.
               </p>
             )}
-            {editing?.recurrenceId != null &&
-              (onAdjustSeries !== undefined || onMakeVariable !== undefined) && (
-                <div class="mt-2 flex flex-wrap gap-1">
-                  {onAdjustSeries !== undefined && (
-                    <button
-                      type="button"
-                      onClick={onAdjustSeries}
-                      class="hf-press inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5
-                        text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
-                    >
-                      <Icon name="trend-up" size={14} />
-                      Reajustar série
-                    </button>
-                  )}
-                  {onMakeVariable !== undefined && (
-                    <button
-                      type="button"
-                      onClick={onMakeVariable}
-                      class="hf-press inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5
-                        text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
-                    >
-                      <Icon name="wave-sine" size={14} />
-                      Tornar valor variável
-                    </button>
-                  )}
-                </div>
-              )}
+            {editing?.recurrenceId != null && onAdjustRecurrence !== undefined && (
+              <div class="mt-2 flex flex-wrap gap-1">
+                <button
+                  type="button"
+                  onClick={onAdjustRecurrence}
+                  class="hf-press inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5
+                    text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
+                >
+                  <Icon name="repeat" size={14} />
+                  Ajustar recorrência
+                </button>
+              </div>
+            )}
           </>
         )}
 
@@ -990,13 +971,11 @@ export function TransactionWizard({
           </>
         )}
       </div>
-
-      {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-danger-fg">
-          {problem}
-        </p>
-      )}
-
+      problem !== null && (
+      <p role="alert" class="mt-4 text-sm text-danger-fg">
+        {problem}
+      </p>
+      )
       {/*
         Ações presas no rodapé do sheet: o polegar as acha no mesmo lugar em
         todos os passos, por mais que o conteúdo acima cresça.

@@ -47,11 +47,11 @@ export function periodLabel(period: string): string {
   return period.length === 10 ? `${period.slice(8, 10)} ${month}` : month;
 }
 
-function updatesLabel(count: number): string {
+export function updatesLabel(count: number): string {
   return count === 1 ? "Atualiza 1 lançamento já feito" : `Atualiza ${count} lançamentos já feitos`;
 }
 
-function keptLabel(count: number): string {
+export function keptLabel(count: number): string {
   return count === 1 ? "Mantém 1 editado à mão" : `Mantém ${count} editados à mão`;
 }
 
