@@ -153,6 +153,14 @@ export function planSeriesEdit(
   }
   if (extras.endOn !== undefined && extras.endOn !== series.endOn) {
     seriesPatch.endOn = extras.endOn;
+  } else if (seriesPatch.scheduleN !== undefined && series.endOn !== null) {
+    // O fim que coincide com a data da série no dia antigo (a última parcela, ou
+    // uma data final escolhida nesse dia) anda junto: senão a ocorrência do dia
+    // novo cairia depois do `endOn` e a última competência deixaria de nascer.
+    const endPeriod = series.endOn.slice(0, 7);
+    if (series.endOn === occurrenceOn(endPeriod, series.scheduleType, series.scheduleN)) {
+      seriesPatch.endOn = occurrenceOn(endPeriod, series.scheduleType, seriesPatch.scheduleN);
+    }
   }
   if (extras.variable !== undefined && extras.variable !== (series.variable === true)) {
     seriesPatch.variable = extras.variable;
@@ -163,10 +171,12 @@ export function planSeriesEdit(
   // Na fixa, voltar ao valor que a série já prevê para a competência não muda a
   // série, e um reajuste igual ao vigente seria uma linha a mais sem efeito.
   const adjustments = adjustmentsOf(state, series.id);
+  // Desligar "varia" fixa o valor mostrado, mesmo sem o usuário digitar outro.
+  const becomesFixed = series.variable === true && extras.variable === false;
   const amountChanged =
-    (series.variable !== true || extras.variable === false) &&
+    (series.variable !== true || becomesFixed) &&
     extras.variable !== true &&
-    draft.amountMinor !== current.amountMinor &&
+    (becomesFixed || draft.amountMinor !== current.amountMinor) &&
     amountFor(series, adjustments, period) !== draft.amountMinor;
   const fields: SeriesEditField[] = [
     ...SERIES_FIELDS.filter((field) => field in seriesPatch),

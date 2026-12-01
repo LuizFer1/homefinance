@@ -118,9 +118,10 @@ describe("SeriesSheet", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /O valor muda todo mês/ }));
 
     expect(screen.queryByLabelText(/Valor a partir de/)).toBeNull();
-    expect(screen.getByText("Valor estimado · o último")).toBeDefined();
-    // O link do percentual é do valor fixo.
-    expect(screen.queryByRole("button", { name: "Reajustar por percentual" })).toBeNull();
+    expect(screen.getByText("Valor estimado · média")).toBeDefined();
+    expect(screen.getByText("Valor estimado · média")).toBeDefined();
+    // A série segue fixa até salvar: o percentual continua à mão.
+    expect(screen.getByRole("button", { name: "Reajustar por percentual" })).toBeDefined();
   });
 
   it("'Reajustar por percentual' abre o reajuste da série", () => {
@@ -129,6 +130,13 @@ describe("SeriesSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reajustar por percentual" }));
 
     expect(onReadjust).toHaveBeenCalledWith(SERIE.id);
+  });
+
+  it("o percentual aparece também em 'Só este mês'", () => {
+    montar();
+    fireEvent.click(screen.getByRole("radio", { name: "Só este mês" }));
+
+    expect(screen.getByRole("button", { name: "Reajustar por percentual" })).toBeDefined();
   });
 
   it("'Vence no dia' some na série semanal", () => {

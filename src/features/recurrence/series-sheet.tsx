@@ -13,6 +13,7 @@ import {
   planSeriesEdit,
   type SeriesExtras,
 } from "../../domain/recurrence/edit-plan";
+import { estimateFor } from "../../domain/recurrence/estimate";
 import { isDayStep, occurrenceOn, periodOfKey } from "../../domain/recurrence/schedule";
 import { offersCashback } from "../../domain/transactions/cashback";
 import { StepSheet } from "../business/step-sheet";
@@ -81,16 +82,6 @@ function draftOf(row: Transaction): TransactionDraft {
 /** "novembro", sem o ano: a prévia diz "Só novembro" e "De novembro em diante". */
 function monthName(period: string): string {
   return monthLabelLong(period.slice(0, 7)).split(" de ")[0] ?? period;
-}
-
-/** O valor da última ocorrência já confirmada da série, que é o palpite da próxima. */
-function lastConfirmed(state: AppState, series: Recurrence, record: Transaction): number {
-  let best: Transaction | null = null;
-  for (const row of Object.values(state.transactions)) {
-    if (!isAlive(row) || row.recurrenceId !== series.id || row.estimated === true) continue;
-    if (best === null || row.occurredOn > best.occurredOn) best = row;
-  }
-  return (best ?? record).amountMinor;
 }
 
 /**
@@ -231,11 +222,13 @@ function SeriesSteps({
           />
           {!canFollow && (
             <p class={`${HINT} mt-0`}>
-              Esta é a última ocorrência da série: só ela pode ser ajustada.
+              {series.active === true
+                ? "Esta é a última ocorrência da série: só ela pode ser ajustada."
+                : "A série está pausada: só este mês pode ser ajustado."}
             </p>
           )}
 
-          {following && (
+          {following && series.installments == null && (
             <div class="flex flex-col gap-3 rounded-[18px] bg-surface-2 px-4 py-3.5">
               <Toggle
                 checked={variable}
@@ -244,10 +237,10 @@ function SeriesSteps({
                 hint="Pede confirmação em “A confirmar”"
               />
               {variable && (
-                <div class="flex min-h-11 items-center justify-between gap-3 rounded-[14px] bg-sheet px-3.5">
-                  <span class="text-sm text-muted">Valor estimado · o último</span>
+                <div class="flex min-h-11 items-center justify-between gap-3 rounded-[14px] bg-surface px-3.5">
+                  <span class="text-sm text-muted">Valor estimado · média</span>
                   <span class="hf-num text-base font-semibold">
-                    {brl(lastConfirmed(state, series, record))}
+                    {brl(estimateFor(series, Object.values(state.transactions), period))}
                   </span>
                 </div>
               )}
@@ -271,18 +264,18 @@ function SeriesSteps({
                 onInput={(event) => setAmount(digitsOf(event.currentTarget))}
                 class={`${FIELD_PAGE} hf-num mt-2`}
               />
-              {following && series.variable !== true && (
-                <button
-                  type="button"
-                  onClick={() => onReadjust(series.id)}
-                  class="hf-press mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2
-                    text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
-                >
-                  <Icon name="trend-up" size={14} />
-                  Reajustar por percentual
-                </button>
-              )}
             </div>
+          )}
+          {series.variable !== true && (
+            <button
+              type="button"
+              onClick={() => onReadjust(series.id)}
+              class="hf-press mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2
+                text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
+            >
+              <Icon name="trend-up" size={14} />
+              Reajustar por percentual
+            </button>
           )}
         </div>
       );
@@ -463,6 +456,9 @@ function SeriesSteps({
           </>
         ) : (
           <p class="mt-3 text-muted">A série e os outros meses ficam como estão.</p>
+        )}
+        {!following && dateChanged && (
+          <p class="mt-1.5">Data: {chipDate(draft.occurredOn, today)}</p>
         )}
         {!changed && <p class="mt-1.5 text-muted">Nada mudou.</p>}
       </div>
