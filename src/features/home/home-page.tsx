@@ -234,7 +234,7 @@ function ExpenseComparison({ percent, previousMonth }: { percent: number; previo
   const tone = percent > 0 ? "text-warning-fg" : percent < 0 ? "text-income-fg" : "text-fg/65";
   return (
     <p data-testid="month-comparison" class={`mt-2.5 flex items-center gap-1.5 text-xs ${tone}`}>
-      <Icon name={percent > 0 ? "trend-up" : "trend-down"} size={14} />
+      {percent !== 0 && <Icon name={percent > 0 ? "trend-up" : "trend-down"} size={14} />}
       <span>
         {percent === 0 ? (
           `Despesas iguais a ${name}, no mesmo dia`
@@ -402,8 +402,8 @@ export function HomePage({
   return (
     <>
       {/*
-        Avatar de 48px, saudação e chip de conta empilhados, olho de 44px à direita
-        e o tema ao lado (o lançamento fica no FAB da casca). A troca de conta não depende do perfil:
+        Avatar de 48px, saudação e chip de conta empilhados, olho de 44px e o tema na ponta
+        direita (o lançamento fica no FAB da casca). A troca de conta não depende do perfil:
         sem ele a pessoa ainda precisa voltar.
       */}
       <header class="flex items-center gap-3">
@@ -440,8 +440,8 @@ export function HomePage({
           )}
         </div>
         <div class="flex shrink-0 items-center gap-2">
-          <ThemeButton />
           <PrivacyToggle />
+          <ThemeButton />
         </div>
       </header>
 

@@ -16,7 +16,9 @@ export function useKeyboardOpen(): boolean {
   useEffect(() => {
     const viewport = window.visualViewport;
     if (viewport === null || viewport === undefined) return;
-    const update = () => setOpen(window.innerHeight - viewport.height > KEYBOARD_MIN_PX);
+    // Pinch-zoom também encolhe o viewport visual, mas não é teclado.
+    const update = () =>
+      setOpen(viewport.scale <= 1 && window.innerHeight - viewport.height > KEYBOARD_MIN_PX);
     update();
     viewport.addEventListener("resize", update);
     return () => viewport.removeEventListener("resize", update);

@@ -90,14 +90,14 @@ describe("cabeçalho da Home", () => {
     expect(place("personal")).toEqual([
       "Editar perfil",
       "Casa · Pessoal, ir para a conta comercial",
-      "Tema",
       "Ocultar valores",
+      "Tema",
     ]);
     expect(place("business")).toEqual([
       "Editar perfil",
       "Padaria · Comercial, voltar para a conta pessoal",
-      "Tema",
       "Ocultar valores",
+      "Tema",
     ]);
   });
 

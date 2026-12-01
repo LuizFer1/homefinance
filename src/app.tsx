@@ -667,6 +667,23 @@ export function App({
   const editingSeriesFixed =
     editingSeriesId !== null && state.recurrences[editingSeriesId]?.variable !== true;
 
+  // Um só lugar para "há sheet por cima": o FAB some com qualquer um. Sheet novo
+  // entra aqui, ou o botão ficaria sobre ele.
+  const anySheetOpen =
+    modalOpen ||
+    importing ||
+    adjusting !== null ||
+    similar !== null ||
+    (recovering && lost.length > 0) ||
+    classifying ||
+    creatingBusiness ||
+    migrationOpen ||
+    confirming !== null ||
+    reserveSheet !== null ||
+    reserveForm !== null ||
+    assetSheet !== null ||
+    debtSheet !== null;
+
   return (
     <div class={SHELL} style={glow === null ? undefined : { "--hf-glow": cssVarForToken(glow) }}>
       {/*
@@ -879,20 +896,8 @@ export function App({
       {/* FAB: só em Início e Resumo, e nunca sobre um sheet ou o teclado. */}
       {(currentScreen === "inicio" || currentScreen === "dashboard") &&
         !keyboardOpen &&
-        !modalOpen &&
-        !importing &&
-        adjusting === null &&
-        similar === null &&
-        !(recovering && lost.length > 0) &&
-        !classifying &&
-        !creatingBusiness &&
-        !migrationOpen &&
-        confirming === null &&
-        reserveSheet === null &&
-        reserveForm === null &&
-        assetSheet === null &&
-        debtSheet === null && (
-          <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem)]">
+        !anySheetOpen && (
+          <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]">
             <div class="mx-auto flex w-full max-w-md justify-end px-5">
               <div class="pointer-events-auto">
                 <Fab onClick={() => setComposing("expense")}>Lançamento</Fab>
