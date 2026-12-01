@@ -474,9 +474,9 @@ describe("ImportSheet", () => {
       // A linha volta como "Não entendi"; completada igual, o id é o mesmo e ela já existe.
       await completeLine(0, "1000");
       expect(chip("Já existiam 2")).toBeDefined();
-      expect(
-        (screen.getByLabelText("Importar SEM VALOR AQUI") as HTMLInputElement).disabled,
-      ).toBe(true);
+      expect((screen.getByLabelText("Importar SEM VALOR AQUI") as HTMLInputElement).disabled).toBe(
+        true,
+      );
     });
 
     it("Revisar linhas leva de volta à revisão, filtrada em Não entendi", async () => {
