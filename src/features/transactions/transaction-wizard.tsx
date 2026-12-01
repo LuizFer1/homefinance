@@ -1114,7 +1114,7 @@ export function TransactionWizard({
             {editing !== null
               ? "Salvar"
               : parcelled && split !== null
-                ? `Lançar ${installmentCount}× de ${brl(split.amountMinor)}`
+                ? `Lançar ${installmentCount}×`
                 : kind === "income"
                   ? "Adicionar receita"
                   : "Adicionar despesa"}

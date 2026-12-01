@@ -885,7 +885,7 @@ describe("parcelas no passo Pagamento", () => {
     expect(previa).toMatch(/1ª em 15 ago, última em 15 out 2026/);
     expect(previa).toMatch(/1ª parcela de R\$\s33,34/);
     avancarAteOFim();
-    expect(screen.getByRole("button", { name: /Lançar 3× de R\$\s33,33/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Lançar 3×" })).toBeDefined();
   });
 
   it("divisão exata não fala em sobra", () => {
