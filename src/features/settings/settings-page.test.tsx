@@ -54,7 +54,12 @@ function montar(over: Partial<SettingsPageProps> = {}) {
 describe("SettingsPage", () => {
   it("o cartao do perfil mostra cor e nome do aparelho", () => {
     montar({ deviceName: "Pixel 8" });
-    expect(screen.getByText(/Pixel 8/).textContent).toMatch(/ · Pixel 8$/);
+    expect(screen.getByText("Rosa · Pixel 8")).toBeTruthy();
+  });
+
+  it("sem nome de aparelho mostra so a cor", () => {
+    montar();
+    expect(screen.getByText("Rosa")).toBeTruthy();
   });
 
   it("plurais certos de metas e cartoes", () => {

@@ -243,14 +243,6 @@ export function SettingsPage({
           <span class={COUNT}>{paymentMethodCount}</span>
           <Chevron />
         </button>
-        <button type="button" class={TAPPABLE} onClick={() => onOpen("invoices")}>
-          <SettingsTile icon="receipt" />
-          <span class="min-w-0 flex-1 text-[15px] font-medium">Faturas dos cartões</span>
-          <span class={COUNT}>
-            {cardCount} {cardCount === 1 ? "cartão" : "cartões"}
-          </span>
-          <Chevron />
-        </button>
         <button type="button" class={TAPPABLE} onClick={() => onOpen("budget")}>
           <SettingsTile icon="target" />
           <span class="min-w-0 flex-1">
@@ -261,12 +253,20 @@ export function SettingsPage({
           </span>
           <Chevron />
         </button>
+        <button type="button" class={TAPPABLE} onClick={() => onOpen("invoices")}>
+          <SettingsTile icon="receipt" />
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Faturas dos cartões</span>
+          <span class={COUNT}>
+            {cardCount} {cardCount === 1 ? "cartão" : "cartões"}
+          </span>
+          <Chevron />
+        </button>
       </Group>
 
       <Group label="Seus dados">
         {onImportPdf !== undefined && (
           <button type="button" class={TAPPABLE} onClick={onImportPdf}>
-            <SettingsTile icon="file-pdf" />
+            <SettingsTile icon="file-text" />
             <span class="min-w-0 flex-1 text-[15px] font-medium">Importar extrato ou fatura</span>
             <span class={COUNT}>PDF</span>
             <Chevron />
