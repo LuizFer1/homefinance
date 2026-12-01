@@ -197,4 +197,32 @@ describe("WithdrawSheet", () => {
     next();
     expect(screen.getByText(/volta R\$\s?10 ao saldo de agosto/)).toBeDefined();
   });
+
+  it("prévia: data prevista passa para o mês novo, com medidor e meta", () => {
+    const recurring = {
+      ...EMERGENCY,
+      recurring: { amountMinor: 50_000, day: 6, since: "2026-05" },
+    };
+    const state = stateOf({
+      reserves: [recurring],
+      movements: [movement("m1", EMERGENCY_ID, 1_000_000, "2026-05-10")],
+    });
+    const { container } = render(
+      <WithdrawSheet
+        state={state}
+        reserve={recurring}
+        today="2026-09-20"
+        editing={null}
+        onSubmit={vi.fn()}
+        onDelete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.input(amount(), { target: { value: "100000" } });
+    next();
+    fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
+    next();
+    expect(screen.getByText(/A data prevista passa para/)).toBeDefined();
+    expect(container.querySelector("[data-goal-label]")?.textContent).toBe("meta 6");
+  });
 });

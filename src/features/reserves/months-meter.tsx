@@ -70,7 +70,7 @@ export function MonthsMeter({
  * `pt-[22px]`). A meta acima de 8 meses fica presa na ponta: o medidor só tem
  * 8 segmentos, e o número exato vai no `aria-label` do pai (`goalAriaLabel`).
  */
-export function MeterGoal({ multiple }: { multiple: number }) {
+export function MeterGoal({ multiple, compact = false }: { multiple: number; compact?: boolean }) {
   const left = `${goalMarkerAt(multiple) * 100}%`;
   return (
     <>
@@ -87,7 +87,9 @@ export function MeterGoal({ multiple }: { multiple: number }) {
       <span
         aria-hidden="true"
         data-goal-line
-        class="absolute top-4 bottom-[18px] w-0.5 -translate-x-1/2 rounded-[1px] bg-fg"
+        class={`absolute top-4 w-0.5 -translate-x-1/2 rounded-[1px] bg-fg ${
+          compact ? "bottom-0" : "bottom-[18px]"
+        }`}
         style={{ left }}
       />
     </>

@@ -267,7 +267,6 @@ export function DepositSheet({
       title={editing === null ? "Guardar" : "Editar guardado"}
       steps={STEPS}
       validate={validate}
-      liveProblem={negative ? "A reserva ficaria negativa" : null}
       renderStep={renderStep}
       finishLabel={`Guardar ${brl(amount)}`}
       onFinish={async () =>

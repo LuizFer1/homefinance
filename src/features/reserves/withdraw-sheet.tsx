@@ -199,7 +199,7 @@ export function WithdrawSheet({
         </div>
         {goal !== null && (
           <div class="relative mt-2.5 pt-[22px]">
-            <MeterGoal multiple={target.multiple ?? 6} />
+            <MeterGoal multiple={target.multiple ?? 6} compact />
             <MonthsMeter
               months={monthsCovered(after, goal.costMinor)}
               removedMonths={monthsCovered(returned, goal.costMinor)}
