@@ -21,12 +21,16 @@ import { createRegistryStore } from "./features/registry/store";
 import { createReservesStore } from "./features/reserves/store";
 import { createSession, ignoreHandled } from "./features/session/session";
 import { type ResetDeps, resetDevice } from "./features/settings/reset";
+import { readUsage } from "./features/settings/storage-usage";
 import { consumeHubDeepLink } from "./features/sync/deep-link";
 import { guessDeviceName } from "./features/sync/device-name";
 import { createSyncStore } from "./features/sync/store";
 import { initTheme, type ThemeStorage } from "./features/theme/theme";
 import { createTransactionsStore } from "./features/transactions/store";
 import { createUpdateStore, type SwContainer } from "./features/update/store";
+
+/** Referência estável: a página refaz a leitura só quando a contagem muda. */
+const estimateUsage = () => readUsage(navigator.storage);
 
 /** Data local em 'YYYY-MM-DD'. `toISOString` daria UTC e erraria o dia à noite. */
 function todayISO(): string {
@@ -197,6 +201,7 @@ render(
     update={update}
     sync={sync}
     deviceNameGuess={guessDeviceName(navigator.userAgent)}
+    estimate={estimateUsage}
     readPdf={readPdf}
     processFile={(file) => processAvatar(file, browserAvatarDeps)}
     onExport={async () => {

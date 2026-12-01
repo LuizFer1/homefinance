@@ -97,6 +97,17 @@ export const PDF_LIMIT_BYTES = 10 * 1024 * 1024;
  */
 export const SYNC_LIMIT_BYTES = 30 * 1024;
 
+/**
+ * Teto do leitor de QR (`qr-scan-*.js`, o jsqr), baixado por `import()` so na
+ * etapa de leitura do pareamento e so quando o navegador nao tem
+ * `BarcodeDetector` (Safari). Historico:
+ *   60kb  — pareamento por QR: jsqr 1.4.0 (Apache-2.0, sem rede, roda so no
+ *           aparelho), 45.59kb medidos por um build com o
+ *           chunk isolado. Folga de ~12kb de proposito, como nos outros
+ *           tetos: so segura o acidente de o chunk arrastar o shell.
+ */
+export const QR_LIMIT_BYTES = 60 * 1024;
+
 const MEASURED = /\.(js|css)$/;
 
 /**
@@ -146,13 +157,25 @@ export function isSyncArtifact(relativePath) {
   return base.startsWith("sync-hub-") && base.endsWith(".js");
 }
 
+/**
+ * Artefato do leitor de QR. O prefixo vem do nome de
+ * `src/features/sync/qr-scan.ts` — renomear la sem mudar aqui joga o jsqr de
+ * volta no teto do app.
+ * @param {string} relativePath
+ */
+export function isQrArtifact(relativePath) {
+  const base = path.basename(relativePath).toLowerCase();
+  return base.startsWith("qr-scan-") && base.endsWith(".js");
+}
+
 /** @param {string} relativePath */
 function isAppArtifact(relativePath) {
   return (
     isAppShellArtifact(relativePath) &&
     !isLandingArtifact(relativePath) &&
     !isPdfArtifact(relativePath) &&
-    !isSyncArtifact(relativePath)
+    !isSyncArtifact(relativePath) &&
+    !isQrArtifact(relativePath)
   );
 }
 
@@ -232,8 +255,9 @@ async function main() {
     SYNC_LIMIT_BYTES,
     "SYNC_LIMIT_BYTES",
   );
+  const qr = report("qr", await measureDist(dir, isQrArtifact), QR_LIMIT_BYTES, "QR_LIMIT_BYTES");
   // Os relatorios saem todos antes de falhar: estourar um nao esconde o outro.
-  if (!app || !landing || !pdf || !sync) process.exit(1);
+  if (!app || !landing || !pdf || !sync || !qr) process.exit(1);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
