@@ -56,12 +56,14 @@ export interface RecognizedAsProps {
   /** O que a leitura do cabeçalho sugere; `null` quando indeciso. */
   detected: DocumentKind | null;
   period: { from: string; to: string } | null;
+  /** Cartão em uso na fatura: a leitura nunca escolhe um cartão sem dizer qual. */
+  cardName?: string | null;
   /** Só passada quando o outro tipo pode ser usado (fatura precisa de cartão). */
   onReadAs?: (kind: DocumentKind) => void;
 }
 
 /** "Reconhecido como <tipo> · <período>", com "Ler como <outro>" se a leitura discorda. */
-export function RecognizedAs({ kind, detected, period, onReadAs }: RecognizedAsProps) {
+export function RecognizedAs({ kind, detected, period, cardName, onReadAs }: RecognizedAsProps) {
   const disagrees = detected !== null && detected !== kind;
   return (
     <div>
@@ -69,6 +71,7 @@ export function RecognizedAs({ kind, detected, period, onReadAs }: RecognizedAsP
         <Icon name="check" size={18} class="shrink-0 text-income-fg" />
         <span>
           Reconhecido como <b class="font-semibold">{KIND_NAME[kind]}</b>
+          {kind === "card" && cardName != null && ` · ${cardName}`}
           {period !== null && ` · ${periodText(period)}`}
         </span>
       </p>

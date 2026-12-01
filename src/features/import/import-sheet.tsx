@@ -96,7 +96,8 @@ type Filter = "all" | "new" | "existing" | "unread";
 
 /** Linha "Não entendi" que a pessoa completou: o texto original identifica qual foi. */
 interface Filled {
-  text: string;
+  /** Posição da linha no PDF: duas linhas de texto igual não se confundem. */
+  at: number;
   entry: ParsedEntry;
 }
 
@@ -218,7 +219,7 @@ export function ImportSheet({
     done: readonly Filled[] = filled,
   ): { rows: Row[]; skipped: SkippedLine[] } {
     const parsed = parseStatement(source, kind, month);
-    const dropped = parsed.skipped.filter((line) => !done.some((item) => item.text === line.text));
+    const dropped = parsed.skipped.filter((line) => !done.some((item) => item.at === line.at));
     // As completadas vão no fim: o ordinal de duas linhas iguais conta pela ordem, e
     // acrescentar no fim não muda a semente de nenhuma linha que o leitor já tinha.
     const entries = [...parsed.entries, ...done.map((item) => item.entry)];
@@ -276,7 +277,8 @@ export function ImportSheet({
       }
       const fallback = today.slice(0, 7);
       const month = doc === "card" ? detectReferenceMonth(found, fallback) : fallback;
-      const built = buildRows(found, month);
+      // Sem completadas: as do arquivo anterior não valem para este.
+      const built = buildRows(found, month, doc, methodId, []);
       if (built.rows.length === 0) {
         setError(
           built.skipped.length === 0
@@ -315,6 +317,13 @@ export function ImportSheet({
 
   /** "Ler como <outro>": refaz as linhas com o outro tipo, sobre o mesmo texto do PDF. */
   function readAs(next: DocumentKind) {
+    // Mais de um cartão: a fatura é de qual? Volta à escolha, com o tipo já marcado.
+    if (next === "card" && cards.length > 1) {
+      setDoc("card");
+      setMethodId(null);
+      setPhase({ step: "choose" });
+      return;
+    }
     const method = next === "card" ? (cards[0]?.id ?? null) : null;
     const month =
       next === "card" ? detectReferenceMonth(lines, today.slice(0, 7)) : today.slice(0, 7);
@@ -327,11 +336,14 @@ export function ImportSheet({
   }
 
   function complete(line: SkippedLine, entry: ParsedEntry) {
-    const next = [...filled, { text: line.text, entry }];
+    const at = line.at ?? -1;
+    const next = [...filled, { at, entry: { ...entry, at } }];
     setFilled(next);
     const rebuilt = buildRows(lines, referenceMonth, doc, methodId, next);
-    // As escolhas já feitas na revisão (caixa e categoria) não se perdem: só entra a linha nova.
-    setRows((current) => [...current, ...rebuilt.rows.slice(current.length)]);
+    // As escolhas já feitas na revisão (caixa e categoria) não se perdem: a completada
+    // é sempre a última das refeitas, e entra no fim sem depender do tamanho da lista.
+    const added = rebuilt.rows[rebuilt.rows.length - 1];
+    setRows((current) => (added === undefined ? current : [...current, added]));
     setSkipped(rebuilt.skipped);
     setCompleting(null);
     setFilter("all");
@@ -547,7 +559,7 @@ export function ImportSheet({
               ))}
             </ul>
             <p class={HINT}>
-              Lance à mão o que faltar. O texto fica só aqui, no aparelho: nada é enviado.
+              Revise para completar. O texto fica só aqui, no aparelho: nada é enviado.
             </p>
           </div>
         )}
@@ -596,6 +608,51 @@ export function ImportSheet({
             : row.existing,
       );
     const showUnread = filter === "all" || filter === "unread";
+    // Linhas e "Não entendi" na ordem em que estão no PDF (`at`); sem posição, vão ao fim.
+    const merged = [
+      ...visible.map((item) => ({ kind: "row" as const, at: item.row.at ?? 1e9, ...item })),
+      ...(showUnread ? skipped : []).map((line) => ({
+        kind: "unread" as const,
+        at: line.at ?? 1e9,
+        line,
+      })),
+    ].sort((x, y) => x.at - y.at);
+    const unreadItem = (line: SkippedLine) => {
+      const date = printedDate(line.text, referenceMonth);
+      return (
+        <li
+          key={`unread-${line.at}-${line.text}`}
+          class="my-2 flex gap-3 rounded-2xl border-l-[3px] border-warning bg-warning/[0.12] py-3 pr-3 pl-3"
+        >
+          <input
+            type="checkbox"
+            aria-label={`Não entendi: ${line.text}`}
+            checked={false}
+            disabled
+            class="mt-0.5 size-[22px] shrink-0 bg-transparent"
+          />
+          <div class="flex min-w-0 flex-1 flex-col gap-2">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="min-w-0 break-words font-mono text-sm font-semibold tracking-[-0.02em]">
+                {date === null ? "" : `${date.slice(8, 10)}/${date.slice(5, 7)} `}
+                {date === null ? line.text : printedRest(line.text)}
+              </span>
+              <span class="shrink-0 text-[13px] text-muted">sem valor</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <StatusChip tone="warning">Não entendi</StatusChip>
+              <button
+                type="button"
+                onClick={() => setCompleting(line)}
+                class="hf-press inline-flex h-8 items-center rounded-full bg-surface-2 px-3.5 text-[13px] font-semibold"
+              >
+                Completar
+              </button>
+            </div>
+          </div>
+        </li>
+      );
+    };
     const readAsOther =
       detected !== null && detected !== doc && (detected === "account" || cards.length > 0);
     return (
@@ -606,6 +663,7 @@ export function ImportSheet({
             kind={doc}
             detected={detected}
             period={entriesPeriod(rows)}
+            cardName={methods.find((method) => method.id === methodId)?.name ?? null}
             onReadAs={readAsOther ? readAs : undefined}
           />
         </div>
@@ -640,7 +698,9 @@ export function ImportSheet({
         )}
 
         <ul class="mt-2" aria-label="Lançamentos encontrados">
-          {visible.map(({ row, index }) => {
+          {merged.map((item) => {
+            if (item.kind === "unread") return unreadItem(item.line);
+            const { row, index } = item;
             const categories = listCategoriesFor(state, row.kind);
             const linkable = estimates.filter((estimate) => estimate.kind === row.kind);
             const linked = linkable.find((estimate) => estimate.id === row.linkTo) ?? null;
@@ -779,43 +839,6 @@ export function ImportSheet({
               </li>
             );
           })}
-          {showUnread &&
-            skipped.map((line, index) => {
-              const date = printedDate(line.text, referenceMonth);
-              return (
-                <li
-                  key={`unread-${index}-${line.text}`}
-                  class="my-2 flex gap-3 rounded-2xl border-l-[3px] border-warning bg-warning/[0.12] py-3 pr-3 pl-3"
-                >
-                  <input
-                    type="checkbox"
-                    aria-label={`Não entendi: ${line.text}`}
-                    checked={false}
-                    disabled
-                    class="mt-0.5 size-[22px] shrink-0 accent-[var(--color-accent)]"
-                  />
-                  <div class="flex min-w-0 flex-1 flex-col gap-2">
-                    <div class="flex items-baseline justify-between gap-2">
-                      <span class="min-w-0 break-words font-mono text-sm font-semibold tracking-[-0.02em]">
-                        {date === null ? "" : `${date.slice(8, 10)}/${date.slice(5, 7)} `}
-                        {date === null ? line.text : printedRest(line.text)}
-                      </span>
-                      <span class="shrink-0 text-[13px] text-muted">sem valor</span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <StatusChip tone="warning">Não entendi</StatusChip>
-                      <button
-                        type="button"
-                        onClick={() => setCompleting(line)}
-                        class="hf-press inline-flex h-8 items-center rounded-full bg-surface-2 px-3.5 text-[13px] font-semibold"
-                      >
-                        Completar
-                      </button>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
         </ul>
 
         {rows.some((row) => row.installment !== null && row.selected) && (

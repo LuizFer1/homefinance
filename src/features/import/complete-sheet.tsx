@@ -222,7 +222,7 @@ export function CompleteSheet({
               />
               <p class={HINT}>
                 Entra na importação como {income ? "receita" : "despesa"}, marcada. Reimportar o
-                mesmo PDF e completar a mesma linha não duplica.
+                mesmo PDF e completar a mesma linha com os mesmos dados não duplica.
               </p>
             </div>
           )}

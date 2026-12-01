@@ -328,7 +328,10 @@ describe("ImportSheet", () => {
   describe("filtros, Completar, Trocar e Classificar", () => {
     const UNREAD = ["99/99 LOJA QUEBRADA 10,00", "12/09 SEM VALOR AQUI"];
     const withUnread = [...LINES, ...UNREAD];
-    const chip = (label: string) => screen.getByRole("radio", { name: label }) as HTMLInputElement;
+    const chip = (label: string, prefix = false) =>
+      (prefix
+        ? screen.getByRole("radio", { name: new RegExp(`^${label}`) })
+        : screen.getByRole("radio", { name: label })) as HTMLInputElement;
 
     async function openReview(lines = withUnread, state = stateWith()) {
       const view = renderSheet(() => Promise.resolve(itemsOf(lines)), state);
@@ -416,6 +419,64 @@ describe("ImportSheet", () => {
       expect(screen.getByText(/1 página · lido neste aparelho/)).toBeDefined();
       fireEvent.click(screen.getByRole("button", { name: "Trocar" }));
       expect(await screen.findByRole("button", { name: "Escolher PDF" })).toBeDefined();
+    });
+
+    async function completeLine(index: number, value: string) {
+      fireEvent.click(chip("Não entendi", true));
+      fireEvent.click(screen.getAllByRole("button", { name: "Completar" })[index] as HTMLElement);
+      fireEvent.input(screen.getByLabelText("Valor"), { target: { value } });
+      fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Continuar/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Incluir na importação" }));
+    }
+
+    it("completada de um arquivo não vaza para o próximo", async () => {
+      const files = [[...LINES, "12/09 SEM VALOR AQUI"], LINES];
+      let call = 0;
+      renderSheet(() => Promise.resolve(itemsOf(files[call++] ?? LINES)));
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      await completeLine(0, "1000");
+      expect(screen.getByLabelText("Importar SEM VALOR AQUI")).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      expect(screen.queryByLabelText("Importar SEM VALOR AQUI")).toBeNull();
+    });
+
+    it("duas linhas de texto igual se completam uma de cada vez", async () => {
+      await openReview([...LINES, "12/09 IGUAL AQUI", "12/09 IGUAL AQUI"]);
+      expect(screen.getAllByRole("button", { name: "Completar" })).toHaveLength(2);
+      await completeLine(0, "1000");
+      expect(screen.getAllByRole("button", { name: "Completar" })).toHaveLength(1);
+      await completeLine(0, "2000");
+      expect(screen.queryAllByRole("button", { name: "Completar" })).toHaveLength(0);
+    });
+
+    it("reimportar com a linha completada a mostra como já existe", async () => {
+      const lines = [...LINES, "12/09 SEM VALOR AQUI"];
+      const { onImport } = await openReview(lines);
+      await completeLine(0, "1000");
+      fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
+      await screen.findByLabelText("Resumo da importação");
+      const plan = onImport.mock.calls[0]?.[0];
+      const saved: Record<string, Transaction> = {};
+      for (const { id, draft } of plan.transactions) {
+        saved[id] = { ...ALIVE, ...draft, id, userId: null };
+      }
+      cleanup();
+      renderSheet(
+        () => Promise.resolve(itemsOf(lines)),
+        stateWith({ transactions: { [PAST.id]: PAST, ...saved } }),
+      );
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      // A linha volta como "Não entendi"; completada igual, o id é o mesmo e ela já existe.
+      await completeLine(0, "1000");
+      expect(chip("Já existiam 2")).toBeDefined();
+      expect(
+        (screen.getByLabelText("Importar SEM VALOR AQUI") as HTMLInputElement).disabled,
+      ).toBe(true);
     });
 
     it("Revisar linhas leva de volta à revisão, filtrada em Não entendi", async () => {
