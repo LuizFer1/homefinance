@@ -101,6 +101,8 @@ export interface AppProps {
   sync: SyncStore;
   /** Sugestão para "Nome deste aparelho" ao parear (`guessDeviceName`). */
   deviceNameGuess: string;
+  /** Bytes usados pelo site (`readUsage`); injetado, o happy-dom não tem `navigator.storage`. */
+  estimate?: () => Promise<number | null>;
   /** Leitor de PDF sob demanda. Injetado: o `happy-dom` não roda o pdf.js. */
   readPdf: ReadPdf;
   /** Pipeline da foto já ligado ao canvas. Injetado: `happy-dom` não tem um. */
@@ -200,6 +202,7 @@ export function App({
   update,
   sync,
   deviceNameGuess,
+  estimate,
   readPdf,
   processFile,
   onReset,
@@ -778,6 +781,14 @@ export function App({
               onImportPrepare={onImportPrepare}
               onImportApply={onImportApply}
               sync={sync}
+              deviceName={sync.link.value?.deviceName || deviceNameGuess}
+              transactionCount={
+                Object.values(session.fullState.value.transactions).filter(
+                  (row) => row.deletedAt === null,
+                ).length
+              }
+              estimate={estimate}
+              onImportPdf={() => setImporting(true)}
             />
           ) : section === "profile" ? (
             profile !== null ? (
@@ -818,6 +829,8 @@ export function App({
               sync={sync}
               deviceNameGuess={deviceNameGuess}
               onBack={() => setSection(null)}
+              onHome={() => goToScreen("inicio")}
+              onStale={() => void update.check(true)}
             />
           ) : (
             <RegistryPage
