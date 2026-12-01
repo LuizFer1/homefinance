@@ -1,12 +1,16 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
 import { ignoreHandled } from "../session/session";
 import { Button } from "../ui/button";
 import { FIELD_ERROR, FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { PageHeader } from "../ui/page-header";
+import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
+import { useSwipeNav } from "../ui/use-swipe-nav";
 import { addressProblem, caGuideUrl, normalizeAddress, normalizeToken } from "./address";
 import type { HubDeepLink } from "./deep-link";
+import { QrScanner, type QrScannerDeps } from "./qr-scanner";
 import { describeHubStatus } from "./status";
 import type { SyncStore } from "./store";
 
@@ -15,6 +19,12 @@ export interface HubPageProps {
   /** Sugestão para "Nome deste aparelho" (`guessDeviceName`). */
   deviceNameGuess: string;
   onBack: () => void;
+  /** "Ir para o Início" na etapa Pronto; sem ele, volta para Ajustes. */
+  onHome?: () => void;
+  /** Só o teste troca a câmera. */
+  scannerDeps?: QrScannerDeps;
+  /** Leitor de QR velho demais: o app busca a versão nova. */
+  onStale?: () => void;
 }
 
 // Alerta e erro usam `danger`: `expense` é a cor de despesa, não de falha.
@@ -93,11 +103,24 @@ function PairForm({
   sync,
   initial,
   deviceNameGuess,
+  focusPair,
+  onAttempt,
+  onFail,
+  onScan,
 }: {
   sync: SyncStore;
   initial: HubDeepLink | null;
   deviceNameGuess: string;
+  /** Veio de um QR ou link: a pessoa só confere o endereço e toca em Parear. */
+  focusPair: boolean;
+  onAttempt: () => void;
+  onFail: () => void;
+  onScan: () => void;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (focusPair) form.current?.querySelector<HTMLButtonElement>("button[type=submit]")?.focus();
+  }, [focusPair]);
   const current = sync.link.value;
   const [address, setAddress] = useState(initial?.address ?? current?.address ?? "");
   const [token, setToken] = useState(initial?.token ?? "");
@@ -120,16 +143,20 @@ function PairForm({
     event.preventDefault();
     if (normalizedAddress === null || normalizedToken === null || !valid) return;
     setProblem(null);
+    // Antes do `pair`: ele grava o vínculo no meio, e sem isto a tela piscaria o cartão
+    // de "pareado" antes de chegar ao Pronto.
+    onAttempt();
     try {
       await sync.pair({ address: normalizedAddress, token: normalizedToken, deviceName: name });
     } catch {
+      onFail();
       // A mensagem traduzida já está em `lastError`; a exceção só sinaliza a falha.
       setProblem(sync.lastError.value?.message ?? "Não foi possível parear.");
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} class="mt-6">
+    <form ref={form} onSubmit={handleSubmit}>
       <label class={LABEL} for="hub-address">
         Endereço do hub
       </label>
@@ -154,6 +181,12 @@ function PairForm({
         />
       </div>
       {addressHint !== null && <p class={FIELD_ERROR}>{addressHint}</p>}
+      {normalizedAddress !== null && (
+        <p class={HINT}>
+          Primeira vez neste hub? Instale o certificado, é o que deixa a conexão segura dentro de
+          casa. <GuideLink address={normalizedAddress} />
+        </p>
+      )}
 
       <label class={`${LABEL} mt-4`} for="hub-token">
         Código
@@ -215,6 +248,15 @@ function PairForm({
       <Button type="submit" class="mt-6 w-full" disabled={!valid || busy}>
         {busy ? "Pareando…" : "Parear"}
       </Button>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={onScan}
+        class="hf-press mt-2 inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-base font-semibold text-fg disabled:opacity-50"
+      >
+        <Icon name="qr-code" size={18} />
+        Ler o QR code
+      </button>
 
       {problem !== null && (
         <p role="alert" class={ALERT}>
@@ -227,26 +269,213 @@ function PairForm({
           )}
         </p>
       )}
-
-      <h2 class="mt-8 text-base font-bold">Antes de parear</h2>
-      <ol class="mt-3 space-y-2.5">
-        <Step n={1} title="Abra o HubFinance no computador">
-          Ele fica na bandeja do Windows, perto do relógio.
-        </Step>
-        <Step n={2} title="Use o mesmo Wi-Fi">
-          O celular e o computador precisam estar na rede de casa. O navegador pode pedir permissão
-          para acessar dispositivos na sua rede local: aceite, é a conexão com o seu computador.
-        </Step>
-        <Step n={3} title="Instale o certificado do hub">
-          É o que deixa a conexão segura dentro de casa, e basta uma vez.{" "}
-          {normalizedAddress === null ? (
-            "Digite o endereço acima para ver o guia."
-          ) : (
-            <GuideLink address={normalizedAddress} />
-          )}
-        </Step>
-      </ol>
     </form>
+  );
+}
+
+const STEP_LABELS = ["Antes de parear", "Leia o QR code", "Pronto"] as const;
+type PairStep = "antes" | "parear" | "pronto";
+const PAIR_STEPS = ["antes", "parear", "pronto"] as const;
+
+const H1 = "text-[26px] font-bold tracking-[-0.02em]";
+
+function Before({ onStart }: { onStart: () => void }) {
+  return (
+    <>
+      <div class="mt-4 flex flex-col gap-[18px]">
+        <h2 class={H1}>Antes de parear</h2>
+        <Path />
+        <p class="-mt-1.5 text-[15px] leading-normal text-muted text-pretty">
+          O hub junta os lançamentos dos celulares da casa. Ele não usa internet: tudo passa só pela
+          sua rede.
+        </p>
+        <ol class="space-y-2.5">
+          <Step n={1} title="Abra o HubFinance no computador">
+            Ele fica na bandeja do Windows, perto do relógio.
+          </Step>
+          <Step n={2} title="Use o mesmo Wi-Fi">
+            O celular e o computador precisam estar na rede da casa. O navegador pode pedir
+            permissão para acessar dispositivos na sua rede local: aceite, é a conexão com o seu
+            computador.
+          </Step>
+          <Step n={3} title="Instale o certificado do hub">
+            É o que deixa a conexão segura dentro de casa, e basta uma vez. O guia abre no passo
+            seguinte, quando o endereço do hub estiver preenchido.
+          </Step>
+        </ol>
+      </div>
+      <Button class="mt-6 w-full" onClick={onStart}>
+        Começar
+      </Button>
+    </>
+  );
+}
+
+function Done({ name, onHome }: { name: string; onHome: () => void }) {
+  return (
+    <>
+      <div class="mt-4 flex flex-col gap-[18px]">
+        <h2 class={H1}>Pronto!</h2>
+        <div class="flex flex-col items-center gap-3.5 pt-6 pb-2 text-center">
+          <span
+            aria-hidden="true"
+            class="grid size-[88px] place-items-center rounded-full bg-income/18 text-income-fg"
+          >
+            <Icon name="check" size={44} />
+          </span>
+          <p role="status" class="text-base">
+            Este celular está pareado com o <b>{name}</b>.
+          </p>
+        </div>
+      </div>
+      <Button class="mt-6 w-full" onClick={onHome}>
+        Ir para o Início
+      </Button>
+    </>
+  );
+}
+
+/**
+ * Pareamento em três etapas (Antes de parear, Leia o QR code ou Digite o
+ * código, Pronto). Ler e digitar se alternam dentro da etapa 2: o QR só
+ * preenche a tela de código, e quem pareia é o toque em "Parear", com o
+ * endereço à vista.
+ */
+function PairWizard({
+  sync,
+  initial,
+  deviceNameGuess,
+  scannerDeps,
+  onStale,
+  skipIntro,
+  fresh,
+  setFresh,
+  onHome,
+}: {
+  sync: SyncStore;
+  initial: HubDeepLink | null;
+  deviceNameGuess: string;
+  scannerDeps?: QrScannerDeps;
+  onStale?: () => void;
+  /** Hub revogado: a pessoa já passou pelo "Antes" uma vez. */
+  skipIntro: boolean;
+  fresh: boolean;
+  setFresh: (fresh: boolean) => void;
+  onHome: () => void;
+}) {
+  // Link de deep link ou volta do hub revogado: vai direto ao código.
+  const direct = initial !== null || skipIntro;
+  const [step, setStep] = useState<PairStep>(direct ? "parear" : "antes");
+  const [mode, setMode] = useState<"qr" | "code">(direct ? "code" : "qr");
+  const [scanned, setScanned] = useState<HubDeepLink | null>(initial);
+  // Sem câmera utilizável, "Digitar o código" é o único caminho: vira o botão principal.
+  const [noCamera, setNoCamera] = useState(false);
+  const done = fresh && sync.link.value !== null;
+  const current: PairStep = done ? "pronto" : step;
+  const index = PAIR_STEPS.indexOf(current);
+  const maxReachable = done ? 2 : 1;
+
+  const labels: readonly string[] = [
+    STEP_LABELS[0],
+    mode === "qr" ? STEP_LABELS[1] : "Digite o código",
+    STEP_LABELS[2],
+  ];
+
+  function goTo(id: PairStep) {
+    if (done || id === "pronto") return;
+    setStep(id);
+  }
+  const swipe = useSwipeNav({
+    screens: PAIR_STEPS,
+    screen: current,
+    enabled: !done,
+    onChange: goTo,
+  });
+  // O arraste do app mora no <main>: sem parar a propagação, arrastar o assistente trocaria de aba.
+  const stop = (handler: (event: PointerEvent) => void) => (event: PointerEvent) => {
+    event.stopPropagation();
+    handler(event);
+  };
+  const go = (i: number) => goTo(PAIR_STEPS[i] ?? current);
+
+  return (
+    <div class="mt-3">
+      <Progress
+        steps={labels}
+        current={index}
+        maxReachable={maxReachable}
+        onGo={go}
+        aside={
+          // Na etapa Pronto as setas ficam invisíveis, e não somem: a barra não pula de lugar.
+          <span class={done ? "invisible" : undefined} aria-hidden={done ? true : undefined}>
+            <StepCarets current={index} maxReachable={maxReachable} onGo={go} />
+          </span>
+        }
+      />
+      <div
+        class="touch-pan-y"
+        onPointerDown={stop(swipe.onPointerDown)}
+        onPointerMove={stop(swipe.onPointerMove)}
+        onPointerUp={stop(swipe.onPointerUp)}
+        onPointerCancel={stop(swipe.onPointerCancel)}
+        data-swiping={swipe["data-swiping"]}
+        style={swipe.style}
+      >
+        {current === "antes" && <Before onStart={() => setStep("parear")} />}
+        {current === "parear" && mode === "qr" && (
+          <>
+            <div class="mt-4 flex flex-col gap-[18px]">
+              <h2 class={H1}>Leia o QR code</h2>
+              <p class="-mt-1.5 text-[15px] leading-normal text-muted">
+                No computador, abra <b class="text-fg">Conexão</b> e clique em{" "}
+                <b class="text-fg">Gerar código</b>. Aponte a câmera para o QR code.
+              </p>
+              <QrScanner
+                deps={scannerDeps}
+                onStale={onStale}
+                onUnavailable={setNoCamera}
+                onLink={(link) => {
+                  setScanned(link);
+                  setMode("code");
+                }}
+              />
+            </div>
+            <Button
+              variant={noCamera ? "primary" : "secondary"}
+              icon="keyboard"
+              iconSide="left"
+              class="mt-6 w-full"
+              onClick={() => setMode("code")}
+            >
+              Digitar o código
+            </Button>
+          </>
+        )}
+        {current === "parear" && mode === "code" && (
+          <div class="mt-4 flex flex-col gap-[18px]">
+            <h2 class={H1}>Digite o código</h2>
+            <p class="-mt-1.5 text-[15px] leading-normal text-muted">
+              É o código de 6 caracteres que aparece junto do QR code no computador.
+            </p>
+            <PairForm
+              // Um QR novo remonta o formulário: o estado inicial dele só é lido na montagem.
+              key={scanned === null ? "manual" : `${scanned.address}-${scanned.token}`}
+              sync={sync}
+              initial={scanned}
+              deviceNameGuess={deviceNameGuess}
+              focusPair={scanned !== null}
+              onAttempt={() => setFresh(true)}
+              onFail={() => setFresh(false)}
+              onScan={() => {
+                setScanned(null);
+                setMode("qr");
+              }}
+            />
+          </div>
+        )}
+        {current === "pronto" && <Done name={sync.link.value?.name ?? "hub"} onHome={onHome} />}
+      </div>
+    </div>
   );
 }
 
@@ -406,7 +635,14 @@ function PairedCard({ sync }: { sync: SyncStore }) {
  * de certificado e permissão de rede não cabem num bottom sheet, e o deep link
  * do QR precisa de um destino para abrir.
  */
-export function HubPage({ sync, deviceNameGuess, onBack }: HubPageProps) {
+export function HubPage({
+  sync,
+  deviceNameGuess,
+  onBack,
+  onHome,
+  scannerDeps,
+  onStale,
+}: HubPageProps) {
   // O deep link é consumido uma vez: montou com ele preenchido, não precisa
   // dele de novo — e um token na signal depois disso só poderia vazar.
   const [initial] = useState(() => sync.pendingDeepLink.value);
@@ -416,32 +652,38 @@ export function HubPage({ sync, deviceNameGuess, onBack }: HubPageProps) {
 
   const link = sync.link.value;
   const revoked = sync.revoked.value;
+  // Do toque em Parear até "Ir para o Início": o vínculo já está gravado no meio do `pair`, mas
+  // a tela ainda é do assistente (etapa Pronto), e não do cartão de hub pareado.
+  const [fresh, setFresh] = useState(false);
+  const showWizard = link === null || revoked || fresh;
 
   return (
     <section aria-label="Hub de sincronização">
       <PageHeader
-        title={link !== null && !revoked ? "Hub da casa" : "Sincronizar com o hub"}
-        subtitle={link !== null && !revoked ? "Sincronizar com o hub" : undefined}
+        title={showWizard ? "Sincronizar com o hub" : "Hub da casa"}
+        subtitle={showWizard ? undefined : "Sincronizar com o hub"}
         onBack={onBack}
       />
 
-      {link === null || revoked ? (
+      {showWizard ? (
         <>
-          {revoked ? (
+          {revoked && !fresh && (
             <p role="alert" class={ALERT}>
               Este aparelho foi removido do hub. Pareie de novo para voltar a sincronizar.
             </p>
-          ) : (
-            <>
-              <Path />
-              <p class="mt-5 text-[15px] leading-normal text-muted text-pretty">
-                O hub é um programa que roda no seu computador e passa os lançamentos de um celular
-                para o outro pela rede de casa. Nada passa pela internet.
-              </p>
-            </>
           )}
-          <PairForm sync={sync} initial={initial} deviceNameGuess={deviceNameGuess} />
-          {revoked && (
+          <PairWizard
+            sync={sync}
+            initial={initial}
+            deviceNameGuess={deviceNameGuess}
+            scannerDeps={scannerDeps}
+            onStale={onStale}
+            skipIntro={revoked}
+            fresh={fresh}
+            setFresh={setFresh}
+            onHome={onHome ?? onBack}
+          />
+          {revoked && !fresh && (
             <button
               type="button"
               class={`hf-press mt-5 inline-flex h-11 items-center text-sm ${LINK}`}

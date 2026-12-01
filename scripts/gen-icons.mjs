@@ -83,6 +83,7 @@ const REGULAR = [
   "circle-half",
   "coins",
   "file-pdf",
+  "file-text",
   "gear-six",
   "image",
   "info",
@@ -100,6 +101,9 @@ const REGULAR = [
   "warning-circle",
   "wave-sine",
   "x",
+  "camera-slash",
+  "keyboard",
+  "qr-code",
   // Troca de conta (Início): loja leva à comercial, pessoa volta à pessoal.
   "storefront",
   "user",

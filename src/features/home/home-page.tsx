@@ -9,6 +9,7 @@ import { filterByMonth } from "../../domain/projections/breakdown";
 import { cardSpend } from "../../domain/projections/card-bar";
 import { estimatedTotals, pendingEstimates } from "../../domain/projections/estimates";
 import { filterTransactions, hasFilters, NO_FILTERS } from "../../domain/projections/filter";
+import { previousMonthComparison } from "../../domain/projections/insights";
 import { monthLabelLong, monthOf } from "../../domain/projections/periods";
 import { totals } from "../../domain/projections/selectors";
 import { uncategorized } from "../../domain/projections/uncategorized";
@@ -19,13 +20,13 @@ import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
 import { periodLabel } from "../recurrence/adjust-sheet";
+import { ThemeButton } from "../theme/theme-button";
 import { DashedTile } from "../transactions/pick-parts";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
 import { BudgetBar } from "../ui/budget-bar";
 import { greetingFor } from "../ui/greeting";
 import { brl, compactBRL, MINUS, Money, moneyParts } from "../ui/money";
-import { QuickActions } from "../ui/quick-actions";
 import { IconTile } from "../ui/tile";
 
 export interface HomePageProps {
@@ -95,6 +96,7 @@ function MonthCard({
   // subtrai na compra, como o resto do app), nunca uma soma por fora.
   const spend = cardSpend(monthItems, state);
   const otherExpenseMinor = Math.max(0, summary.expenseMinor - spend.cardMinor);
+  const comparison = previousMonthComparison(items, month, today);
 
   return (
     <section aria-label={`Resumo de ${monthName(month)}`} class="mt-6 rounded-lg bg-surface p-4">
@@ -197,6 +199,12 @@ function MonthCard({
           )}
         </div>
       )}
+      {comparison.previous !== null && comparison.expenseChangePercent !== null && (
+        <ExpenseComparison
+          percent={comparison.expenseChangePercent}
+          previousMonth={comparison.previousMonth}
+        />
+      )}
       {/*
         Os números acima já contam as estimativas — o mês "fecha" com elas. A
         linha só diz quanto disso ainda é palpite.
@@ -213,6 +221,31 @@ function MonthCard({
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * "Despesas 4% abaixo de outubro, no mesmo dia". Acima é aviso, abaixo é boa
+ * notícia e igual é neutro; a cor reforça o texto, que já diz a direção. A
+ * porcentagem não é dinheiro: segue visível com "Ocultar valores".
+ */
+function ExpenseComparison({ percent, previousMonth }: { percent: number; previousMonth: string }) {
+  const name = monthName(previousMonth).toLocaleLowerCase("pt-BR");
+  const tone = percent > 0 ? "text-warning-fg" : percent < 0 ? "text-income-fg" : "text-fg/65";
+  return (
+    <p data-testid="month-comparison" class={`mt-2.5 flex items-center gap-1.5 text-xs ${tone}`}>
+      {percent !== 0 && <Icon name={percent > 0 ? "trend-up" : "trend-down"} size={14} />}
+      <span>
+        {percent === 0 ? (
+          `Despesas iguais a ${name}, no mesmo dia`
+        ) : (
+          <>
+            Despesas <span class="hf-num">{Math.abs(percent)}%</span>{" "}
+            {percent > 0 ? "acima" : "abaixo"} de {name}, no mesmo dia
+          </>
+        )}
+      </span>
+    </p>
   );
 }
 
@@ -369,8 +402,8 @@ export function HomePage({
   return (
     <>
       {/*
-        Avatar de 48px, saudação e chip de conta empilhados, olho de 44px à direita
-        (decisão 9: sem FAB nem tema aqui). A troca de conta não depende do perfil:
+        Avatar de 48px, saudação e chip de conta empilhados, olho de 44px e o tema na ponta
+        direita (o lançamento fica no FAB da casca). A troca de conta não depende do perfil:
         sem ele a pessoa ainda precisa voltar.
       */}
       <header class="flex items-center gap-3">
@@ -406,7 +439,10 @@ export function HomePage({
             />
           )}
         </div>
-        <PrivacyToggle />
+        <div class="flex shrink-0 items-center gap-2">
+          <PrivacyToggle />
+          <ThemeButton />
+        </div>
       </header>
 
       {banner !== undefined && banner !== false && <div class="mt-4">{banner}</div>}
@@ -421,8 +457,6 @@ export function HomePage({
       )}
 
       <PendingEstimates state={state} onConfirm={onConfirm} />
-
-      <QuickActions onExpense={() => onCompose("expense")} onIncome={() => onCompose("income")} />
 
       {/*
         Secundária e discreta: importar é mensal, lançar é diário. Com o mesmo
