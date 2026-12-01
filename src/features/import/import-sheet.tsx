@@ -37,7 +37,7 @@ import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
 import { IconTile } from "../ui/tile";
-import { CompleteSheet, printedDate } from "./complete-sheet";
+import { CompleteSheet, printedDate, printedRest } from "./complete-sheet";
 import { FileCard, RecognizedAs } from "./file-card";
 import { PdfPasswordError, PdfReaderUnavailableError, type ReadPdf } from "./read-pdf";
 import type { ImportResult } from "./store";
@@ -797,8 +797,8 @@ export function ImportSheet({
                   <div class="flex min-w-0 flex-1 flex-col gap-2">
                     <div class="flex items-baseline justify-between gap-2">
                       <span class="min-w-0 break-words font-mono text-sm font-semibold tracking-[-0.02em]">
-                        {date === null ? "" : `${shortDate(date).slice(0, 5)} `}
-                        {line.text.replace(/^d{1,2}s*[/.-]s*d{1,2}(?:s*[/.-]s*d{2,4})?s*/, "")}
+                        {date === null ? "" : `${date.slice(8, 10)}/${date.slice(5, 7)} `}
+                        {date === null ? line.text : printedRest(line.text)}
                       </span>
                       <span class="shrink-0 text-[13px] text-muted">sem valor</span>
                     </div>
