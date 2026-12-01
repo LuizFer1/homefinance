@@ -454,4 +454,19 @@ describe("pagamento de fatura", () => {
     expect((await db.invoicePayments.get(row.id))?.amountMinor).toBe(21_000);
     expect(session.error.value).not.toBeNull();
   });
+
+  it("desfazer com a linha mudada desde a abertura: StaleRowsError, nada é gravado", async () => {
+    await seed({ methods: [card("nu")] });
+    const { session, store } = await open();
+    await store.payInvoice("nu", "2026-10", PAY);
+    const row = (await db.invoicePayments.toArray())[0] as InvoicePayment;
+    // Outro aparelho editou a linha depois do boot.
+    await db.invoicePayments.put({ ...row, amountMinor: 1, updatedAt: "9999999999999-0000-X" });
+
+    await expect(store.unpayInvoice("nu", "2026-10")).rejects.toBeInstanceOf(StaleRowsError);
+    const after = await db.invoicePayments.get(row.id);
+    expect(after?.deletedAt).toBeNull();
+    expect(after?.amountMinor).toBe(1);
+    expect(session.error.value).not.toBeNull();
+  });
 });

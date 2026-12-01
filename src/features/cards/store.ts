@@ -135,8 +135,7 @@ export function createCardsStore(
     async unpayInvoice(cardId, month) {
       try {
         const existing = invoicePaymentForKey(session.fullState.value, cardId, month);
-        if (!isAlive(existing ?? undefined)) return;
-        if (existing === null) return;
+        if (existing === null || !isAlive(existing)) return;
         const hlc = session.clock().stamp().hlc;
         await session.putRowsIfCurrent(
           { invoicePayments: [{ ...existing, deletedAt: hlc, updatedAt: hlc, dirty: 1 }] },

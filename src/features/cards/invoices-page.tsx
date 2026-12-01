@@ -4,7 +4,12 @@ import { cardInvoices, type Invoice } from "../../domain/cards/invoice";
 import { pendingCardGroups } from "../../domain/cards/migration";
 import type { AppState } from "../../domain/model/app-state";
 import type { PaymentMethod } from "../../domain/model/payment-method";
-import { monthLabelLong, monthLabelShort, shortDate } from "../../domain/projections/periods";
+import {
+  dayMonth,
+  monthLabelLong,
+  monthLabelShort,
+  shortDate,
+} from "../../domain/projections/periods";
 import { cssVarForToken } from "../colors/color-token";
 import { ignoreHandled } from "../session/session";
 import { Button } from "../ui/button";
@@ -119,8 +124,8 @@ export function InvoicesPage({
     0,
   );
   const [cardId, setCardId] = useState<string | null>(null);
-  // Por cartão: trocar de aba e voltar reabre a fatura que se olhava.
   const [paying, setPaying] = useState(false);
+  // Por cartão: trocar de aba e voltar reabre a fatura que se olhava.
   const [months, setMonths] = useState<Readonly<Record<string, string>>>({});
 
   const card = complete.find((item) => item.id === cardId) ?? complete[0];
@@ -240,7 +245,7 @@ export function InvoicesPage({
                   class="size-3 shrink-0 rounded-[4px]"
                   style={{ backgroundColor: cssVarForToken(card.color) }}
                 />
-                <h2 class="min-w-0 flex-1 truncate text-[15px] font-semibold">
+                <h2 class="min-h-7 min-w-0 flex-1 truncate text-[15px] leading-7 font-semibold">
                   {invoiceTitle(card, invoice)}
                 </h2>
                 {invoice.status === "overdue" && <StatusChip tone="danger">Vencida</StatusChip>}
@@ -263,15 +268,35 @@ export function InvoicesPage({
                   <p class="text-[15px] font-semibold">{shortDate(invoice.dueOn, today)}</p>
                 </div>
               </div>
+              {/* O valor aberto muda a cada compra e ainda não é o que o banco fecha. */}
+              {invoice.status === "open" && (
+                <p data-testid="invoice-estimate" class="text-[13px] text-warning-fg">
+                  Estimativa, pode mudar até o fechamento
+                </p>
+              )}
               {invoice.payment !== null && (
                 <div
                   data-testid="invoice-paid"
                   class="flex items-center gap-3 rounded-[14px] bg-surface-2 py-1.5 pr-1.5 pl-3"
                 >
-                  <p class="min-w-0 flex-1 text-[15px] font-medium">
-                    Paga em {shortDate(invoice.payment.paidOn, today)} ·{" "}
-                    <span class="hf-num">{brl(invoice.payment.amountMinor)}</span>
-                  </p>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-[15px] font-medium">
+                      Paga em {dayMonth(invoice.payment.paidOn)}
+                    </p>
+                    <p class="text-[13px] text-muted">
+                      <span class="hf-num">{brl(invoice.payment.amountMinor)}</span>
+                      {invoice.totalMinor !== invoice.payment.amountMinor && (
+                        <>
+                          {" · "}
+                          <span class="hf-num">
+                            {brl(Math.abs(invoice.totalMinor - invoice.payment.amountMinor))}
+                          </span>{" "}
+                          {invoice.totalMinor > invoice.payment.amountMinor ? "a menos" : "a mais"}{" "}
+                          que o total calculado
+                        </>
+                      )}
+                    </p>
+                  </div>
                   {store !== undefined && (
                     <HoldToDelete
                       label="Desfazer pagamento"
@@ -291,12 +316,6 @@ export function InvoicesPage({
                 >
                   Pagar fatura
                 </Button>
-              )}
-              {/* O valor aberto muda a cada compra e ainda não é o que o banco fecha. */}
-              {invoice.status === "open" && (
-                <p data-testid="invoice-estimate" class="text-[13px] text-warning-fg">
-                  Estimativa, pode mudar até o fechamento
-                </p>
               )}
             </section>
 
