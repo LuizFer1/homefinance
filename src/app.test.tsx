@@ -1116,8 +1116,10 @@ describe("perfil e reset nas configuracoes", () => {
   async function emAjustes(
     onReset: () => Promise<void> = async () => {},
     onExport: () => Promise<void> = async () => {},
+    preparar: (db: HomeFinanceDb) => Promise<void> = async () => {},
   ) {
     const db = await cadastrado();
+    await preparar(db);
     render(
       <App
         {...buildStores(db)}
@@ -1133,6 +1135,29 @@ describe("perfil e reset nas configuracoes", () => {
     fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
     return db;
   }
+
+  it("sem hub, o cartao do perfil mostra a cor e o palpite do aparelho", async () => {
+    await emAjustes();
+    expect(await screen.findByText("Turquesa · Celular de teste")).toBeDefined();
+  });
+
+  it("pareado, o cartao do perfil mostra o nome do aparelho do pareamento", async () => {
+    await emAjustes(undefined, undefined, async (db) => {
+      await db.meta.bulkPut([
+        { key: "hubAddress", value: "192.168.0.5:7777" },
+        { key: "hubKey", value: "a".repeat(64) },
+        { key: "hubEpoch", value: "E1" },
+        { key: "hubDeviceName", value: "Pixel da Ana" },
+      ]);
+    });
+    expect(await screen.findByText("Turquesa · Pixel da Ana")).toBeDefined();
+  });
+
+  it("importar extrato ou fatura abre o dialogo de PDF", async () => {
+    await emAjustes();
+    fireEvent.click(await screen.findByRole("button", { name: /importar extrato ou fatura/i }));
+    expect(await screen.findByRole("dialog", { name: "Importar PDF" })).toBeDefined();
+  });
 
   it("exporta os dados em duas etapas: aviso e depois o download", async () => {
     const onExport = vi.fn(async () => {});
@@ -1152,7 +1177,7 @@ describe("perfil e reset nas configuracoes", () => {
   it("abre a importacao em Seus dados, em duas etapas, sem gravar nada", async () => {
     await emAjustes();
 
-    fireEvent.click(screen.getByRole("button", { name: /^importar/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^importar backup/i }));
     const sheet = screen.getByRole("dialog", { name: "Importar dados" });
 
     expect(within(sheet).getByLabelText("Escolher arquivo")).toBeDefined();

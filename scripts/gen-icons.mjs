@@ -82,6 +82,7 @@ const REGULAR = [
   "circle-half",
   "coins",
   "file-pdf",
+  "file-text",
   "gear-six",
   "image",
   "info",
