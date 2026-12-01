@@ -9,12 +9,15 @@ import {
 import type {
   CashbackSummary,
   MonthComparison,
+  PreviousMonthComparison,
   SpendingPace,
 } from "../../domain/projections/insights";
+import { daysInMonth } from "../../domain/projections/insights";
 import { monthLabelShort } from "../../domain/projections/periods";
 import { Icon } from "../icons/icon";
 import { brl, compactBRL, MINUS, Money, wholeBRL } from "../ui/money";
 import { PaceChart } from "./pace-chart";
+import { monthWord } from "./parts";
 
 export interface SummaryCardProps {
   month: string;
@@ -22,6 +25,10 @@ export interface SummaryCardProps {
   isCurrent: boolean;
   comparison: MonthComparison;
   pace: SpendingPace;
+  /** Comparação com o mês anterior no mesmo dia: dá os tiles, o chip e a curva tracejada. */
+  previous: PreviousMonthComparison;
+  /** Acumulado do mês anterior por dia; vazio sem mês anterior. */
+  previousCurve: number[];
   /** Previsão de fechamento: só no mês corrente e depois do dia 5; `null` fora disso. */
   forecast: Forecast | null;
   /** Líquido guardado nas reservas no mês (`savedInMonth`); negativo = saiu. */
@@ -72,15 +79,15 @@ function RowButton({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /**
- * "15% acima do seu normal". Acima é atenção (`warning`), não erro: gastar mais que o
- * normal no meio do mês ainda tem conserto. Abaixo é a boa notícia, em verde; igual
- * fica neutro. O sinal vem já arredondado do domínio, igual ao hub.
+ * "15% acima de outubro". Acima é atenção (`warning`), não erro: gastar mais que no mês
+ * anterior no meio do mês ainda tem conserto. Abaixo é a boa notícia, em verde; igual
+ * fica neutro. O sinal vem já arredondado do domínio.
  */
-function PaceChange({ percent }: { percent: number }) {
+function PaceChange({ percent, name }: { percent: number; name: string }) {
   if (percent === 0) {
     return (
       <>
-        <strong class="font-medium">igual</strong> ao seu normal
+        <strong class="font-medium">igual</strong> a {name}
       </>
     );
   }
@@ -94,7 +101,7 @@ function PaceChange({ percent }: { percent: number }) {
       >
         {Math.abs(percent)}% {above ? "acima" : "abaixo"}
       </strong>{" "}
-      do seu normal
+      de {name}
     </>
   );
 }
@@ -166,6 +173,8 @@ export function SummaryCard({
   isCurrent,
   comparison,
   pace,
+  previous,
+  previousCurve,
   forecast,
   savedMinor,
   cashback,
@@ -179,6 +188,9 @@ export function SummaryCard({
   const hasExpense = summary.expenseMinor > 0;
   const rate = savingsRate(summary.incomeMinor, summary.expenseMinor);
   const shownForecast = isCurrent ? forecast : null;
+  const prevName = monthWord(previous.previousMonth);
+  const prevTitle = prevName.replace(/^./u, (letter) => letter.toLocaleUpperCase("pt-BR"));
+  const change = previous.expenseChangePercent;
 
   return (
     <>
@@ -298,42 +310,44 @@ export function SummaryCard({
                 {brl(pace.spentMinor)}
               </p>
             </div>
-            {pace.normalAtCutoffMinor !== null && (
+            {previous.previous !== null && (
               <div class="rounded-2xl bg-surface-2 px-3.5 py-3">
-                <p class="text-xs text-muted">Seu normal, no dia {pace.cutoff}</p>
+                <p class="text-xs text-muted">
+                  {isCurrent
+                    ? `${prevTitle}, no dia ${Math.min(previous.cutoff, daysInMonth(previous.previousMonth))}`
+                    : `${prevTitle}, no mês`}
+                </p>
                 <p class="hf-num mt-1 text-lg font-semibold tracking-[-0.01em]">
-                  {brl(pace.normalAtCutoffMinor)}
+                  {brl(previous.previous.expenseMinor)}
                 </p>
               </div>
             )}
           </div>
           <div class="mt-3.5 flex flex-wrap items-center gap-2">
-            {pace.changePercent !== null && pace.changePercent !== 0 && (
+            {change !== null && change !== 0 && (
               // O texto vem do `data-text`: o leitor de tela e os testes leem a frase completa
               // (sr-only), e o chip não repete a mesma string na árvore.
               <span
                 data-testid="pace-chip"
                 aria-hidden="true"
-                data-text={`${Math.abs(pace.changePercent)}% ${pace.changePercent > 0 ? "acima" : "abaixo"} do normal`}
+                data-text={`${Math.abs(change)}% ${change > 0 ? "acima" : "abaixo"} de ${prevName}`}
                 class={`inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold
                   whitespace-nowrap after:content-[attr(data-text)] ${
-                    pace.changePercent > 0
-                      ? "bg-warning/15 text-warning"
-                      : "bg-income/15 text-income-fg"
+                    change > 0 ? "bg-warning/15 text-warning" : "bg-income/15 text-income-fg"
                   }`}
               >
-                <Icon name={pace.changePercent > 0 ? "trend-up" : "trend-down"} size={14} />
+                <Icon name={change > 0 ? "trend-up" : "trend-down"} size={13} />
               </span>
             )}
-            {pace.changePercent !== null && pace.changePercent !== 0 && (
+            {isCurrent && change !== null && change !== 0 && (
               <span class="text-[13px] text-muted">mesmo dia do mês</span>
             )}
             <p data-testid="pace-sentence" class="sr-only">
               {brl(pace.spentMinor)} {isCurrent ? `até o dia ${pace.cutoff}` : "no mês"}
-              {pace.changePercent !== null && (
+              {change !== null && (
                 <>
                   {" — "}
-                  <PaceChange percent={pace.changePercent} />
+                  <PaceChange percent={change} name={prevName} />
                 </>
               )}
             </p>
@@ -342,17 +356,18 @@ export function SummaryCard({
             pace={pace}
             showToday={isCurrent}
             monthShort={monthLabelShort(month)}
+            previous={previousCurve}
             forecastMinor={shownForecast?.expectedExpenseMinor ?? null}
           />
           <p class="mt-3.5 flex flex-wrap items-center gap-4 text-[13px] text-muted">
             <span class="flex items-center gap-2">
               <span aria-hidden="true" class="h-[3px] w-4 rounded-full bg-accent" />
-              {monthLabelShort(month)}
+              {monthWord(month).replace(/^./u, (l) => l.toLocaleUpperCase("pt-BR"))}
             </span>
-            {pace.normal.length > 0 && (
+            {previousCurve.length > 0 && (
               <span class="flex items-center gap-2">
                 <span aria-hidden="true" class="w-4 border-t-2 border-dashed border-muted" />
-                seu normal
+                {prevTitle}
               </span>
             )}
             {shownForecast !== null && (
