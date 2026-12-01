@@ -1290,7 +1290,11 @@ describe("reservas", () => {
     fireEvent.click(naBarra().getByRole("button", { name: "Reservas" }));
     fireEvent.click(await screen.findByRole("button", { name: /Viagem/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Guardar" }));
-    fireEvent.input(await screen.findByLabelText("Valor"), { target: { value: "50000" } });
+    fireEvent.input(await screen.findByRole("textbox", { name: "Valor" }), {
+      target: { value: "50000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: /Guardar R\$\s?500,00/ }));
 
     await waitFor(() => expect(screen.queryByLabelText("Valor")).toBeNull());

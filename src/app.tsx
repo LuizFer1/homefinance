@@ -1082,7 +1082,7 @@ export function App({
               closeReserveSheet();
               const write =
                 movement === null
-                  ? reserves.deposit(reserveId, input, setRecurring)
+                  ? reserves.deposit(input.reserveId ?? reserveId, input, setRecurring)
                   : reserves.editMovement(movement.id, { ...input, reason: null });
               void write.catch(ignoreHandled);
             }}
@@ -1106,7 +1106,7 @@ export function App({
               closeReserveSheet();
               const write =
                 movement === null
-                  ? reserves.withdraw(reserveId, input)
+                  ? reserves.withdraw(input.reserveId ?? reserveId, input)
                   : reserves.editMovement(movement.id, input);
               void write.catch(ignoreHandled);
             }}

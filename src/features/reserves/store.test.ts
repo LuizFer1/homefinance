@@ -217,6 +217,72 @@ describe("editMovement / removeMovement", () => {
   });
 });
 
+describe("editMovement com reserveId", () => {
+  const input = { description: null, occurredOn: "2026-10-10" };
+
+  it("troca a reserva do depósito na mesma linha e move o saldo", async () => {
+    const a = await store.create(GOAL, "2026-10-10");
+    const b = await store.create({ ...GOAL, name: "Carro" }, "2026-10-10");
+    await store.deposit(a.id, { ...input, amountMinor: 50_000 });
+    const id = movementId((v) => v === 50_000);
+    const edited = await store.editMovement(id, {
+      ...input,
+      amountMinor: 50_000,
+      reason: null,
+      reserveId: b.id,
+    });
+    expect(edited.id).toBe(id);
+    expect(edited.reserveId).toBe(b.id);
+    expect(reserveBalance(session.state.value, a.id)).toBe(0);
+    expect(reserveBalance(session.state.value, b.id)).toBe(50_000);
+  });
+
+  it("recusa tirar o depósito de quem já gastou dele", async () => {
+    const a = await store.create(GOAL, "2026-10-10");
+    const b = await store.create({ ...GOAL, name: "Carro" }, "2026-10-10");
+    await store.deposit(a.id, { ...input, amountMinor: 50_000 });
+    await store.withdraw(a.id, { ...input, amountMinor: 40_000, reason: "home" });
+    const id = movementId((v) => v === 50_000);
+    await expect(
+      store.editMovement(id, { ...input, amountMinor: 50_000, reason: null, reserveId: b.id }),
+    ).rejects.toThrow("A reserva ficaria negativa");
+  });
+
+  it("retirada para outra reserva respeita o saldo do destino", async () => {
+    const a = await store.create(GOAL, "2026-10-10");
+    const b = await store.create({ ...GOAL, name: "Carro" }, "2026-10-10");
+    await store.deposit(a.id, { ...input, amountMinor: 50_000 });
+    await store.deposit(b.id, { ...input, amountMinor: 10_000 });
+    const w = await store.withdraw(a.id, { ...input, amountMinor: 20_000, reason: "home" });
+    await expect(
+      store.editMovement(w.id, {
+        ...input,
+        amountMinor: 20_000,
+        reason: "home",
+        reserveId: b.id,
+      }),
+    ).rejects.toThrow("Maior que o saldo da reserva");
+  });
+
+  it("depósito automático não troca de reserva", async () => {
+    const a = await store.create(GOAL, "2026-10-10");
+    const b = await store.create({ ...GOAL, name: "Carro" }, "2026-10-10");
+    await session.putRows({
+      reserveMovements: [
+        { ...movement("auto", a.id, 10_000, "2026-10-05"), recurring: true, book: "personal" },
+      ],
+    });
+    await expect(
+      store.editMovement("auto", {
+        ...input,
+        amountMinor: 10_000,
+        reason: null,
+        reserveId: b.id,
+      }),
+    ).rejects.toThrow("O depósito automático não troca de reserva");
+  });
+});
+
 describe("remove", () => {
   it("com saldo, grava a retirada final e apaga a reserva no mesmo lote", async () => {
     const r = await store.create(GOAL, "2026-10-10");

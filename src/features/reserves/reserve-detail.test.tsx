@@ -98,7 +98,7 @@ describe("ReserveDetail", () => {
     );
     const row = container.querySelector<HTMLElement>('.grid[aria-hidden="true"].mt-1\\.5');
     const labels = Array.from(row?.children ?? []).map((el) => el.textContent);
-    expect(labels).toEqual(["1", "2", "3", "3,9", "5", "6 meses"]);
+    expect(labels).toEqual(["1", "2", "3", "3,9", "5", "6", "7", "8+"]);
   });
 
   it("emergência sem custo calculável: sem medidor nem custo, mas mostra o depósito mensal", () => {

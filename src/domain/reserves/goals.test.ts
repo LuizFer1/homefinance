@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatMonths,
+  goalMarkerAt,
   meterFractions,
   monthsCovered,
   projectedCompletion,
@@ -25,8 +26,18 @@ describe("monthsCovered / formatMonths", () => {
 
 describe("meterFractions", () => {
   it("cada segmento é a fração daquele mês coberta", () => {
-    expect(meterFractions(3.9)).toEqual([1, 1, 1, 0.9, 0, 0].map((v) => expect.closeTo(v, 5)));
-    expect(meterFractions(9)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(meterFractions(3.9)).toEqual(
+      [1, 1, 1, 0.9, 0, 0, 0, 0].map((v) => expect.closeTo(v, 5)),
+    );
+    expect(meterFractions(9)).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
+  });
+});
+
+describe("goalMarkerAt", () => {
+  it("meta dentro do medidor fica na proporção; acima de 8 prende na ponta", () => {
+    expect(goalMarkerAt(6)).toBe(0.75);
+    expect(goalMarkerAt(8)).toBe(1);
+    expect(goalMarkerAt(12)).toBe(1);
   });
 });
 

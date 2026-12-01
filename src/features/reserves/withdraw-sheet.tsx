@@ -11,15 +11,14 @@ import { monthOf } from "../../domain/projections/periods";
 import { actsAsEmergency, reserveBalance } from "../../domain/reserves/balances";
 import { emergencyTarget } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
-import { Button } from "../ui/button";
+import { StepSheet } from "../business/step-sheet";
+import { DateButton } from "../ui/date-field";
 import { FIELD_ERROR, LABEL } from "../ui/field";
-import { HoldToDelete } from "../ui/hold-button";
 import { IconField } from "../ui/icon-field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, compactBRL } from "../ui/money";
 import { monthName } from "./format";
 import { MonthsMeter } from "./months-meter";
-import { AmountField, SheetSubtitle } from "./sheet-parts";
+import { AmountField, ReservePicker } from "./sheet-parts";
 import type { MovementInput } from "./store";
 
 export interface WithdrawSheetProps {
@@ -38,7 +37,9 @@ function initialReason(editing: ReserveMovement | null): WithdrawReason | null {
   return isWithdrawReason(editing.reason) ? editing.reason : "other";
 }
 
-/** 2d: retirar de uma reserva, sempre com motivo (ou editar uma retirada). */
+const STEPS = ["Valor", "Detalhes", "Prévia"] as const;
+
+/** 2d: retirar de uma reserva, sempre com motivo (ou editar uma retirada), em três etapas. */
 export function WithdrawSheet({
   state,
   reserve,
@@ -48,7 +49,8 @@ export function WithdrawSheet({
   onDelete,
   onClose,
 }: WithdrawSheetProps) {
-  const occurredOn = editing?.occurredOn ?? today;
+  const [target, setTarget] = useState(reserve);
+  const [occurredOn, setOccurredOn] = useState(editing?.occurredOn ?? today);
   const [digits, setDigits] = useState(
     editing === null ? "" : String(Math.abs(editing.amountMinor)),
   );
@@ -56,105 +58,140 @@ export function WithdrawSheet({
   const [description, setDescription] = useState(editing?.description ?? "");
 
   const amount = minorOf(digits);
+  const moving = editing !== null && target.id !== editing.reserveId;
   // Editar devolve a retirada original ao saldo antes de comparar: senão não daria
-  // para corrigir uma retirada que já esvaziou a reserva.
-  const available = reserveBalance(state, reserve.id) + Math.abs(editing?.amountMinor ?? 0);
+  // para corrigir uma retirada que já esvaziou a reserva. Em outra reserva a
+  // retirada original não é dela, então nada volta.
+  const available =
+    reserveBalance(state, target.id) +
+    (editing === null || moving ? 0 : Math.abs(editing.amountMinor));
   const over = amount > available;
-  const valid = amount > 0 && amount <= MAX_MINOR && !over && reason !== null;
   // Acima do saldo o erro já avisa; a prévia não mostra saldo ou meses negativos.
   const after = Math.max(0, available - amount);
   const returned = Math.min(amount, available);
-  const emergency = actsAsEmergency(state, reserve);
-  const goal = emergency ? emergencyTarget(state, reserve, today) : null;
+  const emergency = actsAsEmergency(state, target);
+  const goal = emergency ? emergencyTarget(state, target, today) : null;
+  const futureDate = occurredOn > today && occurredOn !== editing?.occurredOn;
+  const targetMinor = goal !== null ? goal.targetMinor : target.targetMinor;
 
-  return (
-    <div class="flex flex-col">
-      <SheetHeader
-        title={editing === null ? "Retirar" : "Editar retirada"}
-        onClose={onClose}
-        actions={
-          editing === null ? undefined : (
-            <HoldToDelete label="Excluir retirada" onConfirm={onDelete} />
-          )
-        }
-      />
+  function validate(index: number): string | null {
+    if (index === 0) {
+      if (amount <= 0 || amount > MAX_MINOR) return "Digite o valor a retirar";
+      if (over) return "Maior que o saldo da reserva";
+    }
+    if (index === 1) {
+      if (reason === null) return "Escolha para quê é a retirada";
+      if (futureDate) return "A data não pode ser futura";
+    }
+    return null;
+  }
 
-      <div class="mt-4">
-        <AmountField
-          id="withdraw-amount"
-          digits={digits}
-          onDigits={setDigits}
-          describedBy={over ? "withdraw-error" : undefined}
-        />
-      </div>
-      {over && (
-        <p id="withdraw-error" class={`${FIELD_ERROR} justify-center`}>
-          Maior que o saldo da reserva
-        </p>
-      )}
-
-      <div class="mt-4 flex gap-2">
-        <button
-          type="button"
-          disabled={available <= 0}
-          onClick={() => setDigits(onlyDigits(String(Math.floor(available / 2))))}
-          class="hf-press h-10 flex-1 rounded-full bg-surface-2 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
-        >
-          Metade
-        </button>
-        <button
-          type="button"
-          disabled={available <= 0}
-          onClick={() => setDigits(onlyDigits(String(Math.min(available, MAX_MINOR))))}
-          class="hf-press hf-num h-10 flex-[2] rounded-full bg-surface-2 text-sm font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
-        >
-          Tudo · {brl(available)}
-        </button>
-      </div>
-
-      <SheetSubtitle reserve={reserve} isEmergency={emergency} prefix="Da" balance={available} />
-
-      <fieldset class="mt-4 border-0 p-0">
-        <legend class={`${LABEL} p-0`}>Para quê?</legend>
-        <div class="mt-2 flex flex-wrap gap-2">
-          {WITHDRAW_REASONS.map((value) => (
-            // Pílula de 36px do handoff: o `RadioChip` compartilhado é 40px e raio 8, então o
-            // rádio nativo (foco, setas, leitor de tela) fica e só o desenho é próprio.
-            <label
-              key={value}
-              class={`hf-press flex h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold
-                has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                  reason === value
-                    ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_1px_var(--color-accent)]"
-                    : "bg-surface-2 text-muted"
-                }`}
+  function renderStep(step: string) {
+    if (step === "Valor") {
+      return (
+        <>
+          <AmountField
+            id="withdraw-amount"
+            digits={digits}
+            onDigits={setDigits}
+            describedBy={over ? "withdraw-error" : undefined}
+          />
+          {over && (
+            <p id="withdraw-error" class={`${FIELD_ERROR} justify-center`}>
+              Maior que o saldo da reserva
+            </p>
+          )}
+          <div class="mt-4 flex gap-2">
+            <button
+              type="button"
+              disabled={available <= 0}
+              onClick={() => setDigits(onlyDigits(String(Math.floor(available / 2))))}
+              class="hf-press h-10 flex-1 rounded-full bg-surface-2 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
             >
-              <input
-                type="radio"
-                name="withdraw-reason"
-                value={value}
-                checked={reason === value}
-                onChange={() => setReason(value)}
-                class="sr-only"
-              />
-              {WITHDRAW_REASON_LABELS[value]}
-            </label>
-          ))}
+              Metade
+            </button>
+            <button
+              type="button"
+              disabled={available <= 0}
+              onClick={() => setDigits(onlyDigits(String(Math.min(available, MAX_MINOR))))}
+              class="hf-press hf-num h-10 flex-[2] rounded-full bg-surface-2 text-sm font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
+            >
+              Tudo · {brl(available)}
+            </button>
+          </div>
+        </>
+      );
+    }
+
+    if (step === "Detalhes") {
+      return (
+        <div class="flex flex-col gap-4">
+          <ReservePicker
+            state={state}
+            value={target}
+            label="Retirar de"
+            showBalance
+            lockedHint={
+              editing?.recurring === true
+                ? `Depósito automático de ${emergency ? "Reserva de emergência" : target.name}`
+                : undefined
+            }
+            onChange={setTarget}
+          />
+
+          <fieldset class="border-0 p-0">
+            <legend class={`${LABEL} p-0`}>Para quê?</legend>
+            <div class="mt-2 flex flex-wrap gap-2">
+              {WITHDRAW_REASONS.map((value) => (
+                // Pílula de 36px do handoff: o `RadioChip` compartilhado é 40px e raio 8, então o
+                // rádio nativo (foco, setas, leitor de tela) fica e só o desenho é próprio.
+                <label
+                  key={value}
+                  class={`hf-press flex h-9 cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold
+                    has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                      reason === value
+                        ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_1px_var(--color-accent)]"
+                        : "bg-surface-2 text-muted"
+                    }`}
+                >
+                  <input
+                    type="radio"
+                    name="withdraw-reason"
+                    value={value}
+                    checked={reason === value}
+                    onChange={() => setReason(value)}
+                    class="sr-only"
+                  />
+                  {WITHDRAW_REASON_LABELS[value]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <IconField
+            icon="pencil-simple"
+            type="text"
+            aria-label="Descrição"
+            placeholder="Descrição (opcional)"
+            autocomplete="off"
+            value={description}
+            onInput={(event) => setDescription(event.currentTarget.value)}
+          />
+
+          <DateButton
+            id="withdraw-date"
+            label="Data"
+            value={occurredOn}
+            today={today}
+            max={today}
+            onChange={setOccurredOn}
+          />
         </div>
-      </fieldset>
+      );
+    }
 
-      <IconField
-        icon="pencil-simple"
-        class="mt-2.5"
-        type="text"
-        aria-label="Descrição"
-        placeholder="Descrição (opcional)"
-        autocomplete="off"
-        value={description}
-        onInput={(event) => setDescription(event.currentTarget.value)}
-      />
-
-      <div class="mt-4 rounded-2xl bg-warning/[0.12] px-3.5 py-3">
+    return (
+      <div class="rounded-2xl bg-warning/[0.12] px-3.5 py-3">
         <div class="hf-num flex justify-between text-sm">
           <span>Depois da retirada</span>
           <span class="font-semibold">{brl(after)}</span>
@@ -178,29 +215,36 @@ export function WithdrawSheet({
             volta {compactBRL(returned)} ao saldo de {monthName(monthOf(occurredOn))}
           </span>
         </div>
+        {targetMinor !== null && targetMinor > 0 && (
+          <p class="hf-num mt-2 text-[13px] text-muted">
+            {Math.round((after / targetMinor) * 100)}% da meta
+          </p>
+        )}
       </div>
+    );
+  }
 
-      <SheetFooter>
-        <Button variant="secondary" onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button
-          class="flex-1"
-          disabled={!valid}
-          onClick={() => {
-            if (reason === null) return;
-            const text = description.trim();
-            onSubmit({
-              amountMinor: amount,
-              description: text === "" ? null : text,
-              occurredOn,
-              reason,
-            });
-          }}
-        >
-          Retirar {brl(amount)}
-        </Button>
-      </SheetFooter>
-    </div>
+  return (
+    <StepSheet
+      title={editing === null ? "Retirar" : "Editar retirada"}
+      steps={STEPS}
+      validate={validate}
+      renderStep={renderStep}
+      finishLabel={`Retirar ${brl(amount)}`}
+      onFinish={async () => {
+        if (reason === null) return;
+        const text = description.trim();
+        onSubmit({
+          amountMinor: amount,
+          description: text === "" ? null : text,
+          occurredOn,
+          reason,
+          reserveId: target.id,
+        });
+      }}
+      onDelete={editing === null ? undefined : async () => onDelete()}
+      deleteLabel="Excluir retirada"
+      onClose={onClose}
+    />
   );
 }

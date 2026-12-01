@@ -42,26 +42,51 @@ function setup(extra: Partial<DepositSheetProps> = {}) {
   return props;
 }
 
-const amount = () => screen.getByLabelText("Valor") as HTMLInputElement;
+const amount = () => screen.getByRole("textbox", { name: "Valor" }) as HTMLInputElement;
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+/** Vai até a prévia (3ª etapa), onde mora o botão que grava. */
+const toPreview = () => {
+  next();
+  next();
+};
 const save = () => screen.getByRole("button", { name: /Guardar R\$/ }) as HTMLButtonElement;
+const dateButton = () => screen.getByRole("button", { name: /^Data/ });
 
 describe("DepositSheet", () => {
-  it("mostra saldo do mês, prévia de meses e guarda o valor digitado", () => {
+  it("três etapas: Valor, Detalhes e Prévia, com o botão da última nomeando a ação", () => {
     const { onSubmit } = setup();
+    expect(screen.getByRole("list", { name: "Etapas" }).children).toHaveLength(3);
     fireEvent.input(amount(), { target: { value: "50000" } });
+    next();
+    expect(screen.getByRole("button", { name: "Etapa anterior" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Guardar R\$/ })).toBeNull();
+    next();
     expect(screen.getByText(/fica R\$\s?2\.517,60/)).toBeDefined();
     expect(screen.getByText(/cobre/).textContent).toContain("4,0 meses");
     fireEvent.click(screen.getByRole("button", { name: /Guardar R\$\s?500,00/ }));
     expect(onSubmit).toHaveBeenCalledWith(
-      { amountMinor: 50_000, description: null, occurredOn: "2026-09-20" },
+      {
+        amountMinor: 50_000,
+        description: null,
+        occurredOn: "2026-09-20",
+        reserveId: EMERGENCY_ID,
+      },
       undefined,
     );
   });
 
-  it("acima do saldo do mês: aviso, mas o botão continua ativo", () => {
+  it("valor zero não avança da primeira etapa", () => {
+    setup();
+    next();
+    expect(screen.getByText("Digite o valor a guardar")).toBeDefined();
+    expect(screen.queryByLabelText("Descrição")).toBeNull();
+  });
+
+  it("acima do saldo do mês: aviso, mas dá para guardar", () => {
     setup();
     fireEvent.input(amount(), { target: { value: "999999" } });
     expect(screen.getByText("Maior que o saldo de setembro")).toBeDefined();
+    toPreview();
     expect(save().disabled).toBe(false);
   });
 
@@ -70,19 +95,16 @@ describe("DepositSheet", () => {
     const state = { ...STATE, reserves: { ...STATE.reserves, [dup.id]: dup } };
     setup({ state, reserve: dup });
     fireEvent.input(amount(), { target: { value: "50000" } });
+    toPreview();
     expect(screen.getByText(/Depois:/).textContent).not.toContain("cobre");
-  });
-
-  it("valor zero deixa o botão desativado", () => {
-    setup();
-    expect(save().disabled).toBe(true);
   });
 
   it("chips somam; Sobra do mês preenche o saldo e fica desativado sem saldo", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "+100" }));
     fireEvent.click(screen.getByRole("button", { name: "+50" }));
-    expect(amount().value).toBe("150,00");
+    fireEvent.click(screen.getByRole("button", { name: "+500" }));
+    expect(amount().value).toBe("650,00");
     fireEvent.click(screen.getByRole("button", { name: /Sobra do mês/ }));
     expect(amount().value).toBe("3.017,60");
     cleanup();
@@ -95,7 +117,9 @@ describe("DepositSheet", () => {
   it("ligar Guardar todo mês manda setRecurring true", () => {
     const { onSubmit } = setup({ reserve: { ...EMERGENCY, recurring: null } });
     fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
     fireEvent.click(screen.getByRole("checkbox", { name: /Guardar todo mês/ }));
+    next();
     fireEvent.click(save());
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amountMinor: 10_000 }), true);
   });
@@ -103,23 +127,31 @@ describe("DepositSheet", () => {
   it("desligar uma regra ativa manda setRecurring false", () => {
     const { onSubmit } = setup();
     fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
     fireEvent.click(screen.getByRole("checkbox", { name: /Guardar todo mês/ }));
+    next();
     fireEvent.click(save());
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amountMinor: 10_000 }), false);
   });
 
   it("dica: próximo no mês seguinte quando o dia já passou", () => {
     setup();
+    fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
     expect(screen.getByText("Dia 6 · próximo em 6 out")).toBeDefined();
   });
 
   it("dica: com a regra ativa e o dia ainda por vir, é neste mês", () => {
     setup({ today: "2026-09-02" });
+    fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
     expect(screen.getByText("Dia 6 · próximo em 6 set")).toBeDefined();
   });
 
   it("dica: sem regra, o dia é o de hoje", () => {
     setup({ reserve: { ...EMERGENCY, recurring: null } });
+    fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
     fireEvent.click(screen.getByRole("checkbox", { name: /Guardar todo mês/ }));
     expect(screen.getByText("Dia 20 · próximo em 20 out")).toBeDefined();
   });
@@ -128,16 +160,20 @@ describe("DepositSheet", () => {
     setup({
       reserve: { ...EMERGENCY, recurring: { amountMinor: 50_000, day: 6, since: "2026-11" } },
     });
+    fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
     expect(screen.getByText("Dia 6 · próximo em 6 nov")).toBeDefined();
   });
 
   it("dica: some com o toggle desligado", () => {
     setup();
+    fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
     fireEvent.click(screen.getByRole("checkbox", { name: /Guardar todo mês/ }));
     expect(screen.queryByText(/próximo em/)).toBeNull();
   });
 
-  it("editar para valor que deixa a reserva negativa: erro e botão desativado", () => {
+  it("editar para valor que deixa a reserva negativa: erro e não avança", () => {
     // Saldo 15.420 + guardado 200: editar de 200 para 0,01 não cabe se já tirou o resto.
     const drained = stateOf({
       transactions: [tx("salario", "income", 301_760, "2026-09-05")],
@@ -146,9 +182,9 @@ describe("DepositSheet", () => {
     });
     setup({ state: drained, editing: SAVED });
     fireEvent.input(amount(), { target: { value: "10000" } });
-    expect(screen.getByText("A reserva ficaria negativa")).toBeDefined();
-    expect(save().disabled).toBe(true);
-    expect(amount().getAttribute("aria-describedby")).toBe("deposit-error");
+    next();
+    expect(screen.getAllByText("A reserva ficaria negativa").length).toBeGreaterThan(0);
+    expect(screen.queryByLabelText("Descrição")).toBeNull();
   });
 
   it("guardado já gasto por retirada: sem lixeira, com a dica do que fazer", () => {
@@ -162,18 +198,28 @@ describe("DepositSheet", () => {
     expect(screen.getByText("Já foi retirado: exclua a retirada antes")).toBeDefined();
   });
 
-  it("em edição: preenchido, sem toggle, mantém a data e tem Segure para excluir", () => {
+  it("em edição: preenchido, sem toggle, mantém a data e tem Segure para excluir", async () => {
     const { onSubmit, onDelete } = setup({ editing: SAVED });
     expect(screen.getByRole("heading", { name: "Editar guardado" })).toBeDefined();
     expect(amount().value).toBe("200,00");
-    expect(screen.queryByRole("checkbox")).toBeNull();
 
     fireEvent.input(amount(), { target: { value: "25000" } });
+    next();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Bônus");
+    next();
     fireEvent.click(save());
     expect(onSubmit).toHaveBeenCalledWith(
-      { amountMinor: 25_000, description: "Bônus", occurredOn: "2026-09-10" },
+      {
+        amountMinor: 25_000,
+        description: "Bônus",
+        occurredOn: "2026-09-10",
+        reserveId: EMERGENCY_ID,
+      },
       undefined,
     );
+    // O sheet fica ocupado até a gravação assentar; só então a lixeira responde.
+    await act(async () => {});
 
     vi.useFakeTimers();
     fireEvent.pointerDown(screen.getByRole("button", { name: /excluir guardado/i }));
@@ -182,5 +228,80 @@ describe("DepositSheet", () => {
     });
     vi.useRealTimers();
     expect(onDelete).toHaveBeenCalled();
+  });
+
+  describe("trocar a reserva e a data", () => {
+    const TRIP_ID = "01J9F3K2M7QX8YB4TVWZ0DCEH2";
+    const TRIP: Reserve = reserve(TRIP_ID, { kind: "goal", name: "Viagem de férias" });
+    const TWO = stateOf({
+      transactions: [tx("salario", "income", 301_760, "2026-09-05")],
+      reserves: [EMERGENCY, TRIP],
+      movements: [
+        movement("m1", EMERGENCY_ID, 1_542_000, "2026-05-10"),
+        movement("t1", TRIP_ID, 648_000, "2026-05-10"),
+      ],
+    });
+
+    it("a lista mostra o saldo de cada reserva e a troca vai no submit", () => {
+      const { onSubmit } = setup({ state: TWO });
+      fireEvent.input(amount(), { target: { value: "30000" } });
+      next();
+      fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+      const trip = screen.getByRole("button", { name: /Viagem de férias/ });
+      expect(trip.textContent).toContain("6.480,00");
+      fireEvent.click(trip);
+      next();
+      fireEvent.click(save());
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ amountMinor: 30_000, reserveId: TRIP_ID }),
+        undefined,
+      );
+    });
+
+    it("trocar a reserva refaz a prévia", () => {
+      setup({ state: TWO });
+      fireEvent.input(amount(), { target: { value: "30000" } });
+      next();
+      fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Viagem de férias/ }));
+      next();
+      // 6.480,00 + 300,00 e sem meses de cobertura (não é a emergência).
+      expect(screen.getByText(/Depois:/).textContent).toContain("6.780,00");
+      expect(screen.getByText(/Depois:/).textContent).not.toContain("cobre");
+    });
+
+    it("depósito automático fica em leitura, com a dica", () => {
+      const auto = movement("auto", EMERGENCY_ID, 50_000, "2026-09-06", { recurring: true });
+      setup({ state: TWO, editing: auto });
+      next();
+      expect(screen.getByText("Depósito automático de Reserva de emergência")).toBeDefined();
+      const picker = screen.getByRole("button", { name: /Reserva de emergência/ });
+      expect((picker as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it("data futura: o calendário bloqueia o dia seguinte a hoje", () => {
+      setup();
+      fireEvent.input(amount(), { target: { value: "10000" } });
+      next();
+      fireEvent.click(dateButton());
+      const tomorrow = screen.getByRole("button", { name: "21 de setembro de 2026" });
+      expect((tomorrow as HTMLButtonElement).disabled).toBe(true);
+      const today = screen.getByRole("button", { name: "20 de setembro de 2026" });
+      expect((today as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it("escolher outro dia vai no submit", () => {
+      const { onSubmit } = setup();
+      fireEvent.input(amount(), { target: { value: "10000" } });
+      next();
+      fireEvent.click(dateButton());
+      fireEvent.click(screen.getByRole("button", { name: "18 de setembro de 2026" }));
+      next();
+      fireEvent.click(save());
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ occurredOn: "2026-09-18" }),
+        undefined,
+      );
+    });
   });
 });

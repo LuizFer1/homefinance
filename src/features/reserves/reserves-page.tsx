@@ -22,7 +22,7 @@ import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
 import { EmptyState } from "./empty-state";
 import { deadlineLabel, monthName } from "./format";
-import { MonthsMeter } from "./months-meter";
+import { goalAriaLabel, MeterGoal, MonthsMeter } from "./months-meter";
 
 export interface ReservesPageProps {
   state: AppState;
@@ -64,8 +64,6 @@ function EmergencyCard({
   const covered = goal === null ? 0 : monthsCovered(balance, goal.costMinor);
   const multiple = reserve.multiple ?? 6;
   const reached = goal !== null && balance >= goal.targetMinor;
-  // O medidor tem sempre 6 segmentos (um por mês); a meta vira um marcador na posição dela.
-  const goalAt = Math.min(1, multiple / 6) * 100;
 
   return (
     <section
@@ -126,25 +124,14 @@ function EmergencyCard({
           </span>
           <div
             role="img"
-            aria-label={`${formatMonths(covered)} meses guardados de uma meta de ${multiple} meses`}
+            aria-label={goalAriaLabel(formatMonths(covered), multiple)}
             class="relative pt-[22px]"
           >
-            <span
-              aria-hidden="true"
-              class="absolute top-0 -translate-x-1/2 text-[11px] font-bold whitespace-nowrap text-accent-300"
-              style={{ left: `${goalAt}%` }}
-            >
-              meta {multiple}
-            </span>
-            <span
-              aria-hidden="true"
-              class="absolute top-4 bottom-[18px] w-0.5 -translate-x-1/2 rounded-[1px] bg-fg"
-              style={{ left: `${goalAt}%` }}
-            />
+            <MeterGoal multiple={multiple} />
             <MonthsMeter months={covered} height={14} />
             <span aria-hidden="true" class="hf-num mt-1.5 flex justify-between text-xs text-muted">
               <span>0</span>
-              <span>6+</span>
+              <span>8+</span>
             </span>
           </div>
           <span class="flex flex-col">

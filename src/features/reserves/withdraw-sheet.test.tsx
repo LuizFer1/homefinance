@@ -43,16 +43,20 @@ function setup(extra: Partial<WithdrawSheetProps> = {}) {
   return props;
 }
 
-const amount = () => screen.getByLabelText("Valor") as HTMLInputElement;
+const amount = () => screen.getByRole("textbox", { name: "Valor" }) as HTMLInputElement;
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 const withdraw = () => screen.getByRole("button", { name: /Retirar R\$/ }) as HTMLButtonElement;
 
 describe("WithdrawSheet", () => {
-  it("sem motivo o botão fica desativado; com motivo retira", () => {
+  it("sem motivo não passa dos detalhes; com motivo retira na prévia", () => {
     const { onSubmit } = setup();
     fireEvent.input(amount(), { target: { value: "38000" } });
-    expect(withdraw().disabled).toBe(true);
+    next();
+    next();
+    expect(screen.getByText("Escolha para quê é a retirada")).toBeDefined();
     fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
     fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Troca de pneu" } });
+    next();
     expect(screen.getByText("Cobre 3,8 meses")).toBeDefined();
     expect(screen.getByText(/volta R\$\s?380 ao saldo de setembro/)).toBeDefined();
     fireEvent.click(withdraw());
@@ -61,57 +65,82 @@ describe("WithdrawSheet", () => {
       description: "Troca de pneu",
       occurredOn: "2026-09-20",
       reason: "car",
+      reserveId: EMERGENCY_ID,
     });
   });
 
   it("emergência duplicada: sem medidor nem meses, como caixinha", () => {
     const dup: Reserve = { ...EMERGENCY, id: "01J9F3K2M7QX8YB4TVWZ0DCEH9" };
-    const state = { ...STATE, reserves: { ...STATE.reserves, [dup.id]: dup } };
+    const state = stateOf({
+      reserves: [EMERGENCY, dup],
+      movements: [movement("d1", dup.id, 500_000, "2026-05-10")],
+    });
     setup({ state, reserve: dup });
+    fireEvent.input(amount(), { target: { value: "1000" } });
+    next();
+    fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
+    next();
     expect(screen.queryByText(/Cobre/)).toBeNull();
   });
 
   it("descrição vazia vai como null", () => {
     const { onSubmit } = setup();
     fireEvent.input(amount(), { target: { value: "1000" } });
+    next();
     fireEvent.click(screen.getByRole("radio", { name: "Saúde" }));
+    next();
     fireEvent.click(withdraw());
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ description: null, reason: "health" }),
     );
   });
 
-  it("acima do saldo da reserva: erro e botão desativado", () => {
+  it("acima do saldo da reserva: erro e não avança", () => {
     setup();
     fireEvent.input(amount(), { target: { value: "9999999" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
-    expect(screen.getByText("Maior que o saldo da reserva")).toBeDefined();
-    expect(withdraw().disabled).toBe(true);
+    expect(screen.getAllByText("Maior que o saldo da reserva").length).toBeGreaterThan(0);
+    next();
+    expect(screen.queryByLabelText("Descrição")).toBeNull();
   });
 
-  it("em edição vem preenchido, soma a retirada original ao disponível e permite excluir", () => {
+  it("Metade e Tudo usam o saldo da reserva", () => {
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: /Tudo/ }));
+    expect(amount().value).toBe("15.420,00");
+    fireEvent.click(screen.getByRole("button", { name: "Metade" }));
+    expect(amount().value).toBe("7.710,00");
+  });
+
+  it("em edição vem preenchido, soma a retirada original ao disponível e permite excluir", async () => {
     const { onSubmit, onDelete } = setup({ editing: WITHDRAWAL });
     expect(screen.getByRole("heading", { name: "Editar retirada" })).toBeDefined();
     expect(amount().value).toBe("640,00");
+
+    // Disponível = 15.420 + 640 = 16.060: 16.060,00 passa e 16.060,01 não.
+    fireEvent.input(amount(), { target: { value: "1606000" } });
+    next();
+    expect(screen.getByLabelText("Descrição")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));
+    fireEvent.input(amount(), { target: { value: "1606001" } });
+    next();
+    expect(screen.queryByLabelText("Descrição")).toBeNull();
+
+    fireEvent.input(amount(), { target: { value: "70000" } });
+    next();
     expect((screen.getByRole("radio", { name: "Casa" }) as HTMLInputElement).checked).toBe(true);
     expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe(
       "Conserto da geladeira",
     );
-
-    // Disponível = 15.420 + 640 = 16.060: 16.060,00 passa e 16.060,01 não.
-    fireEvent.input(amount(), { target: { value: "1606000" } });
-    expect(withdraw().disabled).toBe(false);
-    fireEvent.input(amount(), { target: { value: "1606001" } });
-    expect(withdraw().disabled).toBe(true);
-
-    fireEvent.input(amount(), { target: { value: "70000" } });
+    next();
     fireEvent.click(withdraw());
     expect(onSubmit).toHaveBeenCalledWith({
       amountMinor: 70_000,
       description: "Conserto da geladeira",
       occurredOn: "2026-08-18",
       reason: "home",
+      reserveId: EMERGENCY_ID,
     });
+    await act(async () => {});
 
     vi.useFakeTimers();
     fireEvent.pointerDown(screen.getByRole("button", { name: /excluir retirada/i }));
@@ -120,5 +149,52 @@ describe("WithdrawSheet", () => {
     });
     vi.useRealTimers();
     expect(onDelete).toHaveBeenCalled();
+  });
+
+  it("trocar de reserva refaz o teto de Tudo e vai no submit", () => {
+    const TRIP_ID = "01J9F3K2M7QX8YB4TVWZ0DCEH2";
+    const TRIP = reserve(TRIP_ID, { kind: "goal", name: "Viagem de férias" });
+    const state = stateOf({
+      reserves: [EMERGENCY, TRIP],
+      movements: [
+        movement("m1", EMERGENCY_ID, 1_542_000, "2026-05-10"),
+        movement("t1", TRIP_ID, 648_000, "2026-05-10"),
+      ],
+    });
+    const { onSubmit } = setup({ state });
+    fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Viagem de férias/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
+    fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));
+    fireEvent.click(screen.getByRole("button", { name: /Tudo/ }));
+    expect(amount().value).toBe("6.480,00");
+    next();
+    next();
+    fireEvent.click(withdraw());
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ amountMinor: 648_000, reserveId: TRIP_ID }),
+    );
+  });
+
+  it("data futura não passa: o calendário bloqueia amanhã", () => {
+    setup();
+    fireEvent.input(amount(), { target: { value: "1000" } });
+    next();
+    fireEvent.click(screen.getByRole("button", { name: /^Data/ }));
+    const tomorrow = screen.getByRole("button", { name: "21 de setembro de 2026" });
+    expect((tomorrow as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a frase volta ao saldo usa o mês da data escolhida", () => {
+    setup();
+    fireEvent.input(amount(), { target: { value: "1000" } });
+    next();
+    fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Data/ }));
+    fireEvent.click(screen.getByRole("button", { name: "30 de agosto de 2026" }));
+    next();
+    expect(screen.getByText(/volta R\$\s?10 ao saldo de agosto/)).toBeDefined();
   });
 });

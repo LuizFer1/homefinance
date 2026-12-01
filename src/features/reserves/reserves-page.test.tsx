@@ -115,9 +115,7 @@ describe("ReservesPage", () => {
     expect(onWithdraw).toHaveBeenCalledWith(EMERGENCY_ID);
     fireEvent.click(screen.getByRole("button", { name: "Editar reserva de emergência" }));
     expect(onEdit).toHaveBeenCalledWith(EMERGENCY_ID);
-    expect(
-      screen.getByRole("img", { name: "3,9 meses guardados de uma meta de 6 meses" }),
-    ).toBeDefined();
+    expect(screen.getByRole("img", { name: "3,9 meses guardados, meta: 6 meses" })).toBeDefined();
   });
 
   it("emergência duplicada vira caixinha com aviso", () => {
