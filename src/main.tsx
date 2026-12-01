@@ -29,10 +29,10 @@ import { initTheme, type ThemeStorage } from "./features/theme/theme";
 import { createTransactionsStore } from "./features/transactions/store";
 import { createUpdateStore, type SwContainer } from "./features/update/store";
 
-/** Data local em 'YYYY-MM-DD'. `toISOString` daria UTC e erraria o dia à noite. */
 /** Referência estável: a página refaz a leitura só quando a contagem muda. */
 const estimateUsage = () => readUsage(navigator.storage);
 
+/** Data local em 'YYYY-MM-DD'. `toISOString` daria UTC e erraria o dia à noite. */
 function todayISO(): string {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, "0");
