@@ -53,6 +53,12 @@ describe("profileNames", () => {
     expect(profileNames(users, "u1")).toBe("Ana, Bia, Caio +2");
   });
 
+  it("com 3 nomes lista todos sem +N, e com 4 mostra 3 e +1", () => {
+    const three = [user("u1", "Ana"), user("u2", "Bia"), user("u3", "Caio")];
+    expect(profileNames(three, "u1")).toBe("Ana, Bia e Caio");
+    expect(profileNames([...three, user("u4", "Duda")], "u1")).toBe("Ana, Bia, Caio +1");
+  });
+
   it("sem perfis devolve vazio", () => {
     expect(profileNames([], null)).toBe("");
   });

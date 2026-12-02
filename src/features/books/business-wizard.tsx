@@ -147,7 +147,7 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                 maxLength={MAX_NAME}
                 placeholder="Padaria, Studio de Beleza…"
               />
-              <p class={HINT}>Aparece no seletor de conta e no Resumo.</p>
+              <p class={HINT}>Aparece no seletor de conta e no Início.</p>
               <div class="mt-4 rounded-[20px] bg-surface-2 p-4">
                 <h5 class="text-[13px] font-semibold text-muted">O que muda</h5>
                 <ul class="mt-3 space-y-3 text-sm">

@@ -69,7 +69,9 @@ export function BookSheet({
           onClick={() => onPick("personal")}
           class={`${ROW} ${personalActive ? "bg-accent-900 shadow-[inset_0_0_0_2px_var(--color-accent)]" : "bg-surface-2"}`}
         >
-          <span class="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-fg">
+          <span
+            class={`grid size-11 shrink-0 place-items-center rounded-full text-fg ${personalActive ? "bg-surface-2" : "bg-surface-3"}`}
+          >
             <Icon name="house" size={20} />
           </span>
           <span class="min-w-0 flex-1">
@@ -88,7 +90,9 @@ export function BookSheet({
             onClick={() => onPick("business")}
             class={`${ROW} ${businessActive ? "bg-accent-900 shadow-[inset_0_0_0_2px_var(--color-accent)]" : "bg-surface-2"}`}
           >
-            <span class="grid size-11 shrink-0 place-items-center rounded-full bg-accent-900 text-accent">
+            <span
+              class={`grid size-11 shrink-0 place-items-center rounded-full text-accent ${businessActive ? "bg-surface-2" : "bg-accent-900"}`}
+            >
               <Icon name={business.icon || "storefront"} size={20} />
             </span>
             <span class="min-w-0 flex-1">

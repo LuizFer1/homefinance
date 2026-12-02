@@ -236,6 +236,7 @@ export function App({
   const [classifyIds, setClassifyIds] = useState<Ulid[] | undefined>(undefined);
   // Assistente "Criar conta comercial" aberto. Só abre sem conta comercial.
   const [creatingBusiness, setCreatingBusiness] = useState(false);
+  // Sheet "Trocar de conta": só escolhe a visão (meta local), não grava dado de negócio.
   const [switchingBook, setSwitchingBook] = useState(false);
   // "Ajustar cartões" aberto à mão (pelas Faturas), mesmo depois de um "Depois".
   const [fixingCards, setFixingCards] = useState(false);

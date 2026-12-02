@@ -4,6 +4,7 @@ import { type AppState, EMPTY_APP_STATE } from "../../domain/model/app-state";
 import type { Asset } from "../../domain/model/asset";
 import type { Debt } from "../../domain/model/debt";
 import { ALIVE, DELETED_AT } from "../../domain/model/row.fake";
+import { hideValues } from "../privacy/privacy";
 import { BusinessPage, dueChip, paidPercent } from "./business-page";
 
 afterEach(cleanup);
@@ -110,8 +111,26 @@ describe("BusinessPage", () => {
     const tile = screen.getByTestId("business-free-of-debt");
     expect(tile.textContent).toContain("−");
     expect(tile.textContent).toContain("6.900,00");
-    expect(tile.parentElement?.className).toContain("text-expense-fg");
+    expect(tile.parentElement?.className).toContain("text-on-highlight-negative");
     expect(screen.getByText("As dívidas passam do capital")).toBeDefined();
+  });
+
+  it("valor de 7 dígitos encolhe para caber no tile", () => {
+    renderPage(
+      stateOf(
+        [asset("a1", "inventory", "Estoque", 5_000, "2026-10-20")],
+        [debt("d1", "Banco", { principalMinor: 123_456_700, balanceMinor: 123_456_700 })],
+      ),
+    );
+    expect(screen.getByTestId("business-free-of-debt").textContent).toContain("1.234.517,00");
+    expect(screen.getByTestId("business-debt-total").getAttribute("style")).toContain("14px");
+  });
+
+  it("com valores ocultos o tile não vaza o número", () => {
+    hideValues.value = true;
+    renderPage(FULL);
+    expect(screen.getByTestId("business-free-of-debt").textContent).not.toContain("10.800");
+    hideValues.value = false;
   });
 
   it("lista os bens numa lista só, com nome, tipo, mês e valor", () => {
