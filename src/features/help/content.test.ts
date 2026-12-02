@@ -38,6 +38,7 @@ describe("conteúdo da ajuda", () => {
       .filter(([, text]) => text.steps !== undefined || text.variants !== undefined)
       .map(([id]) => id);
     expect(withSteps.sort()).toEqual([
+      "accounts-pro-labore",
       "cards-pay-invoice",
       "import-how",
       "recurrence-adjust",

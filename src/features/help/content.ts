@@ -79,6 +79,7 @@ export const HELP_STRUCTURE: readonly HelpEntryShape[] = [
   { id: "accounts-panel", topic: "accounts" },
   { id: "accounts-not-spending", topic: "accounts" },
   { id: "accounts-update-first", topic: "accounts" },
+  { id: "accounts-pro-labore", topic: "accounts" },
   { id: "import-how", topic: "import" },
   { id: "import-installments", topic: "import" },
   { id: "import-password", topic: "import" },
@@ -451,6 +452,27 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     answer: [
       "Atualize o app em todos os aparelhos e o hub antes de criar a conta comercial. Uma versão antiga não conhece as contas: ela mostraria os lançamentos comerciais misturados aos pessoais e criaria os novos sempre na conta pessoal.",
       "Depois de atualizar tudo, crie a conta em um aparelho. Os outros a recebem na próxima sincronização e passam a mostrar a conta comercial em Trocar de conta.",
+    ],
+  },
+  "accounts-pro-labore": {
+    question: "Como lanço o pró-labore?",
+    answer: [
+      "O app não move dinheiro entre as contas: o pró-labore é lançado à mão, duas vezes, uma em cada conta. Na comercial ele é uma despesa e, na Casa, uma receita. Como as contas não se somam, cada lado conta uma vez só.",
+    ],
+    steps: [
+      {
+        title: "Na conta comercial, lance uma despesa",
+        detail:
+          "Toque em Lançamento, escolha Despesa, informe o valor e, se quiser, uma categoria como Pró-labore.",
+      },
+      {
+        title: "Troque para a Casa",
+        detail: "Toque no chip da conta, ao lado da sua foto, e escolha Casa em Trocar de conta.",
+      },
+      {
+        title: "Na Casa, lance a receita",
+        detail: "Toque em Lançamento, escolha Receita e informe o mesmo valor e a mesma data.",
+      },
     ],
   },
   "import-how": {
