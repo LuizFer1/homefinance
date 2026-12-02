@@ -4,6 +4,7 @@ import type { AppState } from "../../domain/model/app-state";
 import { isAlive } from "../../domain/model/base";
 import type { Reserve, ReserveMovement } from "../../domain/model/reserve";
 import { reasonLabel } from "../../domain/model/reserve";
+import type { Transaction } from "../../domain/model/transaction";
 import { monthOf } from "../../domain/projections/periods";
 import { findUser, resolveAuthorColor } from "../../domain/projections/selectors";
 import {
@@ -32,6 +33,8 @@ export interface ReserveDetailProps {
   onDeposit: () => void;
   onWithdraw: () => void;
   onOpenMovement: (movement: ReserveMovement) => void;
+  /** Abre o lançamento de despesa que a retirada gerou. */
+  onOpenExpense?: (expense: Transaction) => void;
 }
 
 /** Quantos movimentos aparecem antes de "Ver todos". */
@@ -127,9 +130,13 @@ interface MovementRowProps {
   movement: ReserveMovement;
   first: boolean;
   onOpen: (movement: ReserveMovement) => void;
+  onOpenExpense?: ((expense: Transaction) => void) | undefined;
 }
 
-function MovementRow({ state, movement, first, onOpen }: MovementRowProps) {
+function MovementRow({ state, movement, first, onOpen, onOpenExpense }: MovementRowProps) {
+  const expenseRef = movement.expenseId ?? null;
+  const expense = expenseRef === null ? undefined : state.transactions[expenseRef];
+  const became = isAlive(expense) ? expense : null;
   const out = movement.amountMinor < 0;
   const author = findUser(state, movement.userId);
   const date = movementDateLabel(movement.occurredOn);
@@ -169,6 +176,16 @@ function MovementRow({ state, movement, first, onOpen }: MovementRowProps) {
           <span class="hf-num block text-xs text-muted">{date}</span>
         </span>
       </button>
+      {became !== null && (
+        <button
+          type="button"
+          onClick={() => onOpenExpense?.(became)}
+          class="hf-press mb-3 ml-12 inline-flex h-7 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-xs font-semibold text-muted"
+        >
+          <Icon name="receipt" size={14} />
+          Virou despesa
+        </button>
+      )}
     </li>
   );
 }
@@ -183,6 +200,7 @@ export function ReserveDetail({
   onDeposit,
   onWithdraw,
   onOpenMovement,
+  onOpenExpense,
 }: ReserveDetailProps) {
   const [expanded, setExpanded] = useState(false);
   const reserve: Reserve | undefined = state.reserves[reserveId];
@@ -415,6 +433,7 @@ export function ReserveDetail({
                   movement={m}
                   first={index === 0}
                   onOpen={onOpenMovement}
+                  onOpenExpense={onOpenExpense}
                 />
               ))}
             </ul>

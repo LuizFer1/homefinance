@@ -66,6 +66,7 @@ describe("WithdrawSheet", () => {
       occurredOn: "2026-09-20",
       reason: "car",
       reserveId: EMERGENCY_ID,
+      expense: null,
     });
   });
 
@@ -139,6 +140,7 @@ describe("WithdrawSheet", () => {
       occurredOn: "2026-08-18",
       reason: "home",
       reserveId: EMERGENCY_ID,
+      expense: null,
     });
     await act(async () => {});
 
@@ -224,5 +226,22 @@ describe("WithdrawSheet", () => {
     next();
     expect(screen.getByText(/A data prevista passa para/)).toBeDefined();
     expect(container.querySelector("[data-goal-label]")?.textContent).toBe("meta 6");
+  });
+});
+
+describe("WithdrawSheet: lançar como despesa", () => {
+  it("ligado, pede a categoria e envia expense", () => {
+    const { onSubmit } = setup();
+    fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
+    fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Lançar também como despesa/ }));
+    expect(screen.getByRole("radio", { name: "Sem categoria" })).toBeDefined();
+    next();
+    expect(screen.getByText(/Vira despesa de/)).toBeDefined();
+    fireEvent.click(withdraw());
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ expense: { categoryId: null } }),
+    );
   });
 });
