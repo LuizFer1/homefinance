@@ -44,7 +44,7 @@ describe("searchHelp", () => {
     expect(ids("reconhecido so pela cor")).toContain("cards-register");
     expect(ids("estimativa fechamento")).toContain("cards-invoices");
     expect(ids("exportar dados antes")).toContain("cards-migration");
-    expect(ids("transferencia duas vezes")).toContain("cards-pay-invoice");
+    expect(ids("desfazer pagamento")).toContain("cards-pay-invoice");
     expect(ids("dispensar sugestao")).toContain("start-category-suggestion");
     expect(ids("uber trip")).toContain("start-apply-similar");
     expect(ids("formato desconhecido")).toContain("import-summary");
@@ -58,7 +58,7 @@ describe("searchHelp", () => {
 
   it("acha as respostas da conta comercial", () => {
     expect(ids("conta comercial")).toEqual(expect.arrayContaining([...ACCOUNT_IDS]));
-    expect(ids("icone de loja")).toContain("accounts-create");
+    expect(ids("escolha criar conta comercial")).toEqual(["accounts-create"]);
     expect(ids("atualize hub aparelhos")).toContain("accounts-update-first");
     expect(ids("somam")).toContain("accounts-separate");
     expect(ids("bem equipamento")).toContain("accounts-assets");
