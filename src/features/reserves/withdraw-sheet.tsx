@@ -65,6 +65,9 @@ export function WithdrawSheet({
   const linkedId = editing?.expenseId ?? null;
   const linkedTx = linkedId === null ? undefined : state.transactions[linkedId];
   const linked = isAlive(linkedTx) ? linkedTx : null;
+  // Ligação sem a linha no aparelho: o lançamento ainda não chegou pelo sync, o que é
+  // diferente de apagado. Não dá para ligar nem desligar sem criar uma segunda despesa.
+  const pending = linkedId !== null && linkedTx === undefined;
   const [expenseOn, setExpenseOn] = useState(linked !== null);
   const [categoryId, setCategoryId] = useState<string | null>(linked?.categoryId ?? null);
   const categoryItems = listCategoriesFor(state, "expense");
@@ -195,34 +198,45 @@ export function WithdrawSheet({
             onChange={setOccurredOn}
           />
 
-          <Toggle
-            checked={expenseOn}
-            onChange={setExpenseOn}
-            label="Lançar também como despesa"
-            hint="O dinheiro saiu da reserva e foi gasto."
-          />
+          {pending ? (
+            <p class="text-[13px] text-muted">O lançamento ainda não chegou neste aparelho</p>
+          ) : (
+            <Toggle
+              checked={expenseOn}
+              onChange={setExpenseOn}
+              label="Lançar também como despesa"
+            />
+          )}
+          {linked !== null && (
+            <p class="text-[13px] text-muted">
+              O lançamento de despesa fica. Apague no Início se quiser.
+            </p>
+          )}
           {expenseOn && (
-            <div class="grid grid-cols-4 gap-2">
-              <CategoryTile
-                name="Sem categoria"
-                icon="prohibit"
-                color={null}
-                group="withdraw-category"
-                checked={categoryId === null}
-                onSelect={() => setCategoryId(null)}
-              />
-              {categoryItems.map((category) => (
+            <fieldset class="border-0 p-0">
+              <legend class={`${LABEL} p-0`}>Categoria</legend>
+              <div class="mt-2 grid grid-cols-4 gap-2">
                 <CategoryTile
-                  key={category.id}
-                  name={category.name}
-                  icon={category.icon}
-                  color={category.color}
+                  name="Sem categoria"
+                  icon="prohibit"
+                  color={null}
                   group="withdraw-category"
-                  checked={categoryId === category.id}
-                  onSelect={() => setCategoryId(category.id)}
+                  checked={categoryId === null}
+                  onSelect={() => setCategoryId(null)}
                 />
-              ))}
-            </div>
+                {categoryItems.map((category) => (
+                  <CategoryTile
+                    key={category.id}
+                    name={category.name}
+                    icon={category.icon}
+                    color={category.color}
+                    group="withdraw-category"
+                    checked={categoryId === category.id}
+                    onSelect={() => setCategoryId(category.id)}
+                  />
+                ))}
+              </div>
+            </fieldset>
           )}
         </div>
       );
@@ -259,14 +273,14 @@ export function WithdrawSheet({
             volta {compactBRL(returned)} ao saldo de {monthName(monthOf(occurredOn))}
           </span>
         </div>
-        {expenseOn && (
-          <p class="mt-2 text-[13px] text-muted">
-            Vira despesa de {brl(amount)} em {categoryName}
-          </p>
-        )}
         {targetMinor !== null && targetMinor > 0 && (
           <p class="hf-num mt-2 text-[13px] text-muted">
             {Math.round((after / targetMinor) * 100)}% da meta
+          </p>
+        )}
+        {expenseOn && (
+          <p class="hf-num mt-2 text-[13px] text-muted">
+            Vira despesa de {brl(amount)} em {categoryName}
           </p>
         )}
         {reachedAt !== null && (
@@ -295,15 +309,12 @@ export function WithdrawSheet({
           occurredOn,
           reason,
           reserveId: target.id,
-          expense: expenseOn ? { categoryId } : null,
+          // Lançamento pendente: omitido, para a store manter a ligação como está.
+          ...(pending ? {} : { expense: expenseOn ? { categoryId } : null }),
         });
       }}
       onDelete={editing === null ? undefined : async () => onDelete()}
-      deleteLabel={
-        linked === null
-          ? "Excluir retirada"
-          : "Excluir retirada. O lançamento de despesa fica. Apague no Início se quiser."
-      }
+      deleteLabel="Excluir retirada"
       onClose={onClose}
     />
   );

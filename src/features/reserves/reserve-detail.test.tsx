@@ -295,4 +295,48 @@ describe("ReserveDetail", () => {
     const b = render(<ReserveDetail state={STATE} reserveId="NOPE" today="2026-09-20" {...noop} />);
     expect(b.container.innerHTML).toBe("");
   });
+
+  describe("chip Virou despesa", () => {
+    const withExpense = (alive: boolean) => {
+      const expense = tx(
+        "x1",
+        "expense",
+        64_000,
+        "2026-08-18",
+        MOR,
+        alive ? {} : { deletedAt: DELETED_AT },
+      );
+      const s2 = stateOf({
+        reserves: [reserve(EMERGENCY_ID, { kind: "emergency", multiple: 6 })],
+        movements: [
+          movement("m1", EMERGENCY_ID, 1_000_000, "2026-05-10"),
+          movement("m3", EMERGENCY_ID, -64_000, "2026-08-18", { reason: "home", expenseId: "x1" }),
+        ],
+        transactions: [expense],
+      });
+      return { state: { ...s2, categories: { [MOR]: MORADIA } }, expense };
+    };
+
+    it("com lançamento vivo aparece e abre o lançamento", () => {
+      const { state, expense } = withExpense(true);
+      const onOpenExpense = vi.fn();
+      render(
+        <ReserveDetail
+          state={state}
+          reserveId={EMERGENCY_ID}
+          today="2026-09-20"
+          {...noop}
+          onOpenExpense={onOpenExpense}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Virou despesa" }));
+      expect(onOpenExpense).toHaveBeenCalledWith(expect.objectContaining({ id: expense.id }));
+    });
+
+    it("com lançamento apagado não aparece", () => {
+      const { state } = withExpense(false);
+      render(<ReserveDetail state={state} reserveId={EMERGENCY_ID} today="2026-09-20" {...noop} />);
+      expect(screen.queryByText("Virou despesa")).toBeNull();
+    });
+  });
 });

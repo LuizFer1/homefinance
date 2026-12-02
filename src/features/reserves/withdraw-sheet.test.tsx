@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Reserve } from "../../domain/model/reserve";
-import { movement, reserve, stateOf } from "../../domain/reserves/fixtures.fake";
+import { movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { HOLD_MS } from "../ui/hold-button";
 import { WithdrawSheet, type WithdrawSheetProps } from "./withdraw-sheet";
 
@@ -243,5 +243,29 @@ describe("WithdrawSheet: lançar como despesa", () => {
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ expense: { categoryId: null } }),
     );
+  });
+});
+
+describe("WithdrawSheet: edição com lançamento", () => {
+  const LINKED = { ...WITHDRAWAL, expenseId: "x1" };
+  const expenseTx = tx("x1", "expense", 64_000, "2026-08-18");
+
+  it("lançamento vivo: mostra o aviso visível e o toggle ligado", () => {
+    const state = { ...STATE, transactions: { x1: expenseTx } };
+    setup({ state, editing: LINKED });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(
+      screen.getByText("O lançamento de despesa fica. Apague no Início se quiser."),
+    ).toBeDefined();
+    expect(
+      (screen.getByRole("checkbox", { name: /Lançar também/ }) as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  it("lançamento ainda não chegou: bloqueia a opção", () => {
+    setup({ editing: LINKED });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText("O lançamento ainda não chegou neste aparelho")).toBeDefined();
+    expect(screen.queryByRole("checkbox", { name: /Lançar também/ })).toBeNull();
   });
 });

@@ -177,12 +177,13 @@ function MovementRow({ state, movement, first, onOpen, onOpenExpense }: Movement
         </span>
       </button>
       {became !== null && (
+        // Irmão do botão da linha (botão dentro de botão é inválido), sobre a linha do
+        // título: 48px de ícone + vão, a largura de "Retirou" e 8px de respiro.
         <button
           type="button"
           onClick={() => onOpenExpense?.(became)}
-          class="hf-press mb-3 ml-12 inline-flex h-7 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-xs font-semibold text-muted"
+          class="hf-press absolute top-3 left-[6.75rem] inline-flex h-[22px] items-center rounded-full bg-transparent px-2.5 text-xs font-semibold text-muted shadow-[inset_0_0_0_1px_var(--color-divider)]"
         >
-          <Icon name="receipt" size={14} />
           Virou despesa
         </button>
       )}

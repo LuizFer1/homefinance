@@ -466,6 +466,11 @@ export function createReservesStore(session: Session): ReservesStore {
           reason: out ? input.reason : null,
         };
         const linked = linkedExpense(state.transactions, current);
+        // Ligação para uma linha que ainda não chegou pelo sync (ausente, e não apagada):
+        // nem criar outra despesa nem zerar a ligação; só a retirada é editada.
+        const pending =
+          current.expenseId != null && state.transactions[current.expenseId] === undefined;
+        if (pending) return session.mutate("reserveMovements", (repo) => repo.update(id, fields));
         // Ausente mantém a ligação; só a retirada vira despesa.
         const wanted =
           input.expense === undefined

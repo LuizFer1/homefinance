@@ -4,13 +4,14 @@ import { openTestDb, testSessionDeps } from "../../data/test-db.fake";
 import { isAlive } from "../../domain/model/base";
 import { ALIVE } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
+import { filterByMonth } from "../../domain/projections/breakdown";
+import { listTransactions, totals } from "../../domain/projections/selectors";
 import { monthBalance, reserveBalance } from "../../domain/reserves/balances";
 import { createSession, type Session, StaleRowsError } from "../session/session";
 import { createReservesStore, type ReservesStore } from "./store";
 
 let db: HomeFinanceDb;
 let session: Session;
-let other: Session;
 let store: ReservesStore;
 let reserveId: string;
 
@@ -70,6 +71,9 @@ afterEach(async () => {
 describe("retirada lançada como despesa", () => {
   it("grava movimento e despesa; dinheiro livre igual e despesa do mês maior", async () => {
     const before = monthBalance(session.state.value, "2026-10");
+    const expenseBefore = totals(
+      filterByMonth(listTransactions(session.state.value), "2026-10"),
+    ).expenseMinor;
     const w = await store.withdraw(reserveId, { ...base, expense: { categoryId: null } });
     const [tx] = expenses();
     expect(w.expenseId).toBe(tx?.id);
@@ -81,15 +85,19 @@ describe("retirada lançada como despesa", () => {
       occurredOn: "2026-10-11",
     });
     expect(monthBalance(session.state.value, "2026-10")).toBe(before);
+    expect(
+      totals(filterByMonth(listTransactions(session.state.value), "2026-10")).expenseMinor,
+    ).toBe(expenseBefore + 20_000);
     expect(reserveBalance(session.state.value, reserveId)).toBe(30_000);
   });
 
   it("falha no meio não grava nada", async () => {
-    vi.spyOn(db.transactions, "bulkPut").mockRejectedValueOnce(new Error("quota"));
+    vi.spyOn(db.reserveMovements, "bulkPut").mockRejectedValueOnce(new Error("quota"));
     await expect(
       store.withdraw(reserveId, { ...base, expense: { categoryId: null } }),
     ).rejects.toThrow();
     expect(expenses()).toHaveLength(0);
+    expect(await db.transactions.count()).toBe(1);
     expect(await db.reserveMovements.count()).toBe(1);
     expect(reserveBalance(session.state.value, reserveId)).toBe(50_000);
   });
@@ -119,13 +127,31 @@ describe("retirada lançada como despesa", () => {
 
   it("StaleRowsError quando outro aparelho mexeu no lançamento: nada é gravado", async () => {
     const w = await store.withdraw(reserveId, { ...base, expense: { categoryId: null } });
-    other = createSession(testSessionDeps(db));
-    await other.init();
     const tx = expenses()[0] as Transaction;
     await db.transactions.put({ ...tx, amountMinor: 1, updatedAt: `${tx.updatedAt}z` });
     await expect(
       store.editMovement(w.id, { ...base, amountMinor: 5_000, expense: null }),
     ).rejects.toBeInstanceOf(StaleRowsError);
     expect((await db.reserveMovements.get(w.id))?.expenseId).toBe(tx.id);
+  });
+});
+
+describe("lançamento que ainda não chegou", () => {
+  it("expenseId sem linha local: edita a retirada, mantém a ligação e não cria despesa", async () => {
+    const w = await store.withdraw(reserveId, { ...base });
+    await db.reserveMovements.put({
+      ...w,
+      expenseId: "NAOCHEGOU",
+    });
+    await session.reload();
+    const saved = await store.editMovement(w.id, {
+      ...base,
+      amountMinor: 5_000,
+      expense: { categoryId: null },
+    });
+    expect(saved.expenseId).toBe("NAOCHEGOU");
+    expect(saved.amountMinor).toBe(-5_000);
+    expect(expenses()).toHaveLength(0);
+    expect(await db.transactions.count()).toBe(1);
   });
 });
