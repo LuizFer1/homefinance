@@ -8,6 +8,7 @@ import { ALIVE } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
 import { stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { HOLD_MS } from "../ui/hold-button";
+import { tapAmount } from "./amount-keys.fake";
 import { TransactionWizard } from "./transaction-wizard";
 
 afterEach(cleanup);
@@ -78,7 +79,7 @@ function montar(over: Partial<Parameters<typeof TransactionWizard>[0]> = {}) {
 
 function preencherDados(descricao = "Padaria", valor = "10,00") {
   fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: descricao } });
-  fireEvent.input(screen.getByLabelText("Valor"), { target: { value: valor } });
+  tapAmount(valor);
 }
 
 function continuar() {
@@ -138,7 +139,7 @@ describe("navegação entre etapas", () => {
     fireEvent.click(screen.getByRole("button", { name: /Dados/ }));
 
     expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Farmacia");
-    expect((screen.getByLabelText("Valor") as HTMLInputElement).value).toBe("25,50");
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("25,50");
   });
 
   it("bloqueia avanço com descrição vazia, mostrando o erro na etapa", () => {
@@ -260,7 +261,7 @@ describe("emissão do rascunho", () => {
     montar({ editing: { ...RECORD, categoryId: "cat-1", paymentMethodId: "pm-pix" } });
 
     expect((screen.getByLabelText("Descrição") as HTMLInputElement).value).toBe("Mercado");
-    expect((screen.getByLabelText("Valor") as HTMLInputElement).value).toBe("123,45");
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("123,45");
 
     fireEvent.click(screen.getByRole("button", { name: /Categoria/ }));
     expect(screen.getByRole("radio", { name: "Alimentacao" })).toHaveProperty("checked", true);
@@ -586,11 +587,10 @@ describe("regressao: avancar nao pode virar submit", () => {
 describe("data em atalhos", () => {
   it("Hoje é o padrão e Ontem troca a data num toque", () => {
     const { onSubmit } = montar();
+    ateOPagamento();
     expect(screen.getByRole("button", { name: "Hoje" }).getAttribute("aria-pressed")).toBe("true");
 
-    preencherDados();
     fireEvent.click(screen.getByRole("button", { name: "Ontem" }));
-    avancarAteOFim();
     enviar();
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -601,6 +601,7 @@ describe("data em atalhos", () => {
 
   it("Outra data abre o calendário e o chip passa a mostrar a data escolhida", () => {
     montar();
+    ateOPagamento();
 
     fireEvent.click(screen.getByRole("button", { name: "Outra data" }));
     fireEvent.click(screen.getByRole("button", { name: "4 de agosto de 2026" }));
@@ -829,12 +830,18 @@ describe("frequencia da recorrencia", () => {
   });
 });
 
-describe("parcelado", () => {
-  function abrirParcelado(valor = "100,00") {
+describe("parcelas no passo Pagamento", () => {
+  function maisParcelas(vezes: number) {
+    for (let i = 0; i < vezes; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: "Mais parcelas" }));
+    }
+  }
+
+  /** No crédito, com o stepper à vista (1x). */
+  function abrirParcelas(valor = "100,00") {
     const handlers = montar({ today: "2026-08-15" });
-    preencherDados("Geladeira", valor);
-    abrirEtapaRepetir();
-    fireEvent.click(screen.getByRole("radio", { name: "Parcelado" }));
+    ateOPagamento("Geladeira", valor);
+    escolher(/Cartao credito/);
     return handlers;
   }
 
@@ -846,28 +853,52 @@ describe("parcelado", () => {
     expect(etapas).toEqual(["Dados", "Categoria", "Pagamento", "Repetir"]);
   });
 
-  it("divide o total, mostra a sobra na 1ª e nomeia a ação no botão", () => {
-    abrirParcelado();
-    fireEvent.click(screen.getByRole("button", { name: "Mais parcelas" }));
+  it("o stepper aparece no crédito e em outro, e sem forma de pagamento", () => {
+    montar();
+    ateOPagamento();
+    expect(screen.getByText("À vista")).toBeDefined();
+    escolher(/Cartao credito/);
+    expect(screen.getByRole("button", { name: "Mais parcelas" })).toBeDefined();
+    escolher(/Vale/);
+    expect(screen.getByRole("button", { name: "Mais parcelas" })).toBeDefined();
+  });
 
-    expect(screen.getByTestId("installment-preview").textContent).toMatch(/3x de R\$\s33,33/);
-    expect(screen.getByTestId("installment-preview").textContent).toMatch(
-      /1ª parcela de R\$\s33,34/,
-    );
-    expect(screen.getByRole("button", { name: /Lançar 3x de R\$\s33,33/ })).toBeDefined();
-    for (const chip of ["15 ago", "15 set", "15 out"]) expect(screen.getByText(chip)).toBeDefined();
+  it("some no Pix, no débito e no dinheiro, e volta a 1x", () => {
+    const { onSubmit } = abrirParcelas();
+    maisParcelas(3);
+    expect(screen.getByText("4×")).toBeDefined();
+
+    for (const forma of [/Pix/, /Cartao debito/, /Dinheiro/]) {
+      escolher(forma);
+      expect(screen.queryByRole("button", { name: "Mais parcelas" })).toBeNull();
+    }
+    enviar();
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amountMinor: 10_000 }), null);
+  });
+
+  it("divide o total, mostra a sobra na 1ª e nomeia a ação no botão", () => {
+    abrirParcelas();
+    maisParcelas(2);
+
+    const previa = screen.getByTestId("installment-preview").textContent;
+    expect(previa).toMatch(/3× de R\$\s33,33/);
+    expect(previa).toMatch(/1ª em 15 ago, última em 15 out 2026/);
+    expect(previa).toMatch(/1ª parcela de R\$\s33,34/);
+    avancarAteOFim();
+    expect(screen.getByRole("button", { name: "Lançar 3×" })).toBeDefined();
   });
 
   it("divisão exata não fala em sobra", () => {
-    abrirParcelado("90,00");
-    fireEvent.click(screen.getByRole("button", { name: "Mais parcelas" }));
+    abrirParcelas("90,00");
+    maisParcelas(2);
     expect(screen.getByTestId("installment-preview").textContent).not.toMatch(/sobram/);
   });
 
   it("emite o total no draft e a regra com o número de vezes", () => {
-    const { onSubmit } = abrirParcelado();
-    fireEvent.input(screen.getByLabelText("Em quantas vezes"), { target: { value: "10" } });
-    fireEvent.click(screen.getByRole("button", { name: /Lançar 10x/ }));
+    const { onSubmit } = abrirParcelas();
+    maisParcelas(9);
+    avancarAteOFim();
+    fireEvent.click(screen.getByRole("button", { name: /Lançar 10×/ }));
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ description: "Geladeira", amountMinor: 10_000 }),
@@ -882,59 +913,146 @@ describe("parcelado", () => {
     );
   });
 
-  it("digitar 10 dígito a dígito não pula para outro número", () => {
-    const { onSubmit } = abrirParcelado();
-    const campo = screen.getByLabelText("Em quantas vezes") as HTMLInputElement;
-    fireEvent.input(campo, { target: { value: "" } });
-    fireEvent.input(campo, { target: { value: "1" } });
-    expect(campo.value).toBe("1");
-    fireEvent.input(campo, { target: { value: "10" } });
-    expect(campo.value).toBe("10");
-    fireEvent.click(screen.getByRole("button", { name: /Lançar 10x de R\$\s10,00/ }));
-    expect(onSubmit.mock.calls[0]?.[1]).toMatchObject({ installments: 10 });
-  });
-
-  it("ao sair do campo ele mostra o número que vale", () => {
-    abrirParcelado();
-    const campo = screen.getByLabelText("Em quantas vezes") as HTMLInputElement;
-    fireEvent.input(campo, { target: { value: "99" } });
-    fireEvent.blur(campo);
-    expect(campo.value).toBe("48");
-    fireEvent.input(campo, { target: { value: "" } });
-    fireEvent.blur(campo);
-    expect(campo.value).toBe("2");
-  });
-
-  it("muitas parcelas mostram as primeiras e a última", () => {
-    abrirParcelado();
-    fireEvent.input(screen.getByLabelText("Em quantas vezes"), { target: { value: "12" } });
-    expect(screen.getByText(/última em 15 jul de 2027/)).toBeDefined();
-  });
-
-  it("o número de vezes é limitado a 48 e ao total em centavos", () => {
-    abrirParcelado();
-    fireEvent.input(screen.getByLabelText("Em quantas vezes"), { target: { value: "99" } });
-    expect(screen.getByTestId("installment-preview").textContent).toMatch(/^48x/);
+  it("o limite é 48x e o total em centavos", () => {
+    abrirParcelas();
+    maisParcelas(47);
+    expect(screen.getByText("48×")).toBeDefined();
     expect(screen.getByRole("button", { name: "Mais parcelas" })).toHaveProperty("disabled", true);
 
     fireEvent.click(screen.getByRole("button", { name: /Dados/ }));
-    fireEvent.input(screen.getByLabelText("Valor"), { target: { value: "0,05" } });
-    abrirEtapaRepetir();
-    expect(screen.getByTestId("installment-preview").textContent).toMatch(/^5x de R\$\s0,01/);
+    tapAmount("0,05");
+    fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
+    expect(screen.getByTestId("installment-preview").textContent).toMatch(/^5× de R\$\s0,01/);
   });
 
-  it("valor de um centavo não parcela e não grava", () => {
-    const { onSubmit } = abrirParcelado("0,01");
-    expect(screen.getAllByText("Valor pequeno demais para parcelar.").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: /Adicionar despesa/ }));
-    expect(onSubmit).not.toHaveBeenCalled();
+  it("12× a partir de 15 ago mostra a última em 15 jul 2027", () => {
+    abrirParcelas();
+    maisParcelas(11);
+    expect(screen.getByTestId("installment-preview").textContent).toMatch(/última em 15 jul 2027/);
   });
 
-  it("voltar para Não repete grava lançamento avulso", () => {
-    const { onSubmit } = abrirParcelado();
-    fireEvent.click(screen.getByRole("radio", { name: "Não repete" }));
+  it("trocar para Pix zera a escolha: voltar ao crédito começa em 1×", () => {
+    abrirParcelas();
+    maisParcelas(4);
+    escolher(/Pix/);
+    escolher(/Cartao credito/);
+    expect(screen.getByText("1×")).toBeDefined();
+  });
+
+  it("valor de um centavo não parcela", () => {
+    const { onSubmit } = abrirParcelas("0,01");
+    expect(screen.getByRole("button", { name: "Mais parcelas" })).toHaveProperty("disabled", true);
     enviar();
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amountMinor: 1 }), null);
+  });
+
+  it("parcelado desativa Repete e diz por quê", () => {
+    abrirParcelas();
+    maisParcelas(1);
+    abrirEtapaRepetir();
+
+    expect(screen.getByRole("radio", { name: "Repete" })).toHaveProperty("disabled", true);
+    expect(screen.getByText("Compra parcelada: as parcelas já se repetem todo mês")).toBeDefined();
+    expect(screen.queryByRole("radio", { name: "Parcelado" })).toBeNull();
+  });
+
+  it("voltar a 1x libera o Repete e grava avulso", () => {
+    const { onSubmit } = abrirParcelas();
+    maisParcelas(1);
+    fireEvent.click(screen.getByRole("button", { name: "Menos parcelas" }));
+    abrirEtapaRepetir();
+
+    expect(screen.getByRole("radio", { name: "Repete" })).toHaveProperty("disabled", false);
+    fireEvent.click(screen.getByRole("radio", { name: "Não repete" }));
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar despesa/ }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amountMinor: 10_000 }), null);
+  });
+
+  it("editar uma parcela mostra Parcela k de N em leitura", () => {
+    montar({
+      editing: { ...RECORD, recurrenceId: "SERIE-1", occurrenceKey: "SERIE-1:2026-10" },
+      installment: { k: 3, n: 10 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
+    expect(screen.getByTestId("installment-position").textContent).toContain("Parcela 3 de 10");
+    expect(screen.queryByRole("button", { name: "Mais parcelas" })).toBeNull();
+  });
+});
+
+describe("teclado de valor", () => {
+  it("tocar 2, 8, 9, 00 dá R$ 289,00", () => {
+    montar();
+    for (const tecla of ["2", "8", "9", "00"]) {
+      fireEvent.click(screen.getByRole("button", { name: tecla === "00" ? "Dois zeros" : tecla }));
+    }
+    const valor = screen.getByRole("group", { name: "Valor" });
+    expect(valor.textContent).toContain("289,00");
+    expect(valor.querySelector("output")?.textContent).toBe("R$ 289,00");
+  });
+
+  it("o teclado físico grava dígitos e Backspace", () => {
+    montar();
+    const teclado = screen.getByRole("group", { name: "Teclado de valor" });
+    for (const key of ["1", "2", "5"]) fireEvent.keyDown(teclado, { key });
+    fireEvent.keyDown(teclado, { key: "Backspace" });
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("0,12");
+  });
+
+  it("o foco na Descrição recolhe o teclado e tocar no valor o traz de volta", () => {
+    montar();
+    expect(screen.getByRole("group", { name: "Teclado de valor" })).toBeDefined();
+
+    fireEvent.focus(screen.getByLabelText("Descrição"));
+    expect(screen.queryByRole("group", { name: "Teclado de valor" })).toBeNull();
+
+    fireEvent.click(within(screen.getByRole("group", { name: "Valor" })).getByRole("button"));
+    expect(screen.getByRole("group", { name: "Teclado de valor" })).toBeDefined();
+  });
+
+  it("o teclado físico continua valendo depois de tocar em Despesa/Receita", () => {
+    montar();
+    const receita = screen.getByRole("radio", { name: "Receita" });
+    fireEvent.click(receita);
+    fireEvent.keyDown(receita, { key: "4" });
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("0,04");
+  });
+
+  it("Enter na Descrição avança de etapa e não grava", () => {
+    const { onSubmit } = montar();
+    fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Padaria" } });
+    tapAmount("10,00");
+    fireEvent.keyDown(screen.getByLabelText("Descrição"), { key: "Enter" });
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Sem categoria" })).toBeDefined();
+  });
+
+  it("o botão do valor anuncia o teclado e se está aberto", () => {
+    montar();
+    const botao = within(screen.getByRole("group", { name: "Valor" })).getByRole("button", {
+      name: "Mostrar teclado",
+    });
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.focus(screen.getByLabelText("Descrição"));
+    expect(botao.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("as setas do Progress avançam e voltam de etapa", () => {
+    montar();
+    ateOPagamento();
+    fireEvent.click(screen.getByRole("button", { name: /Anterior|Voltar etapa|Etapa anterior/i }));
+    expect(screen.getByRole("radio", { name: "Sem categoria" })).toBeDefined();
+  });
+
+  it("digitar na Descrição não mexe no valor", () => {
+    montar();
+    fireEvent.keyDown(screen.getByLabelText("Descrição"), { key: "7" });
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("0,00");
+  });
+
+  it("editar começa com os dígitos do lançamento", () => {
+    montar({ editing: RECORD });
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("123,45");
   });
 });
 

@@ -30,6 +30,7 @@ import { createRegistryStore } from "./features/registry/store";
 import { createReservesStore } from "./features/reserves/store";
 import { ACTIVE_BOOK_KEY, createSession, LOCAL_USER_ID_KEY } from "./features/session/session";
 import { createSyncStore } from "./features/sync/store";
+import { tapAmount } from "./features/transactions/amount-keys.fake";
 import { createTransactionsStore } from "./features/transactions/store";
 import { HOLD_MS } from "./features/ui/hold-button";
 import { createUpdateStore } from "./features/update/store";
@@ -204,7 +205,7 @@ function concluirWizard() {
 async function addTransaction(description: string, amount: string) {
   await abrirModal();
   fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: description } });
-  fireEvent.input(screen.getByLabelText("Valor"), { target: { value: amount } });
+  tapAmount(amount);
   concluirWizard();
   await waitFor(() => expect(screen.getByText(description)).toBeDefined());
 }
@@ -341,7 +342,7 @@ describe("App", () => {
     await addTransaction("Mercado", "12,34");
 
     await abrirEdicao("Mercado");
-    fireEvent.input(screen.getByLabelText("Valor"), { target: { value: "5,00" } });
+    tapAmount("5,00");
     concluirWizard();
 
     await waitFor(() => expect(edit).toHaveBeenCalledTimes(1));
@@ -441,7 +442,7 @@ describe("App", () => {
 
     await abrirModal();
     fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Mercado" } });
-    fireEvent.input(screen.getByLabelText("Valor"), { target: { value: "12,34" } });
+    tapAmount("12,34");
     concluirWizard();
 
     expect((await screen.findByRole("alert")).textContent).toContain("disco cheio");

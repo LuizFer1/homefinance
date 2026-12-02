@@ -65,6 +65,7 @@ import { ignoreHandled, type Session } from "./features/session/session";
 import { SettingsPage, type SettingsSection } from "./features/settings/settings-page";
 import { HubPage } from "./features/sync/hub-page";
 import type { SyncStore } from "./features/sync/store";
+import { installmentFor } from "./features/transactions/installment-label";
 import type { EditScope } from "./features/transactions/series-scope-choice";
 import { SimilarSheet } from "./features/transactions/similar-sheet";
 import type { TransactionsStore } from "./features/transactions/store";
@@ -977,6 +978,7 @@ export function App({
             categories={categories}
             paymentMethods={pickableMethods}
             onCreateCard={registry.addPaymentMethod}
+            installment={editing === null ? null : installmentFor(state, editing)}
             author={
               editingAuthor === null
                 ? null

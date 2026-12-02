@@ -1,4 +1,4 @@
-import { MAX_DIGITS, MAX_MINOR, onlyDigits } from "../../domain/money/mask";
+import { appendKey, MAX_DIGITS, onlyDigits } from "../../domain/money/mask";
 import { Icon } from "../icons/icon";
 
 export interface MoneyKeypadProps {
@@ -18,11 +18,9 @@ const KEY_CLASS =
  */
 export function MoneyKeypad({ digits, onDigits }: MoneyKeypadProps) {
   function press(key: string) {
-    // `onlyDigits` cortaria o excedente e "00" viraria um dígito só; recusar a
-    // tecla inteira mantém o valor que já estava na tela.
-    const joined = (digits + key).replace(/^0+/, "");
-    if (joined.length > MAX_DIGITS || Number(joined) > MAX_MINOR) return;
-    onDigits(onlyDigits(joined));
+    // Tecla recusada pelo teto: nada muda, e a tela não recebe um onDigits à toa.
+    if (digits.length + key.length > MAX_DIGITS) return;
+    onDigits(appendKey(digits, key));
   }
 
   return (

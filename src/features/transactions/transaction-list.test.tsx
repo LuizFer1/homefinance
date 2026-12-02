@@ -436,4 +436,59 @@ describe("ancora visual da linha", () => {
     // Serie que nao esta no estado cai no rotulo generico.
     expect(screen.getByText("Recorrente")).toBeDefined();
   });
+
+  describe("parcela k/N", () => {
+    const SERIE = {
+      id: "serie-1",
+      kind: "expense",
+      description: "Geladeira (10x)",
+      amountMinor: 10_000,
+      currency: "BRL",
+      categoryId: null,
+      paymentMethodId: null,
+      cashbackMinor: null,
+      frequency: "monthly",
+      scheduleType: "dayOfMonth",
+      scheduleN: 27,
+      startOn: "2026-06-27",
+      endOn: "2027-03-27",
+      active: true,
+      ...ALIVE,
+    } as const;
+
+    function listar(series: object, item: Transaction) {
+      render(
+        <TransactionList
+          items={[item]}
+          state={{ ...STATE, recurrences: { "serie-1": series as never } }}
+          today="2026-08-28"
+          currentUserId={null}
+          onEdit={vi.fn()}
+        />,
+      );
+    }
+
+    it("mostra Parcela 3/10 no lugar de Mensal quando a serie e parcelada", () => {
+      listar(
+        { ...SERIE, installments: 10 },
+        record({ id: "a", recurrenceId: "serie-1", occurrenceKey: "serie-1:2026-08" }),
+      );
+      expect(screen.getByText("Parcela 3/10")).toBeDefined();
+      expect(screen.queryByText("Mensal")).toBeNull();
+    });
+
+    it("serie comum continua com a frequencia", () => {
+      listar(SERIE, record({ id: "a", recurrenceId: "serie-1", occurrenceKey: "serie-1:2026-08" }));
+      expect(screen.getByText("Mensal")).toBeDefined();
+      expect(screen.queryByText(/Parcela/)).toBeNull();
+    });
+
+    it("competencia fora de 1..N volta a Mensal", () => {
+      listar(
+        { ...SERIE, installments: 10 },
+        record({ id: "a", recurrenceId: "serie-1", occurrenceKey: "serie-1:2027-09" }),
+      );
+      expect(screen.getByText("Mensal")).toBeDefined();
+    });
+  });
 });
