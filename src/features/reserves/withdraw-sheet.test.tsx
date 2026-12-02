@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Reserve } from "../../domain/model/reserve";
-import { movement, reserve, stateOf } from "../../domain/reserves/fixtures.fake";
+import { movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { HOLD_MS } from "../ui/hold-button";
 import { WithdrawSheet, type WithdrawSheetProps } from "./withdraw-sheet";
 
@@ -66,6 +66,7 @@ describe("WithdrawSheet", () => {
       occurredOn: "2026-09-20",
       reason: "car",
       reserveId: EMERGENCY_ID,
+      expense: null,
     });
   });
 
@@ -139,6 +140,7 @@ describe("WithdrawSheet", () => {
       occurredOn: "2026-08-18",
       reason: "home",
       reserveId: EMERGENCY_ID,
+      expense: null,
     });
     await act(async () => {});
 
@@ -224,5 +226,54 @@ describe("WithdrawSheet", () => {
     next();
     expect(screen.getByText(/A data prevista passa para/)).toBeDefined();
     expect(container.querySelector("[data-goal-label]")?.textContent).toBe("meta 6");
+  });
+});
+
+describe("WithdrawSheet: lançar como despesa", () => {
+  it("ligado, pede a categoria e envia expense", () => {
+    const { onSubmit } = setup();
+    fireEvent.input(amount(), { target: { value: "10000" } });
+    next();
+    fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Lançar também como despesa/ }));
+    expect(screen.getByRole("radio", { name: "Sem categoria" })).toBeDefined();
+    next();
+    expect(screen.getByText(/Vira despesa de/)).toBeDefined();
+    fireEvent.click(withdraw());
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ expense: { categoryId: null } }),
+    );
+  });
+});
+
+describe("WithdrawSheet: edição com lançamento", () => {
+  const LINKED = { ...WITHDRAWAL, expenseId: "x1" };
+  const expenseTx = tx("x1", "expense", 64_000, "2026-08-18");
+
+  it("lançamento vivo: mostra o aviso visível e o toggle ligado", () => {
+    const state = { ...STATE, transactions: { x1: expenseTx } };
+    setup({ state, editing: LINKED });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText(/Excluir a retirada não apaga o lançamento/)).toBeDefined();
+    expect(
+      (screen.getByRole("checkbox", { name: /Lançar também/ }) as HTMLInputElement).checked,
+    ).toBe(true);
+  });
+
+  it("lançamento ainda não chegou: bloqueia a opção", () => {
+    setup({ editing: LINKED });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText("O lançamento ainda não chegou neste aparelho")).toBeDefined();
+    expect(screen.queryByRole("checkbox", { name: /Lançar também/ })).toBeNull();
+  });
+});
+
+describe("WithdrawSheet: aviso com a opção desligada", () => {
+  it("lançamento vivo e toggle desligado avisa que será apagado", () => {
+    const state = { ...STATE, transactions: { x1: tx("x1", "expense", 64_000, "2026-08-18") } };
+    setup({ state, editing: { ...WITHDRAWAL, expenseId: "x1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Lançar também/ }));
+    expect(screen.getByText("Ao salvar, o lançamento de despesa é apagado.")).toBeDefined();
   });
 });

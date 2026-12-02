@@ -4,6 +4,7 @@ import type { AppState } from "../../domain/model/app-state";
 import { isAlive } from "../../domain/model/base";
 import type { Reserve, ReserveMovement } from "../../domain/model/reserve";
 import { reasonLabel } from "../../domain/model/reserve";
+import type { Transaction } from "../../domain/model/transaction";
 import { monthOf } from "../../domain/projections/periods";
 import { findUser, resolveAuthorColor } from "../../domain/projections/selectors";
 import {
@@ -32,6 +33,8 @@ export interface ReserveDetailProps {
   onDeposit: () => void;
   onWithdraw: () => void;
   onOpenMovement: (movement: ReserveMovement) => void;
+  /** Abre o lançamento de despesa que a retirada gerou. */
+  onOpenExpense?: (expense: Transaction) => void;
 }
 
 /** Quantos movimentos aparecem antes de "Ver todos". */
@@ -127,9 +130,13 @@ interface MovementRowProps {
   movement: ReserveMovement;
   first: boolean;
   onOpen: (movement: ReserveMovement) => void;
+  onOpenExpense?: ((expense: Transaction) => void) | undefined;
 }
 
-function MovementRow({ state, movement, first, onOpen }: MovementRowProps) {
+function MovementRow({ state, movement, first, onOpen, onOpenExpense }: MovementRowProps) {
+  const expenseRef = movement.expenseId ?? null;
+  const expense = expenseRef === null ? undefined : state.transactions[expenseRef];
+  const became = isAlive(expense) ? expense : null;
   const out = movement.amountMinor < 0;
   const author = findUser(state, movement.userId);
   const date = movementDateLabel(movement.occurredOn);
@@ -137,12 +144,21 @@ function MovementRow({ state, movement, first, onOpen }: MovementRowProps) {
   return (
     <li class="relative">
       {!first && <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-12" />}
-      <button
-        type="button"
+      {/*
+        A linha é um div com o botão esticado por baixo (absolute inset-0): o chip
+        "Virou despesa" é outro botão e não pode morar dentro dele. O clique do botão
+        abre o movimento; o chip fica acima dele (z-10) e abre o lançamento.
+      */}
+      <div
         data-testid="movement-row"
-        onClick={() => onOpen(movement)}
-        class="hf-press flex min-h-[60px] w-full items-center gap-3 py-3 text-left"
+        class="hf-press relative flex min-h-[60px] w-full items-center gap-3 py-3 text-left"
       >
+        <button
+          type="button"
+          aria-label={`${out ? "Retirou" : "Guardou"} ${signedBRL(movement.amountMinor, "always")}, ${date}${movement.description ? `, ${movement.description}` : ""}`}
+          onClick={() => onOpen(movement)}
+          class="absolute inset-0"
+        />
         <span
           aria-hidden="true"
           class={`grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 ${
@@ -152,7 +168,21 @@ function MovementRow({ state, movement, first, onOpen }: MovementRowProps) {
           <Icon name={out ? "arrow-up-right" : "arrow-down-left"} size={18} />
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">{out ? "Retirou" : "Guardou"}</span>
+          <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="shrink-0 text-[15px] font-medium">{out ? "Retirou" : "Guardou"}</span>
+            {became !== null && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenExpense?.(became);
+                }}
+                class="hf-press relative z-10 inline-flex h-[22px] shrink-0 items-center rounded-full bg-transparent px-2.5 text-xs font-semibold text-muted shadow-[inset_0_0_0_1px_var(--color-divider)]"
+              >
+                Virou despesa
+              </button>
+            )}
+          </span>
           <span class="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
             {author !== null && (
               <MiniAvatar name={author.name} color={resolveAuthorColor(state, movement.userId)} />
@@ -168,7 +198,7 @@ function MovementRow({ state, movement, first, onOpen }: MovementRowProps) {
           </span>
           <span class="hf-num block text-xs text-muted">{date}</span>
         </span>
-      </button>
+      </div>
     </li>
   );
 }
@@ -183,6 +213,7 @@ export function ReserveDetail({
   onDeposit,
   onWithdraw,
   onOpenMovement,
+  onOpenExpense,
 }: ReserveDetailProps) {
   const [expanded, setExpanded] = useState(false);
   const reserve: Reserve | undefined = state.reserves[reserveId];
@@ -415,6 +446,7 @@ export function ReserveDetail({
                   movement={m}
                   first={index === 0}
                   onOpen={onOpenMovement}
+                  onOpenExpense={onOpenExpense}
                 />
               ))}
             </ul>

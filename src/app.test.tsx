@@ -1515,8 +1515,25 @@ describe("conta comercial", () => {
     return db;
   }
 
-  const paraComercial = () => screen.getByRole("button", { name: /ir para a conta comercial/i });
-  const paraPessoal = () => screen.getByRole("button", { name: /voltar para a conta pessoal/i });
+  // O chip só abre o sheet "Trocar de conta"; quem troca é a linha escolhida nele.
+  const chip = () => screen.getByRole("button", { name: /Pessoal, trocar de conta/i });
+  const chipComercial = () => screen.getByRole("button", { name: /Comercial, trocar de conta/i });
+  const abrirSheet = async (abrir: () => HTMLElement) => {
+    fireEvent.click(abrir());
+    return await screen.findByRole("dialog", { name: "Trocar de conta" });
+  };
+  const paraComercial = async () => {
+    const sheet = await abrirSheet(chip);
+    fireEvent.click(within(sheet).getByRole("button", { name: /Comercial/ }));
+  };
+  const criarComercial = async () => {
+    const sheet = await abrirSheet(chip);
+    fireEvent.click(within(sheet).getByRole("button", { name: /Criar conta comercial/ }));
+  };
+  const paraPessoal = async () => {
+    const sheet = await abrirSheet(chipComercial);
+    fireEvent.click(within(sheet).getByRole("button", { name: /Casa/ }));
+  };
 
   async function esperarHome() {
     await waitFor(() => expect(screen.getByTestId("total-balance")).toBeDefined());
@@ -1526,7 +1543,7 @@ describe("conta comercial", () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
     await esperarHome();
 
-    const botao = paraComercial();
+    const botao = chip();
     expect(within(botao).getByTestId("icon-house")).toBeDefined();
     expect(botao.textContent).toContain("Pessoal");
     expect(screen.queryByTestId("business-accent")).toBeNull();
@@ -1538,7 +1555,7 @@ describe("conta comercial", () => {
     render(<App {...stores} today="2026-08-08" hour={9} />);
     await esperarHome();
 
-    fireEvent.click(paraComercial());
+    await criarComercial();
 
     expect(await screen.findByRole("dialog", { name: "Criar conta comercial" })).toBeDefined();
     expect(stores.session.activeBook.value).toBe("personal");
@@ -1550,7 +1567,7 @@ describe("conta comercial", () => {
     render(<App {...stores} today="2026-08-08" hour={9} />);
     await esperarHome();
 
-    fireEvent.click(paraComercial());
+    await criarComercial();
     const sheet = await screen.findByRole("dialog", { name: "Criar conta comercial" });
     fireEvent.input(within(sheet).getByLabelText("Nome do negócio"), {
       target: { value: "Padaria do Zé" },
@@ -1567,8 +1584,8 @@ describe("conta comercial", () => {
     // Cabeçalho da comercial: nome do negócio no lugar da saudação, filete e botão de volta.
     expect((await screen.findByTestId("business-title")).textContent).toBe("Padaria do Zé");
     expect(screen.queryByText(/Bom dia/)).toBeNull();
-    expect(paraPessoal().textContent).toContain("Padaria do Zé");
-    expect(within(paraPessoal()).getByTestId("icon-store")).toBeDefined();
+    expect(chipComercial().textContent).toContain("Padaria do Zé");
+    expect(within(chipComercial()).getByTestId("icon-store")).toBeDefined();
     expect(screen.getByTestId("business-accent").getAttribute("style")).toContain(
       "--color-tag-violet",
     );
@@ -1580,18 +1597,18 @@ describe("conta comercial", () => {
     expect((await db.meta.get(ACTIVE_BOOK_KEY))?.value).toBe("business");
   });
 
-  it("com a conta já criada, o botão só troca e não abre o assistente", async () => {
+  it("com a conta já criada, o sheet troca e não abre o assistente", async () => {
     const stores = buildStores(await comContaComercial());
     render(<App {...stores} today="2026-08-08" hour={9} />);
     await esperarHome();
 
-    fireEvent.click(paraComercial());
+    await paraComercial();
 
     await waitFor(() => expect(stores.session.activeBook.value).toBe("business"));
     expect(screen.queryByRole("dialog", { name: "Criar conta comercial" })).toBeNull();
     expect((await screen.findByTestId("business-title")).textContent).toBe("Padaria do Zé");
 
-    fireEvent.click(paraPessoal());
+    await paraPessoal();
     await waitFor(() => expect(stores.session.activeBook.value).toBe("personal"));
     expect(screen.queryByTestId("business-accent")).toBeNull();
     expect(screen.getByText(/Bom dia/)).toBeDefined();
@@ -1626,7 +1643,7 @@ describe("conta comercial", () => {
     expect(screen.getByText("Padaria pessoal")).toBeDefined();
     expect(screen.queryByText("Venda do balcão")).toBeNull();
 
-    fireEvent.click(paraComercial());
+    await paraComercial();
     expect(await screen.findByText("Venda do balcão")).toBeDefined();
     expect(screen.queryByText("Padaria pessoal")).toBeNull();
   });
@@ -1636,13 +1653,13 @@ describe("conta comercial", () => {
     const first = buildStores(db);
     const { unmount } = render(<App {...first} today="2026-08-08" hour={9} />);
     await esperarHome();
-    fireEvent.click(paraComercial());
+    await paraComercial();
     await waitFor(() => expect(first.session.activeBook.value).toBe("business"));
     unmount();
 
     render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
     expect((await screen.findByTestId("business-title")).textContent).toBe("Padaria do Zé");
-    expect(paraPessoal()).toBeDefined();
+    expect(chipComercial()).toBeDefined();
   });
 
   it("conta ativa comercial sem linha viva volta para a pessoal sozinha", async () => {
@@ -1652,7 +1669,7 @@ describe("conta comercial", () => {
     render(<App {...stores} today="2026-08-08" hour={9} />);
 
     await waitFor(() => expect(stores.session.activeBook.value).toBe("personal"));
-    expect(await screen.findByRole("button", { name: /ir para a conta comercial/i })).toBeDefined();
+    expect(await screen.findByRole("button", { name: /Pessoal, trocar de conta/i })).toBeDefined();
     expect((await db.meta.get(ACTIVE_BOOK_KEY))?.value).toBe("personal");
     expect(screen.queryByTestId("business-accent")).toBeNull();
   });

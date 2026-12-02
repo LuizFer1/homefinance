@@ -65,6 +65,7 @@ export const HELP_STRUCTURE: readonly HelpEntryShape[] = [
   { id: "cards-migration", topic: "cards" },
   { id: "cards-pay-invoice", topic: "cards" },
   { id: "dashboard-heatmap", topic: "dashboard" },
+  { id: "dashboard-pace", topic: "dashboard" },
   { id: "reserves-kinds", topic: "reserves" },
   { id: "reserves-move", topic: "reserves" },
   { id: "reserves-monthly", topic: "reserves" },
@@ -78,6 +79,7 @@ export const HELP_STRUCTURE: readonly HelpEntryShape[] = [
   { id: "accounts-panel", topic: "accounts" },
   { id: "accounts-not-spending", topic: "accounts" },
   { id: "accounts-update-first", topic: "accounts" },
+  { id: "accounts-pro-labore", topic: "accounts" },
   { id: "import-how", topic: "import" },
   { id: "import-installments", topic: "import" },
   { id: "import-password", topic: "import" },
@@ -141,7 +143,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "start-first-entry": {
     question: "Como lanço minha primeira despesa ou receita?",
     answer: [
-      "Na aba Início, toque em Despesa ou Receita. O lançamento é feito em etapas: valor e data, se ele se repete, categoria e forma de pagamento. Categoria e pagamento são opcionais.",
+      "Nas abas Início e Resumo, toque em Lançamento. Escolha Despesa ou Receita e digite o valor no teclado do app. O lançamento é feito em etapas: dados, categoria, pagamento (com a data) e, na criação, se ele se repete. Categoria e pagamento são opcionais.",
       "O lançamento entra na lista do mês e nos totais assim que você salva. Para corrigir, toque nele na lista.",
     ],
   },
@@ -169,8 +171,29 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "recurrence-installments": {
     question: "Como lanço uma compra parcelada no cartão?",
     answer: [
-      "Lance a compra com o valor total. No último passo (Repetir), escolha Parcelado e diga em quantas vezes. O app mostra o valor de cada parcela e as datas, e cria uma série mensal que termina na última parcela.",
+      "Lance a compra com o valor total. As parcelas ficam no passo Pagamento, junto com a data da compra, que é a da primeira parcela. O app cria uma série mensal que termina na última parcela.",
       "Quando a divisão não fecha nos centavos, a sobra fica na primeira parcela, como fazem os bancos: R$ 100,00 em 3x vira R$ 33,34 + R$ 33,33 + R$ 33,33.",
+    ],
+    steps: [
+      {
+        title: "Digite o valor total",
+        detail: "No teclado do app, na primeira etapa. É o total da compra, não a parcela.",
+      },
+      {
+        title: "Escolha a forma de pagamento",
+        detail:
+          "Dinheiro, Pix e débito não parcelam: o controle Parcelas aparece no cartão de crédito, nas formas do tipo Outro e em Sem forma de pagamento.",
+      },
+      {
+        title: "Ajuste as parcelas",
+        detail:
+          "Ainda no passo Pagamento, use o − e o + de Parcelas, de à vista até 48 vezes. O app mostra o valor de cada uma.",
+      },
+      {
+        title: "Confira a data e lance",
+        detail:
+          "A data, acima das parcelas, é a da 1ª. Toque em Continuar até Repetição (Repete fica desativado) e em Lançar N×.",
+      },
     ],
   },
   "recurrence-variable": {
@@ -183,9 +206,27 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "recurrence-adjust": {
     question: "O aluguel subiu. Como reajusto uma série?",
     answer: [
-      "Abra uma ocorrência da série e escolha Reajustar série. Informe a partir de qual mês vale e o valor novo. Os meses seguintes passam a nascer com o valor novo.",
-      "Lançamentos já feitos não mudam, e excluir um reajuste também não altera o que já foi gerado. Série de valor variável não tem reajuste, porque o valor dela é a média.",
+      "Abra uma ocorrência da série e toque em Ajustar recorrência. Lá você muda o valor, o vencimento e a forma de pagamento, e vê uma prévia antes de salvar. Para aplicar um percentual, use Reajustar por percentual.",
+      "Os lançamentos já feitos a partir do mês escolhido acompanham o reajuste, menos os que você editou à mão. A prévia mostra quantos são atualizados. Os anteriores não mudam, e excluir um reajuste não altera o que já foi gerado. Série de valor variável não tem reajuste, porque o valor dela é a média.",
       "Também dá para mudar o valor, a categoria, a forma de pagamento ou a descrição direto num lançamento da série: ao salvar, o app pergunta Só este ou Este e os próximos. Os anteriores nunca mudam.",
+    ],
+    steps: [
+      {
+        title: "Abra uma ocorrência da série",
+        detail:
+          "Toque nela em Início e, no lançamento, toque em Ajustar recorrência. Pelo A confirmar, o Ajustar de Confirmar valor abre o mesmo sheet direto.",
+      },
+      { title: "Abra o Ajustar recorrência", detail: "Ele abre em etapas, com prévia no fim." },
+      {
+        title: "Escolha o alcance",
+        detail:
+          "Só este mês muda apenas a ocorrência. Este e os próximos leva a mudança para a série.",
+      },
+      {
+        title: "Para um percentual, toque em Reajustar por percentual",
+        detail:
+          "Na etapa Valor. Informe a partir de qual mês vale e o percentual, ou o valor novo.",
+      },
     ],
   },
   "states-estimated": {
@@ -198,8 +239,8 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "states-transfer": {
     question: "O que é uma transferência?",
     answer: [
-      "É um movimento entre contas suas, como pagar a fatura do cartão com o dinheiro da conta. Ao lançar, escolha Transferência em vez de Conta.",
-      "A transferência continua na lista, mas não é receita nem despesa: fica fora do saldo, dos gráficos, das metas e das faturas dos cartões. Sem isso, pagar a fatura contaria duas vezes.",
+      "É um movimento entre contas suas, como passar dinheiro da conta para a carteira. Ao lançar, escolha Transferência em vez de Conta.",
+      "A transferência continua na lista, mas não é receita nem despesa: fica fora do saldo, dos gráficos, das metas e das faturas dos cartões. Sem isso, o mesmo dinheiro contaria duas vezes.",
     ],
   },
   "states-hidden": {
@@ -273,10 +314,28 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     ],
   },
   "cards-pay-invoice": {
-    question: "Como lanço o pagamento da fatura sem contar a despesa duas vezes?",
+    question: "Como registro o pagamento da fatura sem contar a despesa duas vezes?",
     answer: [
-      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso, ao pagar a fatura com o dinheiro da conta, lance o pagamento como Transferência (em vez de Conta). A transferência continua na lista, mas fica fora do saldo, dos gráficos e das metas.",
-      "Se o pagamento for lançado como despesa comum, o mesmo gasto é contado duas vezes: uma nas compras e outra no pagamento. O app não marca a fatura como paga nem faz essa troca por você.",
+      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em Faturas dos cartões, abra a fatura e toque em Pagar fatura. O app só marca a fatura como paga, e o saldo e os gráficos não mudam.",
+      "A fatura paga mostra Paga em, com a data e o valor, e sai de Próximas saídas. Para desfazer o pagamento, segure a lixeira ao lado de Paga em.",
+    ],
+    steps: [
+      {
+        title: "Abra a fatura",
+        detail:
+          "Em Ajustes, Faturas dos cartões, escolha o cartão e a fatura. O botão aparece quando a fatura tem valor a pagar e ainda não foi paga.",
+      },
+      { title: "Toque em Pagar fatura", detail: "Abre em três etapas: Valor, Data e Prévia." },
+      {
+        title: "Confira o valor e a data",
+        detail:
+          "O valor começa no total calculado. Se você pagou outra quantia, mude: o app avisa quanto ficou a mais ou a menos.",
+      },
+      {
+        title: "Toque em Registrar pagamento",
+        detail:
+          "A fatura passa a mostrar Paga em. Para desfazer o pagamento, segure a lixeira ao lado dela.",
+      },
     ],
   },
   "dashboard-heatmap": {
@@ -285,6 +344,13 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       "No Resumo, toque em Saídas por dia, no fim do cartão Saldo do mês, para abrir o calendário do mês, com um quadrado por dia. Quanto mais forte a cor, maior a saída daquele dia, em quatro degraus relativos ao maior dia do mês: um mês barato também mostra onde foi o pico. Dia sem saída fica sem cor. A opção só aparece se o mês tem despesa.",
       "Acima do calendário ficam Média por dia, Maior dia (com o número do dia) e Dias sem saída. No mês em curso, a média e os dias sem saída contam só até hoje: os dias que ainda não chegaram não entram na média nem viram dia sem saída. Em meses passados, vale o mês inteiro.",
       "Toque num dia para ver os lançamentos dele e o total, e toque num lançamento para editá-lo. Fechar a lista do dia volta ao calendário. Transferências e lançamentos ocultos não entram, como no saldo. Com os valores escondidos (o olho), o mapa mostra a distribuição sem os números.",
+    ],
+  },
+  "dashboard-pace": {
+    question: "O que mostra o card Ritmo de gastos?",
+    answer: [
+      "No Resumo, o card Ritmo de gastos compara quanto já saiu neste mês com o que tinha saído no mês anterior até o mesmo dia. No mês em curso, o corte é hoje. Num mês passado, vale o mês inteiro.",
+      "O chip diz quantos por cento acima ou abaixo você está, e a linha tracejada cinza é o mês anterior, dia a dia. No mês em curso, a tracejada na cor do app é a previsão até o fim do mês. Se o mês anterior for antes do seu primeiro lançamento, não há comparação e a linha some.",
     ],
   },
   "reserves-kinds": {
@@ -297,8 +363,22 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "reserves-move": {
     question: "Como guardo e retiro dinheiro de uma reserva?",
     answer: [
-      "Abra a reserva e toque em Guardar ou Retirar. Guardar sai do saldo do mês e não pode passar dele. Retirar não pode passar do que há na reserva e pede um motivo (saúde, casa, carro, trabalho ou outro).",
-      "Guardar não é despesa: esses movimentos ficam à parte e não entram nos gastos do mês.",
+      "Abra a reserva e toque em Guardar ou Retirar. Os dois abrem em etapas: Valor, Detalhes e Prévia. Guardar sai do saldo do mês. Se passar dele, o app avisa (Maior que o saldo de <mês>), mas deixa guardar. Retirar não pode passar do que há na reserva e pede um motivo (saúde, casa, carro, trabalho ou outro).",
+      "Em Detalhes dá para trocar a reserva (Guardar em, Retirar de) e informar a Data, que não pode ser futura. Guardar não é despesa: esses movimentos ficam à parte e não entram nos gastos do mês.",
+      "Na retirada, a opção Lançar também como despesa cria, junto, um lançamento de despesa com a mesma data e o mesmo valor, na categoria que você escolher. Na lista, o movimento ganha o chip Virou despesa, que abre o lançamento. Apagar a retirada não apaga o lançamento: se quiser, apague no Início.",
+    ],
+    steps: [
+      { title: "Abra a reserva", detail: "Na aba Reservas, toque nela." },
+      { title: "Toque em Guardar ou Retirar", detail: "Digite o valor na primeira etapa." },
+      {
+        title: "Preencha os detalhes",
+        detail:
+          "Troque a reserva se precisar, escolha o motivo (na retirada) e a Data. Na retirada, ligue Lançar também como despesa se quiser.",
+      },
+      {
+        title: "Confira a prévia e confirme",
+        detail: "O botão final nomeia a ação, como Retirar R$ 100,00.",
+      },
     ],
   },
   "reserves-monthly": {
@@ -317,14 +397,14 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "accounts-create": {
     question: "Como crio a conta comercial?",
     answer: [
-      "Na aba Início, toque no ícone de loja ao lado da sua foto. O assistente pede o nome do negócio, a cor e o ícone, e mostra uma prévia antes de criar.",
+      "Na aba Início, toque no chip da conta (Casa · Pessoal), ao lado da sua foto, e escolha Criar conta comercial. O assistente pede o nome do negócio, a cor e o ícone, e mostra uma prévia antes de criar.",
       "Ao criar, o app já traz categorias de comércio (Vendas, Fornecedores, Aluguel e outras) e formas de pagamento (Pix, Dinheiro, cartões e Boleto). Você pode renomear, trocar cor e ícone ou apagar, como em qualquer cadastro.",
     ],
   },
   "accounts-switch": {
     question: "Como troco entre a conta pessoal e a comercial?",
     answer: [
-      "No mesmo ícone, ao lado da sua foto na aba Início. Na conta pessoal ele é uma loja e leva à comercial. Na comercial ele vira uma pessoa e volta à pessoal.",
+      "No mesmo chip, ao lado da sua foto na aba Início. Ele mostra a conta atual, e o toque abre Trocar de conta, com Casa (pessoal) e o nome do negócio. A conta ativa leva o check: escolha a outra para voltar à pessoal ou ir à comercial.",
       "Na conta comercial, o nome do negócio aparece no topo e um fio fino na cor do negócio marca a tela. O app abre na conta em que você parou.",
     ],
   },
@@ -353,7 +433,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "O que é o capital total aplicado?",
     answer: [
       "É a soma dos seus bens: investimentos, capital em estoque e capital em equipamento. Mostra quanto o negócio tem aplicado hoje, e não depende do mês escolhido.",
-      "As dívidas aparecem à parte, em dívidas totais (a soma dos saldos que ainda faltam pagar). O app não desconta uma coisa da outra.",
+      "As dívidas aparecem em dívidas totais (a soma dos saldos que ainda faltam pagar). Na aba Negócio, o bloco Livre de dívidas é o capital aplicado menos as dívidas totais, e fica negativo quando as dívidas passam do capital. É patrimônio, não resultado.",
     ],
   },
   "accounts-panel": {
@@ -374,17 +454,40 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Uso o hub ou mais de um aparelho. O que faço antes de criar a conta?",
     answer: [
       "Atualize o app em todos os aparelhos e o hub antes de criar a conta comercial. Uma versão antiga não conhece as contas: ela mostraria os lançamentos comerciais misturados aos pessoais e criaria os novos sempre na conta pessoal.",
-      "Depois de atualizar tudo, crie a conta em um aparelho. Os outros a recebem na próxima sincronização e passam a mostrar o ícone de troca.",
+      "Depois de atualizar tudo, crie a conta em um aparelho. Os outros a recebem na próxima sincronização e passam a mostrar a conta comercial em Trocar de conta.",
+    ],
+  },
+  "accounts-pro-labore": {
+    question: "Como lanço o pró-labore?",
+    answer: [
+      "O app não move dinheiro entre as contas: o pró-labore é lançado à mão, duas vezes, uma em cada conta. Na comercial ele é uma despesa e, na Casa, uma receita. Como as contas não se somam, cada lado conta uma vez só.",
+    ],
+    steps: [
+      {
+        title: "Na conta comercial, lance uma despesa",
+        detail:
+          "Toque em Lançamento, escolha Despesa, informe o valor e a descrição (Pró-labore) e, se quiser, uma categoria. O app não traz uma categoria Pró-labore: crie em Categorias ou use Outras despesas.",
+      },
+      {
+        title: "Troque para a Casa",
+        detail: "Toque no chip da conta, ao lado da sua foto, e escolha Casa em Trocar de conta.",
+      },
+      {
+        title: "Na Casa, lance a receita",
+        detail: "Toque em Lançamento, escolha Receita e informe o mesmo valor e a mesma data.",
+      },
     ],
   },
   "import-how": {
     question: "Como importo uma fatura de cartão ou um extrato em PDF?",
     answer: [
-      "Na aba Início, toque em Importar fatura ou extrato. Escolha o tipo, a forma de pagamento (a fatura exige um cartão de crédito; se não houver, toque em Novo cartão de crédito ali mesmo) e o PDF baixado do app ou do site do banco.",
-      "O app lista o que reconheceu, com categorias sugeridas pelo seu histórico. Revise, desmarque o que não quer, ajuste descrições e importe. Reimportar o mesmo PDF não duplica lançamentos. Ao final, o app mostra um resumo do que entrou.",
+      "Você importa o PDF baixado do app ou do site do banco. O caminho é o mesmo na aba Início e em Ajustes, no grupo Seus dados, na linha Importar extrato ou fatura. Reimportar o mesmo PDF não duplica lançamentos.",
     ],
     steps: [
-      { title: "Toque em Importar fatura ou extrato", detail: "Na aba Início." },
+      {
+        title: "Toque em Importar fatura ou extrato",
+        detail: "Na aba Início, ou em Ajustes, em Seus dados.",
+      },
       {
         title: "Escolha o tipo, a forma de pagamento e o PDF",
         detail:
@@ -394,7 +497,11 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
         title: "Revise o que o app reconheceu",
         detail: "Desmarque o que não quer e ajuste as descrições.",
       },
-      { title: "Importe", detail: "O app mostra um resumo do que entrou." },
+      {
+        title: "Importe",
+        detail:
+          "As categorias vêm sugeridas pelo seu histórico. Ao final, o app mostra um resumo do que entrou.",
+      },
     ],
   },
   "import-installments": {
@@ -434,22 +541,28 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "sync-pair": {
     question: "Como pareio o celular com o hub?",
     answer: [
-      "Conecte o celular na mesma rede Wi-Fi do computador com o hub aberto. Em Ajustes, abra Sincronizar com o hub e informe o endereço (algo como 192.168.0.5:7777) e o código que a janela do hub mostra ao lado do QR code. O código vale cinco minutos.",
-      "Depois de pareado, o app sincroniza sozinho ao voltar para ele, e o botão Sincronizar faz isso na hora.",
+      "O celular lê o QR code que o hub mostra no computador, ou você digita o código à mão. Depois de pareado, o app sincroniza sozinho ao voltar para ele, e o botão Sincronizar agora faz isso na hora.",
     ],
     steps: [
       {
-        title: "Use a mesma rede Wi-Fi",
-        detail: "O computador com o hub aberto e o celular na mesma rede.",
+        title: "Abra o hub e use o mesmo Wi-Fi",
+        detail:
+          "O HubFinance fica aberto no computador, e o celular na mesma rede. O navegador pode pedir permissão para acessar a rede local: aceite.",
       },
       {
         title: "Abra Sincronizar com o hub",
-        detail: "Em Ajustes, toque em Sincronizar com o hub.",
+        detail:
+          "Em Ajustes. A primeira etapa, Antes de parear, também explica o certificado do hub.",
       },
       {
-        title: "Informe o endereço e o código",
+        title: "No computador, gere o código",
         detail:
-          "O endereço é algo como 192.168.0.5:7777. O código está na janela do hub, ao lado do QR code, e vale cinco minutos.",
+          "Abra Conexão no hub e clique em Gerar código. Ele mostra um QR code e vale cinco minutos.",
+      },
+      {
+        title: "No celular, leia o QR code",
+        detail:
+          "Aponte a câmera. O endereço e o código vêm preenchidos: confira e toque em Parear. Sem câmera, toque em Digitar o código e informe o endereço (algo como 192.168.0.5:7777) e o código de 6 caracteres.",
       },
     ],
   },
@@ -475,15 +588,15 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "privacy-export": {
     question: "Como exporto meus dados?",
     answer: [
-      "Em Ajustes, no grupo Seus dados, toque em Exportar. O app avisa sobre o arquivo e, na etapa seguinte, mostra uma prévia do que entra, antes de Baixar arquivo. O arquivo se chama homefinance-AAAA-MM-DD.json e vai para a pasta de downloads.",
-      "Ele traz todas as tabelas (perfis, categorias, formas de pagamento, lançamentos, recorrências e reajustes, reservas e movimentos, metas), incluindo o que você apagou, para que uma restauração não traga de volta o que já saiu. As credenciais do hub não entram. Funciona sem internet: o arquivo é montado no aparelho.",
+      "Em Ajustes, no grupo Seus dados, toque em Exportar dados. O app avisa sobre o arquivo e, na etapa seguinte, mostra uma prévia do que entra, antes de Baixar arquivo. O arquivo se chama homefinance-AAAA-MM-DD.json e vai para a pasta de downloads.",
+      "Ele traz todas as tabelas (perfis, categorias, formas de pagamento, lançamentos, recorrências e reajustes, reservas e movimentos, metas, contas, bens e dívidas do negócio e pagamentos de fatura), incluindo o que você apagou, para que uma restauração não traga de volta o que já saiu. As credenciais do hub não entram. Funciona sem internet: o arquivo é montado no aparelho.",
       "Atenção: o arquivo é texto simples, sem senha nem proteção, com todos os seus valores e descrições. Quem abrir lê tudo, então guarde-o onde só você acessa. Para restaurar um arquivo, veja Como importo um arquivo exportado.",
     ],
   },
   "privacy-import": {
     question: "Como importo um arquivo exportado?",
     answer: [
-      "Em Ajustes, no grupo Seus dados, toque em Importar e escolha o arquivo homefinance-AAAA-MM-DD.json gerado em Exportar. O app confere o arquivo e, na etapa Prévia, mostra por tabela quantas linhas são novas, atualizadas, apagadas ou ignoradas. Nada é gravado até você tocar em Importar N linhas. Funciona sem internet.",
+      "Em Ajustes, no grupo Seus dados, toque em Importar backup e escolha o arquivo homefinance-AAAA-MM-DD.json gerado em Exportar dados. O app confere o arquivo e, na etapa Prévia, mostra por tabela quantas linhas são novas, atualizadas, apagadas ou ignoradas. Nada é gravado até você tocar em Importar N linhas. Funciona sem internet.",
       "Importar nunca apaga o que já está no aparelho. Uma linha do arquivo só substitui a daqui se for mais recente; se a linha daqui for mais nova, ela fica. Um item que você apagou depois de exportar continua apagado, e importar o mesmo arquivo duas vezes não muda nada na segunda.",
       "Se o arquivo estiver quebrado, não for do HomeFinance ou vier de uma versão mais nova do app, ele é recusado inteiro e nada é gravado. Suas credenciais do hub e o perfil que é seu neste aparelho não mudam. Se você usa o hub, o que entrou é enviado na próxima sincronização.",
     ],
@@ -491,7 +604,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "privacy-reset": {
     question: "Como apago tudo?",
     answer: [
-      "Em Ajustes, na Zona de risco, use Resetar conta. Ela apaga tudo deste aparelho, não tem desfazer e pede confirmação. Para guardar uma cópia, exporte antes em Seus dados. O que você já enviou ao hub continua lá.",
+      "Em Ajustes, na Zona de risco, use Resetar conta. Ela apaga tudo deste aparelho, não tem desfazer e pede confirmação. Para guardar uma cópia, exporte antes, em Exportar dados. O que você já enviou ao hub continua lá.",
     ],
   },
 };

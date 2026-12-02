@@ -24,6 +24,7 @@ import { recoveryCandidates } from "./domain/recurrence/recovery";
 import { findSimilar, type SimilarQuery } from "./domain/transactions/similar";
 import { AssetSheet } from "./features/assets/asset-sheet";
 import type { AssetsStore } from "./features/assets/store";
+import { BookSheet } from "./features/books/book-sheet";
 import { BusinessWizard } from "./features/books/business-wizard";
 import type { BooksStore } from "./features/books/store";
 import { DatabaseErrorScreen, LoadingScreen } from "./features/boot/boot-screens";
@@ -235,6 +236,8 @@ export function App({
   const [classifyIds, setClassifyIds] = useState<Ulid[] | undefined>(undefined);
   // Assistente "Criar conta comercial" aberto. Só abre sem conta comercial.
   const [creatingBusiness, setCreatingBusiness] = useState(false);
+  // Sheet "Trocar de conta": só escolhe a visão (meta local), não grava dado de negócio.
+  const [switchingBook, setSwitchingBook] = useState(false);
   // "Ajustar cartões" aberto à mão (pelas Faturas), mesmo depois de um "Depois".
   const [fixingCards, setFixingCards] = useState(false);
   // O boot (fusão dos padrões, materialização) já rodou. O aviso dos cartões
@@ -434,6 +437,7 @@ export function App({
       !modalOpen &&
       !importing &&
       !creatingBusiness &&
+      !switchingBook &&
       reserveView.kind === "list" &&
       reserveSheet === null &&
       reserveForm === null &&
@@ -484,6 +488,7 @@ export function App({
     classifying ||
     recovering ||
     creatingBusiness ||
+    switchingBook ||
     reserveSheet !== null ||
     reserveForm !== null ||
     assetSheet !== null ||
@@ -504,16 +509,14 @@ export function App({
     setEditing(null);
   }
 
-  // Na pessoal: vai para a comercial, ou abre o assistente se ela ainda não existe. Na
-  // comercial: volta para a pessoal. Falha já está em `session.error`.
+  // O chip abre o sheet "Trocar de conta"; a escolha chama `setActiveBook` e fecha.
   function handleSwitchBook() {
-    if (activeBook === "business") {
-      void session.setActiveBook("personal").catch(ignoreHandled);
-    } else if (business !== null) {
-      void session.setActiveBook("business").catch(ignoreHandled);
-    } else {
-      setCreatingBusiness(true);
-    }
+    setSwitchingBook(true);
+  }
+
+  function pickBook(book: Book) {
+    setSwitchingBook(false);
+    if (book !== activeBook) void session.setActiveBook(book).catch(ignoreHandled);
   }
 
   // Escritas fire-and-forget: a falha já aparece pelo `session.error`, no
@@ -609,6 +612,7 @@ export function App({
           onDeposit={() => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
           onWithdraw={() => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
           onOpenMovement={openMovement}
+          onOpenExpense={setEditing}
         />
       );
     }
@@ -684,6 +688,7 @@ export function App({
     (recovering && lost.length > 0) ||
     classifying ||
     creatingBusiness ||
+    switchingBook ||
     migrationOpen ||
     confirming !== null ||
     reserveSheet !== null ||
@@ -1072,6 +1077,23 @@ export function App({
               setClassifying(false);
               setClassifyIds(undefined);
             }}
+          />
+        )}
+      </Modal>
+
+      <Modal open={switchingBook} title="Trocar de conta" onClose={() => setSwitchingBook(false)}>
+        {switchingBook && (
+          <BookSheet
+            activeBook={activeBook}
+            business={business}
+            users={Object.values(session.fullState.value.users)}
+            localUserId={session.localUserId.value}
+            onPick={pickBook}
+            onCreate={() => {
+              setSwitchingBook(false);
+              setCreatingBusiness(true);
+            }}
+            onClose={() => setSwitchingBook(false)}
           />
         )}
       </Modal>

@@ -1,7 +1,13 @@
 import type { AppState } from "../../domain/model/app-state";
 import type { Asset } from "../../domain/model/asset";
 import type { Debt } from "../../domain/model/debt";
-import { capitalByKind, debtTotal, listAssets, listDebts } from "../../domain/projections/business";
+import {
+  capitalByKind,
+  debtTotal,
+  freeOfDebt,
+  listAssets,
+  listDebts,
+} from "../../domain/projections/business";
 import { dayMonth, daysBetween, monthLabelShort } from "../../domain/projections/periods";
 import { BookSwitchButton } from "../books/book-switch";
 import { CardHeader } from "../dashboard/summary-card";
@@ -204,6 +210,10 @@ export function BusinessPage({
   const debts = listDebts(state);
   const capital = capitalByKind(assets);
   const owed = debtTotal(debts);
+  const free = freeOfDebt(assets, debts);
+  // Tile de metade da largura: com 6 ou 7 dígitos o valor de 20px vazaria, então encolhe.
+  const biggest = Math.max(Math.abs(owed), Math.abs(free));
+  const tileSize = biggest >= 100_000_000 ? 14 : biggest >= 10_000_000 ? 17 : 20;
   // Só os tipos conhecidos somam no capital; o que uma versão futura grava aparece na
   // lista como "Bem", mas não entra na contagem da soma.
   const known = assets.filter((a) => isAssetKind(a.kind)).length;
@@ -253,16 +263,34 @@ export function BusinessPage({
               </p>
             )}
           </div>
-          <div class="relative mt-4 rounded-2xl bg-white/34 px-3.5 py-3">
-            <h2 class="text-[13px] font-normal text-on-highlight-muted">Dívidas totais</h2>
-            <p class="mt-1.5">
-              <Money
-                minor={owed}
-                size={20}
-                testId="business-debt-total"
-                unitClass="text-on-highlight-muted"
-              />
-            </p>
+          <div class="relative mt-4 grid grid-cols-2 gap-2.5">
+            <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
+              <h2 class="text-[13px] font-normal text-on-highlight-muted">Dívidas totais</h2>
+              <p class="mt-1.5">
+                <Money
+                  minor={owed}
+                  size={tileSize}
+                  testId="business-debt-total"
+                  unitClass="text-on-highlight-muted"
+                />
+              </p>
+            </div>
+            <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
+              <h2 class="text-[13px] font-normal text-on-highlight-muted">Livre de dívidas</h2>
+              <p class={`mt-1.5 ${free < 0 ? "text-on-highlight-negative" : ""}`}>
+                <Money
+                  minor={free}
+                  size={tileSize}
+                  testId="business-free-of-debt"
+                  unitClass="text-on-highlight-muted"
+                />
+              </p>
+              {free < 0 && (
+                <p class="mt-1 text-[12px] text-on-highlight-negative">
+                  As dívidas passam do capital
+                </p>
+              )}
+            </div>
           </div>
         </section>
 

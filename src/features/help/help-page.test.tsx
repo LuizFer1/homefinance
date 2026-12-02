@@ -87,8 +87,8 @@ describe("HelpPage", () => {
   it("o passo a passo numerado aparece no artigo que tem steps", () => {
     pendingHelp.value = "sync-pair";
     const { container } = render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
-    expect(container.querySelectorAll("ol > li").length).toBe(3);
-    expect(screen.getByText("Use a mesma rede Wi-Fi")).toBeTruthy();
+    expect(container.querySelectorAll("ol > li").length).toBe(4);
+    expect(screen.getByText("Abra o hub e use o mesmo Wi-Fi")).toBeTruthy();
   });
 
   it("artigo sem steps fica só em parágrafos", () => {

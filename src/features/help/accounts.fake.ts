@@ -10,4 +10,5 @@ export const ACCOUNT_IDS = [
   "accounts-panel",
   "accounts-not-spending",
   "accounts-update-first",
+  "accounts-pro-labore",
 ] as const;
