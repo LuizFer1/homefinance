@@ -45,6 +45,11 @@ export interface MovementInput {
   amountMinor: number;
   description: string | null;
   occurredOn: string;
+  /**
+   * Só na edição: a reserva para onde o movimento passa. Ausente mantém a atual;
+   * depósito mensal (`recurring`) não troca de reserva.
+   */
+  reserveId?: Ulid;
 }
 
 /**
@@ -364,18 +369,36 @@ export function createReservesStore(session: Session): ReservesStore {
         // Movimentos de reserva apagada já foram zerados pela retirada final:
         // mexer num deles desequilibraria um saldo que ninguém mais vê.
         aliveReserve(current.reserveId);
+        const targetId = input.reserveId ?? current.reserveId;
+        const moving = targetId !== current.reserveId;
+        // O depósito automático pertence à regra da reserva (`period`): levá-lo
+        // para outra deixaria a regra de origem sem o depósito do mês e a
+        // materialização o criaria de novo.
+        if (moving && current.recurring) {
+          throw new Error("O depósito automático não troca de reserva");
+        }
+        // A troca acontece dentro da conta: a reserva de outra conta não é vista
+        // aqui (o state é o da conta ativa), então o `book` do movimento não muda.
+        if (moving) aliveReserve(targetId);
         // O sinal é da operação original: editar não transforma retirada em
         // depósito. Autor e `recurring` ficam como estão.
         const out = current.amountMinor < 0;
         if (out) assertReason(input.reason);
         const signed = out ? -input.amountMinor : input.amountMinor;
-        const after =
-          reserveBalance(session.state.value, current.reserveId) - current.amountMinor + signed;
-        if (after < 0) {
-          throw new Error(out ? "Maior que o saldo da reserva" : "A reserva ficaria negativa");
+        const state = session.state.value;
+        const message = out ? "Maior que o saldo da reserva" : "A reserva ficaria negativa";
+        if (moving) {
+          // Origem perde o movimento e destino o ganha: as duas têm de ficar >= 0.
+          if (reserveBalance(state, current.reserveId) - current.amountMinor < 0) {
+            throw new Error("A reserva ficaria negativa");
+          }
+          if (reserveBalance(state, targetId) + signed < 0) throw new Error(message);
+        } else if (reserveBalance(state, targetId) - current.amountMinor + signed < 0) {
+          throw new Error(message);
         }
         return session.mutate("reserveMovements", (repo) =>
           repo.update(id, {
+            reserveId: targetId,
             amountMinor: signed,
             description: input.description?.trim() || null,
             occurredOn: input.occurredOn,

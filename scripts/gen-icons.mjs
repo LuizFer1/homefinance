@@ -68,6 +68,7 @@ const REGULAR = [
   "calendar-check",
   "camera",
   "caret-down",
+  "caret-up",
   "caret-left",
   "caret-right",
   "chart-pie-slice",

@@ -21,6 +21,8 @@ export interface CalendarProps {
   value: string;
   today: string;
   onChange: (date: string) => void;
+  /** Último dia escolhível (ISO); os seguintes ficam desativados. Sem ele, qualquer dia. */
+  max?: string;
   /** Esc dentro da grade. O `<dialog>` fecharia o sheet inteiro sem isto. */
   onDismiss: () => void;
 }
@@ -35,7 +37,7 @@ export interface CalendarProps {
  * Prancha `EscolherData`: células circulares de 44px; hoje com contorno
  * `divider`; selecionado com `highlight`, texto `on-highlight` em 700.
  */
-export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
+export function Calendar({ value, today, onChange, max, onDismiss }: CalendarProps) {
   const [visible, setVisible] = useState(() => monthOf(value));
   /** Dia sob o foco do teclado. Nem sempre é o escolhido: setas andam sem escolher. */
   const [cursor, setCursor] = useState(value);
@@ -124,6 +126,7 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
         {monthGrid(visible).map((cell) => {
           const selected = cell.date === value;
           const isToday = cell.date === today;
+          const blocked = max !== undefined && cell.date > max;
 
           return (
             <button
@@ -134,8 +137,9 @@ export function Calendar({ value, today, onChange, onDismiss }: CalendarProps) {
               aria-label={fullLabel(cell.date)}
               aria-current={isToday ? "date" : undefined}
               aria-pressed={selected}
+              disabled={blocked}
               onClick={() => onChange(cell.date)}
-              class={`hf-press hf-num grid aspect-square w-full max-w-11 place-items-center justify-self-center rounded-full text-[15px] ${
+              class={`hf-press hf-num grid disabled:opacity-30 aspect-square w-full max-w-11 place-items-center justify-self-center rounded-full text-[15px] ${
                 selected
                   ? "bg-highlight font-bold text-on-highlight"
                   : `${cell.inMonth ? "text-fg" : "text-muted/50"} ${
@@ -241,10 +245,12 @@ export interface DateButtonProps {
   value: string;
   today: string;
   onChange: (date: string) => void;
+  /** Último dia escolhível (ISO), repassado ao calendário. */
+  max?: string;
 }
 
 /** Campo de data avulso (fim da recorrência): gatilho de 48px + calendário. */
-export function DateButton({ id, label, value, today, onChange }: DateButtonProps) {
+export function DateButton({ id, label, value, today, onChange, max }: DateButtonProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -273,6 +279,7 @@ export function DateButton({ id, label, value, today, onChange }: DateButtonProp
           <Calendar
             value={value}
             today={today}
+            max={max}
             onChange={(date) => {
               onChange(date);
               setOpen(false);
