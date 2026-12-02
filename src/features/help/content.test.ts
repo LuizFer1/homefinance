@@ -94,7 +94,7 @@ describe("conteúdo da ajuda", () => {
     expect(all("recurrence-adjust")).not.toContain("Reajustar série");
     expect(all("recurrence-installments")).toContain("passo Pagamento");
     expect(all("cards-pay-invoice")).toContain("Pagar fatura");
-    expect(all("cards-pay-invoice")).toContain("Desfazer pagamento");
+    expect(all("cards-pay-invoice")).toContain("desfazer o pagamento");
     expect(all("reserves-move")).toContain("Lançar também como despesa");
     expect(all("reserves-move")).toContain("Virou despesa");
     expect(all("dashboard-pace")).toContain("mês anterior");

@@ -182,16 +182,17 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       {
         title: "Escolha a forma de pagamento",
         detail:
-          "Dinheiro, Pix e débito não parcelam: o controle de parcelas só aparece nas outras.",
+          "Dinheiro, Pix e débito não parcelam: o controle Parcelas aparece no cartão de crédito, nas formas do tipo Outro e em Sem forma de pagamento.",
       },
       {
         title: "Ajuste as parcelas",
         detail:
-          "Ainda no passo Pagamento, use Menos parcelas e Mais parcelas, de à vista até 48 vezes. O app mostra o valor de cada uma.",
+          "Ainda no passo Pagamento, use o − e o + de Parcelas, de à vista até 48 vezes. O app mostra o valor de cada uma.",
       },
       {
-        title: "Confira a data e salve",
-        detail: "A data da compra é a da primeira parcela. As outras caem nos meses seguintes.",
+        title: "Confira a data e lance",
+        detail:
+          "A data, acima das parcelas, é a da 1ª. Toque em Continuar até Repetição (Repete fica desativado) e em Lançar N×.",
       },
     ],
   },
@@ -206,15 +207,16 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "O aluguel subiu. Como reajusto uma série?",
     answer: [
       "Abra uma ocorrência da série e toque em Ajustar recorrência. Lá você muda o valor, o vencimento e a forma de pagamento, e vê uma prévia antes de salvar. Para aplicar um percentual, use Reajustar por percentual.",
-      "Lançamentos já feitos não mudam, e excluir um reajuste também não altera o que já foi gerado. Série de valor variável não tem reajuste, porque o valor dela é a média.",
+      "Os lançamentos já feitos a partir do mês escolhido acompanham o reajuste, menos os que você editou à mão. A prévia mostra quantos são atualizados. Os anteriores não mudam, e excluir um reajuste não altera o que já foi gerado. Série de valor variável não tem reajuste, porque o valor dela é a média.",
       "Também dá para mudar o valor, a categoria, a forma de pagamento ou a descrição direto num lançamento da série: ao salvar, o app pergunta Só este ou Este e os próximos. Os anteriores nunca mudam.",
     ],
     steps: [
       {
         title: "Abra uma ocorrência da série",
-        detail: "Toque nela em Início, ou em Ajustar na tela de confirmar valor.",
+        detail:
+          "Toque nela em Início e, no lançamento, toque em Ajustar recorrência. Pelo A confirmar, o Ajustar de Confirmar valor abre o mesmo sheet direto.",
       },
-      { title: "Toque em Ajustar recorrência", detail: "Ele abre em etapas, com prévia no fim." },
+      { title: "Abra o Ajustar recorrência", detail: "Ele abre em etapas, com prévia no fim." },
       {
         title: "Escolha o alcance",
         detail:
@@ -315,13 +317,13 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como registro o pagamento da fatura sem contar a despesa duas vezes?",
     answer: [
       "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em Faturas dos cartões, abra a fatura e toque em Pagar fatura. O app só marca a fatura como paga, e o saldo e os gráficos não mudam.",
-      "A fatura paga mostra Paga em, com a data e o valor, e sai de Próximas saídas. Para voltar atrás, segure Desfazer pagamento.",
+      "A fatura paga mostra Paga em, com a data e o valor, e sai de Próximas saídas. Para desfazer o pagamento, segure a lixeira ao lado de Paga em.",
     ],
     steps: [
       {
         title: "Abra a fatura",
         detail:
-          "Em Ajustes, Faturas dos cartões, escolha o cartão e a fatura. O botão não aparece em fatura sem compras.",
+          "Em Ajustes, Faturas dos cartões, escolha o cartão e a fatura. O botão aparece quando a fatura tem valor a pagar e ainda não foi paga.",
       },
       { title: "Toque em Pagar fatura", detail: "Abre em três etapas: Valor, Data e Prévia." },
       {
@@ -331,7 +333,8 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       },
       {
         title: "Toque em Registrar pagamento",
-        detail: "A fatura passa a mostrar Paga em. Segure Desfazer pagamento para desmarcar.",
+        detail:
+          "A fatura passa a mostrar Paga em. Para desfazer o pagamento, segure a lixeira ao lado dela.",
       },
     ],
   },
@@ -347,7 +350,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "O que mostra o card Ritmo de gastos?",
     answer: [
       "No Resumo, o card Ritmo de gastos compara quanto já saiu neste mês com o que tinha saído no mês anterior até o mesmo dia. No mês em curso, o corte é hoje. Num mês passado, vale o mês inteiro.",
-      "O chip diz quantos por cento acima ou abaixo você está, e a linha tracejada do gráfico é o mês anterior, dia a dia. Sem lançamentos no mês anterior, não há comparação e a linha some.",
+      "O chip diz quantos por cento acima ou abaixo você está, e a linha tracejada cinza é o mês anterior, dia a dia. No mês em curso, a tracejada na cor do app é a previsão até o fim do mês. Se o mês anterior for antes do seu primeiro lançamento, não há comparação e a linha some.",
     ],
   },
   "reserves-kinds": {
@@ -360,7 +363,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "reserves-move": {
     question: "Como guardo e retiro dinheiro de uma reserva?",
     answer: [
-      "Abra a reserva e toque em Guardar ou Retirar. Os dois abrem em etapas: Valor, Detalhes e Prévia. Guardar sai do saldo do mês e não pode passar dele. Retirar não pode passar do que há na reserva e pede um motivo (saúde, casa, carro, trabalho ou outro).",
+      "Abra a reserva e toque em Guardar ou Retirar. Os dois abrem em etapas: Valor, Detalhes e Prévia. Guardar sai do saldo do mês. Se passar dele, o app avisa (Maior que o saldo de <mês>), mas deixa guardar. Retirar não pode passar do que há na reserva e pede um motivo (saúde, casa, carro, trabalho ou outro).",
       "Em Detalhes dá para trocar a reserva (Guardar em, Retirar de) e informar a Data, que não pode ser futura. Guardar não é despesa: esses movimentos ficam à parte e não entram nos gastos do mês.",
       "Na retirada, a opção Lançar também como despesa cria, junto, um lançamento de despesa com a mesma data e o mesmo valor, na categoria que você escolher. Na lista, o movimento ganha o chip Virou despesa, que abre o lançamento. Apagar a retirada não apaga o lançamento: se quiser, apague no Início.",
     ],
@@ -463,7 +466,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       {
         title: "Na conta comercial, lance uma despesa",
         detail:
-          "Toque em Lançamento, escolha Despesa, informe o valor e, se quiser, uma categoria como Pró-labore.",
+          "Toque em Lançamento, escolha Despesa, informe o valor e a descrição (Pró-labore) e, se quiser, uma categoria. O app não traz uma categoria Pró-labore: crie em Categorias ou use Outras despesas.",
       },
       {
         title: "Troque para a Casa",
@@ -495,7 +498,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
         detail: "Desmarque o que não quer e ajuste as descrições.",
       },
       {
-        title: "Revise e importe",
+        title: "Importe",
         detail:
           "As categorias vêm sugeridas pelo seu histórico. Ao final, o app mostra um resumo do que entrou.",
       },
@@ -538,7 +541,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "sync-pair": {
     question: "Como pareio o celular com o hub?",
     answer: [
-      "O celular lê o QR code que o hub mostra no computador, ou você digita o código à mão. Depois de pareado, o app sincroniza sozinho ao voltar para ele, e o botão Sincronizar faz isso na hora.",
+      "O celular lê o QR code que o hub mostra no computador, ou você digita o código à mão. Depois de pareado, o app sincroniza sozinho ao voltar para ele, e o botão Sincronizar agora faz isso na hora.",
     ],
     steps: [
       {
@@ -586,7 +589,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como exporto meus dados?",
     answer: [
       "Em Ajustes, no grupo Seus dados, toque em Exportar dados. O app avisa sobre o arquivo e, na etapa seguinte, mostra uma prévia do que entra, antes de Baixar arquivo. O arquivo se chama homefinance-AAAA-MM-DD.json e vai para a pasta de downloads.",
-      "Ele traz todas as tabelas (perfis, categorias, formas de pagamento, lançamentos, recorrências e reajustes, reservas e movimentos, metas), incluindo o que você apagou, para que uma restauração não traga de volta o que já saiu. As credenciais do hub não entram. Funciona sem internet: o arquivo é montado no aparelho.",
+      "Ele traz todas as tabelas (perfis, categorias, formas de pagamento, lançamentos, recorrências e reajustes, reservas e movimentos, metas, contas, bens e dívidas do negócio e pagamentos de fatura), incluindo o que você apagou, para que uma restauração não traga de volta o que já saiu. As credenciais do hub não entram. Funciona sem internet: o arquivo é montado no aparelho.",
       "Atenção: o arquivo é texto simples, sem senha nem proteção, com todos os seus valores e descrições. Quem abrir lê tudo, então guarde-o onde só você acessa. Para restaurar um arquivo, veja Como importo um arquivo exportado.",
     ],
   },

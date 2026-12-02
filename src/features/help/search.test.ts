@@ -58,7 +58,7 @@ describe("searchHelp", () => {
 
   it("acha as respostas da conta comercial", () => {
     expect(ids("conta comercial")).toEqual(expect.arrayContaining([...ACCOUNT_IDS]));
-    expect(ids("criar conta comercial")).toContain("accounts-create");
+    expect(ids("escolha criar conta comercial")).toEqual(["accounts-create"]);
     expect(ids("atualize hub aparelhos")).toContain("accounts-update-first");
     expect(ids("somam")).toContain("accounts-separate");
     expect(ids("bem equipamento")).toContain("accounts-assets");
