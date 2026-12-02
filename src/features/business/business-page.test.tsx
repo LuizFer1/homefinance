@@ -92,6 +92,28 @@ describe("BusinessPage", () => {
     expect(screen.getByRole("button", { name: /Ateliê · Comercial/ })).toBeDefined();
   });
 
+  it("mostra Livre de dívidas como capital menos dívidas, sem a frase quando positivo", () => {
+    renderPage(FULL);
+    // 1.800.000 - 720.000 = 1.080.000
+    const tile = screen.getByTestId("business-free-of-debt");
+    expect(tile.textContent).toContain("10.800,00");
+    expect(tile.textContent).not.toContain("−");
+    expect(screen.getByText("Livre de dívidas")).toBeDefined();
+    expect(screen.queryByText("As dívidas passam do capital")).toBeNull();
+  });
+
+  it("dívidas acima do capital: valor negativo em expense-fg e a frase", () => {
+    renderPage(
+      stateOf([asset("a1", "inventory", "Farinha", 10_000, "2026-10-20")], [debt("d1", "Banco")]),
+    );
+    // 10.000 - 700.000 = -690.000
+    const tile = screen.getByTestId("business-free-of-debt");
+    expect(tile.textContent).toContain("−");
+    expect(tile.textContent).toContain("6.900,00");
+    expect(tile.parentElement?.className).toContain("text-expense-fg");
+    expect(screen.getByText("As dívidas passam do capital")).toBeDefined();
+  });
+
   it("lista os bens numa lista só, com nome, tipo, mês e valor", () => {
     renderPage(FULL);
     const rows = within(screen.getByRole("region", { name: "Bens" })).getAllByRole("listitem");

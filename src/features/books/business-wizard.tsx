@@ -23,6 +23,7 @@ const MAX_NAME = 40;
 const CHANGES = [
   { icon: "briefcase", text: "Uma aba Negócio com bens e dívidas aparece na barra de baixo." },
   { icon: "arrows-split", text: "Os lançamentos do negócio ficam separados dos da casa." },
+  { icon: "coins", text: "O pró-labore pode ir para a Casa como receita." },
 ] as const;
 
 export interface BusinessWizardProps {
@@ -146,7 +147,7 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                 maxLength={MAX_NAME}
                 placeholder="Padaria, Studio de Beleza…"
               />
-              <p class={HINT}>Aparece no seletor de conta.</p>
+              <p class={HINT}>Aparece no seletor de conta e no Resumo.</p>
               <div class="mt-4 rounded-[20px] bg-surface-2 p-4">
                 <h5 class="text-[13px] font-semibold text-muted">O que muda</h5>
                 <ul class="mt-3 space-y-3 text-sm">
