@@ -4,6 +4,7 @@ import { type AppState, EMPTY_APP_STATE } from "../../domain/model/app-state";
 import type { Asset } from "../../domain/model/asset";
 import type { Debt } from "../../domain/model/debt";
 import { ALIVE, DELETED_AT } from "../../domain/model/row.fake";
+import { hideValues } from "../privacy/privacy";
 import { BusinessPage, dueChip, paidPercent } from "./business-page";
 
 afterEach(cleanup);
@@ -90,6 +91,46 @@ describe("BusinessPage", () => {
     expect(screen.getByTestId("business-debt-total").textContent).toContain("7.200,00");
     expect(screen.getByText("Soma do valor atual dos 4 bens")).toBeDefined();
     expect(screen.getByRole("button", { name: /Ateliê · Comercial/ })).toBeDefined();
+  });
+
+  it("mostra Livre de dívidas como capital menos dívidas, sem a frase quando positivo", () => {
+    renderPage(FULL);
+    // 1.800.000 - 720.000 = 1.080.000
+    const tile = screen.getByTestId("business-free-of-debt");
+    expect(tile.textContent).toContain("10.800,00");
+    expect(tile.textContent).not.toContain("−");
+    expect(screen.getByText("Livre de dívidas")).toBeDefined();
+    expect(screen.queryByText("As dívidas passam do capital")).toBeNull();
+  });
+
+  it("dívidas acima do capital: valor negativo em expense-fg e a frase", () => {
+    renderPage(
+      stateOf([asset("a1", "inventory", "Farinha", 10_000, "2026-10-20")], [debt("d1", "Banco")]),
+    );
+    // 10.000 - 700.000 = -690.000
+    const tile = screen.getByTestId("business-free-of-debt");
+    expect(tile.textContent).toContain("−");
+    expect(tile.textContent).toContain("6.900,00");
+    expect(tile.parentElement?.className).toContain("text-on-highlight-negative");
+    expect(screen.getByText("As dívidas passam do capital")).toBeDefined();
+  });
+
+  it("valor de 7 dígitos encolhe para caber no tile", () => {
+    renderPage(
+      stateOf(
+        [asset("a1", "inventory", "Estoque", 5_000, "2026-10-20")],
+        [debt("d1", "Banco", { principalMinor: 123_456_700, balanceMinor: 123_456_700 })],
+      ),
+    );
+    expect(screen.getByTestId("business-free-of-debt").textContent).toContain("1.234.517,00");
+    expect(screen.getByTestId("business-debt-total").getAttribute("style")).toContain("14px");
+  });
+
+  it("com valores ocultos o tile não vaza o número", () => {
+    hideValues.value = true;
+    renderPage(FULL);
+    expect(screen.getByTestId("business-free-of-debt").textContent).not.toContain("10.800");
+    hideValues.value = false;
   });
 
   it("lista os bens numa lista só, com nome, tipo, mês e valor", () => {
