@@ -147,17 +147,16 @@ function MovementRow({ state, movement, first, onOpen, onOpenExpense }: Movement
       {/*
         A linha é um div com o botão esticado por baixo (absolute inset-0): o chip
         "Virou despesa" é outro botão e não pode morar dentro dele. O clique do botão
-        sobe até o div, que abre o movimento; o chip para a propagação.
+        abre o movimento; o chip fica acima dele (z-10) e abre o lançamento.
       */}
-      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: o teclado usa o botão esticado por baixo, cujo clique sobe até aqui */}
       <div
         data-testid="movement-row"
-        onClick={() => onOpen(movement)}
         class="hf-press relative flex min-h-[60px] w-full items-center gap-3 py-3 text-left"
       >
         <button
           type="button"
-          aria-label={`${out ? "Retirou" : "Guardou"} ${signedBRL(movement.amountMinor, "always")}`}
+          aria-label={`${out ? "Retirou" : "Guardou"} ${signedBRL(movement.amountMinor, "always")}, ${date}${movement.description ? `, ${movement.description}` : ""}`}
+          onClick={() => onOpen(movement)}
           class="absolute inset-0"
         />
         <span
@@ -169,10 +168,8 @@ function MovementRow({ state, movement, first, onOpen, onOpenExpense }: Movement
           <Icon name={out ? "arrow-up-right" : "arrow-down-left"} size={18} />
         </span>
         <span class="min-w-0 flex-1">
-          <span class="flex items-center gap-2">
-            <span class="min-w-0 truncate text-[15px] font-medium">
-              {out ? "Retirou" : "Guardou"}
-            </span>
+          <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span class="shrink-0 text-[15px] font-medium">{out ? "Retirou" : "Guardou"}</span>
             {became !== null && (
               <button
                 type="button"
@@ -193,7 +190,7 @@ function MovementRow({ state, movement, first, onOpen, onOpenExpense }: Movement
             <span class="truncate">{movementSub(movement, author?.name ?? null)}</span>
           </span>
         </span>
-        <span class="pointer-events-none shrink-0 text-right">
+        <span class="shrink-0 text-right">
           <span
             class={`hf-num block text-[15px] font-semibold ${out ? "text-fg" : "text-income-fg"}`}
           >

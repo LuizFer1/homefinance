@@ -261,7 +261,9 @@ describe("ReserveDetail", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retirar" }));
     fireEvent.click(screen.getByRole("button", { name: "Editar reserva" }));
     fireEvent.click(screen.getByRole("button", { name: /Reservas/ }));
-    fireEvent.click(screen.getAllByTestId("movement-row")[0] as HTMLElement);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^(Retirou|Guardou)/ })[0] as HTMLElement,
+    );
     expect(cbs.onDeposit).toHaveBeenCalled();
     expect(cbs.onWithdraw).toHaveBeenCalled();
     expect(cbs.onEdit).toHaveBeenCalled();
