@@ -33,11 +33,18 @@ describe("conteúdo da ajuda", () => {
     expect(backup?.ids).toEqual(["privacy-export", "privacy-import"]);
   });
 
-  it("steps só existem onde declarado: pareamento e importação", () => {
+  it("steps só existem onde declarado: os artigos que são passo a passo", () => {
     const withSteps = Object.entries(HELP_TEXT_PT)
       .filter(([, text]) => text.steps !== undefined || text.variants !== undefined)
       .map(([id]) => id);
-    expect(withSteps.sort()).toEqual(["import-how", "sync-pair"]);
+    expect(withSteps.sort()).toEqual([
+      "cards-pay-invoice",
+      "import-how",
+      "recurrence-adjust",
+      "recurrence-installments",
+      "reserves-move",
+      "sync-pair",
+    ]);
   });
 
   it("todo tema tem ao menos uma pergunta", () => {
@@ -69,10 +76,31 @@ describe("conteúdo da ajuda", () => {
     expect(entries.map((entry) => entry.id)).toEqual([...ACCOUNT_IDS]);
 
     const text = (id: string) => (HELP_TEXT_PT[id]?.answer ?? []).join(" ");
-    expect(text("accounts-create")).toContain("ícone de loja");
-    expect(text("accounts-switch")).toContain("volta à pessoal");
+    expect(text("accounts-create")).toContain("Criar conta comercial");
+    expect(text("accounts-switch")).toContain("Trocar de conta");
     expect(text("accounts-separate")).toContain("nunca somam");
     expect(text("accounts-update-first")).toContain("todos os aparelhos e o hub");
+  });
+
+  it("os recursos da fase 8 citam os rótulos que o app mostra", () => {
+    const all = (id: string) => {
+      const text = HELP_TEXT_PT[id];
+      const steps = (text?.steps ?? []).map((step) => `${step.title} ${step.detail ?? ""}`);
+      return [...(text?.answer ?? []), ...steps].join(" ");
+    };
+    expect(all("recurrence-adjust")).toContain("Ajustar recorrência");
+    expect(all("recurrence-adjust")).toContain("Reajustar por percentual");
+    expect(all("recurrence-adjust")).not.toContain("Reajustar série");
+    expect(all("recurrence-installments")).toContain("passo Pagamento");
+    expect(all("cards-pay-invoice")).toContain("Pagar fatura");
+    expect(all("cards-pay-invoice")).toContain("Desfazer pagamento");
+    expect(all("reserves-move")).toContain("Lançar também como despesa");
+    expect(all("reserves-move")).toContain("Virou despesa");
+    expect(all("dashboard-pace")).toContain("mês anterior");
+    expect(all("sync-pair")).toContain("QR code");
+    expect(all("privacy-export")).toContain("Exportar dados");
+    expect(all("privacy-import")).toContain("Importar backup");
+    expect(all("import-how")).toContain("Seus dados");
   });
 
   it("o tema da conta comercial explica bens, dívidas, capital, o bloco Negócio e que não são receita nem despesa", () => {
@@ -83,6 +111,7 @@ describe("conteúdo da ajuda", () => {
     expect(text("accounts-debts")).toContain("não pode ser maior");
     expect(text("accounts-capital")).toContain("capital em estoque");
     expect(text("accounts-capital")).toContain("dívidas totais");
+    expect(text("accounts-capital")).toContain("Livre de dívidas");
     expect(text("accounts-panel")).toContain("capital total aplicado");
     expect(text("accounts-not-spending")).toContain("nunca entram em receitas, despesas");
   });
