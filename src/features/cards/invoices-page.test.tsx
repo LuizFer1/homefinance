@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { card, legacyCard, purchase, world } from "../../domain/cards/fixtures.fake";
+import { card, legacyCard, payment, purchase, world } from "../../domain/cards/fixtures.fake";
+import { HOLD_MS } from "../ui/hold-button";
 import { InvoicesPage } from "./invoices-page";
 
 afterEach(cleanup);
@@ -118,5 +119,123 @@ describe("InvoicesPage: identidade do cartão", () => {
     const secao = screen.getByTestId("card-invoices");
     expect(within(secao).getByTestId("card-mark")).toBeDefined();
     expect(within(secao).queryByTestId("icon-credit-card")).toBeNull();
+  });
+});
+
+describe("InvoicesPage: pagamento", () => {
+  const compras = [
+    purchase("a", "nu", "2026-09-20", 10_000),
+    purchase("b", "nu", "2026-10-06", 4_000),
+  ];
+
+  function comStore(state = world({ methods: [nu], transactions: compras })) {
+    const store = {
+      payInvoice: vi.fn().mockResolvedValue(undefined),
+      unpayInvoice: vi.fn().mockResolvedValue(undefined),
+    };
+    render(<InvoicesPage state={state} today="2026-10-10" onBack={vi.fn()} store={store} />);
+    return store;
+  }
+
+  it("os chips dizem aberta, fechada, paga e vencida pelo status", () => {
+    montar(
+      world({
+        methods: [nu],
+        transactions: [
+          purchase("x", "nu", "2026-07-20", 5_000),
+          purchase("y", "nu", "2026-08-20", 5_000),
+          purchase("z", "nu", "2026-09-20", 5_000),
+          purchase("w", "nu", "2026-10-06", 5_000),
+        ],
+        payments: [payment("p", "nu", "2026-09")],
+      }),
+    );
+
+    expect(screen.getByRole("radio", { name: "Nov · aberta" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Out · fechada" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Set · paga" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Ago · vencida" })).toBeDefined();
+  });
+
+  it("registra o pagamento em três etapas, com o total preenchido e a prévia", async () => {
+    const store = comStore();
+    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pagar fatura" }));
+
+    const valor = screen.getByRole("textbox") as HTMLInputElement;
+    expect(valor.value).toBe("100,00");
+    fireEvent.input(valor, { target: { value: "3000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ontem" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    const previa = screen.getByTestId("pay-preview").textContent ?? "";
+    expect(previa).toContain("Fatura de outubro do Nubank · paga em");
+    expect(previa).toContain("30,00");
+    expect(screen.getByText(/a menos que o total calculado/).textContent).toContain("70,00");
+
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() =>
+      expect(store.payInvoice).toHaveBeenCalledWith("nu", "2026-10", {
+        amountMinor: 3_000,
+        paidOn: "2026-10-09",
+      }),
+    );
+  });
+
+  it("falha ao gravar mantém o sheet aberto, com o erro", async () => {
+    const store = comStore();
+    store.payInvoice.mockRejectedValue(new Error("disco cheio"));
+    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pagar fatura" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("disco cheio");
+  });
+
+  it("valor zerado trava a etapa de valor", () => {
+    comStore();
+    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pagar fatura" }));
+    fireEvent.input(screen.getByRole("textbox"), { target: { value: "" } });
+
+    expect(screen.getByRole("button", { name: "Continuar" })).toHaveProperty("disabled", true);
+  });
+
+  it("a fatura paga mostra 'Paga em' e desfaz segurando, sem botão de registrar", () => {
+    vi.useFakeTimers();
+    try {
+      const store = comStore(
+        world({
+          methods: [nu],
+          transactions: compras,
+          payments: [payment("p", "nu", "2026-10", { paidOn: "2026-10-08", amountMinor: 9_500 })],
+        }),
+      );
+      fireEvent.click(screen.getByRole("radio", { name: "Out · paga" }));
+
+      expect(screen.getByTestId("invoice-paid").textContent).toContain("Paga em");
+      expect(screen.getByTestId("invoice-paid").textContent).toContain("95,00");
+      expect(screen.getByTestId("invoice-paid").textContent).toContain(
+        "a menos que o total calculado",
+      );
+      expect(screen.getByTestId("invoice-paid").textContent).toContain("Paga em 8 out");
+      expect(screen.queryByRole("button", { name: "Pagar fatura" })).toBeNull();
+
+      const desfazer = screen.getByRole("button", { name: /Desfazer pagamento/ });
+      fireEvent.pointerDown(desfazer);
+      expect(store.unpayInvoice).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(HOLD_MS);
+      expect(store.unpayInvoice).toHaveBeenCalledWith("nu", "2026-10");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("fatura sem total não oferece pagamento", () => {
+    comStore(world({ methods: [nu] }));
+    expect(screen.queryByRole("button", { name: "Pagar fatura" })).toBeNull();
   });
 });
