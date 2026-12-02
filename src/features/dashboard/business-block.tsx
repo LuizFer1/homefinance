@@ -1,6 +1,6 @@
 import type { CapitalByKind } from "../../domain/projections/business";
 import type { Totals } from "../../domain/projections/selectors";
-import { brl, Money } from "../ui/money";
+import { brl, MINUS, Money } from "../ui/money";
 import { Block } from "./parts";
 
 export interface BusinessBlockProps {
@@ -11,6 +11,10 @@ export interface BusinessBlockProps {
   debtMinor: number;
   /** Nome do mês do seletor ("novembro"), para o título "Resultado de novembro". */
   monthName?: string;
+  /** Variação do resultado contra o mês anterior no mesmo dia; `null` sem base. */
+  changePercent?: number | null;
+  /** Mês anterior abreviado ("out"), para "+12% vs. out". */
+  previousMonthShort?: string;
 }
 
 function Row({
@@ -53,7 +57,14 @@ function TodayChip({ testId }: { testId: string }) {
  * metades são rotuladas à parte, e as de patrimônio dizem "hoje". Mesmos números do
  * painel do hub.
  */
-export function BusinessBlock({ month, capital, debtMinor, monthName }: BusinessBlockProps) {
+export function BusinessBlock({
+  month,
+  capital,
+  debtMinor,
+  monthName,
+  changePercent = null,
+  previousMonthShort = "",
+}: BusinessBlockProps) {
   return (
     <Block title="Negócio">
       <section
@@ -63,13 +74,22 @@ export function BusinessBlock({ month, capital, debtMinor, monthName }: Business
         <h3 class="text-sm font-medium text-on-highlight-muted">
           {monthName === undefined ? "Resultado do mês" : `Resultado de ${monthName}`}
         </h3>
-        <p class="mt-2">
+        <p class="mt-2 flex flex-wrap items-center gap-2.5">
           <Money
             minor={month.balanceMinor}
             size={32}
             testId="business-result"
             unitClass="text-on-highlight-muted"
           />
+          {changePercent !== null && previousMonthShort !== "" && (
+            <span
+              data-testid="business-change"
+              class="inline-flex h-7 items-center rounded-full bg-white/45 px-2.5 text-xs font-semibold whitespace-nowrap"
+            >
+              {changePercent > 0 ? "+" : changePercent < 0 ? MINUS : ""}
+              {Math.abs(changePercent)}% vs. {previousMonthShort}
+            </span>
+          )}
         </p>
         <div class="mt-4 grid grid-cols-2 gap-2.5">
           <div class="rounded-2xl bg-white/34 px-3.5 py-3">

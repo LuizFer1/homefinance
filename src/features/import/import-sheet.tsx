@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cardDetail, listCreditCards } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
+import { detectDocumentKind, entriesPeriod } from "../../domain/import/detect";
 import { groupLines } from "../../domain/import/lines";
 import { suggestLinks } from "../../domain/import/link";
 import {
   type DocumentKind,
   detectReferenceMonth,
+  type ParsedEntry,
   parseStatement,
   SKIP_REASON_LABEL,
   type SkippedLine,
@@ -29,12 +31,14 @@ import { periodLabel } from "../recurrence/adjust-sheet";
 import { describeError } from "../session/session";
 import { DashedTile } from "../transactions/pick-parts";
 import { Button } from "../ui/button";
-import { RadioChip } from "../ui/chip";
+import { RadioChip, StatusChip } from "../ui/chip";
 import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
 import { IconTile } from "../ui/tile";
+import { CompleteSheet, printedDate, printedRest } from "./complete-sheet";
+import { FileCard, RecognizedAs } from "./file-card";
 import { PdfPasswordError, PdfReaderUnavailableError, type ReadPdf } from "./read-pdf";
 import type { ImportResult } from "./store";
 
@@ -54,6 +58,8 @@ export interface ImportSheetProps {
   /** Grava um cartão novo; presente, a escolha do cartão oferece "Novo cartão de crédito". */
   onCreateCard?: (draft: PaymentMethodDraft) => Promise<PaymentMethod>;
   onImport: (plan: ReturnType<typeof planImport>) => Promise<ImportResult>;
+  /** Abre o Classificar restrito a estes lançamentos (os importados sem categoria). */
+  onClassify?: (ids: Ulid[]) => void;
   onClose: () => void;
 }
 
@@ -81,7 +87,26 @@ interface ImportSummary {
   /** Linhas cujo id já estava no banco (reimportação, ou apagada depois). */
   existing: number;
   skipped: SkippedLine[];
+  /** Importadas agora sem categoria: o Classificar do resumo trabalha só nelas. */
+  uncategorized: Ulid[];
 }
+
+/** Filtro de exibição da revisão: não mexe na seleção nem no que é gravado. */
+type Filter = "all" | "new" | "existing" | "unread";
+
+/** Linha "Não entendi" que a pessoa completou: o texto original identifica qual foi. */
+interface Filled {
+  /** Posição da linha no PDF: duas linhas de texto igual não se confundem. */
+  at: number;
+  entry: ParsedEntry;
+}
+
+const FILTERS = [
+  { value: "all", label: "Todas" },
+  { value: "new", label: "Novas" },
+  { value: "existing", label: "Já existiam" },
+  { value: "unread", label: "Não entendi" },
+] as const;
 
 const DOC_OPTIONS = [
   { value: "card", label: "Fatura de cartão", icon: "credit-card" },
@@ -145,6 +170,7 @@ export function ImportSheet({
   readPdf,
   onCreateCard,
   onImport,
+  onClassify,
   onClose,
 }: ImportSheetProps) {
   const methods = listPaymentMethods(state);
@@ -166,14 +192,38 @@ export function ImportSheet({
   // Nome do arquivo para o subtítulo da revisão; só existe quando o seletor entrega um File.
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [pages, setPages] = useState(0);
+  const [filter, setFilter] = useState<Filter>("all");
+  // Linhas completadas à mão: sobrevivem a "Mês da fatura" e a "Ler como", que refazem as linhas.
+  const [filled, setFilled] = useState<Filled[]>([]);
+  const [completing, setCompleting] = useState<SkippedLine | null>(null);
+  // "Trocar" volta à escolha e abre o seletor assim que o input existir de novo.
+  const pickAfterChoose = useRef(false);
 
   const categoryIndex = useMemo(() => buildCategoryIndex(state), [state]);
   const estimates = pendingEstimates(state);
   const needsCard = doc === "card" && methodId === null;
+  const detected = useMemo(() => detectDocumentKind(lines), [lines]);
 
-  function buildRows(source: string[], month: string): { rows: Row[]; skipped: SkippedLine[] } {
-    const { entries, skipped: dropped } = parseStatement(source, doc, month);
-    const ctx: ImportContext = { paymentMethodId: methodId, referenceMonth: month, book };
+  useEffect(() => {
+    if (phase.step !== "choose" || !pickAfterChoose.current) return;
+    pickAfterChoose.current = false;
+    fileInput.current?.click();
+  }, [phase.step]);
+
+  function buildRows(
+    source: string[],
+    month: string,
+    kind: DocumentKind = doc,
+    method: Ulid | null = methodId,
+    done: readonly Filled[] = filled,
+  ): { rows: Row[]; skipped: SkippedLine[] } {
+    const parsed = parseStatement(source, kind, month);
+    const dropped = parsed.skipped.filter((line) => !done.some((item) => item.at === line.at));
+    // As completadas vão no fim: o ordinal de duas linhas iguais conta pela ordem, e
+    // acrescentar no fim não muda a semente de nenhuma linha que o leitor já tinha.
+    const entries = [...parsed.entries, ...done.map((item) => item.entry)];
+    const ctx: ImportContext = { paymentMethodId: method, referenceMonth: month, book };
     // Pela semente e pelos campos, não só pelo id: uma linha que confirmou uma
     // estimativa não criou transação com o próprio id, e o id v1 pode ser de
     // outro fato (`classifyImport`).
@@ -218,7 +268,8 @@ export function ImportSheet({
     setError(null);
     setPhase({ step: "reading" });
     try {
-      const found = groupLines(await readPdf(file, password));
+      const items = await readPdf(file, password);
+      const found = groupLines(items);
       if (found.length === 0) {
         setError("Este PDF não tem texto — parece escaneado. Use o PDF baixado do banco.");
         setPhase({ step: "choose" });
@@ -226,7 +277,8 @@ export function ImportSheet({
       }
       const fallback = today.slice(0, 7);
       const month = doc === "card" ? detectReferenceMonth(found, fallback) : fallback;
-      const built = buildRows(found, month);
+      // Sem completadas: as do arquivo anterior não valem para este.
+      const built = buildRows(found, month, doc, methodId, []);
       if (built.rows.length === 0) {
         setError(
           built.skipped.length === 0
@@ -237,6 +289,9 @@ export function ImportSheet({
         return;
       }
       setLines(found);
+      setPages(items.reduce((max, item) => Math.max(max, item.page), 0));
+      setFilled([]);
+      setFilter("all");
       setReferenceMonth(month);
       setRows(built.rows);
       setSkipped(built.skipped);
@@ -258,6 +313,40 @@ export function ImportSheet({
     const rebuilt = buildRows(lines, month);
     setRows(rebuilt.rows);
     setSkipped(rebuilt.skipped);
+  }
+
+  /** "Ler como <outro>": refaz as linhas com o outro tipo, sobre o mesmo texto do PDF. */
+  function readAs(next: DocumentKind) {
+    // Mais de um cartão: a fatura é de qual? Volta à escolha, com o tipo já marcado.
+    if (next === "card" && cards.length > 1) {
+      setDoc("card");
+      setMethodId(null);
+      setPhase({ step: "choose" });
+      return;
+    }
+    const method = next === "card" ? (cards[0]?.id ?? null) : null;
+    const month =
+      next === "card" ? detectReferenceMonth(lines, today.slice(0, 7)) : today.slice(0, 7);
+    setDoc(next);
+    setMethodId(method);
+    setReferenceMonth(month);
+    const rebuilt = buildRows(lines, month, next, method);
+    setRows(rebuilt.rows);
+    setSkipped(rebuilt.skipped);
+  }
+
+  function complete(line: SkippedLine, entry: ParsedEntry) {
+    const at = line.at ?? -1;
+    const next = [...filled, { at, entry: { ...entry, at } }];
+    setFilled(next);
+    const rebuilt = buildRows(lines, referenceMonth, doc, methodId, next);
+    // As escolhas já feitas na revisão (caixa e categoria) não se perdem: a completada
+    // é sempre a última das refeitas, e entra no fim sem depender do tamanho da lista.
+    const added = rebuilt.rows[rebuilt.rows.length - 1];
+    setRows((current) => (added === undefined ? current : [...current, added]));
+    setSkipped(rebuilt.skipped);
+    setCompleting(null);
+    setFilter("all");
   }
 
   function patch(index: number, changes: Partial<Row>) {
@@ -284,6 +373,9 @@ export function ImportSheet({
         slotsOf(fullState),
       );
       const result = await onImport(plan);
+      const uncategorized = plan.transactions
+        .filter((item) => item.draft.categoryId == null)
+        .map((item) => item.id);
       setPhase({
         step: "done",
         result,
@@ -292,6 +384,7 @@ export function ImportSheet({
           imported: result.transactions + result.confirmed,
           existing: rows.filter((row) => row.existing).length,
           skipped,
+          uncategorized,
         },
       });
     } catch (cause) {
@@ -311,6 +404,18 @@ export function ImportSheet({
         {error}
       </p>
     );
+
+  if (completing !== null) {
+    return (
+      <CompleteSheet
+        line={completing}
+        referenceMonth={referenceMonth}
+        today={today}
+        onDone={(entry) => complete(completing, entry)}
+        onCancel={() => setCompleting(null)}
+      />
+    );
+  }
 
   if (phase.step === "reading") {
     return (
@@ -360,7 +465,7 @@ export function ImportSheet({
 
   if (phase.step === "done") {
     const { transactions, series, confirmed } = phase.result;
-    const { imported, existing, skipped: unread } = phase.summary;
+    const { imported, existing, skipped: unread, uncategorized } = phase.summary;
     return (
       <div>
         {header("Importar extrato ou fatura", "Resumo da importação")}
@@ -372,11 +477,30 @@ export function ImportSheet({
               ? `${confirmed} ${confirmed === 1 ? "estimativa confirmada" : "estimativas confirmadas"}`
               : `${transactions} ${transactions === 1 ? "lançamento importado" : "lançamentos importados"}`}
         </p>
+        <div class="mt-4">
+          <FileCard
+            name={fileName}
+            pages={pages}
+            onChange={() => {
+              pickAfterChoose.current = true;
+              setPhase({ step: "choose" });
+            }}
+          />
+        </div>
+        <div class="mt-4">
+          {/* Já gravado: a discordância da detecção só importa antes de salvar. */}
+          <RecognizedAs kind={doc} detected={null} period={entriesPeriod(rows)} />
+        </div>
         <dl class="mt-4 grid grid-cols-3 gap-2" aria-label="Resumo da importação">
-          <SummaryCount label="Importadas" value={imported} icon="check" tone="text-income-fg" />
-          <SummaryCount label="Já existiam" value={existing} icon="repeat" tone="text-fg" />
+          <SummaryCount label="importadas" value={imported} icon="check" tone="text-income-fg" />
           <SummaryCount
-            label="Não interpretadas"
+            label="já existiam, puladas"
+            value={existing}
+            icon="repeat"
+            tone="text-fg"
+          />
+          <SummaryCount
+            label="não interpretadas"
             value={unread.length}
             icon="warning"
             tone="text-warning-fg"
@@ -398,9 +522,30 @@ export function ImportSheet({
           <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-warning/[0.12] px-3.5 py-3 text-sm">
             <Icon name="warning" size={18} class="mt-px shrink-0 text-warning-fg" />
             {unread.length === 1
-              ? "1 linha não foi entendida e ficou de fora."
-              : `${unread.length} linhas não foram entendidas e ficaram de fora.`}
+              ? "1 linha não foi entendida e ficou de fora. Revise para completar."
+              : `${unread.length} linhas não foram entendidas e ficaram de fora. Revise para completar.`}
           </p>
+        )}
+        {uncategorized.length > 0 && onClassify !== undefined && (
+          <div class="mt-4 flex items-center gap-3 rounded-2xl bg-surface-2 p-3.5">
+            <DashedTile />
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold">
+                {uncategorized.length}{" "}
+                {uncategorized.length === 1 ? "ficou sem categoria" : "ficaram sem categoria"}
+              </p>
+              <p class="mt-0.5 text-[13px] leading-[1.3] text-muted">
+                Os parecidos também estavam sem categoria
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onClassify(uncategorized)}
+              class="hf-press inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold text-accent-300"
+            >
+              Classificar
+            </button>
+          </div>
         )}
         {unread.length > 0 && (
           <div class="mt-4">
@@ -414,12 +559,27 @@ export function ImportSheet({
               ))}
             </ul>
             <p class={HINT}>
-              Lance à mão o que faltar. O texto fica só aqui, no aparelho: nada é enviado.
+              Revise para completar. O texto fica só aqui, no aparelho: nada é enviado.
             </p>
           </div>
         )}
         <SheetFooter>
-          <Button class="w-full" onClick={onClose}>
+          {unread.length > 0 && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                // Refaz a classificação contra o banco já gravado: o que acabou de entrar é "já existe".
+                const rebuilt = buildRows(lines, referenceMonth);
+                setRows(rebuilt.rows);
+                setSkipped(rebuilt.skipped);
+                setFilter("unread");
+                setPhase({ step: "review" });
+              }}
+            >
+              Revisar linhas
+            </Button>
+          )}
+          <Button class="flex-1" onClick={onClose}>
             Concluir
           </Button>
         </SheetFooter>
@@ -432,9 +592,95 @@ export function ImportSheet({
     // Reimportar o mesmo arquivo deixa tudo travado: sem este caminho a pessoa
     // nunca veria o resumo dizendo que tudo já existia.
     const onlyExisting = selected === 0 && rows.some((row) => row.existing);
+    const counts: Record<Filter, number> = {
+      all: rows.length + skipped.length,
+      new: rows.filter((row) => !row.existing).length,
+      existing: rows.filter((row) => row.existing).length,
+      unread: skipped.length,
+    };
+    const visible = rows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) =>
+        filter === "all" || filter === "unread"
+          ? filter === "all"
+          : filter === "new"
+            ? !row.existing
+            : row.existing,
+      );
+    const showUnread = filter === "all" || filter === "unread";
+    // Linhas e "Não entendi" na ordem em que estão no PDF (`at`); sem posição, vão ao fim.
+    const merged = [
+      ...visible.map((item) => ({ kind: "row" as const, at: item.row.at ?? 1e9, ...item })),
+      ...(showUnread ? skipped : []).map((line) => ({
+        kind: "unread" as const,
+        at: line.at ?? 1e9,
+        line,
+      })),
+    ].sort((x, y) => x.at - y.at);
+    const unreadItem = (line: SkippedLine) => {
+      const date = printedDate(line.text, referenceMonth);
+      return (
+        <li
+          key={`unread-${line.at}-${line.text}`}
+          class="my-2 flex gap-3 rounded-2xl border-l-[3px] border-warning bg-warning/[0.12] py-3 pr-3 pl-3"
+        >
+          <input
+            type="checkbox"
+            aria-label={`Não entendi: ${line.text}`}
+            checked={false}
+            disabled
+            class="mt-0.5 size-[22px] shrink-0 bg-transparent"
+          />
+          <div class="flex min-w-0 flex-1 flex-col gap-2">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="min-w-0 break-words font-mono text-sm font-semibold tracking-[-0.02em]">
+                {date === null ? "" : `${date.slice(8, 10)}/${date.slice(5, 7)} `}
+                {date === null ? line.text : printedRest(line.text)}
+              </span>
+              <span class="shrink-0 text-[13px] text-muted">sem valor</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <StatusChip tone="warning">Não entendi</StatusChip>
+              <button
+                type="button"
+                onClick={() => setCompleting(line)}
+                class="hf-press inline-flex h-8 items-center rounded-full bg-surface-2 px-3.5 text-[13px] font-semibold"
+              >
+                Completar
+              </button>
+            </div>
+          </div>
+        </li>
+      );
+    };
+    const readAsOther =
+      detected !== null && detected !== doc && (detected === "account" || cards.length > 0);
     return (
       <div>
         {header("Revisar linha a linha", fileName ?? "Confira antes de salvar")}
+        <div class="mt-4">
+          <RecognizedAs
+            kind={doc}
+            detected={detected}
+            period={entriesPeriod(rows)}
+            cardName={methods.find((method) => method.id === methodId)?.name ?? null}
+            onReadAs={readAsOther ? readAs : undefined}
+          />
+        </div>
+        <fieldset class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+          <legend class="sr-only">Filtrar linhas</legend>
+          {FILTERS.map((item) => (
+            <RadioChip
+              key={item.value}
+              name="import-filter"
+              value={item.value}
+              checked={filter === item.value}
+              onSelect={() => setFilter(item.value)}
+            >
+              {item.label} {counts[item.value]}
+            </RadioChip>
+          ))}
+        </fieldset>
         {doc === "card" && (
           <div class="mt-4">
             <label class={LABEL} for="import-month">
@@ -452,7 +698,9 @@ export function ImportSheet({
         )}
 
         <ul class="mt-2" aria-label="Lançamentos encontrados">
-          {rows.map((row, index) => {
+          {merged.map((item) => {
+            if (item.kind === "unread") return unreadItem(item.line);
+            const { row, index } = item;
             const categories = listCategoriesFor(state, row.kind);
             const linkable = estimates.filter((estimate) => estimate.kind === row.kind);
             const linked = linkable.find((estimate) => estimate.id === row.linkTo) ?? null;

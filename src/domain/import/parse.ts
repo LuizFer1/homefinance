@@ -27,6 +27,8 @@ export interface ParsedEntry {
   amountMinor: number;
   kind: TransactionKind;
   installment: Installment | null;
+  /** Posição da linha no texto do PDF; ordena a revisão e distingue linhas de texto igual. */
+  at?: number;
   /** Vem marcada na revisão? */
   selected: boolean;
   /** Por que está desmarcada ou merece atenção. */
@@ -46,6 +48,8 @@ export const SKIP_REASON_LABEL: Record<SkipReason, string> = {
 /** Linha descartada pelo leitor, com o texto original para o usuário conferir. */
 export interface SkippedLine {
   text: string;
+  /** Posição da linha no texto do PDF (ver `ParsedEntry.at`). */
+  at?: number;
   reason: SkipReason;
 }
 
@@ -227,9 +231,11 @@ export function parseStatement(
 ): ParseResult {
   const entries: ParsedEntry[] = [];
   const skipped: SkippedLine[] = [];
-  const skip = (text: string, reason: SkipReason) => skipped.push({ text, reason });
+  let at = 0;
+  const skip = (text: string, reason: SkipReason) => skipped.push({ text, reason, at });
 
-  for (const line of lines) {
+  for (const [position, line] of lines.entries()) {
+    at = position;
     const prefix = readDate(line, referenceMonth);
     if (prefix === null) {
       if (startsWithDate(line)) skip(line, "invalid-date");
@@ -304,6 +310,7 @@ export function parseStatement(
     }
 
     entries.push({
+      at,
       date: prefix.date,
       description: rawDescription,
       rawDescription,

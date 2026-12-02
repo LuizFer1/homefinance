@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_IDS } from "./accounts.fake";
-import { HELP_STRUCTURE, HELP_TEXT_PT, HELP_TOPIC_LABELS_PT, HELP_TOPICS } from "./content";
+import {
+  HELP_CHIPS,
+  HELP_STRUCTURE,
+  HELP_SUGGESTIONS,
+  HELP_TEXT_PT,
+  HELP_TOPIC_LABELS_PT,
+  HELP_TOPICS,
+} from "./content";
 import { PHASE_3_IDS } from "./phase-3.fake";
 
 describe("conteúdo da ajuda", () => {
@@ -8,6 +15,29 @@ describe("conteúdo da ajuda", () => {
     const ids = HELP_STRUCTURE.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(Object.keys(HELP_TEXT_PT).sort()).toEqual([...ids].sort());
+  });
+
+  it("todo id de chip e de sugestão existe, e os chips apontam para temas reais", () => {
+    const ids = new Set(HELP_STRUCTURE.map((entry) => entry.id));
+    for (const chip of HELP_CHIPS) {
+      expect(HELP_TOPICS).toContain(chip.topic);
+      for (const id of chip.ids ?? []) expect(ids.has(id), id).toBe(true);
+    }
+    expect(HELP_SUGGESTIONS.length).toBeGreaterThanOrEqual(2);
+    expect(HELP_SUGGESTIONS.length).toBeLessThanOrEqual(3);
+    for (const id of HELP_SUGGESTIONS) expect(ids.has(id), id).toBe(true);
+  });
+
+  it("Backup aponta para exportar e importar", () => {
+    const backup = HELP_CHIPS.find((chip) => chip.label === "Backup");
+    expect(backup?.ids).toEqual(["privacy-export", "privacy-import"]);
+  });
+
+  it("steps só existem onde declarado: pareamento e importação", () => {
+    const withSteps = Object.entries(HELP_TEXT_PT)
+      .filter(([, text]) => text.steps !== undefined || text.variants !== undefined)
+      .map(([id]) => id);
+    expect(withSteps.sort()).toEqual(["import-how", "sync-pair"]);
   });
 
   it("todo tema tem ao menos uma pergunta", () => {

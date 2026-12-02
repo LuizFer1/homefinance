@@ -69,3 +69,13 @@ export function digitsOf(field: HTMLInputElement): string {
   field.value = maskDigits(digits);
   return digits;
 }
+
+/**
+ * Acrescenta uma tecla ("0".."9" ou "00") aos dígitos. Recusa a tecla inteira se
+ * o total passar de `MAX_DIGITS`: `onlyDigits` cortaria só o excedente e "00"
+ * viraria um dígito, mudando o valor que já estava na tela.
+ */
+export function appendKey(digits: string, key: string): string {
+  const joined = (digits + key).replace(/^0+/, "");
+  return joined.length > MAX_DIGITS ? digits : onlyDigits(joined);
+}

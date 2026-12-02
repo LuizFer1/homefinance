@@ -16,9 +16,21 @@ export function formatMonths(months: number): string {
   return tenths.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 }
 
-/** Seis segmentos, cada um com a fração (0..1) daquele mês coberta. */
+/** Segmentos do medidor: um por mês de cobertura, e o último vale "8+". */
+export const METER_SEGMENTS = 8;
+
+/** Oito segmentos, cada um com a fração (0..1) daquele mês coberta. */
 export function meterFractions(months: number): number[] {
-  return Array.from({ length: 6 }, (_, i) => Math.min(1, Math.max(0, months - i)));
+  return Array.from({ length: METER_SEGMENTS }, (_, i) => Math.min(1, Math.max(0, months - i)));
+}
+
+/**
+ * Onde o marcador da meta cai no medidor, de 0 a 1. A meta acima de 8 meses
+ * (a emergência vai até 12) fica presa na ponta: o medidor não cresce, e o
+ * número exato vai no rótulo acessível.
+ */
+export function goalMarkerAt(multiple: number): number {
+  return Math.min(1, Math.max(0, multiple / METER_SEGMENTS));
 }
 
 function monthIndex(month: string): number {

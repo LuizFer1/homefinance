@@ -5,6 +5,7 @@ import {
 import type { AppState } from "../../domain/model/app-state";
 import { FREQUENCY_LABELS } from "../../domain/model/recurrence";
 import { daysBetween, monthLabelShort, shortDate } from "../../domain/projections/periods";
+import { installmentOf } from "../../domain/recurrence/installments";
 import type { UpcomingOccurrence } from "../../domain/recurrence/upcoming";
 import { brl, signedBRL } from "../ui/money";
 import { monthWord } from "./parts";
@@ -169,6 +170,7 @@ export function UpcomingList({
           ? state.paymentMethods[series.paymentMethodId]
           : null;
         const method = methodRow && methodRow.deletedAt === null ? methodRow.name : null;
+        const installment = series ? installmentOf(series, item.date) : null;
         const frequency = series
           ? (FREQUENCY_LABELS[series.frequency]?.toLowerCase() ?? null)
           : null;
@@ -193,7 +195,12 @@ export function UpcomingList({
                       <span class="font-semibold text-warning">a confirmar</span>
                     </>
                   ) : (
-                    method !== null && frequency !== null && ` · ↻ ${frequency}`
+                    <>
+                      {method === null && installment !== null && ` · `}
+                      {installment !== null
+                        ? `${method === null ? "" : " · "}parcela ${installment.k} de ${installment.n}`
+                        : method !== null && frequency !== null && ` · ↻ ${frequency}`}
+                    </>
                   )}
                 </span>
               </span>

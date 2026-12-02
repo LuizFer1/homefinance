@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeFinanceDb } from "../../data/db";
 import { buildRow } from "../../data/repository";
 import { openTestDb, testSessionDeps } from "../../data/test-db.fake";
-import { floorHlc } from "../../domain/clock/hlc";
+import { ANCHOR_DEVICE_ID, bumpHlc, floorHlc } from "../../domain/clock/hlc";
 import { collidingId } from "../../domain/ids/collision.fake";
 import { stableEntityIdV1, stableEntityIdV2 } from "../../domain/ids/stable-id";
 import type { AppState } from "../../domain/model/app-state";
@@ -14,6 +14,7 @@ import type { ReserveMovement } from "../../domain/model/reserve";
 import type { Transaction, TransactionDraft } from "../../domain/model/transaction";
 import { MAX_MINOR } from "../../domain/money/mask";
 import { adjustmentId, adjustmentSeed } from "../../domain/recurrence/adjustments";
+import { installmentRule } from "../../domain/recurrence/installments";
 import { recoveryCandidates } from "../../domain/recurrence/recovery";
 import { occurrenceKey } from "../../domain/recurrence/schedule";
 import { depositSeed } from "../../domain/reserves/deposits";
@@ -624,6 +625,17 @@ describe("série variável", () => {
     ).toEqual(antes);
   });
 
+  it("setVariable desliga sem reescrever as ocorrências", async () => {
+    await store.createSeries(LUZ, VARIAVEL, "2026-07-10");
+    const series = onlySeries();
+    const antes = alive().map((t) => t.updatedAt);
+
+    await store.setVariable(series.id, false);
+
+    expect(session.state.value.recurrences[series.id]?.variable).toBe(false);
+    expect(alive().map((t) => t.updatedAt)).toEqual(antes);
+  });
+
   it("adjustSeries recusa série variável", async () => {
     await store.createSeries(LUZ, VARIAVEL, "2026-06-10");
 
@@ -649,6 +661,7 @@ describe("parcelamento", () => {
     const serie = onlySeries();
     expect(serie).toMatchObject({
       description: "Geladeira (3x)",
+      installments: 3,
       amountMinor: 3_333,
       firstAmountMinor: 3_334,
       userId: "AUTOR-1",
@@ -668,6 +681,73 @@ describe("parcelamento", () => {
     await store.createSeries(COMPRA, { ...MENSAL, installments: 2 }, "2026-06-20");
     expect(onlySeries().amountMinor).toBe(5_000);
     expect(onlySeries()).not.toHaveProperty("firstAmountMinor");
+    expect(onlySeries().installments).toBe(2);
+  });
+
+  it("série comum não grava a coluna installments", async () => {
+    await store.createSeries(DRAFT, MENSAL, "2026-06-10");
+    expect(onlySeries()).not.toHaveProperty("installments");
+  });
+});
+
+describe("repairInstallments", () => {
+  /** Série parcelada como o app anterior gravava: sufixo e data final, sem a coluna. */
+  async function legada(id = "PARC-1") {
+    const rule = installmentRule("2026-06-15", 3);
+    await session.mutate("recurrences", (repo) =>
+      repo.create(
+        {
+          ...mensalDraft(),
+          description: "Geladeira (3x)",
+          startOn: "2026-06-15",
+          scheduleN: 15,
+          endOn: rule.endOn,
+        },
+        id,
+      ),
+    );
+    return id;
+  }
+
+  it("marca a série antiga, carimba logo acima da versão lida e é idempotente", async () => {
+    const id = await legada();
+    const antes = session.state.value.recurrences[id];
+    if (antes === undefined) throw new Error("sem série");
+
+    await store.repairInstallments();
+
+    const depois = session.state.value.recurrences[id];
+    expect(depois).toMatchObject({ installments: 3, dirty: 1 });
+    expect(depois?.updatedAt).toBe(bumpHlc(antes.updatedAt, ANCHOR_DEVICE_ID));
+    expect((await db.recurrences.get(id))?.installments).toBe(3);
+
+    const estado = session.state.value;
+    await store.repairInstallments();
+    expect(session.state.value).toBe(estado);
+  });
+
+  it("não grava se o sync mudou a série desde a leitura", async () => {
+    const id = await legada();
+    const lida = session.state.value.recurrences[id];
+    if (lida === undefined) throw new Error("sem série");
+    // Alguém grava a linha por baixo da sessão: o reparo espera o próximo gatilho.
+    await db.recurrences.put({
+      ...lida,
+      description: "Geladeira (3x) editada",
+      updatedAt: bumpHlc(lida.updatedAt, "01J9F3K2M7QX8YB4TVWZ0DCEHR"),
+    });
+
+    await expect(store.repairInstallments()).resolves.toBeUndefined();
+    expect((await db.recurrences.get(id))?.installments).toBeUndefined();
+    expect(session.error.value).toBeNull();
+  });
+
+  it("série mensal comum com sufixo mas sem data final igual fica como está", async () => {
+    await session.mutate("recurrences", (repo) =>
+      repo.create({ ...mensalDraft(), description: "Clube (3x)", endOn: null }, "COMUM"),
+    );
+    await store.repairInstallments();
+    expect(session.state.value.recurrences.COMUM).not.toHaveProperty("installments");
   });
 });
 
@@ -831,6 +911,57 @@ describe("editFollowing", () => {
     expect((await db.recurrences.get(series.id))?.categoryId).toBeNull();
     // A sessão se cura: a série passa a ser a que o banco tem.
     expect(session.state.value.recurrences[series.id]?.description).toBe("Salário B");
+  });
+
+  it("dia e fim vão à série e às próximas num lote só", async () => {
+    await store.createSeries(DRAFT, MENSAL, "2026-08-10");
+    const series = onlySeries();
+    const { id, draft } = rascunhoDe(series.id, "2026-07");
+
+    await store.editFollowing(id, draft, { scheduleN: 20, endOn: "2026-12-31" });
+
+    const gravada = await db.recurrences.get(series.id);
+    expect(gravada).toMatchObject({ scheduleN: 20, endOn: "2026-12-31", dirty: 1 });
+    const dia = (period: string) =>
+      session.state.value.transactions[stableEntityIdV1(occurrenceKey(series.id, period))]
+        ?.occurredOn;
+    expect(dia("2026-06")?.slice(8)).toBe("05");
+    expect(dia("2026-07")).toBe("2026-07-20");
+    expect(dia("2026-08")).toBe("2026-08-20");
+  });
+
+  it("liga e desliga o valor variável pelo lote sem reescrever o já lançado", async () => {
+    await store.createSeries(DRAFT, MENSAL, "2026-08-10");
+    const series = onlySeries();
+    const { id, draft } = rascunhoDe(series.id, "2026-07");
+    const agosto = stableEntityIdV1(occurrenceKey(series.id, "2026-08"));
+    const antes = session.state.value.transactions[agosto]?.updatedAt;
+
+    await store.editFollowing(id, draft, { variable: true });
+    expect(session.state.value.recurrences[series.id]?.variable).toBe(true);
+    expect(session.state.value.transactions[agosto]?.updatedAt).toBe(antes);
+
+    await store.editFollowing(id, draft, { variable: false });
+    expect(session.state.value.recurrences[series.id]?.variable).toBe(false);
+    expect(session.state.value.transactions[agosto]?.updatedAt).toBe(antes);
+  });
+
+  it("série mudada em outra aba: o dia novo não é gravado", async () => {
+    await store.createSeries(DRAFT, MENSAL, "2026-08-10");
+    const series = onlySeries();
+    const sessionB = createSession(testSessionDeps(db));
+    await sessionB.init();
+    await sessionB.mutate("recurrences", (repo) =>
+      repo.update(series.id, { description: "Salário B" }),
+    );
+    const { id, draft } = rascunhoDe(series.id, "2026-07");
+
+    await expect(store.editFollowing(id, draft, { scheduleN: 20 })).rejects.toBeInstanceOf(
+      StaleRowsError,
+    );
+
+    expect((await db.recurrences.get(series.id))?.scheduleN).toBe(5);
+    expect((await db.transactions.get(id))?.occurredOn.slice(8)).toBe("05");
   });
 
   it("parcela: a categoria vale para as parcelas seguintes", async () => {

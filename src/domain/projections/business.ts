@@ -79,3 +79,14 @@ export function listDebts(state: AppState): Debt[] {
       return a.id < b.id ? -1 : 1;
     });
 }
+
+/**
+ * "Livre de dívidas": capital aplicado menos as dívidas totais. Só a diferença de
+ * dois números que já existem, com os mesmos filtros deles (linhas vivas da conta
+ * comercial, tipo de bem conhecido). Negativo quando as dívidas passam do capital.
+ *
+ * Patrimônio, e não resultado: nada aqui entra em receita nem em despesa.
+ */
+export function freeOfDebt(assets: Iterable<Asset>, debts: Iterable<Debt>): number {
+  return capitalByKind(assets).totalMinor - debtTotal(debts);
+}

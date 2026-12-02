@@ -106,11 +106,11 @@ describe("parseStatement — fatura", () => {
     );
     expect(entries).toHaveLength(1);
     expect(skipped).toEqual([
-      { text: "12/09 SEM VALOR", reason: "no-amount" },
-      { text: "12/09 0,00", reason: "no-amount" },
-      { text: "12/09 10,00", reason: "unknown-format" },
-      { text: "99/99 X 1,00", reason: "invalid-date" },
-      { text: "31/02 LOJA 5,00", reason: "invalid-date" },
+      { text: "12/09 SEM VALOR", at: 2, reason: "no-amount" },
+      { text: "12/09 0,00", at: 3, reason: "no-amount" },
+      { text: "12/09 10,00", at: 4, reason: "unknown-format" },
+      { text: "99/99 X 1,00", at: 5, reason: "invalid-date" },
+      { text: "31/02 LOJA 5,00", at: 6, reason: "invalid-date" },
     ]);
   });
 

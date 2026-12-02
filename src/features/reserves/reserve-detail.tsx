@@ -74,7 +74,7 @@ function movementSub(m: ReserveMovement, authorName: string | null): string {
  * diz a cobertura por extenso.
  */
 function MeterLabels({ months, multiple }: { months: number; multiple: number }) {
-  const slot = Math.min(6, Math.floor(months) + 1);
+  const slot = Math.min(8, Math.floor(months) + 1);
   return (
     <>
       <span class="sr-only">
@@ -82,13 +82,13 @@ function MeterLabels({ months, multiple }: { months: number; multiple: number })
       </span>
       <div
         aria-hidden="true"
-        class="mt-1.5 grid grid-cols-6 gap-[3px] text-xs whitespace-nowrap text-muted"
+        class="mt-1.5 grid grid-cols-8 gap-[3px] text-xs whitespace-nowrap text-muted"
       >
-        {[1, 2, 3, 4, 5, 6].map((n) => {
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
           const label = n === slot ? formatMonths(months) : String(n);
           return (
             <span key={n} class={`hf-num ${n === slot ? "font-bold text-fg" : ""}`}>
-              {n === 6 ? `${label} meses` : label}
+              {n === 8 ? `${label}+` : label}
             </span>
           );
         })}

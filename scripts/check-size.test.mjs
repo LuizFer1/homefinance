@@ -6,11 +6,13 @@ import {
   isAppShellArtifact,
   isLandingArtifact,
   isPdfArtifact,
+  isQrArtifact,
   isSyncArtifact,
   LANDING_LIMIT_BYTES,
   LIMIT_BYTES,
   measureDist,
   PDF_LIMIT_BYTES,
+  QR_LIMIT_BYTES,
   SYNC_LIMIT_BYTES,
 } from "./check-size.mjs";
 
@@ -148,4 +150,20 @@ test("o modulo de sync sai do teto do app", async () => {
   expect(files.map((f) => path.basename(f.file))).toEqual(["app-abc.js"]);
   const sync = await measureDist(dir, isSyncArtifact);
   expect(sync.files.map((f) => path.basename(f.file))).toEqual(["sync-hub-abc.js"]);
+});
+
+test("o teto do leitor de QR esta declarado em 60kb", () => {
+  expect(QR_LIMIT_BYTES).toBe(60 * 1024);
+});
+
+test("o leitor de QR sai do teto do app", async () => {
+  expect(isQrArtifact("assets/qr-scan-abc123.js")).toBe(true);
+  expect(isQrArtifact("assets/app-abc123.js")).toBe(false);
+
+  const dir = await fixture({
+    "assets/app-abc.js": "console.log('app');",
+    "assets/qr-scan-abc.js": "console.log('qr');",
+  });
+  const { files } = await measureDist(dir);
+  expect(files.map((f) => path.basename(f.file))).toEqual(["app-abc.js"]);
 });

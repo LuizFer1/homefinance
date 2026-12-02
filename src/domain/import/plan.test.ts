@@ -143,6 +143,7 @@ describe("planImport", () => {
     expect(plan.transactions).toEqual([]);
     expect(plan.series[0]?.draft).toMatchObject({
       description: "LOJA (10x)",
+      installments: 10,
       amountMinor: 15_000,
       frequency: "monthly",
       scheduleType: "dayOfMonth",

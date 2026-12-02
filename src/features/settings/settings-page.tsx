@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { PrepareResult } from "../../data/import";
 import type { ImportPlan } from "../../domain/export/import-data";
 import type { AppState } from "../../domain/model/app-state";
@@ -12,7 +12,7 @@ import { Avatar } from "../profile/avatar-view";
 import { ignoreHandled } from "../session/session";
 import { describeHubStatus } from "../sync/status";
 import type { SyncStore } from "../sync/store";
-import { ThemeToggle, type ThemeToggleProps } from "../theme/theme-toggle";
+import { ThemeToggle } from "../theme/theme-toggle";
 import { Modal, SheetHeader } from "../ui/modal";
 import { PageHeader } from "../ui/page-header";
 import { SettingsTile } from "../ui/settings-tile";
@@ -21,6 +21,7 @@ import { UpdateSection } from "../update/update-section";
 import { ExportSheet } from "./export-sheet";
 import { ImportSheet } from "./import-sheet";
 import { ResetSection } from "./reset-section";
+import { formatBytes } from "./storage-usage";
 
 export type SettingsSection =
   | "category"
@@ -40,7 +41,6 @@ export interface SettingsPageProps {
   budgetCount: number;
   /** Perfil local, ou null enquanto ele não existe. */
   profile: User | null;
-  theme: ThemeToggleProps;
   update: UpdateStore;
   onOpen: (section: SettingsSection) => void;
   onReset: () => Promise<void>;
@@ -53,6 +53,14 @@ export interface SettingsPageProps {
   onImportPrepare: (file: File) => Promise<PrepareResult>;
   onImportApply: (plan: ImportPlan) => Promise<void>;
   sync: SyncStore;
+  /** Nome do aparelho: o do pareamento, ou o palpite pelo user agent. Só leitura. */
+  deviceName?: string;
+  /** Lançamentos vivos de todas as contas. */
+  transactionCount?: number;
+  /** Bytes usados pelo site, ou null quando o navegador não sabe. */
+  estimate?: () => Promise<number | null>;
+  /** Abre o ImportSheet de PDF (o mesmo do Início). */
+  onImportPdf?: () => void;
 }
 
 const ROW = "relative flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left";
@@ -104,7 +112,6 @@ export function SettingsPage({
   cardCount = 0,
   budgetCount,
   profile,
-  theme,
   update,
   onOpen,
   onReset,
@@ -114,7 +121,24 @@ export function SettingsPage({
   onImportPrepare,
   onImportApply,
   sync,
+  deviceName,
+  transactionCount = 0,
+  estimate,
+  onImportPdf,
 }: SettingsPageProps) {
+  const [usage, setUsage] = useState<number | null>(null);
+  useEffect(() => {
+    if (estimate === undefined) return;
+    let alive = true;
+    void estimate().then(
+      (bytes) => alive && setUsage(bytes),
+      () => alive && setUsage(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [estimate, transactionCount]);
+
   const [resetting, setResetting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -148,7 +172,11 @@ export function SettingsPage({
                 class="size-3 shrink-0 rounded-full"
                 style={{ backgroundColor: cssVarForToken(profile.color) }}
               />
-              <span class="truncate">{colorName(profile.color)} · nome, cor e foto</span>
+              <span class="truncate">
+                {deviceName
+                  ? `${colorName(profile.color)} · ${deviceName}`
+                  : colorName(profile.color)}
+              </span>
             </span>
           </span>
           <span class="text-sm font-semibold text-accent">Editar</span>
@@ -159,7 +187,7 @@ export function SettingsPage({
       <section aria-label="Aparência" class="mt-6">
         <h2 class={`${LABEL_CLASS} text-muted`}>Aparência</h2>
         <div class="mt-3">
-          <ThemeToggle storage={theme.storage} doc={theme.doc} />
+          <ThemeToggle />
         </div>
       </section>
 
@@ -215,25 +243,39 @@ export function SettingsPage({
           <span class={COUNT}>{paymentMethodCount}</span>
           <Chevron />
         </button>
+        <button type="button" class={TAPPABLE} onClick={() => onOpen("budget")}>
+          <SettingsTile icon="target" />
+          <span class="min-w-0 flex-1">
+            <span class={TITLE}>Orçamento por categoria</span>
+            <span class={SUB}>
+              {budgetCount} {budgetCount === 1 ? "meta" : "metas"} · valem todo mês
+            </span>
+          </span>
+          <Chevron />
+        </button>
         <button type="button" class={TAPPABLE} onClick={() => onOpen("invoices")}>
           <SettingsTile icon="receipt" />
           <span class="min-w-0 flex-1 text-[15px] font-medium">Faturas dos cartões</span>
-          <span class={COUNT}>{cardCount}</span>
-          <Chevron />
-        </button>
-        <button type="button" class={TAPPABLE} onClick={() => onOpen("budget")}>
-          <SettingsTile icon="target" />
-          <span class="min-w-0 flex-1 text-[15px] font-medium">Orçamento por categoria</span>
-          <span class={COUNT}>{budgetCount}</span>
+          <span class={COUNT}>
+            {cardCount} {cardCount === 1 ? "cartão" : "cartões"}
+          </span>
           <Chevron />
         </button>
       </Group>
 
       <Group label="Seus dados">
+        {onImportPdf !== undefined && (
+          <button type="button" class={TAPPABLE} onClick={onImportPdf}>
+            <SettingsTile icon="file-text" />
+            <span class="min-w-0 flex-1 text-[15px] font-medium">Importar extrato ou fatura</span>
+            <span class={COUNT}>PDF</span>
+            <Chevron />
+          </button>
+        )}
         <button type="button" class={TAPPABLE} onClick={() => setExporting(true)}>
           <SettingsTile icon="download-simple" />
           <span class="min-w-0 flex-1">
-            <span class={TITLE}>Exportar</span>
+            <span class={TITLE}>Exportar dados</span>
             <span class={SUB}>Baixa uma cópia dos seus dados em arquivo, sem internet.</span>
           </span>
           <Chevron />
@@ -241,7 +283,7 @@ export function SettingsPage({
         <button type="button" class={TAPPABLE} onClick={() => setImporting(true)}>
           <SettingsTile icon="upload-simple" />
           <span class="min-w-0 flex-1">
-            <span class={TITLE}>Importar</span>
+            <span class={TITLE}>Importar backup</span>
             <span class={SUB}>Restaura um arquivo exportado, sem apagar o que já está aqui.</span>
           </span>
           <Chevron />
@@ -250,7 +292,11 @@ export function SettingsPage({
           <SettingsTile icon="device-mobile" />
           <span class="min-w-0 flex-1">
             <span class={TITLE}>Guardados neste aparelho</span>
-            <span class={SUB}>Funciona sem internet e não depende de nenhuma conta.</span>
+            <span class={SUB}>
+              {transactionCount.toLocaleString("pt-BR")}{" "}
+              {transactionCount === 1 ? "lançamento" : "lançamentos"}
+              {usage !== null && ` · ${formatBytes(usage)}`} · sem nuvem
+            </span>
           </span>
         </div>
       </Group>

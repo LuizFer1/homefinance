@@ -56,6 +56,7 @@ const REGULAR = [
   "lightning",
   "paw-print",
   // Interface.
+  "backspace",
   "question",
   "database",
   "arrow-right",
@@ -67,6 +68,7 @@ const REGULAR = [
   "calendar-check",
   "camera",
   "caret-down",
+  "caret-up",
   "caret-left",
   "caret-right",
   "chart-pie-slice",
@@ -81,6 +83,7 @@ const REGULAR = [
   "circle-half",
   "coins",
   "file-pdf",
+  "file-text",
   "gear-six",
   "image",
   "info",
@@ -98,6 +101,9 @@ const REGULAR = [
   "warning-circle",
   "wave-sine",
   "x",
+  "camera-slash",
+  "keyboard",
+  "qr-code",
   // Troca de conta (Início): loja leva à comercial, pessoa volta à pessoal.
   "storefront",
   "user",

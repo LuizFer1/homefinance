@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { budgetReport } from "../../domain/budgets/status";
 import { upcomingInvoices } from "../../domain/cards/upcoming-invoices";
+import { shiftMonth } from "../../domain/dates/calendar";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import type { Transaction } from "../../domain/model/transaction";
@@ -15,12 +16,19 @@ import {
   averageSurplus,
   cashbackSummary,
   categoryBreakdown,
+  cumulativeExpense,
   firstMonthOf,
   monthComparison,
+  previousMonthComparison,
   SURPLUS_WINDOW_MONTHS,
   spendingPace,
 } from "../../domain/projections/insights";
-import { lastMonths, monthLabelLong, monthOf } from "../../domain/projections/periods";
+import {
+  lastMonths,
+  monthLabelLong,
+  monthLabelShort,
+  monthOf,
+} from "../../domain/projections/periods";
 import { upcomingRecurrences } from "../../domain/recurrence/upcoming";
 import { savedInMonth } from "../../domain/reserves/balances";
 import { Icon } from "../icons/icon";
@@ -166,6 +174,8 @@ export function DashboardPage({
       capital={capitalByKind(Object.values(state.assets))}
       debtMinor={debtTotal(Object.values(state.debts))}
       monthName={monthWord(month)}
+      changePercent={previousMonthComparison(items, month, today).balanceChangePercent}
+      previousMonthShort={monthLabelShort(shiftMonth(month, -1))}
     />
   ) : null;
 
@@ -183,6 +193,10 @@ export function DashboardPage({
   const monthItems = filterByMonth(items, month);
   const comparison = monthComparison(items, month);
   const pace = spendingPace(items, month, today);
+  const previous = previousMonthComparison(items, month, today);
+  // Sem base (mês anterior antes do primeiro lançamento) não há curva: some em vez de zero.
+  const previousCurve =
+    previous.previous === null ? [] : cumulativeExpense(items, previous.previousMonth);
   // Médias só sobre os dias que já aconteceram: o mesmo corte do ritmo de gastos.
   const daily = dailyExpenses(items, month, pace.cutoff);
   const budgets = budgetReport(items, state, month).rows;
@@ -244,6 +258,8 @@ export function DashboardPage({
             isCurrent={isCurrent}
             comparison={comparison}
             pace={pace}
+            previous={previous}
+            previousCurve={previousCurve}
             forecast={isCurrent ? forecast(items, state, today) : null}
             savedMinor={savedInMonth(state, month)}
             cashback={cashbackSummary(monthItems, state)}

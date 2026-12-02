@@ -5,7 +5,7 @@ import { stateForBook } from "../model/book-view";
 import { twoBooksState } from "../model/books.fake";
 import type { Debt } from "../model/debt";
 import { ALIVE, DELETED_AT } from "../model/row.fake";
-import { capitalByKind, debtTotal, listAssets, listDebts } from "./business";
+import { capitalByKind, debtTotal, freeOfDebt, listAssets, listDebts } from "./business";
 import { monthComparison } from "./insights";
 import { listTransactions, totals } from "./selectors";
 
@@ -179,5 +179,47 @@ describe("as duas contas", () => {
         monthComparison(listTransactions(before), "2026-08"),
       );
     }
+  });
+});
+
+describe("freeOfDebt", () => {
+  it("é o capital aplicado menos as dívidas totais", () => {
+    const assets = [asset("a1", "investment", 100_000), asset("a2", "equipment", 70_000)];
+    const debts = [debt("d1", 50_000), debt("d2", 20_000)];
+    expect(freeOfDebt(assets, debts)).toBe(capitalByKind(assets).totalMinor - debtTotal(debts));
+    expect(freeOfDebt(assets, debts)).toBe(100_000);
+  });
+
+  it("negativo quando as dívidas passam do capital", () => {
+    expect(freeOfDebt([asset("a", "inventory", 10_000)], [debt("d", 25_000)])).toBe(-15_000);
+  });
+
+  it("sem bens e sem dívidas é zero; só dívidas é o negativo delas", () => {
+    expect(freeOfDebt([], [])).toBe(0);
+    expect(freeOfDebt([], [debt("d", 8_000)])).toBe(-8_000);
+  });
+
+  it("linha apagada fica fora dos dois lados", () => {
+    const assets = [
+      asset("a", "inventory", 10_000),
+      asset("x", "inventory", 99_000, { deletedAt: DELETED_AT }),
+    ];
+    const debts = [debt("d", 4_000), debt("y", 90_000, { deletedAt: DELETED_AT })];
+    expect(freeOfDebt(assets, debts)).toBe(6_000);
+  });
+
+  it("bem de tipo desconhecido (versão futura) fica fora, como em capitalByKind", () => {
+    expect(freeOfDebt([asset("a", "cripto", 50_000), asset("b", "equipment", 10_000)], [])).toBe(
+      10_000,
+    );
+  });
+
+  it("só a conta comercial entra: bem e dívida pessoais ficam fora", () => {
+    const assets = [
+      asset("a", "equipment", 10_000),
+      asset("p", "equipment", 77_000, { book: "personal" }),
+    ];
+    const debts = [debt("d", 3_000), debt("q", 66_000, { book: null })];
+    expect(freeOfDebt(assets, debts)).toBe(7_000);
   });
 });

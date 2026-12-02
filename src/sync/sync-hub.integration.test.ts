@@ -6,6 +6,7 @@ import { openTestDb } from "../data/test-db.fake";
 import { budgetIdFor, budgetSeed } from "../domain/budgets/budget-id";
 import { budgetOf, listBudgets } from "../domain/budgets/list";
 import { pendingCardGroups } from "../domain/cards/migration";
+import { upcomingInvoices } from "../domain/cards/upcoming-invoices";
 import { compareHlc } from "../domain/clock/hlc";
 import {
   buildDefaultRows,
@@ -34,6 +35,7 @@ import {
   adjustmentsOf,
   amountFor,
 } from "../domain/recurrence/adjustments";
+import { installmentRule } from "../domain/recurrence/installments";
 import { recoveryCandidates } from "../domain/recurrence/recovery";
 import { occurrenceKey } from "../domain/recurrence/schedule";
 import { depositId, depositSeed } from "../domain/reserves/deposits";
@@ -471,6 +473,72 @@ describe("migração de cartões entre dois aparelhos", () => {
     await a.sync.sync();
     await b.sync.sync();
     expect(hub.maxSeq()).toBe(seq);
+  });
+});
+
+describe("pagamento de fatura entre dois aparelhos", () => {
+  it("os dois marcam a mesma fatura e convergem numa linha; a paga sai de Próximas saídas", async () => {
+    const hub = createFakeHub();
+    const a = await device(hub, "A", 0);
+    const b = await device(hub, "B", 60_000);
+    const nu = await a.registry.addPaymentMethod({
+      name: "Nubank",
+      icon: "credit-card",
+      color: "violet",
+      kind: "credit",
+      bank: "Nubank",
+      closingDay: 5,
+      dueDay: 12,
+    });
+    await a.session.mutate("transactions", (repo) =>
+      repo.create({
+        kind: "expense",
+        description: "Mercado",
+        amountMinor: 5_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: nu.id,
+        cashbackMinor: null,
+        occurredOn: "2026-10-02",
+        userId: null,
+        recurrenceId: null,
+        occurrenceKey: null,
+      }),
+    );
+    await a.sync.sync();
+    await b.sync.sync();
+    const today = "2026-10-08";
+    // A fatura de outubro vence em 12/10: está na janela de Próximas saídas.
+    expect(upcomingInvoices(a.session.state.value, today, 30)).toHaveLength(1);
+
+    // Cada aparelho marca a mesma fatura, offline, com datas diferentes.
+    await createCardsStore(a.session, a.db).payInvoice(nu.id, "2026-10", {
+      amountMinor: 5_000,
+      paidOn: "2026-10-07",
+    });
+    await createCardsStore(b.session, b.db).payInvoice(nu.id, "2026-10", {
+      amountMinor: 4_900,
+      paidOn: "2026-10-08",
+    });
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.sync.sync();
+
+    for (const d of [a, b]) {
+      const rows = Object.values(d.session.state.value.invoicePayments);
+      expect(rows).toHaveLength(1);
+      expect(upcomingInvoices(d.session.state.value, today, 30)).toEqual([]);
+    }
+    expect(a.session.state.value.invoicePayments).toEqual(b.session.state.value.invoicePayments);
+
+    // Desfazer num aparelho volta a fatura às próximas saídas nos dois.
+    await createCardsStore(a.session, a.db).unpayInvoice(nu.id, "2026-10");
+    await a.sync.sync();
+    await b.sync.sync();
+    for (const d of [a, b]) {
+      expect(upcomingInvoices(d.session.state.value, today, 30)).toHaveLength(1);
+    }
+    expect(Object.values(b.session.state.value.invoicePayments)[0]?.deletedAt).not.toBeNull();
   });
 });
 
@@ -1256,6 +1324,94 @@ describe("reparo de duplicatas entre dois aparelhos", () => {
 
     expect(vivas(a)).toEqual([V1]);
     expect(vivas(b)).toEqual([V1]);
+  });
+});
+
+describe("reparo de parcelas entre dois aparelhos", () => {
+  const ID = "01JC0000000000000000000009";
+
+  function legada(d: Device): Recurrence {
+    return buildRow<Recurrence>(
+      d.session.clock(),
+      {
+        kind: "expense",
+        description: "Geladeira (3x)",
+        amountMinor: 10_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: null,
+        cashbackMinor: null,
+        frequency: "monthly",
+        scheduleType: "dayOfMonth",
+        scheduleN: 15,
+        startOn: "2026-06-15",
+        endOn: installmentRule("2026-06-15", 3).endOn,
+        active: true,
+      },
+      ID,
+    );
+  }
+
+  async function dois() {
+    const hub = createFakeHub();
+    const a = await device(hub, "A", 0);
+    const b = await device(hub, "B", 60_000);
+    await a.session.putRows({ recurrences: [legada(a)] });
+    await a.sync.sync();
+    await b.sync.sync();
+    return { a, b };
+  }
+
+  const linha = (d: Device) => d.session.state.value.recurrences[ID];
+
+  it("A repara e B edita a mesma versão: a edição vence nos dois e o reparo remarca por cima", async () => {
+    const { a, b } = await dois();
+    const lida = linha(b);
+    if (lida === undefined) throw new Error("sem série");
+
+    await createRecurrenceStore(a.session).repairInstallments();
+    // Edição real de B: nasce no relógio de B, depois do carimbo do reparo.
+    await b.session.putRows({
+      recurrences: [
+        {
+          ...lida,
+          description: "Geladeira nova (3x)",
+          updatedAt: b.session.clock().stamp().hlc,
+          dirty: 1,
+        },
+      ],
+    });
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.sync.sync();
+
+    for (const d of [a, b]) {
+      expect(linha(d)?.description).toBe("Geladeira nova (3x)");
+      expect(linha(d)?.installments).toBeUndefined();
+    }
+
+    // O que o `afterPull` faz em cada aparelho que recebeu a edição.
+    await createRecurrenceStore(a.session).repairInstallments();
+    await a.sync.sync();
+    await b.sync.sync();
+    for (const d of [a, b]) {
+      expect(linha(d)).toMatchObject({ description: "Geladeira nova (3x)", installments: 3 });
+    }
+    expect(linha(a)?.updatedAt).toBe(linha(b)?.updatedAt);
+  });
+
+  it("os dois reparam a mesma versão: linha e carimbo idênticos, sem divergência", async () => {
+    const { a, b } = await dois();
+
+    await createRecurrenceStore(a.session).repairInstallments();
+    await createRecurrenceStore(b.session).repairInstallments();
+    expect(linha(a)).toEqual(linha(b));
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.sync.sync();
+
+    expect(linha(a)).toMatchObject({ installments: 3 });
+    expect(linha(a)).toEqual(linha(b));
   });
 });
 

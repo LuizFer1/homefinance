@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
+import { hideValues } from "../privacy/privacy";
 import { HomePage } from "./home-page";
 
 afterEach(cleanup);
@@ -73,5 +74,42 @@ describe("HomePage com reservas", () => {
       movements: [movement("m1", "viagem", 50_000, "2026-09-10")],
     });
     expect(text("month-saved")).toContain("Separado: R$ 500");
+  });
+});
+
+describe("HomePage · comparação com o mês anterior", () => {
+  const lunch = (id: string, minor: number, date: string) => tx(id, "expense", minor, date);
+
+  it("diz quanto a despesa está abaixo do mês anterior, no mesmo dia", () => {
+    renderHome({
+      transactions: [lunch("a", 10_000, "2026-08-10"), lunch("b", 8_000, "2026-09-10")],
+    });
+    expect(text("month-comparison")).toBe("Despesas 20% abaixo de agosto, no mesmo dia");
+  });
+
+  it("diz acima quando gastou mais", () => {
+    renderHome({
+      transactions: [lunch("a", 10_000, "2026-08-10"), lunch("b", 15_000, "2026-09-10")],
+    });
+    expect(text("month-comparison")).toBe("Despesas 50% acima de agosto, no mesmo dia");
+  });
+
+  it("some no primeiro mês, sem histórico", () => {
+    renderHome({ transactions: [lunch("b", 15_000, "2026-09-10")] });
+    expect(screen.queryByTestId("month-comparison")).toBeNull();
+  });
+
+  it("a porcentagem continua visível com os valores ocultos", () => {
+    hideValues.value = true;
+    renderHome({
+      transactions: [lunch("a", 10_000, "2026-08-10"), lunch("b", 8_000, "2026-09-10")],
+    });
+    expect(text("month-comparison")).toContain("20%");
+    hideValues.value = false;
+  });
+
+  it("o cabeçalho traz o botão de tema", () => {
+    renderHome({ transactions: [salary] });
+    expect(screen.getByRole("button", { name: /Mudar para o tema/ })).toBeDefined();
   });
 });

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { hideValues } from "../privacy/privacy";
 import { OnboardingWizard } from "./wizard";
 
 afterEach(cleanup);
@@ -35,7 +36,18 @@ function comecar() {
 function ateAFoto(nome = "Luiz") {
   digitarNome(nome);
   continuar();
+}
+
+/** Da etapa da foto ate a Previa, onde mora o "Comecar". */
+function ateAPrevia() {
   continuar();
+  continuar();
+}
+
+/** Nome preenchido e avanco ate a Previa. */
+function ateComecar(nome = "Luiz") {
+  ateAFoto(nome);
+  ateAPrevia();
 }
 
 describe("navegacao entre etapas", () => {
@@ -52,6 +64,7 @@ describe("navegacao entre etapas", () => {
     montar();
 
     digitarNome("Luiz");
+    continuar();
     continuar();
 
     expect(screen.getAllByRole("radio")).toHaveLength(12);
@@ -82,7 +95,7 @@ describe("foto", () => {
     // Exigir foto para abrir contraria "nenhuma conta obrigatoria" do README e
     // trava quem nao tem foto a mao. As iniciais nao sao degradacao.
     const { onComplete } = montar();
-    ateAFoto();
+    ateComecar();
 
     comecar();
 
@@ -97,6 +110,7 @@ describe("foto", () => {
 
     fireEvent.change(screen.getByLabelText(/escolher foto/i), { target: { files: [ARQUIVO] } });
     await waitFor(() => expect(processFile).toHaveBeenCalledWith(ARQUIVO));
+    ateAPrevia();
     comecar();
 
     await waitFor(() =>
@@ -115,6 +129,7 @@ describe("foto", () => {
     fireEvent.change(screen.getByLabelText(/escolher foto/i), { target: { files: [ARQUIVO] } });
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/grande demais/i));
+    ateAPrevia();
     comecar();
     await waitFor(() =>
       expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ avatar: null })),
@@ -128,6 +143,7 @@ describe("foto", () => {
     await screen.findByRole("button", { name: /usar a inicial/i, pressed: false });
 
     fireEvent.click(screen.getByRole("button", { name: /usar a inicial/i }));
+    ateAPrevia();
     comecar();
 
     await waitFor(() =>
@@ -149,7 +165,7 @@ describe("enter", () => {
     digitarNome("Luiz");
     fireEvent.submit(screen.getByLabelText(/seu nome/i).closest("form") as HTMLFormElement);
 
-    expect(screen.getByRole("radio", { name: "Turquesa" })).toBeDefined();
+    expect(screen.getByText("Foto ou inicial?")).toBeDefined();
     expect(onComplete).not.toHaveBeenCalled();
   });
 
@@ -167,6 +183,7 @@ describe("conclusao", () => {
     const { onComplete } = montar();
     digitarNome("Luiz");
     continuar();
+    continuar();
     fireEvent.click(screen.getByRole("radio", { name: "Turquesa" }));
     continuar();
 
@@ -179,7 +196,7 @@ describe("conclusao", () => {
 
   it("apara espacos do nome antes de gravar", async () => {
     const { onComplete } = montar();
-    ateAFoto("  Luiz  ");
+    ateComecar("  Luiz  ");
 
     comecar();
 
@@ -192,29 +209,146 @@ describe("conclusao", () => {
     // Avancar deixaria o usuario num app sem perfil. O lote e atomico, entao
     // nada foi gravado pela metade e tentar de novo e seguro.
     montar({ onComplete: () => Promise.reject(new Error("quota excedida")) });
-    ateAFoto();
+    ateComecar();
 
     comecar();
 
     await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/quota/i));
-    expect(screen.getByLabelText(/escolher foto/i)).toBeDefined();
+    expect(screen.getByRole("button", { name: /começar/i })).toBeDefined();
   });
 });
 
 describe("regressao: avancar nao pode virar submit", () => {
-  it("ir da cor para a foto nao conclui o cadastro", () => {
+  it("ir da cor para a previa nao conclui o cadastro", () => {
     // Era o sintoma mais grave dos tres: a etapa da foto nunca aparecia, porque
     // o no de "Continuar" virava type="submit" sob o proprio clique e o
     // navegador submetia o formulario. Ver o comentario em registry-wizard.tsx.
-    montar();
+    const { onComplete } = montar();
     digitarNome("Luiz");
+    continuar();
     continuar();
 
     const avancar = screen.getByRole("button", { name: "Continuar" });
     fireEvent.click(avancar);
 
     expect(avancar.getAttribute("type")).toBe("button");
-    expect(screen.getByLabelText(/escolher foto/i)).toBeDefined();
+    expect(screen.getByText("Assim seus lançamentos vão aparecer")).toBeDefined();
     expect(screen.getByRole("button", { name: /começar/i })).not.toBe(avancar);
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+});
+
+describe("ordem das etapas", () => {
+  it("segue a prancha: Nome, Foto, Cor e Previa", () => {
+    montar();
+    digitarNome("Luiz");
+
+    const titulos: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      titulos.push(screen.getByRole("heading", { level: 1 }).textContent ?? "");
+      if (i < 3) continuar();
+    }
+
+    expect(titulos).toEqual([
+      "Como quer ser chamado?",
+      "Foto ou inicial?",
+      "Escolha sua cor",
+      "Assim seus lançamentos vão aparecer",
+    ]);
+  });
+
+  it("so a ultima etapa tem o Comecar", () => {
+    montar();
+    digitarNome("Luiz");
+
+    for (let i = 0; i < 3; i++) {
+      expect(screen.queryByRole("button", { name: /começar/i })).toBeNull();
+      continuar();
+    }
+
+    expect(screen.getByRole("button", { name: /começar/i })).toBeDefined();
+  });
+});
+
+describe("tirar uma foto", () => {
+  it("usa capture=user e o mesmo pipeline da galeria", async () => {
+    const { onComplete, processFile } = montar();
+    ateAFoto();
+
+    const camera = screen.getByLabelText<HTMLInputElement>(/tirar foto/i);
+    expect(camera.getAttribute("capture")).toBe("user");
+    expect(camera.getAttribute("accept")).toBe("image/*");
+    expect(screen.getByLabelText(/escolher foto/i).getAttribute("capture")).toBeNull();
+
+    fireEvent.change(camera, { target: { files: [ARQUIVO] } });
+    await waitFor(() => expect(processFile).toHaveBeenCalledWith(ARQUIVO));
+    ateAPrevia();
+    comecar();
+
+    await waitFor(() =>
+      expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ avatar: FOTO })),
+    );
+  });
+});
+
+describe("previa", () => {
+  it("mostra a inicial, as linhas de exemplo e as tres legendas", () => {
+    montar();
+    ateComecar("Ana");
+
+    expect(screen.getByText("Supermercado")).toBeDefined();
+    expect(screen.getByText("Combustível")).toBeDefined();
+    expect(screen.getByText("Exemplo")).toBeDefined();
+    expect(screen.getAllByText("A")).toHaveLength(2);
+    expect(screen.getAllByText("?")).toHaveLength(2);
+    expect(screen.getByText(/marca o que/i)).toBeDefined();
+    expect(screen.getByText(/quem divide o hub/i)).toBeDefined();
+    expect(screen.getByText(/mostra a categoria/i)).toBeDefined();
+  });
+
+  it("usa a cor escolhida na bolinha da pessoa", () => {
+    montar();
+    digitarNome("Ana");
+    continuar();
+    continuar();
+    fireEvent.click(screen.getByRole("radio", { name: "Turquesa" }));
+    continuar();
+
+    const bolinha = screen.getAllByText("A")[0] as HTMLElement;
+
+    expect(bolinha.getAttribute("style")).toContain("--color-tag-teal");
+  });
+
+  it("mostra a foto na bolinha da pessoa quando ha avatar", async () => {
+    montar();
+    ateAFoto();
+    fireEvent.change(screen.getByLabelText(/escolher foto/i), { target: { files: [ARQUIVO] } });
+    await screen.findByRole("button", { name: /usar a inicial/i, pressed: false });
+    ateAPrevia();
+
+    const foto = screen.getByTestId("author-avatar");
+
+    expect(foto.tagName).toBe("IMG");
+    expect(foto.getAttribute("src")).toBe(FOTO);
+  });
+
+  it("mascara os valores quando estao ocultos", () => {
+    hideValues.value = true;
+    try {
+      montar();
+      ateComecar();
+
+      expect(screen.queryByText(/412,38/)).toBeNull();
+      expect(screen.queryByText(/250,00/)).toBeNull();
+    } finally {
+      hideValues.value = false;
+    }
+  });
+
+  it("nao grava antes do Comecar", () => {
+    const { onComplete } = montar();
+    ateComecar();
+
+    expect(onComplete).not.toHaveBeenCalled();
   });
 });

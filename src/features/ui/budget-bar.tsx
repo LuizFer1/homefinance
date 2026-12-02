@@ -1,4 +1,5 @@
 import type { BudgetLevel } from "../../domain/budgets/status";
+import { Icon } from "../icons/icon";
 
 export interface BudgetBarProps {
   /** `gasto / meta`, sem teto: acima de 1 é meta estourada. */
@@ -28,9 +29,14 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
   // `floor`, e não `round`: 99,6% não pode ser lido como "100%" enquanto a meta
   // ainda não foi atingida.
   const percent = Math.floor(ratio * 100);
-  const text = level === "over" ? `Meta estourada: ${percent}% usado` : `${percent}% da meta usada`;
+  const text =
+    level === "over"
+      ? `Meta estourada: ${percent}% usado`
+      : level === "warning"
+        ? `Perto da meta: ${percent}% usado`
+        : `${percent}% da meta usada`;
 
-  return (
+  const bar = (
     <div
       role="progressbar"
       aria-label={label}
@@ -58,6 +64,17 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
           style={{ left: `${100 / ratio}%` }}
         />
       )}
+    </div>
+  );
+
+  if (level !== "warning") return bar;
+  // Sinal que não depende de cor: o ícone acompanha a barra no nível de atenção.
+  return (
+    <div class="flex items-center gap-1.5">
+      <div class="min-w-0 flex-1">{bar}</div>
+      <span class="text-warning-fg">
+        <Icon name="warning-circle" size={12} />
+      </span>
     </div>
   );
 }
