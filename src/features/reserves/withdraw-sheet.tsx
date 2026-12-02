@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import type { AppState } from "../../domain/model/app-state";
+import { isAlive } from "../../domain/model/base";
 import type { Reserve, ReserveMovement, WithdrawReason } from "../../domain/model/reserve";
 import {
   isWithdrawReason,
@@ -8,15 +9,18 @@ import {
 } from "../../domain/model/reserve";
 import { MAX_MINOR, minorOf, onlyDigits } from "../../domain/money/mask";
 import { monthOf } from "../../domain/projections/periods";
+import { listCategoriesFor } from "../../domain/projections/selectors";
 import { actsAsEmergency, reserveBalance } from "../../domain/reserves/balances";
 import { emergencyTarget } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/reserves/goals";
 import { StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
+import { CategoryTile } from "../transactions/choice-tiles";
 import { DateButton } from "../ui/date-field";
 import { FIELD_ERROR, LABEL } from "../ui/field";
 import { IconField } from "../ui/icon-field";
 import { brl, compactBRL } from "../ui/money";
+import { Toggle } from "../ui/toggle";
 import { deadlineLabel, monthName } from "./format";
 import { MeterGoal, MonthsMeter } from "./months-meter";
 import { AmountField, ReservePicker } from "./sheet-parts";
@@ -57,6 +61,17 @@ export function WithdrawSheet({
   );
   const [reason, setReason] = useState<WithdrawReason | null>(initialReason(editing));
   const [description, setDescription] = useState(editing?.description ?? "");
+  // Lançamento vivo ligado à retirada; apagado em outro lugar vale desligado.
+  const linkedId = editing?.expenseId ?? null;
+  const linkedTx = linkedId === null ? undefined : state.transactions[linkedId];
+  const linked = isAlive(linkedTx) ? linkedTx : null;
+  // Ligação sem a linha no aparelho: o lançamento ainda não chegou pelo sync, o que é
+  // diferente de apagado. Não dá para ligar nem desligar sem criar uma segunda despesa.
+  const pending = linkedId !== null && linkedTx === undefined;
+  const [expenseOn, setExpenseOn] = useState(linked !== null);
+  const [categoryId, setCategoryId] = useState<string | null>(linked?.categoryId ?? null);
+  const categoryItems = listCategoriesFor(state, "expense");
+  const categoryName = categoryItems.find((c) => c.id === categoryId)?.name ?? "Sem categoria";
 
   const amount = minorOf(digits);
   const moving = editing !== null && target.id !== editing.reserveId;
@@ -182,6 +197,49 @@ export function WithdrawSheet({
             max={today}
             onChange={setOccurredOn}
           />
+
+          {pending ? (
+            <p class="text-[13px] text-muted">O lançamento ainda não chegou neste aparelho</p>
+          ) : (
+            <Toggle
+              checked={expenseOn}
+              onChange={setExpenseOn}
+              label="Lançar também como despesa"
+            />
+          )}
+          {linked !== null && (
+            <p class="text-[13px] text-muted">
+              {expenseOn
+                ? "Excluir a retirada não apaga o lançamento de despesa. Apague no Início se quiser."
+                : "Ao salvar, o lançamento de despesa é apagado."}
+            </p>
+          )}
+          {expenseOn && (
+            <fieldset class="border-0 p-0">
+              <legend class={`${LABEL} p-0`}>Categoria</legend>
+              <div class="mt-2 grid grid-cols-4 gap-2">
+                <CategoryTile
+                  name="Sem categoria"
+                  icon="prohibit"
+                  color={null}
+                  group="withdraw-category"
+                  checked={categoryId === null}
+                  onSelect={() => setCategoryId(null)}
+                />
+                {categoryItems.map((category) => (
+                  <CategoryTile
+                    key={category.id}
+                    name={category.name}
+                    icon={category.icon}
+                    color={category.color}
+                    group="withdraw-category"
+                    checked={categoryId === category.id}
+                    onSelect={() => setCategoryId(category.id)}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          )}
         </div>
       );
     }
@@ -222,6 +280,11 @@ export function WithdrawSheet({
             {Math.round((after / targetMinor) * 100)}% da meta
           </p>
         )}
+        {expenseOn && (
+          <p class="hf-num mt-2 text-[13px] text-muted">
+            Vira despesa de {brl(amount)} em {categoryName}
+          </p>
+        )}
         {reachedAt !== null && (
           <p class="mt-2 flex items-start gap-2 text-[13px] text-warning-fg">
             <Icon name="warning" size={16} class="mt-px shrink-0" />A data prevista passa para{" "}
@@ -248,6 +311,8 @@ export function WithdrawSheet({
           occurredOn,
           reason,
           reserveId: target.id,
+          // Lançamento pendente: omitido, para a store manter a ligação como está.
+          ...(pending ? {} : { expense: expenseOn ? { categoryId } : null }),
         });
       }}
       onDelete={editing === null ? undefined : async () => onDelete()}

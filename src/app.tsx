@@ -612,6 +612,7 @@ export function App({
           onDeposit={() => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
           onWithdraw={() => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
           onOpenMovement={openMovement}
+          onOpenExpense={setEditing}
         />
       );
     }
