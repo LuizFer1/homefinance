@@ -254,9 +254,7 @@ describe("WithdrawSheet: edição com lançamento", () => {
     const state = { ...STATE, transactions: { x1: expenseTx } };
     setup({ state, editing: LINKED });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    expect(
-      screen.getByText("O lançamento de despesa fica. Apague no Início se quiser."),
-    ).toBeDefined();
+    expect(screen.getByText(/Excluir a retirada não apaga o lançamento/)).toBeDefined();
     expect(
       (screen.getByRole("checkbox", { name: /Lançar também/ }) as HTMLInputElement).checked,
     ).toBe(true);
@@ -267,5 +265,15 @@ describe("WithdrawSheet: edição com lançamento", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByText("O lançamento ainda não chegou neste aparelho")).toBeDefined();
     expect(screen.queryByRole("checkbox", { name: /Lançar também/ })).toBeNull();
+  });
+});
+
+describe("WithdrawSheet: aviso com a opção desligada", () => {
+  it("lançamento vivo e toggle desligado avisa que será apagado", () => {
+    const state = { ...STATE, transactions: { x1: tx("x1", "expense", 64_000, "2026-08-18") } };
+    setup({ state, editing: { ...WITHDRAWAL, expenseId: "x1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Lançar também/ }));
+    expect(screen.getByText("Ao salvar, o lançamento de despesa é apagado.")).toBeDefined();
   });
 });

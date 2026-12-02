@@ -144,12 +144,22 @@ function MovementRow({ state, movement, first, onOpen, onOpenExpense }: Movement
   return (
     <li class="relative">
       {!first && <span aria-hidden="true" class="hf-rule absolute top-0 right-0 left-12" />}
-      <button
-        type="button"
+      {/*
+        A linha é um div com o botão esticado por baixo (absolute inset-0): o chip
+        "Virou despesa" é outro botão e não pode morar dentro dele. O clique do botão
+        sobe até o div, que abre o movimento; o chip para a propagação.
+      */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: o teclado usa o botão esticado por baixo, cujo clique sobe até aqui */}
+      <div
         data-testid="movement-row"
         onClick={() => onOpen(movement)}
-        class="hf-press flex min-h-[60px] w-full items-center gap-3 py-3 text-left"
+        class="hf-press relative flex min-h-[60px] w-full items-center gap-3 py-3 text-left"
       >
+        <button
+          type="button"
+          aria-label={`${out ? "Retirou" : "Guardou"} ${signedBRL(movement.amountMinor, "always")}`}
+          class="absolute inset-0"
+        />
         <span
           aria-hidden="true"
           class={`grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 ${
@@ -159,7 +169,23 @@ function MovementRow({ state, movement, first, onOpen, onOpenExpense }: Movement
           <Icon name={out ? "arrow-up-right" : "arrow-down-left"} size={18} />
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">{out ? "Retirou" : "Guardou"}</span>
+          <span class="flex items-center gap-2">
+            <span class="min-w-0 truncate text-[15px] font-medium">
+              {out ? "Retirou" : "Guardou"}
+            </span>
+            {became !== null && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenExpense?.(became);
+                }}
+                class="hf-press relative z-10 inline-flex h-[22px] shrink-0 items-center rounded-full bg-transparent px-2.5 text-xs font-semibold text-muted shadow-[inset_0_0_0_1px_var(--color-divider)]"
+              >
+                Virou despesa
+              </button>
+            )}
+          </span>
           <span class="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted">
             {author !== null && (
               <MiniAvatar name={author.name} color={resolveAuthorColor(state, movement.userId)} />
@@ -167,7 +193,7 @@ function MovementRow({ state, movement, first, onOpen, onOpenExpense }: Movement
             <span class="truncate">{movementSub(movement, author?.name ?? null)}</span>
           </span>
         </span>
-        <span class="shrink-0 text-right">
+        <span class="pointer-events-none shrink-0 text-right">
           <span
             class={`hf-num block text-[15px] font-semibold ${out ? "text-fg" : "text-income-fg"}`}
           >
@@ -175,18 +201,7 @@ function MovementRow({ state, movement, first, onOpen, onOpenExpense }: Movement
           </span>
           <span class="hf-num block text-xs text-muted">{date}</span>
         </span>
-      </button>
-      {became !== null && (
-        // Irmão do botão da linha (botão dentro de botão é inválido), sobre a linha do
-        // título: 48px de ícone + vão, a largura de "Retirou" e 8px de respiro.
-        <button
-          type="button"
-          onClick={() => onOpenExpense?.(became)}
-          class="hf-press absolute top-3 left-[6.75rem] inline-flex h-[22px] items-center rounded-full bg-transparent px-2.5 text-xs font-semibold text-muted shadow-[inset_0_0_0_1px_var(--color-divider)]"
-        >
-          Virou despesa
-        </button>
-      )}
+      </div>
     </li>
   );
 }

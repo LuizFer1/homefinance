@@ -340,3 +340,32 @@ describe("ReserveDetail", () => {
     });
   });
 });
+
+describe("chip com valor grande", () => {
+  afterEach(cleanup);
+  it("chip e valor ficam na mesma linha, sem posicionamento absoluto no chip", () => {
+    const expense = tx("x1", "expense", 12_345_678, "2026-08-18", MOR);
+    const state = {
+      ...stateOf({
+        reserves: [reserve(EMERGENCY_ID, { kind: "emergency", multiple: 6 })],
+        movements: [
+          movement("m1", EMERGENCY_ID, 20_000_000, "2026-05-10"),
+          movement("m3", EMERGENCY_ID, -12_345_678, "2026-08-18", {
+            reason: "home",
+            expenseId: "x1",
+          }),
+        ],
+        transactions: [expense],
+      }),
+      categories: { [MOR]: MORADIA },
+    };
+    render(<ReserveDetail state={state} reserveId={EMERGENCY_ID} today="2026-09-20" {...noop} />);
+    const chip = screen.getByRole("button", { name: "Virou despesa" });
+    const row = chip.closest('[data-testid="movement-row"]') as HTMLElement;
+    expect(chip.className).not.toMatch(/absolute/);
+    expect(row.textContent).toMatch(/123\.456,78/);
+    expect(chip.parentElement?.textContent).toContain("Retirou");
+    expect(chip.closest("button:not([aria-label])")).toBe(chip);
+    expect(row.querySelector("button button")).toBeNull();
+  });
+});

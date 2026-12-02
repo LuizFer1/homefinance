@@ -209,7 +209,9 @@ export function WithdrawSheet({
           )}
           {linked !== null && (
             <p class="text-[13px] text-muted">
-              O lançamento de despesa fica. Apague no Início se quiser.
+              {expenseOn
+                ? "Excluir a retirada não apaga o lançamento de despesa. Apague no Início se quiser."
+                : "Ao salvar, o lançamento de despesa é apagado."}
             </p>
           )}
           {expenseOn && (
