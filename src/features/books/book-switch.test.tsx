@@ -39,34 +39,37 @@ function renderHome(
 }
 
 describe("BookSwitchButton", () => {
-  it("na conta pessoal mostra a loja e leva à comercial", () => {
+  it("na conta pessoal mostra a casa e abre o sheet de contas", () => {
     const onSwitch = vi.fn();
     render(<BookSwitchButton book="personal" onSwitch={onSwitch} />);
 
-    const button = screen.getByRole("button", { name: "Ir para a conta comercial" });
+    const button = screen.getByRole("button", { name: /trocar de conta/i });
+    expect(within(button).getByTestId("icon-house")).toBeDefined();
+    fireEvent.click(button);
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+  });
+
+  it("na conta comercial mostra a loja e abre o sheet de contas", () => {
+    const onSwitch = vi.fn();
+    render(<BookSwitchButton book="business" onSwitch={onSwitch} />);
+
+    const button = screen.getByRole("button", { name: /trocar de conta/i });
     expect(within(button).getByTestId("icon-storefront")).toBeDefined();
     fireEvent.click(button);
     expect(onSwitch).toHaveBeenCalledTimes(1);
   });
 
-  it("na conta comercial mostra a pessoa e volta à pessoal", () => {
-    const onSwitch = vi.fn();
-    render(<BookSwitchButton book="business" onSwitch={onSwitch} />);
-
-    const button = screen.getByRole("button", { name: "Voltar para a conta pessoal" });
-    expect(within(button).getByTestId("icon-user")).toBeDefined();
-    fireEvent.click(button);
-    expect(onSwitch).toHaveBeenCalledTimes(1);
-  });
-
-  it("tem alvo de toque de 44px", () => {
-    render(<BookSwitchButton book="personal" onSwitch={vi.fn()} />);
-    expect(screen.getByRole("button").className).toContain("size-11");
+  it("diz a conta atual no chip e estende o alvo de toque além dos 36px", () => {
+    render(<BookSwitchButton book="business" businessName="Padaria" onSwitch={vi.fn()} />);
+    const button = screen.getByRole("button");
+    expect(button.textContent).toContain("Padaria");
+    expect(button.textContent).toContain("Comercial");
+    expect(button.className).toContain("before:-inset-y-1");
   });
 });
 
 describe("cabeçalho da Home", () => {
-  it("o botão fica antes do avatar, no mesmo lugar nas duas contas", () => {
+  it("o avatar vem antes do chip e o tema e o olho fecham a linha, nas duas contas", () => {
     const place = (book: "personal" | "business") => {
       const { container, unmount } = renderHome({
         book,
@@ -75,31 +78,44 @@ describe("cabeçalho da Home", () => {
       });
       const header = container.querySelector("header");
       const buttons = [...(header?.querySelectorAll("button") ?? [])].map((b) =>
-        b.getAttribute("aria-label"),
+        // O rótulo do tema depende do tema em vigor; aqui só importa a posição.
+        b.getAttribute("aria-label")?.startsWith("Mudar para o tema")
+          ? "Tema"
+          : b.getAttribute("aria-label"),
       );
       unmount();
       return buttons;
     };
 
-    expect(place("personal")).toEqual(["Ir para a conta comercial", "Editar perfil"]);
-    expect(place("business")).toEqual(["Voltar para a conta pessoal", "Editar perfil"]);
+    expect(place("personal")).toEqual([
+      "Editar perfil",
+      "Casa · Pessoal, trocar de conta",
+      "Ocultar valores",
+      "Tema",
+    ]);
+    expect(place("business")).toEqual([
+      "Editar perfil",
+      "Padaria · Comercial, trocar de conta",
+      "Ocultar valores",
+      "Tema",
+    ]);
   });
 
   it("sem perfil o botão de troca continua lá", () => {
     renderHome({ profile: null, onSwitchBook: vi.fn() });
-    expect(screen.getByRole("button", { name: "Ir para a conta comercial" })).toBeDefined();
+    expect(screen.getByRole("button", { name: /trocar de conta/i })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Editar perfil" })).toBeNull();
   });
 
   it("sem onSwitchBook o botão não aparece", () => {
     renderHome({});
-    expect(screen.queryByRole("button", { name: /conta (comercial|pessoal)/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /trocar de conta/ })).toBeNull();
   });
 
   it("tocar no botão chama onSwitchBook", () => {
     const onSwitchBook = vi.fn();
     renderHome({ onSwitchBook });
-    fireEvent.click(screen.getByRole("button", { name: "Ir para a conta comercial" }));
+    fireEvent.click(screen.getByRole("button", { name: /trocar de conta/i }));
     expect(onSwitchBook).toHaveBeenCalledTimes(1);
   });
 

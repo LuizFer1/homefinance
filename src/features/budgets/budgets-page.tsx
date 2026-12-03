@@ -10,20 +10,21 @@ import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import type { Transaction } from "../../domain/model/transaction";
 import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
-import { dayMonth, monthOf } from "../../domain/projections/periods";
+import { dayMonth, monthLabelShort, monthOf } from "../../domain/projections/periods";
 import { listCategoriesFor, resolvePaymentMethodName } from "../../domain/projections/selectors";
 import { Icon } from "../icons/icon";
 import { ignoreHandled } from "../session/session";
 import { CategoryTile } from "../transactions/choice-tiles";
 import { BudgetBar } from "../ui/budget-bar";
 import { Button } from "../ui/button";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
-import { Modal, SheetHeader } from "../ui/modal";
-import { brl } from "../ui/money";
+import { Modal, SheetFooter, SheetHeader } from "../ui/modal";
+import { brl, Money } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { IconTile } from "../ui/tile";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import type { BudgetsStore } from "./store";
@@ -48,13 +49,6 @@ function countLabel(count: number): string {
 
 const PREVIEW_COUNT = 3;
 
-/** Estado em texto e ícone, para a gravidade não depender só da cor. */
-const LEVEL_BADGE: Record<BudgetStatus["level"], { label: string; icon: string; tone: string }> = {
-  ok: { label: "Dentro da meta", icon: "check", tone: "bg-accent/12 text-accent-300" },
-  warning: { label: "Atenção", icon: "warning", tone: "bg-warning/15 text-warning" },
-  over: { label: "Estourou", icon: "warning-circle", tone: "bg-expense/12 text-expense-fg" },
-};
-
 function ExpenseLine({
   item,
   state,
@@ -68,22 +62,26 @@ function ExpenseLine({
     item.paymentMethodId === null ? null : resolvePaymentMethodName(state, item.paymentMethodId);
   return (
     <li class="relative flex min-h-12 items-center gap-3 py-2">
-      {!first && <span aria-hidden="true" class="hf-rule absolute inset-x-0 top-0" />}
+      {!first && <span aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-divider" />}
       <span class="min-w-0 flex-1">
         <span class="block truncate text-sm font-medium">{item.description}</span>
-        <span class="mt-0.5 block truncate text-xs text-fg/60">
+        <span class="mt-0.5 block truncate text-xs text-muted">
           {[dayMonth(item.occurredOn), method].filter((part) => part !== null).join(" · ")}
         </span>
       </span>
-      <span class="hf-num shrink-0 text-sm font-medium">{brl(item.amountMinor)}</span>
+      <span class="hf-num shrink-0 text-sm font-semibold">{brl(item.amountMinor)}</span>
     </li>
   );
 }
 
 /**
- * A meta em destaque: o que resta (ou passou) é o número principal, e tocar no card
- * abre os lançamentos que formam o gasto. Editar é um botão à parte, para o toque de
- * expandir não abrir o formulário por engano.
+ * A meta em linha da prancha: tile, nome, gasto e "de limite", barra de 6px e, embaixo,
+ * a porcentagem e o que sobra (ou quanto passou). Tocar na linha abre os lançamentos
+ * que formam o gasto. Editar é um botão à parte, para o toque de expandir não abrir
+ * o formulário por engano.
+ *
+ * Passar da meta é informação, não erro: a barra enche em `warning` e o texto diz
+ * quanto passou, com o ícone — a gravidade não depende só da cor.
  */
 function BudgetRow({
   row,
@@ -96,17 +94,13 @@ function BudgetRow({
 }) {
   const { category } = row;
   const over = row.level === "over";
-  const badge = LEVEL_BADGE[row.level];
   const [expanded, setExpanded] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const listId = `budget-items-${row.budget.id}`;
   const shown = showAll ? row.items : row.items.slice(0, PREVIEW_COUNT);
 
   return (
-    <li
-      data-level={row.level}
-      class={`rounded-xl bg-surface p-4 ${over ? "ring-1 ring-expense/40" : ""}`}
-    >
+    <li data-level={row.level} class="relative px-4 py-3.5">
       <div class="flex items-center gap-1">
         <button
           type="button"
@@ -116,62 +110,55 @@ function BudgetRow({
           aria-label={`Lançamentos de ${category.name}`}
           class="hf-press flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
         >
-          <IconTile icon={category.icon} color={category.color} size={40} iconSize={20} />
-          <span class="min-w-0 flex-1">
-            <span class="block truncate text-base font-medium">{category.name}</span>
-            <span
-              class={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${badge.tone}`}
-            >
-              <Icon name={badge.icon} size={12} />
-              {badge.label}
-            </span>
-          </span>
-          <Icon
-            name="caret-down"
-            size={18}
-            class={`shrink-0 text-fg/55 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+          <IconTile
+            shape="circle"
+            icon={category.icon}
+            color={category.color}
+            size={36}
+            iconSize={18}
           />
+          <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{category.name}</span>
+          <span class="shrink-0 text-right">
+            <span class="hf-num block text-[15px] font-semibold">{brl(row.spentMinor)}</span>
+            <span class="hf-num block text-xs text-muted">de {brl(row.limitMinor)}</span>
+          </span>
         </button>
         <button
           type="button"
           onClick={onEdit}
           aria-label={`Editar meta de ${category.name}`}
-          class="hf-press grid size-11 shrink-0 place-items-center rounded-lg text-fg/70 hover:bg-fg/[0.05]"
+          class="hf-press -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted"
         >
-          <Icon name="pencil-simple" size={18} />
+          <Icon name="pencil-simple" size={16} />
         </button>
       </div>
 
-      <div class="mt-3 flex items-end justify-between gap-3">
-        <p
-          class={`hf-num min-w-0 text-2xl font-medium tracking-tight ${over ? "text-expense-fg" : ""}`}
-        >
-          <span class="text-base font-normal text-fg/65">{over ? "Passou " : "Restam "}</span>
-          {brl(over ? row.overMinor : row.remainingMinor)}
-        </p>
-        <p class={`hf-num shrink-0 text-xl font-medium ${over ? "text-expense-fg" : "text-fg/85"}`}>
+      <div class="mt-2">
+        <BudgetBar ratio={row.usedRatio} level={row.level} label={`Meta de ${category.name}`} />
+      </div>
+
+      <p class="hf-num mt-2 flex items-center justify-between text-xs text-muted">
+        <span>
           {Math.floor(row.usedRatio * 100)}%
-        </p>
-      </div>
-
-      <div class="mt-3">
-        <BudgetBar
-          ratio={row.usedRatio}
-          level={row.level}
-          label={`Meta de ${category.name}`}
-          size="lg"
-        />
-      </div>
-
-      <p class="hf-num mt-2.5 text-xs text-fg/60">
-        {brl(row.spentMinor)} de {brl(row.limitMinor)}
-        <span class="text-fg/45"> · {countLabel(row.count)}</span>
+          {row.level === "warning" && (
+            <span class="font-semibold text-warning-fg"> · perto da meta</span>
+          )}
+          <span class="opacity-80"> · {countLabel(row.count)}</span>
+        </span>
+        {over ? (
+          <span class="inline-flex items-center gap-1 font-semibold text-warning-fg">
+            <Icon name="warning" size={13} />
+            passou {brl(row.overMinor)}
+          </span>
+        ) : (
+          <span>sobram {brl(row.remainingMinor)}</span>
+        )}
       </p>
 
       {expanded && (
         <div id={listId} class="mt-3 border-t border-divider pt-1">
           {row.items.length === 0 ? (
-            <p class="py-3 text-sm text-fg/60">Nenhum lançamento neste mês.</p>
+            <p class="py-3 text-sm text-muted">Nenhum lançamento neste mês.</p>
           ) : (
             <>
               <ul aria-label={`Lançamentos de ${category.name}`}>
@@ -183,7 +170,7 @@ function BudgetRow({
                 <button
                   type="button"
                   onClick={() => setShowAll(!showAll)}
-                  class="hf-press mt-1 flex min-h-11 w-full items-center justify-center text-[13px] font-medium text-accent-300"
+                  class="hf-press mt-1 flex min-h-11 w-full items-center justify-center text-[13px] font-semibold text-accent-300"
                 >
                   {showAll ? "Ver menos" : `Ver todos (${row.items.length})`}
                 </button>
@@ -196,34 +183,51 @@ function BudgetRow({
   );
 }
 
-function UnbudgetedRow({ spend, onDefine }: { spend: UnbudgetedSpend; onDefine: () => void }) {
+function UnbudgetedRow({
+  spend,
+  month,
+  onDefine,
+}: {
+  spend: UnbudgetedSpend;
+  month: string;
+  onDefine: () => void;
+}) {
   const { category } = spend;
   const name = category?.name ?? "Sem categoria";
 
   return (
-    <li class="flex min-h-14 items-center gap-3 px-4 py-2.5">
-      <IconTile
-        icon={category?.icon ?? "prohibit"}
-        color={category?.color ?? null}
-        size={36}
-        iconSize={18}
-      />
+    <li class="relative flex min-h-16 items-center gap-3 px-4">
+      {category === null ? (
+        // Sem categoria não é uma categoria: tile tracejado, sem cor de paleta.
+        <span class="grid size-9 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted bg-transparent text-muted">
+          <Icon name="tag" size={18} />
+        </span>
+      ) : (
+        <IconTile
+          shape="circle"
+          icon={category.icon ?? "tag"}
+          color={category.color ?? null}
+          size={36}
+          iconSize={18}
+        />
+      )}
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[15px]">{name}</span>
-        <span class="hf-num mt-0.5 block truncate text-xs text-fg/60">
-          {brl(spend.spentMinor)} · {countLabel(spend.count)}
+        <span class="block truncate text-[15px] font-medium">{name}</span>
+        <span class="hf-num block truncate text-[13px] text-muted">
+          {brl(spend.spentMinor)} em {monthLabelShort(month)}
         </span>
       </span>
       {/* "Sem categoria" não é uma categoria: não tem como ter meta. */}
       {category !== null && (
-        <button
-          type="button"
+        <Button
+          variant="small"
+          icon="plus"
+          iconSide="left"
           onClick={onDefine}
           aria-label={`Definir meta para ${name}`}
-          class="hf-press shrink-0 text-[13px] font-medium text-accent-300"
         >
           Definir meta
-        </button>
+        </Button>
       )}
     </li>
   );
@@ -309,7 +313,8 @@ function BudgetSheet({
   return (
     <div class="flex flex-col">
       <SheetHeader
-        title={editing ? `Meta de ${name ?? "categoria"}` : "Nova meta"}
+        title={editing ? `Meta de ${name ?? "categoria"}` : "Definir meta"}
+        subtitle={step}
         onClose={onClose}
         actions={
           editing && categoryId !== null ? (
@@ -321,37 +326,20 @@ function BudgetSheet({
         }
       />
 
-      <div class="mt-5">
+      <div class="mt-2.5">
         <Progress
           steps={STEPS}
           current={index}
           maxReachable={maxReachable}
           onGo={(i) => goTo(STEPS[i] ?? step)}
+          aside={
+            <StepCarets
+              current={index}
+              maxReachable={maxReachable}
+              onGo={(i) => goTo(STEPS[i] ?? step)}
+            />
+          }
         />
-      </div>
-
-      <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{step}</h3>
-        <div class="flex gap-1">
-          <button
-            type="button"
-            aria-label="Etapa anterior"
-            disabled={index === 0}
-            onClick={() => goTo(STEPS[index - 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-left" size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Próxima etapa"
-            disabled={index >= maxReachable}
-            onClick={() => goTo(STEPS[index + 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-right" size={18} />
-          </button>
-        </div>
       </div>
 
       <div
@@ -363,13 +351,13 @@ function BudgetSheet({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-2">
+        <div key={step} data-dir={dir} class="hf-step mt-4">
           {step === "Categoria" &&
             (editing && category !== null ? (
               // Trocar a categoria de uma meta existente seria criar outra: fica travada.
               <fieldset>
                 <legend class="sr-only">Categoria</legend>
-                <div class="mt-2 grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-4 gap-2">
                   <CategoryTile
                     group="budget-category"
                     name={category.name}
@@ -387,11 +375,11 @@ function BudgetSheet({
               <fieldset>
                 <legend class="sr-only">Categoria</legend>
                 {choices.length === 0 ? (
-                  <p class="mt-2 rounded-lg bg-bg px-3.5 py-3 text-sm text-fg/60">
+                  <p class="rounded-[18px] bg-surface-2 px-4 py-3 text-sm text-muted">
                     Toda categoria de despesa já tem meta.
                   </p>
                 ) : (
-                  <div class="mt-2 grid grid-cols-3 gap-2">
+                  <div class="grid grid-cols-4 gap-2">
                     {choices.map((choice) => (
                       <CategoryTile
                         key={choice.id}
@@ -410,35 +398,78 @@ function BudgetSheet({
 
           {step === "Limite" && (
             <div>
-              <label class={LABEL} for="budget-limit">
-                Limite por mês
-              </label>
-              <input
-                id="budget-limit"
-                type="text"
-                inputMode="numeric"
-                autocomplete="off"
-                placeholder="0,00"
-                value={maskDigits(digits)}
-                onInput={(event) => setDigits(digitsOf(event.currentTarget))}
-                class={`${FIELD_SHEET} hf-num mt-2`}
-              />
-              <p class={HINT}>Vale todo mês, até você mudar ou excluir.</p>
+              {category !== null && (
+                <div class="flex items-center gap-3">
+                  <IconTile
+                    shape="circle"
+                    icon={category.icon}
+                    color={category.color}
+                    size={44}
+                    iconSize={22}
+                  />
+                  <p class="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</p>
+                </div>
+              )}
+              <div class="py-4 text-center">
+                <label class={LABEL} for="budget-limit">
+                  Meta por mês
+                </label>
+                <div class="mt-1.5 flex items-baseline justify-center gap-2.5">
+                  <span aria-hidden="true" class="text-[24px] font-medium text-muted">
+                    R$
+                  </span>
+                  {/* Espelho invisível na mesma célula: o input ganha a largura do texto sem `style`. */}
+                  <span class="inline-grid max-w-full min-w-0">
+                    <span
+                      aria-hidden="true"
+                      class="hf-num invisible col-start-1 row-start-1 pr-0.5 text-[40px] leading-[1.1]
+                        font-bold tracking-[-0.03em] whitespace-pre"
+                    >
+                      {maskDigits(digits) || "0,00"}
+                    </span>
+                    <input
+                      id="budget-limit"
+                      type="text"
+                      inputMode="numeric"
+                      autocomplete="off"
+                      placeholder="0,00"
+                      value={maskDigits(digits)}
+                      onInput={(event) => setDigits(digitsOf(event.currentTarget))}
+                      class="hf-num col-start-1 row-start-1 w-0 min-w-full bg-transparent p-0
+                      text-center text-[40px] leading-[1.1] font-bold tracking-[-0.03em] text-fg
+                      caret-accent outline-none placeholder:text-muted focus-visible:outline-none"
+                    />
+                  </span>
+                </div>
+              </div>
+              <p class="flex items-start gap-2.5 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] text-muted">
+                <Icon name="info" size={16} class="mt-px shrink-0" />
+                <span>Vale todo mês, até você mudar ou excluir.</span>
+              </p>
             </div>
           )}
 
           {step === "Prévia" && category !== null && (
             <div>
-              <div class="flex items-center gap-3 rounded-lg bg-bg px-3.5 py-3">
-                <IconTile icon={category.icon} color={category.color} size={30} iconSize={17} />
-                <p class="min-w-0 flex-1 truncate text-[15px] font-medium">{category.name}</p>
-                <p class="hf-num shrink-0 text-[15px] font-medium">{brl(limitMinor)}</p>
+              <div class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-3.5 py-3">
+                <IconTile
+                  shape="circle"
+                  icon={category.icon}
+                  color={category.color}
+                  size={44}
+                  iconSize={22}
+                />
+                <p class="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</p>
+                <p class="hf-num shrink-0 text-[15px] font-semibold">{brl(limitMinor)}</p>
               </div>
 
-              <div class="mt-3 rounded-lg bg-bg px-3.5 py-3">
-                <p class="hf-num text-sm text-fg/75">
+              <div
+                data-testid="budget-preview"
+                class="mt-3 rounded-[18px] bg-surface-2 px-3.5 py-3"
+              >
+                <p class="hf-num text-sm text-muted">
                   Gasto no mês: {brl(spentMinor)} de {brl(limitMinor)}
-                  <span class={level === "over" ? " font-medium text-expense-fg" : ""}>
+                  <span class={level === "over" ? " font-semibold text-warning-fg" : ""}>
                     {" "}
                     · {Math.floor(ratio * 100)}%
                   </span>
@@ -450,7 +481,7 @@ function BudgetSheet({
                     label={`Prévia da meta de ${category.name}`}
                   />
                 </div>
-                <p class="hf-num mt-2 text-xs text-fg/60">
+                <p class="hf-num mt-2 text-[13px] text-muted">
                   {level === "over"
                     ? `Passaria ${brl(spentMinor - limitMinor)} da meta`
                     : `Restariam ${brl(limitMinor - spentMinor)}`}
@@ -461,17 +492,16 @@ function BudgetSheet({
         </div>
       </div>
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+      <SheetFooter>
         <Button
           variant="secondary"
           onClick={() => (index === 0 ? onClose() : goTo(STEPS[index - 1] ?? step))}
         >
-          {index === 0 ? "Fechar" : "Voltar"}
+          {index === 0 ? "Cancelar" : "Voltar"}
         </Button>
         {index < 2 ? (
           <Button
             key="avancar"
-            icon="arrow-right"
             class="flex-1"
             disabled={index >= maxReachable}
             onClick={() => goTo(STEPS[index + 1] ?? step)}
@@ -481,8 +511,6 @@ function BudgetSheet({
         ) : (
           <Button
             key="salvar"
-            icon="check"
-            iconSide="left"
             class="flex-1"
             disabled={chosen === null || limitMinor <= 0}
             onClick={() => {
@@ -492,7 +520,7 @@ function BudgetSheet({
             Salvar meta
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </div>
   );
 }
@@ -513,6 +541,9 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
   const empty = rows.length === 0 && unbudgeted.length === 0;
   const spent = rows.reduce((sum, row) => sum + row.spentMinor, 0);
   const limit = rows.reduce((sum, row) => sum + row.limitMinor, 0);
+  const over = rows.filter((row) => row.level === "over").length;
+  const unbudgetedTotal = unbudgeted.reduce((sum, spend) => sum + spend.spentMinor, 0);
+  const usedPercent = limit > 0 ? Math.floor((spent / limit) * 100) : 0;
 
   function closeSheet() {
     setTarget(null);
@@ -522,73 +553,114 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
     <section aria-label="Orçamento">
       <PageHeader
         title="Orçamento"
+        subtitle="Meta por categoria · vale todo mês"
         onBack={onBack}
         action={
           <button
             type="button"
+            aria-label="Nova meta"
             onClick={() => setTarget({ categoryId: null })}
-            class="hf-press flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-accent
-              bg-accent/10 px-3 text-sm font-medium text-accent-300 hover:bg-accent/20"
+            class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
+              text-fg shadow-[var(--hf-card-ring)]"
           >
-            <Icon name="plus" size={16} />
-            Meta
+            <Icon name="plus" size={20} />
           </button>
         }
       />
 
-      <div class="mt-4">
-        <MonthPicker month={month} current={current} onChange={setMonth} />
-      </div>
+      <div class="mt-2 flex flex-col gap-3">
+        <div class="flex">
+          <MonthPicker month={month} current={current} onChange={setMonth} />
+        </div>
 
-      {empty && (
-        <section aria-label="Sem metas" class="mt-7">
-          <h2 class="text-xl font-medium">Defina quanto gastar por categoria</h2>
-          <p class="mt-2 max-w-[20rem] text-sm leading-normal text-fg/62 text-pretty">
-            A meta é um teto mensal: o app mostra quanto já foi, quanto resta e avisa quando chega
-            perto. Nada é bloqueado.
-          </p>
-          <div class="mt-4">
-            <Button icon="plus" iconSide="left" onClick={() => setTarget({ categoryId: null })}>
-              Definir meta
-            </Button>
-          </div>
-        </section>
-      )}
+        {empty && (
+          <section aria-label="Sem metas" class="mt-4">
+            <h2 class="text-xl font-bold tracking-[-0.01em]">Defina quanto gastar por categoria</h2>
+            <p class="mt-2 max-w-[20rem] text-sm leading-normal text-muted text-pretty">
+              A meta é um teto mensal: o app mostra quanto já foi, quanto resta e avisa quando chega
+              perto. Nada é bloqueado.
+            </p>
+            <div class="mt-4">
+              <Button icon="plus" iconSide="left" onClick={() => setTarget({ categoryId: null })}>
+                Definir meta
+              </Button>
+            </div>
+          </section>
+        )}
 
-      {/* Resumo discreto: o protagonista é cada meta, não a soma delas. */}
-      {rows.length > 0 && (
-        <p class="hf-num mt-3 px-1 text-xs text-fg/60">
-          Total nas metas: {brl(spent)} de {brl(limit)}
-        </p>
-      )}
-
-      {rows.length > 0 && (
-        <ul aria-label="Metas" class="mt-4 flex flex-col gap-3">
-          {rows.map((row) => (
-            <BudgetRow
-              key={row.budget.id}
-              row={row}
-              state={state}
-              onEdit={() => setTarget({ categoryId: row.category.id })}
-            />
-          ))}
-        </ul>
-      )}
-
-      {unbudgeted.length > 0 && (
-        <section aria-label="Gastos sem meta" class="mt-6">
-          <h2 class="hf-label">Sem meta</h2>
-          <ul class="mt-2.5 overflow-hidden rounded-lg bg-surface">
-            {unbudgeted.map((spend) => (
-              <UnbudgetedRow
-                key={spend.category?.id ?? "none"}
-                spend={spend}
-                onDefine={() => setTarget({ categoryId: spend.category?.id ?? null })}
+        {/* Resumo: o gasto de todas as metas juntas contra a soma dos limites. */}
+        {rows.length > 0 && (
+          <section
+            aria-label="Resumo das metas"
+            class="flex flex-col gap-2.5 rounded-3xl bg-surface p-5 shadow-[var(--hf-card-ring)]"
+          >
+            <p class="text-sm text-muted">Gasto nas categorias com meta</p>
+            <p class="flex flex-wrap items-baseline gap-2">
+              <Money minor={spent} size={30} />
+              <span class="hf-num text-sm text-muted">de {brl(limit)}</span>
+            </p>
+            <div
+              role="img"
+              aria-label={`${usedPercent}% das metas`}
+              class="h-2.5 overflow-hidden rounded-full bg-surface-2"
+            >
+              <div
+                class="h-full rounded-full bg-accent"
+                style={{ width: `${Math.min(100, usedPercent)}%` }}
               />
-            ))}
-          </ul>
-        </section>
-      )}
+            </div>
+            <p class="text-[13px] text-muted">
+              {usedPercent}% usado
+              {over > 0 &&
+                ` · ${over === 1 ? "1 categoria passou" : `${over} categorias passaram`} da meta`}
+            </p>
+          </section>
+        )}
+
+        {rows.length > 0 && (
+          <>
+            <h2 class="mx-1 mt-3 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+              Com meta
+            </h2>
+            <ul
+              aria-label="Metas"
+              class="divide-y divide-divider overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]"
+            >
+              {rows.map((row) => (
+                <BudgetRow
+                  key={row.budget.id}
+                  row={row}
+                  state={state}
+                  onEdit={() => setTarget({ categoryId: row.category.id })}
+                />
+              ))}
+            </ul>
+          </>
+        )}
+
+        {unbudgeted.length > 0 && (
+          <section aria-label="Gastos sem meta" class="flex flex-col gap-3">
+            <div class="mx-1 mt-3 flex items-baseline justify-between">
+              <h2 class="text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
+                Gastos sem meta
+              </h2>
+              <span class="hf-num text-[13px] font-semibold text-muted">
+                {brl(unbudgetedTotal)}
+              </span>
+            </div>
+            <ul class="divide-y divide-divider overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]">
+              {unbudgeted.map((spend) => (
+                <UnbudgetedRow
+                  key={spend.category?.id ?? "none"}
+                  spend={spend}
+                  month={month}
+                  onDefine={() => setTarget({ categoryId: spend.category?.id ?? null })}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
 
       <Modal open={target !== null} title="Meta" onClose={closeSheet}>
         {target !== null && (

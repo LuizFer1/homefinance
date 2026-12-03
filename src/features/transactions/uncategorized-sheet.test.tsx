@@ -51,6 +51,12 @@ describe("UncategorizedSheet", () => {
     expect(screen.queryByRole("checkbox", { name: "Selecionar Fatura" })).toBeNull();
   });
 
+  it("com ids, a fila fica só nos lançamentos indicados", () => {
+    render(<UncategorizedSheet state={state} ids={["b"]} onApply={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    expect(screen.getByRole("checkbox", { name: "Selecionar Cinema" })).toBeDefined();
+  });
+
   it("sem marcar nada não dá para continuar", () => {
     open();
     expect(disabled(/Continuar/)).toBe(true);

@@ -4,6 +4,7 @@ import type { BookAccount } from "../domain/model/book-account";
 import type { Budget } from "../domain/model/budget";
 import type { Category } from "../domain/model/category";
 import type { Debt } from "../domain/model/debt";
+import type { InvoicePayment } from "../domain/model/invoice-payment";
 import type { PaymentMethod } from "../domain/model/payment-method";
 import type { Recurrence } from "../domain/model/recurrence";
 import type { RecurrenceAdjustment } from "../domain/model/recurrence-adjustment";
@@ -39,6 +40,7 @@ export class HomeFinanceDb extends Dexie {
   readonly books: Table<BookAccount, string>;
   readonly assets: Table<Asset, string>;
   readonly debts: Table<Debt, string>;
+  readonly invoicePayments: Table<InvoicePayment, string>;
   readonly meta: Table<MetaRow, string>;
 
   constructor(name = "homefinance") {
@@ -65,6 +67,8 @@ export class HomeFinanceDb extends Dexie {
     // Conta comercial: três tabelas novas. O campo `book` das outras tabelas não é
     // indexado, então nenhuma linha existente muda de forma (ausente vale pessoal).
     this.version(6).stores({ books: "id, dirty", assets: "id, dirty", debts: "id, dirty" });
+    // Pagamentos de fatura: tabela nova, nenhuma linha existente muda de forma.
+    this.version(7).stores({ invoicePayments: "id, dirty" });
     this.users = this.table("users");
     this.categories = this.table("categories");
     this.paymentMethods = this.table("paymentMethods");
@@ -77,6 +81,7 @@ export class HomeFinanceDb extends Dexie {
     this.books = this.table("books");
     this.assets = this.table("assets");
     this.debts = this.table("debts");
+    this.invoicePayments = this.table("invoicePayments");
     this.meta = this.table("meta");
   }
 }

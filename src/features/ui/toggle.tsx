@@ -11,11 +11,11 @@ export interface ToggleProps {
 }
 
 /**
- * Interruptor 46×28 do handoff sobre um checkbox nativo.
+ * Interruptor 52×32 do redesign sobre um checkbox nativo.
  *
  * O checkbox continua lá (escondido, não removido): Espaço, foco e o anúncio de
  * "marcado" vêm do navegador. A linha inteira é o `<label>`, então o alvo de
- * toque é a largura do card, não os 46px do trilho.
+ * toque é a largura do card, não os 52px do trilho.
  */
 export function Toggle({ checked, onChange, label, hint, class: className = "" }: ToggleProps) {
   return (
@@ -36,20 +36,18 @@ export function Toggle({ checked, onChange, label, hint, class: className = "" }
       />
       <span
         aria-hidden="true"
-        class={`relative h-7 w-[46px] shrink-0 rounded-[14px] transition-colors duration-150
+        class={`relative h-8 w-[52px] shrink-0 rounded-full border-2 transition-colors duration-150
           peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2
           peer-focus-visible:outline-accent ${
-            checked
-              ? "bg-accent-800 shadow-[inset_0_0_0_1px_var(--color-accent)]"
-              : "bg-neutral-900 shadow-[inset_0_0_0_1px_var(--color-neutral-700)]"
+            checked ? "border-accent bg-accent" : "border-muted bg-transparent"
           }`}
       >
         <span
-          class={`absolute top-1 size-5 rounded-full transition-[left,background-color] duration-200
-            ease-out-soft ${
+          class={`absolute top-1/2 -translate-y-1/2 rounded-full
+            transition-[left,width,height,background-color] duration-200 ease-out-soft ${
               checked
-                ? "left-[22px] bg-accent-200 shadow-[0_0_10px_var(--color-accent)]"
-                : "left-1 bg-neutral-600"
+                ? "left-[22px] size-6 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.3)]"
+                : "left-1.5 size-4 bg-muted"
             }`}
         />
       </span>

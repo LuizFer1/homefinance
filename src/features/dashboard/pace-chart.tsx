@@ -2,6 +2,11 @@ import type { SpendingPace } from "../../domain/projections/insights";
 
 export interface PaceChartProps {
   pace: SpendingPace;
+  /**
+   * Gasto acumulado do mês anterior, dia a dia (`cumulativeExpense`), tracejado em
+   * `muted`. Vazio quando não há mês anterior para comparar: a linha some em vez de zero.
+   */
+  previous?: number[];
   /** Mostra a régua vertical de "hoje" (só no mês corrente). */
   showToday: boolean;
   /** Rótulo curto do mês ("set"), para o eixo "1 set". */
@@ -21,9 +26,9 @@ const PAD_BOTTOM = 6;
 
 /**
  * Gasto acumulado por dia: o mês escolhido em linha cheia de acento com área,
- * "o seu normal" (média dos 3 meses anteriores) tracejado no mês inteiro e, no mês
+ * o mês anterior inteiro tracejado e, no mês
  * corrente, a previsão tracejada em acento de hoje até o fim do mês. Sem mês
- * de referência não há normal, e a linha tracejada some em vez de desenhar zero.
+ * anterior não há comparação, e a linha tracejada some em vez de desenhar zero.
  *
  * Acumulado e não diário: o diário é serrilhado (aluguel num dia, nada no
  * outro) e esconde a pergunta que o card responde — "estou gastando mais rápido
@@ -32,12 +37,18 @@ const PAD_BOTTOM = 6;
  * SVG à mão, sem biblioteca de gráfico: são duas polilinhas, e qualquer
  * biblioteca custaria mais que o app inteiro no teto de bundle.
  */
-export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }: PaceChartProps) {
+export function PaceChart({
+  pace,
+  showToday,
+  monthShort,
+  previous = [],
+  forecastMinor = null,
+}: PaceChartProps) {
   const days = pace.current.length;
   const shown = pace.current.slice(0, Math.max(pace.cutoff, 1));
   const forecastEnd = pace.cutoff > 0 && pace.cutoff < days ? forecastMinor : null;
   // A previsão entra no teto: senão o tracejado sairia por cima do gráfico.
-  const max = Math.max(1, ...shown, ...pace.normal, forecastEnd ?? 0);
+  const max = Math.max(1, ...shown, ...previous, forecastEnd ?? 0);
   const x = (day: number) => PAD_X + ((day - 1) / Math.max(days - 1, 1)) * (W - 2 * PAD_X);
   const y = (value: number) => H - PAD_BOTTOM - (value / max) * (H - PAD_TOP - PAD_BOTTOM);
 
@@ -64,17 +75,18 @@ export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }:
         class="h-auto w-full overflow-visible"
         role="img"
         aria-label={
-          pace.normal.length > 0
-            ? "Gasto acumulado por dia, comparado ao seu normal"
+          previous.length > 0
+            ? "Gasto acumulado por dia, comparado ao mês anterior"
             : "Gasto acumulado por dia"
         }
       >
-        {pace.normal.length > 0 && (
+        {previous.length > 0 && (
           <path
-            d={line(pace.normal)}
+            data-testid="pace-previous"
+            d={line(previous)}
             fill="none"
-            stroke="var(--color-neutral-600)"
-            stroke-width="1.5"
+            stroke="var(--color-muted)"
+            stroke-width="2"
             stroke-dasharray="4 4"
           />
         )}
@@ -96,7 +108,7 @@ export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }:
               d={currentPath}
               fill="none"
               stroke="var(--color-accent)"
-              stroke-width="2"
+              stroke-width="2.5"
               stroke-linejoin="round"
               stroke-linecap="round"
             />
@@ -108,25 +120,24 @@ export function PaceChart({ pace, showToday, monthShort, forecastMinor = null }:
             x2={lastX}
             y1={PAD_TOP - 6}
             y2={H - PAD_BOTTOM}
-            stroke="var(--color-neutral-600)"
+            stroke="var(--color-muted)"
             stroke-width="1"
-            stroke-dasharray="1 3"
+            opacity="0.5"
           />
         )}
         {pace.cutoff > 0 && (
-          <>
-            <circle
-              cx={lastX}
-              cy={lastY}
-              r="8"
-              fill="color-mix(in srgb, var(--color-accent-200) 25%, transparent)"
-            />
-            <circle cx={lastX} cy={lastY} r="3.5" fill="var(--color-accent-200)" />
-          </>
+          <circle
+            cx={lastX}
+            cy={lastY}
+            r="5"
+            fill="var(--color-accent)"
+            stroke="var(--color-surface)"
+            stroke-width="2.5"
+          />
         )}
       </svg>
       {/* Eixo em HTML, não em <text>: herda a fonte e o tamanho sem escalar com o SVG. */}
-      <div aria-hidden="true" class="relative mt-2 h-4 text-xs text-fg/50">
+      <div aria-hidden="true" class="relative mt-2 h-4 text-xs text-muted">
         {ticks.map((day) => (
           <span
             key={day}

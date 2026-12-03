@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DELETED_AT } from "../model/row.fake";
-import { card, legacyCard, purchase, world } from "./fixtures.fake";
+import { card, legacyCard, payment, purchase, world } from "./fixtures.fake";
 import { cardInvoices, invoiceDates, invoiceMonthOf } from "./invoice";
 
 describe("invoiceMonthOf", () => {
@@ -171,6 +171,108 @@ describe("cardInvoices", () => {
     const [open] = cardInvoices(state, nu, "2026-10-04");
 
     expect(open?.items.map((i) => i.id)).toEqual(["b", "a"]);
+  });
+
+  it("status: aberta, fechada, vencida e paga", () => {
+    const state = world({
+      methods: [nu],
+      transactions: [
+        purchase("set", "nu", "2026-09-02", 1_000),
+        purchase("out", "nu", "2026-10-02", 2_000),
+        purchase("nov", "nu", "2026-11-02", 3_000),
+        purchase("dez", "nu", "2026-11-20", 4_000),
+      ],
+      payments: [payment("p", "nu", "2026-10")],
+    });
+
+    const invoices = cardInvoices(state, nu, "2026-11-20");
+
+    // Set venceu dia 12/09 sem pagamento; out está paga; nov fechou dia 5 e vence
+    // dia 12 de nov (já passou, sem pagamento); a de dez ainda recebe compras.
+    expect(invoices.map((i) => [i.month, i.status])).toEqual([
+      ["2026-12", "open"],
+      ["2026-11", "overdue"],
+      ["2026-10", "paid"],
+      ["2026-09", "overdue"],
+    ]);
+  });
+
+  it("fechada e ainda no prazo continua fechada; no dia do vencimento ainda não venceu", () => {
+    const state = world({ methods: [nu], transactions: [purchase("a", "nu", "2026-10-02")] });
+    expect(cardInvoices(state, nu, "2026-10-06")[1]).toMatchObject({ status: "closed" });
+    expect(cardInvoices(state, nu, "2026-10-12")[1]).toMatchObject({ status: "closed" });
+    expect(cardInvoices(state, nu, "2026-10-13")[1]).toMatchObject({ status: "overdue" });
+  });
+
+  it("fatura só de estorno (total <= 0) não vence", () => {
+    const state = world({
+      methods: [nu],
+      transactions: [purchase("a", "nu", "2026-10-02", 500, { kind: "income" })],
+    });
+    const fatura = cardInvoices(state, nu, "2026-10-20")[1];
+    expect(fatura?.totalMinor).toBe(-500);
+    expect(fatura?.status).toBe("closed");
+  });
+
+  it("o pagamento vence qualquer outro status, inclusive da fatura aberta", () => {
+    const state = world({
+      methods: [nu],
+      transactions: [purchase("a", "nu", "2026-10-02")],
+      payments: [payment("p", "nu", "2026-10")],
+    });
+    expect(cardInvoices(state, nu, "2026-10-04")[0]).toMatchObject({
+      month: "2026-10",
+      status: "paid",
+    });
+  });
+
+  it("pagamento apagado volta a fechada ou vencida", () => {
+    const state = world({
+      methods: [nu],
+      transactions: [purchase("a", "nu", "2026-10-02")],
+      payments: [payment("p", "nu", "2026-10", { deletedAt: DELETED_AT })],
+    });
+    expect(cardInvoices(state, nu, "2026-10-08")[1]).toMatchObject({ status: "closed" });
+    expect(cardInvoices(state, nu, "2026-10-20")[1]).toMatchObject({ status: "overdue" });
+  });
+
+  it("pagamento do mesmo mês em outro cartão não conta", () => {
+    const state = world({
+      methods: [nu, card("outro")],
+      transactions: [purchase("a", "nu", "2026-10-02")],
+      payments: [payment("p", "outro", "2026-10")],
+    });
+    expect(cardInvoices(state, nu, "2026-10-20")[1]).toMatchObject({ status: "overdue" });
+  });
+
+  it("duplicata da chave: a viva vale mesmo com uma apagada mais nova (regra R)", () => {
+    const viva = payment("A", "nu", "2026-10", {
+      updatedAt: "1754568000000-0000-01J9F3K2M7QX8YB4TVWZ0DCEHZ",
+    });
+    const apagadaNova = payment("B", "nu", "2026-10", {
+      updatedAt: "1754568000009-0000-01J9F3K2M7QX8YB4TVWZ0DCEHZ",
+      deletedAt: "1754568000009-0000-01J9F3K2M7QX8YB4TVWZ0DCEHZ",
+    });
+    const state = world({
+      methods: [nu],
+      transactions: [purchase("a", "nu", "2026-10-02")],
+      payments: [viva, apagadaNova],
+    });
+    // Só linhas vivas contam como pagamento; a viva A segue valendo.
+    expect(cardInvoices(state, nu, "2026-10-20")[1]).toMatchObject({ status: "paid" });
+  });
+
+  it("devolve o pagamento vivo na fatura paga", () => {
+    const state = world({
+      methods: [nu],
+      transactions: [purchase("a", "nu", "2026-10-02")],
+      payments: [payment("p", "nu", "2026-10", { paidOn: "2026-10-10", amountMinor: 900 })],
+    });
+    expect(cardInvoices(state, nu, "2026-10-20")[1]?.payment).toMatchObject({
+      paidOn: "2026-10-10",
+      amountMinor: 900,
+    });
+    expect(cardInvoices(state, nu, "2026-10-20")[0]?.payment).toBeNull();
   });
 
   it("cartão por completar não tem fatura", () => {

@@ -75,11 +75,12 @@ describe("BudgetsPage", () => {
 
     const food = metas.getByRole("progressbar", { name: "Meta de Alimentação" });
     expect(food.getAttribute("aria-valuenow")).toBe("85");
-    expect(food.getAttribute("aria-valuetext")).toBe("85% da meta usada");
+    expect(food.getAttribute("aria-valuetext")).toBe("Perto da meta: 85% usado");
     const row = food.closest("li");
     expect(row?.textContent).toContain("850,00");
     expect(row?.textContent).toContain("1.000,00");
-    expect(row?.textContent).toContain("Restam");
+    expect(row?.textContent).toContain("sobram");
+    expect(row?.textContent).toContain("85% · perto da meta");
     expect(row?.textContent).toContain("1 lançamento");
   });
 
@@ -95,7 +96,7 @@ describe("BudgetsPage", () => {
     const fun = screen.getByRole("progressbar", { name: "Meta de Lazer" });
     expect(fun.getAttribute("aria-valuenow")).toBe("100");
     expect(fun.getAttribute("aria-valuetext")).toBe("Meta estourada: 175% usado");
-    expect(fun.closest("li")?.textContent).toContain("Passou");
+    expect(fun.closest("li")?.textContent).toContain("passou");
     expect(fun.closest("li")?.textContent).toContain("150,00");
   });
 
@@ -109,15 +110,14 @@ describe("BudgetsPage", () => {
     expect(semMeta.queryByRole("button", { name: /Sem categoria/ })).toBeNull();
   });
 
-  it("a meta vem em destaque: restante como número principal e estado em texto", () => {
+  it("o estado da meta vem em texto: sobram dentro, passou fora, sem depender da cor", () => {
     open();
     const food = screen.getByRole("progressbar", { name: "Meta de Alimentação" }).closest("li");
-    expect(food?.textContent).toContain("Restam");
-    expect(food?.textContent).toContain("Atenção");
+    expect(food?.textContent).toContain("sobram");
     expect(food?.getAttribute("data-level")).toBe("warning");
     const fun = screen.getByRole("progressbar", { name: "Meta de Lazer" }).closest("li");
-    expect(fun?.textContent).toContain("Estourou");
-    expect(within(fun as HTMLElement).getByTestId("limit-marker")).toBeDefined();
+    expect(fun?.textContent).toContain("passou");
+    expect(fun?.getAttribute("data-level")).toBe("over");
   });
 
   it("começa recolhida e expande/recolhe os lançamentos da categoria", () => {
@@ -181,9 +181,9 @@ describe("BudgetsPage", () => {
   it("expandir não abre o formulário; o lápis edita", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Lançamentos de Alimentação" }));
-    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+    expect(screen.queryByLabelText("Meta por mês")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Editar meta de Alimentação" }));
-    expect(screen.getByLabelText("Limite por mês")).toBeDefined();
+    expect(screen.getByLabelText("Meta por mês")).toBeDefined();
   });
 
   it("estado vazio convida a definir a primeira meta", () => {
@@ -205,7 +205,7 @@ describe("BudgetsPage", () => {
     expect(screen.queryByRole("radio", { name: "Alimentação" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
 
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "15000" } });
+    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "15000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
 
@@ -214,7 +214,7 @@ describe("BudgetsPage", () => {
 
   it("cria uma meta nova passando pelas três etapas", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nova meta" }));
 
     // Sem categoria não dá para avançar, e salvar só existe na prévia.
     expect((screen.getByRole("button", { name: "Continuar" }) as HTMLButtonElement).disabled).toBe(
@@ -228,10 +228,10 @@ describe("BudgetsPage", () => {
     expect((screen.getByRole("button", { name: "Continuar" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "20000" } });
+    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "20000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+    expect(screen.queryByLabelText("Meta por mês")).toBeNull();
     expect(store.set).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
 
@@ -242,12 +242,12 @@ describe("BudgetsPage", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
     // Pet gastou R$ 120,00 em setembro: com limite de R$ 100,00 estoura.
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "10000" } });
+    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "10000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     const preview = screen.getByRole("progressbar", { name: "Prévia da meta de Pet" });
     expect(preview.getAttribute("aria-valuetext")).toBe("Meta estourada: 120% usado");
-    const text = preview.closest("div.rounded-lg")?.textContent ?? "";
+    const text = preview.closest('[data-testid="budget-preview"]')?.textContent ?? "";
     expect(text).toContain("120,00");
     expect(text).toContain("100,00");
     expect(text).toContain("120%");
@@ -258,11 +258,11 @@ describe("BudgetsPage", () => {
     hideValues.value = true;
     open();
     fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "10000" } });
+    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "10000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     const preview = screen.getByRole("progressbar", { name: "Prévia da meta de Pet" });
-    const text = preview.closest("div.rounded-lg")?.textContent ?? "";
+    const text = preview.closest('[data-testid="budget-preview"]')?.textContent ?? "";
     expect(text).not.toContain("120,00");
     expect(text).not.toContain("100,00");
   });
@@ -271,7 +271,7 @@ describe("BudgetsPage", () => {
     const store = open();
     fireEvent.click(screen.getByRole("button", { name: "Editar meta de Alimentação" }));
 
-    const field = screen.getByLabelText("Limite por mês") as HTMLInputElement;
+    const field = screen.getByLabelText("Meta por mês") as HTMLInputElement;
     expect(field.value).toBe("1.000,00");
 
     // A categoria aparece, mas só ela: não dá para trocar.
@@ -279,7 +279,7 @@ describe("BudgetsPage", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
 
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "120000" } });
+    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "120000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
 
@@ -289,7 +289,7 @@ describe("BudgetsPage", () => {
   it("o campo do limite recusa letras", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
-    const field = screen.getByLabelText("Limite por mês") as HTMLInputElement;
+    const field = screen.getByLabelText("Meta por mês") as HTMLInputElement;
     fireEvent.input(field, { target: { value: "12ab" } });
     expect(field.value).toBe("0,12");
   });
@@ -304,7 +304,7 @@ describe("BudgetsPage", () => {
       screen
         .getByRole("progressbar", { name: "Meta de Alimentação" })
         .getAttribute("aria-valuetext"),
-    ).toBe("85% da meta usada");
+    ).toBe("Perto da meta: 85% usado");
   });
 
   it("o seletor de mês recalcula: agosto não tem gasto", () => {

@@ -3,15 +3,15 @@ import { isPositiveMinor, MAX_NAME } from "../../domain/business/rules";
 import { ASSET_KINDS, type Asset, type AssetKind } from "../../domain/model/asset";
 import { minorOf } from "../../domain/money/mask";
 import { dayLabel } from "../../domain/projections/periods";
-import { MoneyField } from "../business/fields";
+import { MoneyField, TextField } from "../business/fields";
 import { assetKindMeta, isAssetKind } from "../business/kinds";
+import { RowTile } from "../business/row-tile";
 import { StepSheet } from "../business/step-sheet";
+import { RadioChip } from "../ui/chip";
 import { DateChips } from "../ui/date-field";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { HINT, LABEL } from "../ui/field";
 import { brl } from "../ui/money";
-import { Segmented } from "../ui/segmented";
 import { SummaryChip } from "../ui/summary-chip";
-import { IconTile } from "../ui/tile";
 import type { AssetInput } from "./store";
 
 const STEPS = ["Nome", "Tipo e valor", "Data", "Prévia"] as const;
@@ -72,19 +72,14 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
         <>
           {step === "Nome" && (
             <>
-              <label class={LABEL} for="asset-name">
-                Nome do bem
-              </label>
-              <input
+              <TextField
                 id="asset-name"
-                name="asset-name"
-                type="text"
-                autocomplete="off"
+                label="Nome do bem"
+                icon="pencil-simple"
+                value={name}
+                onValue={setName}
                 maxLength={MAX_NAME}
                 placeholder="Forno industrial, Farinha, CDB…"
-                class={`${FIELD_SHEET} mt-2`}
-                value={name}
-                onInput={(event) => setName(event.currentTarget.value)}
               />
               <p class={HINT}>
                 Bens são o que o negócio tem: dinheiro aplicado, mercadoria parada e máquinas. Não
@@ -95,16 +90,22 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
 
           {step === "Tipo e valor" && (
             <div class="space-y-5">
-              <Segmented
-                name="asset-kind"
-                legend="Tipo do bem"
-                options={KIND_OPTIONS}
-                value={kind}
-                onChange={setKind}
-                variant="pill"
-                onSurface
-                dense
-              />
+              <fieldset aria-label="Tipo do bem">
+                <legend class={LABEL}>Tipo</legend>
+                <div class="mt-2 flex flex-wrap gap-2">
+                  {KIND_OPTIONS.map((option) => (
+                    <RadioChip
+                      key={option.value}
+                      name="asset-kind"
+                      value={option.value}
+                      checked={kind === option.value}
+                      onSelect={() => setKind(option.value)}
+                    >
+                      {option.label}
+                    </RadioChip>
+                  ))}
+                </div>
+              </fieldset>
               <MoneyField
                 id="asset-value"
                 label="Valor atual"
@@ -126,7 +127,7 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
           {step === "Prévia" && (
             <>
               <SummaryChip
-                leading={<IconTile icon={meta.icon} color={meta.color} size={32} iconSize={18} />}
+                leading={<RowTile icon={meta.icon} size={32} />}
                 title={trimmed}
                 context={meta.label}
                 trailing={brl(valueMinor)}

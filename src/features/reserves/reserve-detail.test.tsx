@@ -98,7 +98,7 @@ describe("ReserveDetail", () => {
     );
     const row = container.querySelector<HTMLElement>('.grid[aria-hidden="true"].mt-1\\.5');
     const labels = Array.from(row?.children ?? []).map((el) => el.textContent);
-    expect(labels).toEqual(["1", "2", "3", "3,9", "5", "6 meses"]);
+    expect(labels).toEqual(["1", "2", "3", "3,9", "5", "6", "7", "8+"]);
   });
 
   it("emergência sem custo calculável: sem medidor nem custo, mas mostra o depósito mensal", () => {
@@ -160,7 +160,7 @@ describe("ReserveDetail", () => {
     expect(names[1]).toContain("Primeiro");
   });
 
-  it("nome padrão: 'Guardado' e o motivo da retirada", () => {
+  it("nome padrão: 'Guardou' e o motivo da retirada", () => {
     const state = stateOf({
       reserves: [reserve(NO_TARGET_ID, { name: "Presentes" })],
       movements: [
@@ -173,7 +173,7 @@ describe("ReserveDetail", () => {
     const rows = screen.getAllByTestId("movement-row").map((r) => r.textContent ?? "");
     expect(rows[0]).toContain("Outro");
     expect(rows[1]).toContain("Carro");
-    expect(rows[2]).toContain("Guardado");
+    expect(rows[2]).toContain("Guardou");
   });
 
   it("Ver todos vira Ver menos e recolhe", () => {
@@ -201,15 +201,22 @@ describe("ReserveDetail", () => {
     expect(screen.getByText(/R\$\s?4\.000\/mês/)).toBeDefined();
   });
 
-  it("lista 3 movimentos e 'Ver todos' expande; retirada em cor de despesa", () => {
+  it("lista 3 movimentos e 'Ver todos' expande; retirada sem a cor de entrada", () => {
     render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2026-09-20" {...noop} />);
     expect(screen.getAllByTestId("movement-row")).toHaveLength(3);
-    expect(screen.getByText(/Ana · 18 ago/)).toBeDefined();
-    expect(screen.getByText("Mensal")).toBeDefined();
-    expect(screen.getByText("Conserto da geladeira")).toBeDefined();
-    expect(screen.getByText(/−R\$\s?640,00/).className).toContain("text-expense-fg");
+    expect(screen.getByText("18 ago")).toBeDefined();
+    expect(screen.getByText(/Automático · todo dia/)).toBeDefined();
+    expect(screen.getByText(/Conserto da geladeira/)).toBeDefined();
+    expect(screen.getByText(/−R\$\s?640,00/).className).toContain("text-fg");
     fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
     expect(screen.getAllByTestId("movement-row")).toHaveLength(4);
+  });
+
+  it("a sublinha começa pelo autor e o mês de outro ano leva o ano", () => {
+    render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2027-01-10" {...noop} />);
+    expect(screen.getByText(/^Ana · Conserto da geladeira$/)).toBeDefined();
+    expect(screen.getByText(/^(Ana|Luiz) · Automático · todo dia/)).toBeDefined();
+    expect(screen.getByText("Agosto 2026")).toBeDefined();
   });
 
   it("sem 'Ver todos' com até 3 movimentos", () => {
@@ -252,9 +259,11 @@ describe("ReserveDetail", () => {
     render(<ReserveDetail state={STATE} reserveId={EMERGENCY_ID} today="2026-09-20" {...cbs} />);
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     fireEvent.click(screen.getByRole("button", { name: "Retirar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar reserva" }));
     fireEvent.click(screen.getByRole("button", { name: /Reservas/ }));
-    fireEvent.click(screen.getAllByTestId("movement-row")[0] as HTMLElement);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /^(Retirou|Guardou)/ })[0] as HTMLElement,
+    );
     expect(cbs.onDeposit).toHaveBeenCalled();
     expect(cbs.onWithdraw).toHaveBeenCalled();
     expect(cbs.onEdit).toHaveBeenCalled();
@@ -287,5 +296,78 @@ describe("ReserveDetail", () => {
     cleanup();
     const b = render(<ReserveDetail state={STATE} reserveId="NOPE" today="2026-09-20" {...noop} />);
     expect(b.container.innerHTML).toBe("");
+  });
+
+  describe("chip Virou despesa", () => {
+    const withExpense = (alive: boolean) => {
+      const expense = tx(
+        "x1",
+        "expense",
+        64_000,
+        "2026-08-18",
+        MOR,
+        alive ? {} : { deletedAt: DELETED_AT },
+      );
+      const s2 = stateOf({
+        reserves: [reserve(EMERGENCY_ID, { kind: "emergency", multiple: 6 })],
+        movements: [
+          movement("m1", EMERGENCY_ID, 1_000_000, "2026-05-10"),
+          movement("m3", EMERGENCY_ID, -64_000, "2026-08-18", { reason: "home", expenseId: "x1" }),
+        ],
+        transactions: [expense],
+      });
+      return { state: { ...s2, categories: { [MOR]: MORADIA } }, expense };
+    };
+
+    it("com lançamento vivo aparece e abre o lançamento", () => {
+      const { state, expense } = withExpense(true);
+      const onOpenExpense = vi.fn();
+      render(
+        <ReserveDetail
+          state={state}
+          reserveId={EMERGENCY_ID}
+          today="2026-09-20"
+          {...noop}
+          onOpenExpense={onOpenExpense}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Virou despesa" }));
+      expect(onOpenExpense).toHaveBeenCalledWith(expect.objectContaining({ id: expense.id }));
+    });
+
+    it("com lançamento apagado não aparece", () => {
+      const { state } = withExpense(false);
+      render(<ReserveDetail state={state} reserveId={EMERGENCY_ID} today="2026-09-20" {...noop} />);
+      expect(screen.queryByText("Virou despesa")).toBeNull();
+    });
+  });
+});
+
+describe("chip com valor grande", () => {
+  afterEach(cleanup);
+  it("chip e valor ficam na mesma linha, sem posicionamento absoluto no chip", () => {
+    const expense = tx("x1", "expense", 12_345_678, "2026-08-18", MOR);
+    const state = {
+      ...stateOf({
+        reserves: [reserve(EMERGENCY_ID, { kind: "emergency", multiple: 6 })],
+        movements: [
+          movement("m1", EMERGENCY_ID, 20_000_000, "2026-05-10"),
+          movement("m3", EMERGENCY_ID, -12_345_678, "2026-08-18", {
+            reason: "home",
+            expenseId: "x1",
+          }),
+        ],
+        transactions: [expense],
+      }),
+      categories: { [MOR]: MORADIA },
+    };
+    render(<ReserveDetail state={state} reserveId={EMERGENCY_ID} today="2026-09-20" {...noop} />);
+    const chip = screen.getByRole("button", { name: "Virou despesa" });
+    const row = chip.closest('[data-testid="movement-row"]') as HTMLElement;
+    expect(chip.className).not.toMatch(/absolute/);
+    expect(row.textContent).toMatch(/123\.456,78/);
+    expect(chip.parentElement?.textContent).toContain("Retirou");
+    expect(chip.closest("button:not([aria-label])")).toBe(chip);
+    expect(row.querySelector("button button")).toBeNull();
   });
 });

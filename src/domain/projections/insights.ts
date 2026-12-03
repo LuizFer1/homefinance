@@ -61,7 +61,7 @@ export function monthComparison(items: Transaction[], month: string): MonthCompa
 }
 
 /** Despesa acumulada ao fim de cada dia do mês (índice 0 = dia 1). */
-function cumulativeExpense(items: Transaction[], month: string): number[] {
+export function cumulativeExpense(items: Transaction[], month: string): number[] {
   const daily = new Array<number>(daysInMonth(month)).fill(0);
 
   for (const item of filterByMonth(items, month)) {
@@ -314,4 +314,80 @@ export function averageSurplus(
   if (closed.length === 0) return null;
   const sum = closed.reduce((acc, item) => acc + item.incomeMinor - item.expenseMinor, 0);
   return { averageMinor: Math.round(sum / closed.length), months: closed.length };
+}
+
+export interface PreviousMonthComparison {
+  /** Último dia contado no mês escolhido: hoje no corrente, o fim num mês fechado. */
+  cutoff: number;
+  /** 'YYYY-MM' do mês de comparação. */
+  previousMonth: string;
+  /** Receita, despesa e saldo do mês escolhido até o corte. */
+  current: Totals;
+  /**
+   * O mesmo, no mês anterior, até o mesmo dia. `null` quando o mês anterior é
+   * anterior ao primeiro lançamento ("Primeiro mês"): ele não existia, e não
+   * "gastou zero".
+   */
+  previous: Totals | null;
+  /** Variação da despesa em % inteira, com sinal; `null` sem base. */
+  expenseChangePercent: number | null;
+  /** Variação do saldo em % inteira, com sinal; `null` sem base. */
+  balanceChangePercent: number | null;
+}
+
+/** Totais do mês até o dia `cutoff` (inclusive), só do que passa em `countsInTotals`. */
+function totalsUntil(items: Transaction[], month: string, cutoff: number): Totals {
+  return totals(
+    filterByMonth(items, month).filter((item) => Number(item.occurredOn.slice(8, 10)) <= cutoff),
+  );
+}
+
+/**
+ * Comparação com o mês anterior no **mesmo dia** (item 5 da spec da fase 8): o
+ * Resumo e o Início usam esta mesma conta, para as duas telas não discordarem.
+ *
+ * - Mês corrente: corte em hoje; o mês anterior vai até o mesmo dia, limitado ao
+ *   último dia dele (31 de março contra fevereiro vale o 28 ou o 29).
+ * - Mês fechado: o mês inteiro contra o anterior inteiro. Mês futuro: corte 0.
+ * - A porcentagem usa `Math.round` com sinal, como `spendingPace` (e o `js_round`
+ *   do hub). A do saldo divide pelo módulo da base: sair de -100 para -50 é +50%,
+ *   e não -50%. Sem base (anterior zero) é `null`.
+ * - Só entra o que passa em `countsInTotals`: transferência e oculto ficam fora.
+ */
+export function previousMonthComparison(
+  items: Transaction[],
+  month: string,
+  today: string,
+): PreviousMonthComparison {
+  const thisMonth = monthOf(today);
+  const previousMonth = shiftMonth(month, -1);
+  const length = daysInMonth(month);
+  const cutoff = month === thisMonth ? Number(today.slice(8, 10)) : month < thisMonth ? length : 0;
+  const previousLength = daysInMonth(previousMonth);
+  const previousCutoff = month < thisMonth ? previousLength : Math.min(cutoff, previousLength);
+
+  const first = firstMonthOf(items);
+  const current = totalsUntil(items, month, cutoff);
+  const previous =
+    first === null || previousMonth < first
+      ? null
+      : totalsUntil(items, previousMonth, previousCutoff);
+
+  const expenseChange =
+    previous === null || previous.expenseMinor === 0
+      ? null
+      : current.expenseMinor / previous.expenseMinor - 1;
+  const balanceChange =
+    previous === null || previous.balanceMinor === 0
+      ? null
+      : (current.balanceMinor - previous.balanceMinor) / Math.abs(previous.balanceMinor);
+
+  return {
+    cutoff,
+    previousMonth,
+    current,
+    previous,
+    expenseChangePercent: expenseChange === null ? null : Math.round(expenseChange * 100) || 0,
+    balanceChangePercent: balanceChange === null ? null : Math.round(balanceChange * 100) || 0,
+  };
 }

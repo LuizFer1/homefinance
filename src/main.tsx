@@ -21,12 +21,16 @@ import { createRegistryStore } from "./features/registry/store";
 import { createReservesStore } from "./features/reserves/store";
 import { createSession, ignoreHandled } from "./features/session/session";
 import { type ResetDeps, resetDevice } from "./features/settings/reset";
+import { readUsage } from "./features/settings/storage-usage";
 import { consumeHubDeepLink } from "./features/sync/deep-link";
 import { guessDeviceName } from "./features/sync/device-name";
 import { createSyncStore } from "./features/sync/store";
-import type { ThemeStorage } from "./features/theme/theme";
+import { initTheme, type ThemeStorage } from "./features/theme/theme";
 import { createTransactionsStore } from "./features/transactions/store";
 import { createUpdateStore, type SwContainer } from "./features/update/store";
+
+/** Referência estável: a página refaz a leitura só quando a contagem muda. */
+const estimateUsage = () => readUsage(navigator.storage);
 
 /** Data local em 'YYYY-MM-DD'. `toISOString` daria UTC e erraria o dia à noite. */
 function todayISO(): string {
@@ -139,6 +143,12 @@ const sync = createSyncStore({
     // O pull pode trazer meses gerados por um aparelho ainda na versão que
     // carimbava o próprio usuário: voltam para o autor da série.
     await recurrence.repairAuthors().catch(ignoreHandled);
+    // O pull pode trazer a série parcelada de um aparelho que ainda não grava a coluna.
+    await recurrence.repairInstallments().catch(ignoreHandled);
+    // O pull pode trazer a cópia v1 de uma ocorrência ou depósito que este
+    // aparelho gravou em v2 (ou o contrário): fica uma só, a v1. Antes do
+    // depósito, cuja falha não é engolida aqui.
+    await recurrence.repairDuplicates().catch(ignoreHandled);
     await reserves.materializeDue(today);
   },
 });
@@ -171,6 +181,7 @@ const readPdf = createReadPdf({
 
 // Antes do primeiro render: valor nunca aparece e some.
 initPrivacy(safeStorage());
+initTheme({ storage: safeStorage(), doc: document, matchMedia: (q) => window.matchMedia(q) });
 
 render(
   <App
@@ -190,6 +201,7 @@ render(
     update={update}
     sync={sync}
     deviceNameGuess={guessDeviceName(navigator.userAgent)}
+    estimate={estimateUsage}
     readPdf={readPdf}
     processFile={(file) => processAvatar(file, browserAvatarDeps)}
     onExport={async () => {
@@ -223,7 +235,6 @@ render(
     }
     today={todayISO()}
     hour={new Date().getHours()}
-    theme={{ storage: safeStorage(), doc: document }}
   />,
   root,
 );

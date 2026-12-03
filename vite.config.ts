@@ -39,7 +39,7 @@ export default defineConfig({
       // Script externo em dist/registerSW.js — evita puxar workbox-window
       // para o chunk da SPA e estourar o teto de first paint.
       injectRegister: "script",
-      includeAssets: ["img/icons/*.png"],
+      includeAssets: ["img/icons/*.png", "img/icons/*.svg"],
       manifest: {
         name: "HomeFinance",
         short_name: "HomeFinance",
@@ -60,41 +60,31 @@ export default defineConfig({
         // Quadrados de proposito: o Chrome so aceita icone principal quadrado, e
         // com o canvas antigo (192x204 / 512x544) recusava instalar com
         // `no-acceptable-icon`. pwa-icons.test.ts confere declarado vs arquivo.
-        // purpose any = fundo opaco claro; maskable = glifo transparente.
+        // Marca "sob o mesmo teto" (a mesma familia do hub). purpose any = icone
+        // com quadrado grafite arredondado; maskable = fundo cheio ate a borda,
+        // desenho dentro do circulo central de 80%.
         // Caminho relativo: resolve contra a URL do manifest, que ja mora no BASE.
         icons: [
           {
-            src: "img/icons/icon_light_not_maskable_192.png",
+            src: "img/icons/icon-192.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "any",
           },
           {
-            src: "img/icons/icon_light_not_maskable_512.png",
+            src: "img/icons/icon-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "any",
           },
           {
-            src: "img/icons/icon_light_maskable_192.png",
+            src: "img/icons/icon-maskable-192.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "maskable",
           },
           {
-            src: "img/icons/icon_light_maskable_512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "maskable",
-          },
-          {
-            src: "img/icons/icon_dark_maskable_192.png",
-            sizes: "192x192",
-            type: "image/png",
-            purpose: "maskable",
-          },
-          {
-            src: "img/icons/icon_dark_maskable_512.png",
+            src: "img/icons/icon-maskable-512.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
@@ -116,7 +106,12 @@ export default defineConfig({
         // precache: todo mundo que instala o app baixaria o pdf.js para um
         // recurso mensal, e quem nunca pareou não baixa um byte do sync. Os
         // dois entram no cache na primeira vez e daí em diante funcionam offline.
-        globIgnores: ["**/pdf-text-*.js", "**/pdf.worker*.mjs", "**/sync-hub-*.js"],
+        globIgnores: [
+          "**/pdf-text-*.js",
+          "**/pdf.worker*.mjs",
+          "**/sync-hub-*.js",
+          "**/qr-scan-*.js",
+        ],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/pdf(-text-|\.worker)[^/]*\.m?js$/,
@@ -128,6 +123,12 @@ export default defineConfig({
             urlPattern: /\/assets\/sync-hub-[^/]*\.js$/,
             handler: "CacheFirst",
             options: { cacheName: "sync-hub", expiration: { maxEntries: 2 } },
+          },
+          {
+            // O decodificador de QR (jsqr): so o Safari o baixa, na etapa de leitura.
+            urlPattern: /\/assets\/qr-scan-[^/]*\.js$/,
+            handler: "CacheFirst",
+            options: { cacheName: "qr-scan", expiration: { maxEntries: 2 } },
           },
         ],
       },

@@ -19,10 +19,11 @@ import {
   type WithdrawReason,
 } from "../../domain/model/reserve";
 import type { ColorToken, IconKey } from "../../domain/model/tokens";
+import type { Transaction } from "../../domain/model/transaction";
 import { MAX_MINOR } from "../../domain/money/mask";
 import { monthOf } from "../../domain/projections/periods";
 import { emergencyOf, reserveBalance } from "../../domain/reserves/balances";
-import { depositId, planDeposits } from "../../domain/reserves/deposits";
+import { depositSlots, hasDeposit, planDeposits } from "../../domain/reserves/deposits";
 import { findEssentialCategoryIds } from "../../domain/reserves/essential";
 import { describeError, ignoreHandled, type Session } from "../session/session";
 import { dayOfDate } from "./format";
@@ -45,6 +46,16 @@ export interface MovementInput {
   amountMinor: number;
   description: string | null;
   occurredOn: string;
+  /**
+   * Só na edição: a reserva para onde o movimento passa. Ausente mantém a atual;
+   * depósito mensal (`recurring`) não troca de reserva.
+   */
+  reserveId?: Ulid;
+  /**
+   * Só retirada: "Lançar também como despesa". `null` desliga (e, na edição,
+   * apaga o lançamento ligado); ausente deixa a ligação como está.
+   */
+  expense?: { categoryId: Ulid | null } | null;
 }
 
 /**
@@ -93,6 +104,23 @@ function assertReason(reason: string | null): void {
 /** Campos-objeto: `!==` do repositório sempre os veria como mudados. */
 function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+const pick = (tx: Transaction) => ({
+  amountMinor: tx.amountMinor,
+  occurredOn: tx.occurredOn,
+  categoryId: tx.categoryId,
+});
+
+/** Lançamento de despesa vivo ligado à retirada; apagado em outro lugar vale desligado. */
+function linkedExpense(
+  transactions: Record<string, Transaction>,
+  movement: ReserveMovement,
+): Transaction | null {
+  const id = movement.expenseId;
+  if (id === undefined || id === null) return null;
+  const tx = transactions[id];
+  return isAlive(tx) ? tx : null;
 }
 
 export function createReservesStore(session: Session): ReservesStore {
@@ -179,13 +207,46 @@ export function createReservesStore(session: Session): ReservesStore {
     };
   }
 
+  /** A conta é a da reserva e o autor, o do aparelho; sem forma de pagamento (saiu da reserva). */
+  function expenseRow(
+    clock: ReturnType<Session["clock"]>,
+    reserveId: Ulid,
+    input: Pick<MovementInput, "amountMinor" | "description" | "occurredOn">,
+    categoryId: Ulid | null,
+  ): Transaction {
+    const reserve = session.state.value.reserves[reserveId];
+    return buildRow<Transaction>(
+      clock,
+      {
+        kind: "expense",
+        description: input.description?.trim() || `Retirada de ${reserve?.name ?? "reserva"}`,
+        amountMinor: input.amountMinor,
+        currency: "BRL",
+        categoryId,
+        paymentMethodId: null,
+        cashbackMinor: null,
+        occurredOn: input.occurredOn,
+        userId: session.localUserId.value,
+        recurrenceId: null,
+        occurrenceKey: null,
+      },
+      undefined,
+      bookOf(reserve),
+    );
+  }
+
   async function materializeDue(today: string): Promise<void> {
     await guarded(async () => {
       // Uma conta por vez, incluindo a inativa: o saldo do mês que paga o depósito
       // é o da conta da reserva, e nunca soma receita da outra conta.
+      //
+      // O lugar do id é visto na tabela inteira: o v1 pode ser de um movimento da
+      // outra conta, e o id reservado por uma conta vale para a outra no lote.
+      const full = session.fullState.value;
+      const slots = depositSlots(full.reserveMovements);
       const plans = BOOKS.flatMap((book) => {
-        const view = stateForBook(session.fullState.value, book);
-        return planDeposits(view, today).map((plan) => ({ ...plan, book }));
+        const view = stateForBook(full, book);
+        return planDeposits(view, today, slots).map((plan) => ({ ...plan, book }));
       });
       if (plans.length === 0) return;
       const clock = session.clock();
@@ -205,6 +266,8 @@ export function createReservesStore(session: Session): ReservesStore {
               description: null,
               reason: null,
               recurring: true,
+              // O mês do fato, gravado: a data é editável, e o id pode ser v2.
+              period: monthOf(p.occurredOn),
             },
             p.id,
             // O depósito é filho da reserva: herda a conta dela.
@@ -290,16 +353,19 @@ export function createReservesStore(session: Session): ReservesStore {
         assertAmount(input.amountMinor);
         const current = aliveReserve(reserveId);
         const month = monthOf(input.occurredOn);
-        const monthId = depositId(reserveId, month);
         const turningOn = setRecurring === true && current.recurring === null;
         // Ligar a recorrência no Guardar: este depósito **é** o do mês (id
-        // estável), senão a materialização guardaria de novo no mesmo dia.
-        const asMonthly = turningOn && session.state.value.reserveMovements[monthId] === undefined;
+        // estável), senão a materialização guardaria de novo no mesmo dia. O
+        // depósito do mês é achado pela chave, e o lugar do id visto na tabela
+        // inteira: com o v1 de outro fato, este vai para v2 em vez de sumir.
+        const full = session.fullState.value;
+        const asMonthly = turningOn && !hasDeposit(full.reserveMovements, reserveId, month);
         const clock = session.clock();
+        const draft = movementDraft(reserveId, input.amountMinor, input, null, asMonthly);
         const movement = buildRow<ReserveMovement>(
           clock,
-          movementDraft(reserveId, input.amountMinor, input, null, asMonthly),
-          asMonthly ? monthId : undefined,
+          asMonthly ? { ...draft, period: month } : draft,
+          asMonthly ? depositSlots(full.reserveMovements).pick(reserveId, month) : undefined,
         );
         let recurring = current.recurring;
         if (turningOn) {
@@ -343,7 +409,18 @@ export function createReservesStore(session: Session): ReservesStore {
           throw new Error("Maior que o saldo da reserva");
         }
         const draft = movementDraft(reserveId, -input.amountMinor, input, input.reason);
-        return session.mutate("reserveMovements", (repo) => repo.create(draft));
+        if (input.expense == null) {
+          return session.mutate("reserveMovements", (repo) => repo.create(draft));
+        }
+        // Movimento e despesa num lote só: ou entram os dois, ou nenhum.
+        const clock = session.clock();
+        const tx = expenseRow(clock, reserveId, input, input.expense.categoryId);
+        const row = buildRow<ReserveMovement>(clock, { ...draft, expenseId: tx.id });
+        await session.putRowsIfCurrent(
+          { reserveMovements: [row], transactions: [tx] },
+          { reserveMovements: { [row.id]: null }, transactions: { [tx.id]: null } },
+        );
+        return row;
       }),
 
     editMovement: (id, input) =>
@@ -354,24 +431,111 @@ export function createReservesStore(session: Session): ReservesStore {
         // Movimentos de reserva apagada já foram zerados pela retirada final:
         // mexer num deles desequilibraria um saldo que ninguém mais vê.
         aliveReserve(current.reserveId);
+        const targetId = input.reserveId ?? current.reserveId;
+        const moving = targetId !== current.reserveId;
+        // O depósito automático pertence à regra da reserva (`period`): levá-lo
+        // para outra deixaria a regra de origem sem o depósito do mês e a
+        // materialização o criaria de novo.
+        if (moving && current.recurring) {
+          throw new Error("O depósito automático não troca de reserva");
+        }
+        // A troca acontece dentro da conta: a reserva de outra conta não é vista
+        // aqui (o state é o da conta ativa), então o `book` do movimento não muda.
+        if (moving) aliveReserve(targetId);
         // O sinal é da operação original: editar não transforma retirada em
         // depósito. Autor e `recurring` ficam como estão.
         const out = current.amountMinor < 0;
         if (out) assertReason(input.reason);
         const signed = out ? -input.amountMinor : input.amountMinor;
-        const after =
-          reserveBalance(session.state.value, current.reserveId) - current.amountMinor + signed;
-        if (after < 0) {
-          throw new Error(out ? "Maior que o saldo da reserva" : "A reserva ficaria negativa");
+        const state = session.state.value;
+        const message = out ? "Maior que o saldo da reserva" : "A reserva ficaria negativa";
+        if (moving) {
+          // Origem perde o movimento e destino o ganha: as duas têm de ficar >= 0.
+          if (reserveBalance(state, current.reserveId) - current.amountMinor < 0) {
+            throw new Error("A reserva ficaria negativa");
+          }
+          if (reserveBalance(state, targetId) + signed < 0) throw new Error(message);
+        } else if (reserveBalance(state, targetId) - current.amountMinor + signed < 0) {
+          throw new Error(message);
         }
-        return session.mutate("reserveMovements", (repo) =>
-          repo.update(id, {
-            amountMinor: signed,
-            description: input.description?.trim() || null,
+        const fields = {
+          reserveId: targetId,
+          amountMinor: signed,
+          description: input.description?.trim() || null,
+          occurredOn: input.occurredOn,
+          reason: out ? input.reason : null,
+        };
+        const linked = linkedExpense(state.transactions, current);
+        // Ligação para uma linha que ainda não chegou pelo sync (ausente, e não apagada):
+        // nem criar outra despesa nem zerar a ligação; só a retirada é editada.
+        const pending =
+          current.expenseId != null && state.transactions[current.expenseId] === undefined;
+        if (pending) return session.mutate("reserveMovements", (repo) => repo.update(id, fields));
+        // Ausente mantém a ligação; só a retirada vira despesa.
+        const wanted =
+          input.expense === undefined
+            ? linked === null
+              ? null
+              : { categoryId: linked.categoryId }
+            : input.expense;
+        if (wanted !== null && !out) throw new Error("Só retirada vira despesa");
+        if (wanted === null && current.expenseId == null) {
+          return session.mutate("reserveMovements", (repo) => repo.update(id, fields));
+        }
+
+        // Lote único com as versões lidas: outro aparelho que mexeu no lançamento
+        // ou na retirada vira `StaleRowsError`, e nada é gravado.
+        const clock = session.clock();
+        const { hlc } = clock.stamp();
+        const expected: Record<string, string | null> = {};
+        const txRows: Transaction[] = [];
+        let expenseId: Ulid | null = current.expenseId ?? null;
+        if (wanted === null) {
+          expenseId = null;
+          // Desligar é ação explícita: apaga o lançamento ligado (exclusão lógica).
+          if (linked !== null) {
+            txRows.push({ ...linked, deletedAt: hlc, updatedAt: hlc, dirty: 1 });
+            expected[linked.id] = linked.updatedAt;
+          }
+        } else if (linked !== null) {
+          const changes = {
+            amountMinor: input.amountMinor,
             occurredOn: input.occurredOn,
-            reason: out ? input.reason : null,
-          }),
+            categoryId: wanted.categoryId,
+          };
+          if (!sameValue(changes, pick(linked))) {
+            txRows.push({ ...linked, ...changes, updatedAt: hlc, dirty: 1 });
+            expected[linked.id] = linked.updatedAt;
+          }
+        } else {
+          const tx = expenseRow(clock, targetId, input, wanted.categoryId);
+          txRows.push(tx);
+          expected[tx.id] = null;
+          expenseId = tx.id;
+        }
+        const movementChanged =
+          !sameValue(fields, {
+            reserveId: current.reserveId,
+            amountMinor: current.amountMinor,
+            description: current.description,
+            occurredOn: current.occurredOn,
+            reason: current.reason,
+          }) || (current.expenseId ?? null) !== expenseId;
+        if (!movementChanged && txRows.length === 0) return current;
+        const saved: ReserveMovement = movementChanged
+          ? { ...current, ...fields, expenseId, updatedAt: hlc, dirty: 1 }
+          : current;
+        await session.putRowsIfCurrent(
+          {
+            ...(movementChanged ? { reserveMovements: [saved] } : {}),
+            ...(txRows.length > 0 ? { transactions: txRows } : {}),
+          },
+          {
+            reserveMovements: { [id]: current.updatedAt },
+            ...(txRows.length > 0 ? { transactions: expected } : {}),
+          },
         );
+        return saved;
       }),
 
     removeMovement: (id) =>

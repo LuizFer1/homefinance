@@ -227,12 +227,11 @@ describe("rotulos de categoria, forma de pagamento e cashback", () => {
     expect(screen.getByText(/de volta/)).toBeDefined();
   });
 
-  it("sem categoria nem forma, a meta fica so com o icone", () => {
-    // "Sem categoria - Sem forma de pagamento" em toda linha seria ruido
-    // constante e empurraria o valor, que e o dado que importa.
+  it("sem categoria, a meta abre com o aviso em destaque, sem inventar forma", () => {
     comAtributos({ categoryId: null, paymentMethodId: null, cashbackMinor: null });
 
-    expect(screen.queryByText(/Sem categoria/)).toBeNull();
+    expect(screen.getByText("Sem categoria").className).toContain("text-warning-fg");
+    expect(screen.queryByText(/Sem forma/)).toBeNull();
     expect(screen.queryByText(/de volta/)).toBeNull();
   });
 });
@@ -274,13 +273,13 @@ describe("autoria", () => {
     return screen.getByRole("listitem");
   }
 
-  it("o avatar de quem lancou e a ancora da linha, no lugar do icone da categoria", () => {
+  it("o avatar de quem lancou e o selo de 18px no canto do tile da categoria", () => {
     const item = comAutor(OUTRA);
     const avatar = screen.getByTestId("author-avatar");
 
-    expect(item.querySelector("button")?.firstElementChild).toBe(avatar);
+    expect(item.querySelector("button")?.firstElementChild?.contains(avatar)).toBe(true);
     expect(avatar.className).toContain("rounded-full");
-    expect(avatar.className).toContain("size-[38px]");
+    expect(avatar.className).toContain("size-[18px]");
   });
 
   it("sem foto, o avatar e a inicial maiuscula sobre a cor do perfil", () => {
@@ -300,12 +299,12 @@ describe("autoria", () => {
     expect(avatar.className).toContain("object-cover");
   });
 
-  it("o proprio perfil aparece como Voce, na cor do perfil", () => {
+  it("o proprio perfil aparece como Voce, so para o leitor de tela", () => {
     comAutor(AUTOR);
     const nome = screen.getByTestId("author-name");
 
     expect(nome.textContent).toBe("Você");
-    expect(nome.getAttribute("style")).toContain("--color-tag-teal");
+    expect(nome.className).toContain("sr-only");
   });
 
   it("outro membro aparece pelo primeiro nome", () => {
@@ -373,11 +372,10 @@ describe("agrupamento por dia", () => {
     expect(screen.getByTestId("day-total").textContent).toContain("2.790,00");
   });
 
-  it("nao mostra subtotal num dia de um lancamento so", () => {
-    // Repetiria o valor da linha logo abaixo, palavra por palavra.
+  it("mostra o total do dia tambem com um lancamento so, como a prancha", () => {
     comItens([record({ id: "a", occurredOn: HOJE })]);
 
-    expect(screen.queryByTestId("day-total")).toBeNull();
+    expect(screen.getByTestId("day-total")).toBeDefined();
   });
 });
 
@@ -400,16 +398,11 @@ describe("ancora visual da linha", () => {
     expect(screen.getByTestId("icon-utensils")).toBeDefined();
   });
 
-  it("sem categoria, cai no icone do tipo do lancamento", () => {
-    // E a unica coisa que se sabe do lancamento sem categoria, e sao os mesmos
-    // dois icones que a fila de acoes rapidas usa para criar cada tipo.
+  it("sem categoria, o tile e pontilhado, com o icone de etiqueta", () => {
     comCategoria({ categoryId: null, kind: "expense" });
-    expect(screen.getByTestId("icon-receipt")).toBeDefined();
 
-    cleanup();
-
-    comCategoria({ categoryId: null, kind: "income" });
-    expect(screen.getByTestId("icon-banknote")).toBeDefined();
+    const tile = screen.getByTestId("icon-tag").parentElement;
+    expect(tile?.className).toContain("border-dashed");
   });
 
   it("categoria apagada nao empresta seu icone nem sua cor", () => {
@@ -421,12 +414,12 @@ describe("ancora visual da linha", () => {
     expect(screen.getByTestId("icon-receipt")).toBeDefined();
   });
 
-  it("o icone da categoria vai para a meta, na cor da categoria", () => {
+  it("o icone da categoria vai para o tile redondo, na cor da categoria", () => {
     comCategoria({ categoryId: "cat-viva" });
 
-    const icone = screen.getByTestId("icon-utensils").parentElement;
-    expect(icone?.getAttribute("style")).toContain("--color-tag-emerald");
-    expect(icone?.nextElementSibling?.textContent).toBe("Alimentacao");
+    const tile = screen.getByTestId("icon-utensils").parentElement;
+    expect(tile?.getAttribute("style")).toContain("--color-tag-emerald");
+    expect(tile?.className).toContain("rounded-full");
   });
 
   it("recorrente ganha a tag com a frequencia da serie", () => {
@@ -442,5 +435,60 @@ describe("ancora visual da linha", () => {
 
     // Serie que nao esta no estado cai no rotulo generico.
     expect(screen.getByText("Recorrente")).toBeDefined();
+  });
+
+  describe("parcela k/N", () => {
+    const SERIE = {
+      id: "serie-1",
+      kind: "expense",
+      description: "Geladeira (10x)",
+      amountMinor: 10_000,
+      currency: "BRL",
+      categoryId: null,
+      paymentMethodId: null,
+      cashbackMinor: null,
+      frequency: "monthly",
+      scheduleType: "dayOfMonth",
+      scheduleN: 27,
+      startOn: "2026-06-27",
+      endOn: "2027-03-27",
+      active: true,
+      ...ALIVE,
+    } as const;
+
+    function listar(series: object, item: Transaction) {
+      render(
+        <TransactionList
+          items={[item]}
+          state={{ ...STATE, recurrences: { "serie-1": series as never } }}
+          today="2026-08-28"
+          currentUserId={null}
+          onEdit={vi.fn()}
+        />,
+      );
+    }
+
+    it("mostra Parcela 3/10 no lugar de Mensal quando a serie e parcelada", () => {
+      listar(
+        { ...SERIE, installments: 10 },
+        record({ id: "a", recurrenceId: "serie-1", occurrenceKey: "serie-1:2026-08" }),
+      );
+      expect(screen.getByText("Parcela 3/10")).toBeDefined();
+      expect(screen.queryByText("Mensal")).toBeNull();
+    });
+
+    it("serie comum continua com a frequencia", () => {
+      listar(SERIE, record({ id: "a", recurrenceId: "serie-1", occurrenceKey: "serie-1:2026-08" }));
+      expect(screen.getByText("Mensal")).toBeDefined();
+      expect(screen.queryByText(/Parcela/)).toBeNull();
+    });
+
+    it("competencia fora de 1..N volta a Mensal", () => {
+      listar(
+        { ...SERIE, installments: 10 },
+        record({ id: "a", recurrenceId: "serie-1", occurrenceKey: "serie-1:2027-09" }),
+      );
+      expect(screen.getByText("Mensal")).toBeDefined();
+    });
   });
 });

@@ -89,7 +89,7 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
       }}
       onKeyUp={cancel}
       class="hf-hold hf-press grid size-9 shrink-0 select-none place-items-center rounded-lg
-        bg-expense/[0.12] text-expense-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-expense)_35%,transparent)]"
+        bg-danger/[0.12] text-danger-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-danger)_35%,transparent)]"
     >
       {/* `relative` para o ícone pintar acima do preenchimento, e não sob ele. */}
       <Icon name="trash" size={18} class="relative" />

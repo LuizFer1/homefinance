@@ -4,7 +4,8 @@ import { type AppState, EMPTY_APP_STATE } from "../../domain/model/app-state";
 import type { Asset } from "../../domain/model/asset";
 import type { Debt } from "../../domain/model/debt";
 import { ALIVE, DELETED_AT } from "../../domain/model/row.fake";
-import { BusinessPage } from "./business-page";
+import { hideValues } from "../privacy/privacy";
+import { BusinessPage, dueChip, paidPercent } from "./business-page";
 
 afterEach(cleanup);
 
@@ -51,8 +52,9 @@ function renderPage(state: AppState) {
     onEditAsset: vi.fn(),
     onNewDebt: vi.fn(),
     onEditDebt: vi.fn(),
+    onSwitchBook: vi.fn(),
   };
-  render(<BusinessPage state={state} today={TODAY} {...handlers} />);
+  render(<BusinessPage state={state} today={TODAY} businessName="Ateliê" {...handlers} />);
   return handlers;
 }
 
@@ -81,40 +83,69 @@ const FULL = stateOf(
 );
 
 describe("BusinessPage", () => {
-  it("resume o capital por tipo e as dívidas totais, ignorando o que foi apagado", () => {
+  it("resume o capital e as dívidas totais, ignorando o que foi apagado", () => {
     renderPage(FULL);
     // 1.000.000 + 300.000 + (450.000 + 50.000) = 1.800.000
     expect(screen.getByTestId("business-capital-total").textContent).toContain("18.000");
-    const resumo = within(screen.getByRole("region", { name: "Resumo do negócio" }));
-    expect(resumo.getByText("Investimentos").nextSibling?.textContent).toBe(nb("R$ 10.000,00"));
-    expect(resumo.getByText("Estoque").nextSibling?.textContent).toBe(nb("R$ 3.000,00"));
-    expect(resumo.getByText("Equipamentos").nextSibling?.textContent).toBe(nb("R$ 5.000,00"));
     // Saldos: 700.000 + 20.000 + 0
-    expect(screen.getByTestId("business-debt-total").textContent).toBe(nb("R$ 7.200,00"));
-    expect(screen.getByText(/não entram em receitas, despesas nem no resultado/i)).toBeDefined();
+    expect(screen.getByTestId("business-debt-total").textContent).toContain("7.200,00");
+    expect(screen.getByText("Soma do valor atual dos 4 bens")).toBeDefined();
+    expect(screen.getByRole("button", { name: /Ateliê · Comercial/ })).toBeDefined();
   });
 
-  it("agrupa os bens por tipo, com nome, tipo, valor e data", () => {
+  it("mostra Livre de dívidas como capital menos dívidas, sem a frase quando positivo", () => {
     renderPage(FULL);
-    const equipamentos = within(screen.getByRole("region", { name: "Equipamentos" }));
-    const rows = equipamentos.getAllByRole("button");
-    expect(rows).toHaveLength(2);
-    // Mais recente primeiro; ano só quando difere do corrente.
-    expect(rows[0]?.textContent).toContain("Forno");
-    expect(rows[0]?.textContent).toContain(nb("R$ 4.500,00"));
-    expect(rows[0]?.textContent).toContain("Equipamento · 1 ago");
-    expect(rows[1]?.textContent).toContain("Batedeira");
-    expect(rows[1]?.textContent).toContain("Equipamento · 5 dez 2025");
-    expect(screen.queryByText("Apagado")).toBeNull();
-    expect(
-      within(screen.getByRole("region", { name: "Investimentos" })).getByText("CDB"),
-    ).toBeDefined();
-    expect(
-      within(screen.getByRole("region", { name: "Estoque" })).getByText("Farinha"),
-    ).toBeDefined();
+    // 1.800.000 - 720.000 = 1.080.000
+    const tile = screen.getByTestId("business-free-of-debt");
+    expect(tile.textContent).toContain("10.800,00");
+    expect(tile.textContent).not.toContain("−");
+    expect(screen.getByText("Livre de dívidas")).toBeDefined();
+    expect(screen.queryByText("As dívidas passam do capital")).toBeNull();
   });
 
-  it("lista dívidas com nome, credor, saldo e vencimento; a que vence antes vem primeiro", () => {
+  it("dívidas acima do capital: valor negativo em expense-fg e a frase", () => {
+    renderPage(
+      stateOf([asset("a1", "inventory", "Farinha", 10_000, "2026-10-20")], [debt("d1", "Banco")]),
+    );
+    // 10.000 - 700.000 = -690.000
+    const tile = screen.getByTestId("business-free-of-debt");
+    expect(tile.textContent).toContain("−");
+    expect(tile.textContent).toContain("6.900,00");
+    expect(tile.parentElement?.className).toContain("text-on-highlight-negative");
+    expect(screen.getByText("As dívidas passam do capital")).toBeDefined();
+  });
+
+  it("valor de 7 dígitos encolhe para caber no tile", () => {
+    renderPage(
+      stateOf(
+        [asset("a1", "inventory", "Estoque", 5_000, "2026-10-20")],
+        [debt("d1", "Banco", { principalMinor: 123_456_700, balanceMinor: 123_456_700 })],
+      ),
+    );
+    expect(screen.getByTestId("business-free-of-debt").textContent).toContain("1.234.517,00");
+    expect(screen.getByTestId("business-debt-total").getAttribute("style")).toContain("14px");
+  });
+
+  it("com valores ocultos o tile não vaza o número", () => {
+    hideValues.value = true;
+    renderPage(FULL);
+    expect(screen.getByTestId("business-free-of-debt").textContent).not.toContain("10.800");
+    hideValues.value = false;
+  });
+
+  it("lista os bens numa lista só, com nome, tipo, mês e valor", () => {
+    renderPage(FULL);
+    const rows = within(screen.getByRole("region", { name: "Bens" })).getAllByRole("listitem");
+    expect(rows).toHaveLength(4);
+    const forno = rows.find((r) => r.textContent?.includes("Forno"));
+    expect(forno?.textContent).toContain(nb("R$ 4.500,00"));
+    expect(forno?.textContent).toContain("Equipamento · ago 2026");
+    const batedeira = rows.find((r) => r.textContent?.includes("Batedeira"));
+    expect(batedeira?.textContent).toContain("Equipamento · dez 2025");
+    expect(screen.queryByText("Apagado")).toBeNull();
+  });
+
+  it("lista dívidas com credor, saldo, progresso e vencimento; a que vence antes vem primeiro", () => {
     renderPage(FULL);
     const rows = within(screen.getByRole("region", { name: "Dívidas" })).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([
@@ -122,10 +153,14 @@ describe("BusinessPage", () => {
       expect.stringContaining("Financiamento do forno"),
       expect.stringContaining("Cheque especial"),
     ]);
-    // Vencida: "venceu"; no prazo: "vence"; saldo zero: "Quitada".
-    expect(rows[0]?.textContent).toContain("Moinho · venceu 1 out");
+    // Vencida: "venceu" (texto e chip); no prazo: "vence"; saldo zero: "Quitada".
+    expect(rows[0]?.textContent).toContain("Moinho");
+    expect(rows[0]?.textContent).toContain("60% pago");
+    expect(rows[0]?.textContent).toContain("venceu 1 out");
     expect(rows[0]?.textContent).toContain(nb("R$ 200,00"));
-    expect(rows[1]?.textContent).toContain("Banco do Povo · vence 10 dez");
+    expect(rows[1]?.textContent).toContain("Banco do Povo");
+    expect(rows[1]?.textContent).toContain("22% pago");
+    expect(rows[1]?.textContent).toContain("vence em 29 dias");
     expect(rows[1]?.textContent).toContain(nb("R$ 7.000,00"));
     expect(rows[2]?.textContent).toContain("Quitada");
     expect(screen.queryByText("Apagada")).toBeNull();
@@ -135,7 +170,8 @@ describe("BusinessPage", () => {
     const handlers = renderPage(stateOf([], []));
     expect(screen.getByText(/Nenhum bem ainda/)).toBeDefined();
     expect(screen.getByText(/Nenhuma dívida cadastrada/)).toBeDefined();
-    expect(screen.getByTestId("business-debt-total").textContent).toBe(nb("R$ 0,00"));
+    expect(screen.getByTestId("business-debt-total").textContent).toContain("0,00");
+    expect(screen.queryByText(/Soma do valor atual/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Novo bem" }));
     fireEvent.click(screen.getByRole("button", { name: "Nova dívida" }));
@@ -152,11 +188,30 @@ describe("BusinessPage", () => {
     expect(handlers.onEditDebt).toHaveBeenCalledWith(expect.objectContaining({ id: "d1" }));
   });
 
-  it("tipo de uma versão futura aparece em Outros, sem derrubar nem entrar no capital", () => {
+  it("tipo de uma versão futura aparece como Bem, sem entrar no capital nem na contagem", () => {
     renderPage(stateOf([asset("a1", "vehicle", "Furgão", 8_000_000, "2026-01-01")], []));
-    expect(
-      within(screen.getByRole("region", { name: "Outros" })).getByText("Furgão"),
-    ).toBeDefined();
+    const row = within(screen.getByRole("region", { name: "Bens" })).getByText("Furgão");
+    expect(row).toBeDefined();
     expect(screen.getByTestId("business-capital-total").textContent).toContain("0,00");
+    expect(screen.queryByText(/Soma do valor atual/)).toBeNull();
+  });
+});
+
+describe("paidPercent", () => {
+  it("fica entre 0 e 100", () => {
+    expect(paidPercent(1000, 400)).toBe(60);
+    expect(paidPercent(1000, 1500)).toBe(0);
+    expect(paidPercent(1000, -200)).toBe(100);
+    expect(paidPercent(0, 0)).toBe(0);
+  });
+});
+
+describe("dueChip", () => {
+  it("conta dias só até 30 e marca a data passada em vermelho", () => {
+    expect(dueChip("2026-11-11", TODAY)).toEqual({ text: "vence hoje", tone: "warning" });
+    expect(dueChip("2026-11-12", TODAY)).toEqual({ text: "vence amanhã", tone: "warning" });
+    expect(dueChip("2026-12-11", TODAY)).toEqual({ text: "vence em 30 dias", tone: "warning" });
+    expect(dueChip("2026-12-12", TODAY)).toBeNull();
+    expect(dueChip("2026-10-01", TODAY)).toEqual({ text: "venceu 1 out", tone: "danger" });
   });
 });

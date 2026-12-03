@@ -82,9 +82,8 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
         sm:mx-auto sm:max-w-md"
     >
       <div
-        class="max-h-[92dvh] overflow-y-auto rounded-t-[20px] bg-surface px-5
-          pb-[max(1.5rem,env(safe-area-inset-bottom))]
-          shadow-[0_0_0_1px_var(--color-neutral-800),0_-16px_40px_rgba(0,0,0,.5)]"
+        class="max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-surface px-5
+          shadow-[inset_0_0_0_1px_var(--color-divider),var(--hf-shadow)]"
       >
         <div
           aria-hidden="true"
@@ -93,11 +92,14 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
           onPointerUp={onUp}
           onPointerCancel={onUp}
           class="sticky top-0 z-10 -mx-5 flex cursor-grab touch-none justify-center bg-surface
-            pt-2.5 pb-3.5"
+            pt-2 pb-1"
         >
-          <span class="h-1 w-9 rounded-full bg-neutral-700" />
+          <span class="h-[5px] w-10 rounded-full bg-surface-3" />
         </div>
         {children}
+        {/* Espaçador, e não `pb` no container: o sticky do rodapé só anda dentro da caixa de
+            conteúdo do pai, então o padding o deixaria 24px acima da base. */}
+        <div aria-hidden="true" class="h-[max(1.5rem,env(safe-area-inset-bottom))]" />
       </div>
     </dialog>
   );
@@ -108,23 +110,45 @@ export interface SheetHeaderProps {
   onClose: () => void;
   /** Ações antes do fechar (a lixeira da edição). */
   actions?: ComponentChildren;
+  /** Nome da etapa sob o título ("Nome e tipo"), como nas pranchas dos assistentes. */
+  subtitle?: string;
 }
 
-/** Cabeçalho do sheet: título 18/500 e fechar 36×36. */
-export function SheetHeader({ title, onClose, actions }: SheetHeaderProps) {
+/** Cabeçalho do sheet: título 20/700 e fechar circular de 40px. */
+export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderProps) {
   return (
-    <div class="flex items-center gap-2">
-      <h2 class="min-w-0 flex-1 truncate text-lg font-medium">{title}</h2>
+    <div class={`flex gap-2.5 pt-2 ${subtitle === undefined ? "items-center" : "items-start"}`}>
+      <div class={`min-w-0 flex-1 ${subtitle === undefined ? "" : "pt-1.5"}`}>
+        <h2 class="truncate text-xl font-bold tracking-[-0.01em]">{title}</h2>
+        {subtitle !== undefined && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
+      </div>
       {actions}
       <button
         type="button"
         onClick={onClose}
         aria-label="Fechar"
-        class="hf-press grid size-9 place-items-center rounded-lg bg-fg/[0.06] text-fg/80
-          hover:bg-fg/[0.1]"
+        class="hf-press grid size-10 shrink-0 place-items-center rounded-full bg-surface-2
+          text-fg"
       >
-        <Icon name="x" size={18} />
+        <Icon name="x" size={20} />
       </button>
+    </div>
+  );
+}
+
+/**
+ * Rodapé fixo do sheet em etapas: Voltar e a ação principal.
+ *
+ * Gruda na base do sheet que rola (`sticky bottom-0`), com margem negativa que sobrepõe o espaçador final do sheet, com o mesmo fundo e uma
+ * linha `divider` em cima, para o conteúdo passar por baixo sem vazar.
+ */
+export function SheetFooter({ children }: { children: ComponentChildren }) {
+  return (
+    <div
+      class="sticky bottom-0 z-10 -mx-5 mt-4 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex gap-2.5
+        border-t border-divider bg-surface px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+    >
+      {children}
     </div>
   );
 }

@@ -1,5 +1,7 @@
+import { rowForKey } from "../ids/stable-slot";
 import type { AppState } from "../model/app-state";
 import { isAlive } from "../model/base";
+import type { InvoicePayment } from "../model/invoice-payment";
 import type { PaymentMethod } from "../model/payment-method";
 import type { Transaction } from "../model/transaction";
 import { countsInTotals } from "../transactions/counts-in-totals";
@@ -13,8 +15,15 @@ export interface Invoice {
   closesOn: string;
   /** Data real de vencimento. */
   dueOn: string;
-  /** `open`: ainda não fechou em `today`; seu valor é estimativa. */
-  status: "open" | "closed";
+  /**
+   * `paid`: há pagamento vivo da fatura, e vence qualquer outro status. Sem ele:
+   * `open` ainda não fechou em `today` (valor é estimativa); `closed` fechou e
+   * ainda não venceu; `overdue` venceu antes de `today`. No dia do vencimento ela
+   * ainda está `closed`: "vence hoje" não é vencida.
+   */
+  status: "open" | "closed" | "overdue" | "paid";
+  /** O pagamento vivo da fatura, ou `null`. A tela mostra "Paga em ..." com ele. */
+  payment: InvoicePayment | null;
   totalMinor: number;
   /** Mais recentes primeiro. */
   items: Transaction[];
@@ -88,6 +97,20 @@ export function cardInvoices(state: AppState, card: PaymentMethod, today: string
   const closingDay = card.closingDay as number;
   const dueDay = card.dueDay as number;
 
+  // Um pagamento por mês, pela regra R (`rowForKey`): duplicata da chave (aparelho
+  // velho e novo) mostra a mesma linha que o escritor edita. Só a viva é pagamento.
+  const paymentRows = new Map<string, InvoicePayment[]>();
+  for (const row of Object.values(state.invoicePayments)) {
+    if (row.paymentMethodId !== card.id) continue;
+    const list = paymentRows.get(row.invoiceMonth);
+    if (list === undefined) paymentRows.set(row.invoiceMonth, [row]);
+    else list.push(row);
+  }
+  const paymentOf = (month: string): InvoicePayment | null => {
+    const row = rowForKey(paymentRows.get(month) ?? []);
+    return row !== null && isAlive(row) ? row : null;
+  };
+
   const byMonth = new Map<string, Transaction[]>();
   const current = invoiceMonthOf(today, closingDay);
   byMonth.set(current, []);
@@ -117,13 +140,15 @@ export function cardInvoices(state: AppState, card: PaymentMethod, today: string
         (sum, item) => sum + (item.kind === "expense" ? item.amountMinor : -item.amountMinor),
         0,
       );
-      return {
-        cardId: card.id,
-        month,
-        ...dates,
-        status: dates.closesOn >= today ? ("open" as const) : ("closed" as const),
-        totalMinor,
-        items,
-      };
+      const paid = paymentOf(month);
+      const status: Invoice["status"] =
+        paid !== null
+          ? "paid"
+          : dates.closesOn >= today
+            ? "open"
+            : dates.dueOn < today && totalMinor > 0
+              ? "overdue"
+              : "closed";
+      return { cardId: card.id, month, ...dates, status, payment: paid, totalMinor, items };
     });
 }

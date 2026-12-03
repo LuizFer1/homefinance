@@ -4,7 +4,7 @@ import type { User, UserDraft } from "../../domain/model/user";
 import { COLOR_TOKENS } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
-import { Button, SECONDARY } from "../ui/button";
+import { Button, OUTLINE } from "../ui/button";
 import { FIELD_PAGE, LABEL } from "../ui/field";
 import { PageHeader } from "../ui/page-header";
 import { Swatches } from "../ui/swatches";
@@ -110,21 +110,21 @@ export function ProfilePage({
       <PageHeader title="Seu perfil" onBack={onBack} />
 
       <form onSubmit={handleSubmit} class="mt-6">
-        <div class="flex items-center gap-5">
+        <div class="flex flex-col items-center gap-3.5">
           <span class="relative shrink-0">
-            <Avatar name={trimmed || profile.name} color={color} avatar={avatar} size={88} />
+            <Avatar name={trimmed || profile.name} color={color} avatar={avatar} size={112} />
             <span
               aria-hidden="true"
-              class="absolute right-0 bottom-0 grid size-8 place-items-center rounded-full
-                bg-surface text-fg/85 shadow-[0_0_0_3px_var(--color-bg)]"
+              class="absolute -right-0.5 -bottom-0.5 grid size-10 place-items-center rounded-full
+                bg-highlight text-on-highlight shadow-[0_0_0_3px_var(--color-bg)]"
             >
-              <Icon name="camera" size={16} />
+              <Icon name="camera" size={18} />
             </span>
           </span>
-          <div class="min-w-0">
-            <div class="flex flex-wrap gap-2">
+          <div class="min-w-0 text-center">
+            <div class="flex flex-wrap justify-center gap-2">
               <label
-                class={`${SECONDARY} h-11 cursor-pointer px-4 text-sm has-[:focus-visible]:outline-2
+                class={`${OUTLINE} cursor-pointer has-[:focus-visible]:outline-2
                   has-[:focus-visible]:outline-accent`}
               >
                 <Icon name="image" size={16} />
@@ -138,16 +138,12 @@ export function ProfilePage({
                 />
               </label>
               {avatar !== null && (
-                <Button
-                  variant="secondary"
-                  class="h-11 px-4 text-sm"
-                  onClick={() => setAvatar(null)}
-                >
+                <Button variant="outline" onClick={() => setAvatar(null)}>
                   Remover foto
                 </Button>
               )}
             </div>
-            <p class="mt-2 text-xs text-fg/55">Sem foto, usamos a inicial.</p>
+            <p class="mt-2 text-[13px] text-muted">Sem foto, usamos a inicial.</p>
           </div>
         </div>
 
@@ -168,7 +164,7 @@ export function ProfilePage({
 
         <div class="mt-7">
           <p class={LABEL}>Sua cor</p>
-          <p class="mt-1.5 text-[13px] text-fg/55">Marca os lançamentos que você criar.</p>
+          <p class="mt-1.5 text-[13px] text-muted">Marca os lançamentos que você criar.</p>
           <Swatches
             name="color"
             legend="Sua cor"
@@ -180,7 +176,7 @@ export function ProfilePage({
         </div>
 
         {problem !== null && (
-          <p role="alert" class="mt-5 text-sm text-expense-fg">
+          <p role="alert" class="mt-5 text-sm text-danger-fg">
             {problem}
           </p>
         )}

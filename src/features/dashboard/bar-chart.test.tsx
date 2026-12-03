@@ -9,8 +9,8 @@ function month(month: string, incomeMinor: number, expenseMinor: number): MonthT
   return { month, incomeMinor, expenseMinor };
 }
 
-function heightOf(testId: string): string {
-  return screen.getByTestId(testId).style.height;
+function widthOf(testId: string): string {
+  return screen.getByTestId(testId).style.width;
 }
 
 describe("BarChart", () => {
@@ -19,10 +19,10 @@ describe("BarChart", () => {
     // de uma receita de R$ 10.000.
     render(<BarChart data={[month("2026-07", 10_000, 5000), month("2026-08", 2500, 0)]} />);
 
-    expect(heightOf("bar-income-2026-07")).toBe("100%");
-    expect(heightOf("bar-expense-2026-07")).toBe("50%");
-    expect(heightOf("bar-income-2026-08")).toBe("25%");
-    expect(heightOf("bar-expense-2026-08")).toBe("0%");
+    expect(widthOf("bar-income-2026-07")).toBe("100%");
+    expect(widthOf("bar-expense-2026-07")).toBe("50%");
+    expect(widthOf("bar-income-2026-08")).toBe("25%");
+    expect(widthOf("bar-expense-2026-08")).toBe("0%");
   });
 
   it("mostra o rótulo abreviado de cada mês", () => {

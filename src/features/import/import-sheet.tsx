@@ -1,18 +1,21 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cardDetail, listCreditCards } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
+import { detectDocumentKind, entriesPeriod } from "../../domain/import/detect";
 import { groupLines } from "../../domain/import/lines";
-import { confirmedImportKeys, suggestLinks } from "../../domain/import/link";
+import { suggestLinks } from "../../domain/import/link";
 import {
   type DocumentKind,
   detectReferenceMonth,
+  type ParsedEntry,
   parseStatement,
   SKIP_REASON_LABEL,
   type SkippedLine,
 } from "../../domain/import/parse";
 import {
+  classifyImport,
   type ImportContext,
-  identify,
+  type ImportSlots,
   planImport,
   type ReviewedEntry,
 } from "../../domain/import/plan";
@@ -26,16 +29,27 @@ import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
 import { periodLabel } from "../recurrence/adjust-sheet";
 import { describeError } from "../session/session";
-import { Button, SECONDARY } from "../ui/button";
-import { RadioChip } from "../ui/chip";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { DashedTile } from "../transactions/pick-parts";
+import { Button } from "../ui/button";
+import { RadioChip, StatusChip } from "../ui/chip";
+import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
+import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { IconTile } from "../ui/tile";
+import { CompleteSheet, printedDate, printedRest } from "./complete-sheet";
+import { FileCard, RecognizedAs } from "./file-card";
 import { PdfPasswordError, PdfReaderUnavailableError, type ReadPdf } from "./read-pdf";
 import type { ImportResult } from "./store";
 
 export interface ImportSheetProps {
   state: AppState;
+  /**
+   * As tabelas inteiras (as duas contas), onde o lugar de id de cada linha é
+   * procurado: o v1 pode ser de uma linha da outra conta, que `state` esconde.
+   * Ausente vale `state`.
+   */
+  fullState?: AppState;
   /** Conta de destino da importação; ausente vale a pessoal. */
   book?: Book;
   /** 'YYYY-MM-DD', injetado como no resto do app. */
@@ -44,12 +58,20 @@ export interface ImportSheetProps {
   /** Grava um cartão novo; presente, a escolha do cartão oferece "Novo cartão de crédito". */
   onCreateCard?: (draft: PaymentMethodDraft) => Promise<PaymentMethod>;
   onImport: (plan: ReturnType<typeof planImport>) => Promise<ImportResult>;
+  /** Abre o Classificar restrito a estes lançamentos (os importados sem categoria). */
+  onClassify?: (ids: Ulid[]) => void;
   onClose: () => void;
 }
 
 interface Row extends ReviewedEntry {
-  /** Id já está no banco (importado antes, ou apagado depois): não entra de novo. */
+  /** Já está no banco (importada antes, ou apagada depois): não entra de novo. */
   existing: boolean;
+  /**
+   * "Talvez já importado": o lugar do id é de uma linha que não casa — esta
+   * mesma editada depois, ou outra que a colisão do id engoliu. Desmarcada, mas
+   * a pessoa pode marcar.
+   */
+  maybe: boolean;
 }
 
 type Step =
@@ -65,7 +87,26 @@ interface ImportSummary {
   /** Linhas cujo id já estava no banco (reimportação, ou apagada depois). */
   existing: number;
   skipped: SkippedLine[];
+  /** Importadas agora sem categoria: o Classificar do resumo trabalha só nelas. */
+  uncategorized: Ulid[];
 }
+
+/** Filtro de exibição da revisão: não mexe na seleção nem no que é gravado. */
+type Filter = "all" | "new" | "existing" | "unread";
+
+/** Linha "Não entendi" que a pessoa completou: o texto original identifica qual foi. */
+interface Filled {
+  /** Posição da linha no PDF: duas linhas de texto igual não se confundem. */
+  at: number;
+  entry: ParsedEntry;
+}
+
+const FILTERS = [
+  { value: "all", label: "Todas" },
+  { value: "new", label: "Novas" },
+  { value: "existing", label: "Já existiam" },
+  { value: "unread", label: "Não entendi" },
+] as const;
 
 const DOC_OPTIONS = [
   { value: "card", label: "Fatura de cartão", icon: "credit-card" },
@@ -76,13 +117,32 @@ function shortDate(date: string): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(2, 4)}`;
 }
 
-function SummaryCount({ label, value }: { label: string; value: number }) {
+/** Contagem do resumo: ícone, número 24/700 e rótulo, no tom do que ela diz. */
+function SummaryCount({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: number;
+  icon: string;
+  tone: string;
+}) {
   return (
-    <div class="rounded-lg bg-bg p-3">
-      <dt class="text-xs text-fg/60">{label}</dt>
-      <dd class="hf-num mt-1 text-xl font-medium">{value}</dd>
+    <div class="flex flex-col gap-1.5 rounded-2xl bg-surface-2 p-3 text-left">
+      {/* O DOM mantém rótulo e valor nesta ordem (leitor de tela); a prancha os inverte. */}
+      <dt class="order-3 text-xs leading-[1.3] text-muted">{label}</dt>
+      <dd class={`order-2 flex flex-col gap-1.5 ${tone}`}>
+        <Icon name={icon} size={18} class="order-1" />
+        <span class="hf-num order-2 text-2xl font-bold">{value}</span>
+      </dd>
     </div>
   );
+}
+
+function slotsOf(state: AppState): ImportSlots {
+  return { transactions: state.transactions, recurrences: state.recurrences };
 }
 
 /** O pdf.js desce sob demanda, e o `import()` falha por dois motivos distintos. */
@@ -104,11 +164,13 @@ function readError(cause: unknown): string {
  */
 export function ImportSheet({
   state,
+  fullState = state,
   book,
   today,
   readPdf,
   onCreateCard,
   onImport,
+  onClassify,
   onClose,
 }: ImportSheetProps) {
   const methods = listPaymentMethods(state);
@@ -127,30 +189,56 @@ export function ImportSheet({
   const [saving, setSaving] = useState(false);
   // O sheet do cartão ocupa o lugar da escolha: o estado da importação fica intacto.
   const [creatingCard, setCreatingCard] = useState(false);
+  // Nome do arquivo para o subtítulo da revisão; só existe quando o seletor entrega um File.
+  const [fileName, setFileName] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [pages, setPages] = useState(0);
+  const [filter, setFilter] = useState<Filter>("all");
+  // Linhas completadas à mão: sobrevivem a "Mês da fatura" e a "Ler como", que refazem as linhas.
+  const [filled, setFilled] = useState<Filled[]>([]);
+  const [completing, setCompleting] = useState<SkippedLine | null>(null);
+  // "Trocar" volta à escolha e abre o seletor assim que o input existir de novo.
+  const pickAfterChoose = useRef(false);
 
   const categoryIndex = useMemo(() => buildCategoryIndex(state), [state]);
   const estimates = pendingEstimates(state);
   const needsCard = doc === "card" && methodId === null;
+  const detected = useMemo(() => detectDocumentKind(lines), [lines]);
 
-  function buildRows(source: string[], month: string): { rows: Row[]; skipped: SkippedLine[] } {
-    const { entries, skipped: dropped } = parseStatement(source, doc, month);
-    const ctx: ImportContext = { paymentMethodId: methodId, referenceMonth: month, book };
-    const ids = identify(entries, ctx);
-    // Uma linha que confirmou uma estimativa não criou transação com o próprio
-    // id: sem olhar `importKey`, ela voltaria aqui como nova.
-    const confirmed = confirmedImportKeys(state);
+  useEffect(() => {
+    if (phase.step !== "choose" || !pickAfterChoose.current) return;
+    pickAfterChoose.current = false;
+    fileInput.current?.click();
+  }, [phase.step]);
+
+  function buildRows(
+    source: string[],
+    month: string,
+    kind: DocumentKind = doc,
+    method: Ulid | null = methodId,
+    done: readonly Filled[] = filled,
+  ): { rows: Row[]; skipped: SkippedLine[] } {
+    const parsed = parseStatement(source, kind, month);
+    const dropped = parsed.skipped.filter((line) => !done.some((item) => item.at === line.at));
+    // As completadas vão no fim: o ordinal de duas linhas iguais conta pela ordem, e
+    // acrescentar no fim não muda a semente de nenhuma linha que o leitor já tinha.
+    const entries = [...parsed.entries, ...done.map((item) => item.entry)];
+    const ctx: ImportContext = { paymentMethodId: method, referenceMonth: month, book };
+    // Pela semente e pelos campos, não só pelo id: uma linha que confirmou uma
+    // estimativa não criou transação com o próprio id, e o id v1 pode ser de
+    // outro fato (`classifyImport`).
+    const targets = classifyImport(entries, ctx, slotsOf(fullState));
     const built = entries.map((entry, index) => {
-      const id = ids[index] ?? "";
-      const existing =
-        state.transactions[id] !== undefined ||
-        state.recurrences[id] !== undefined ||
-        confirmed.has(id);
+      const status = targets[index]?.status ?? "new";
+      const existing = status === "imported";
+      const maybe = status === "maybe";
       return {
         ...entry,
         categoryId: suggestCategory(categoryIndex, entry.rawDescription, entry.kind),
-        selected: entry.selected && !existing,
-        note: existing ? "Já importado" : entry.note,
+        selected: entry.selected && status === "new",
+        note: existing ? "Já importado" : maybe ? "Talvez já importado" : entry.note,
         existing,
+        maybe,
         linkTo: null,
       };
     });
@@ -176,10 +264,12 @@ export function ImportSheet({
   }
 
   async function read(file: Blob, password?: string) {
+    if (file instanceof File) setFileName(file.name);
     setError(null);
     setPhase({ step: "reading" });
     try {
-      const found = groupLines(await readPdf(file, password));
+      const items = await readPdf(file, password);
+      const found = groupLines(items);
       if (found.length === 0) {
         setError("Este PDF não tem texto — parece escaneado. Use o PDF baixado do banco.");
         setPhase({ step: "choose" });
@@ -187,7 +277,8 @@ export function ImportSheet({
       }
       const fallback = today.slice(0, 7);
       const month = doc === "card" ? detectReferenceMonth(found, fallback) : fallback;
-      const built = buildRows(found, month);
+      // Sem completadas: as do arquivo anterior não valem para este.
+      const built = buildRows(found, month, doc, methodId, []);
       if (built.rows.length === 0) {
         setError(
           built.skipped.length === 0
@@ -198,6 +289,9 @@ export function ImportSheet({
         return;
       }
       setLines(found);
+      setPages(items.reduce((max, item) => Math.max(max, item.page), 0));
+      setFilled([]);
+      setFilter("all");
       setReferenceMonth(month);
       setRows(built.rows);
       setSkipped(built.skipped);
@@ -221,6 +315,40 @@ export function ImportSheet({
     setSkipped(rebuilt.skipped);
   }
 
+  /** "Ler como <outro>": refaz as linhas com o outro tipo, sobre o mesmo texto do PDF. */
+  function readAs(next: DocumentKind) {
+    // Mais de um cartão: a fatura é de qual? Volta à escolha, com o tipo já marcado.
+    if (next === "card" && cards.length > 1) {
+      setDoc("card");
+      setMethodId(null);
+      setPhase({ step: "choose" });
+      return;
+    }
+    const method = next === "card" ? (cards[0]?.id ?? null) : null;
+    const month =
+      next === "card" ? detectReferenceMonth(lines, today.slice(0, 7)) : today.slice(0, 7);
+    setDoc(next);
+    setMethodId(method);
+    setReferenceMonth(month);
+    const rebuilt = buildRows(lines, month, next, method);
+    setRows(rebuilt.rows);
+    setSkipped(rebuilt.skipped);
+  }
+
+  function complete(line: SkippedLine, entry: ParsedEntry) {
+    const at = line.at ?? -1;
+    const next = [...filled, { at, entry: { ...entry, at } }];
+    setFilled(next);
+    const rebuilt = buildRows(lines, referenceMonth, doc, methodId, next);
+    // As escolhas já feitas na revisão (caixa e categoria) não se perdem: a completada
+    // é sempre a última das refeitas, e entra no fim sem depender do tamanho da lista.
+    const added = rebuilt.rows[rebuilt.rows.length - 1];
+    setRows((current) => (added === undefined ? current : [...current, added]));
+    setSkipped(rebuilt.skipped);
+    setCompleting(null);
+    setFilter("all");
+  }
+
   function patch(index: number, changes: Partial<Row>) {
     setRows((current) => current.map((row, i) => (i === index ? { ...row, ...changes } : row)));
   }
@@ -239,8 +367,15 @@ export function ImportSheet({
     setSaving(true);
     setError(null);
     try {
-      const plan = planImport(rows, { paymentMethodId: methodId, referenceMonth, book });
+      const plan = planImport(
+        rows,
+        { paymentMethodId: methodId, referenceMonth, book },
+        slotsOf(fullState),
+      );
       const result = await onImport(plan);
+      const uncategorized = plan.transactions
+        .filter((item) => item.draft.categoryId == null)
+        .map((item) => item.id);
       setPhase({
         step: "done",
         result,
@@ -249,6 +384,7 @@ export function ImportSheet({
           imported: result.transactions + result.confirmed,
           existing: rows.filter((row) => row.existing).length,
           skipped,
+          uncategorized,
         },
       });
     } catch (cause) {
@@ -258,18 +394,37 @@ export function ImportSheet({
     }
   }
 
+  const header = (title: string, subtitle?: string) => (
+    <SheetHeader title={title} subtitle={subtitle} onClose={onClose} />
+  );
+
   const alert =
     error === null ? null : (
-      <p role="alert" class="mt-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
+      <p role="alert" class="mt-4 rounded-2xl bg-danger/[0.12] px-3.5 py-3 text-sm text-danger-fg">
         {error}
       </p>
     );
 
+  if (completing !== null) {
+    return (
+      <CompleteSheet
+        line={completing}
+        referenceMonth={referenceMonth}
+        today={today}
+        onDone={(entry) => complete(completing, entry)}
+        onCancel={() => setCompleting(null)}
+      />
+    );
+  }
+
   if (phase.step === "reading") {
     return (
-      <p class="py-10 text-center text-fg/65" role="status">
-        Lendo o PDF...
-      </p>
+      <div>
+        {header("Importar extrato ou fatura", "Lendo o arquivo")}
+        <p class="py-10 text-center text-muted" role="status">
+          Lendo o PDF...
+        </p>
+      </div>
     );
   }
 
@@ -277,52 +432,79 @@ export function ImportSheet({
     const file = phase.file;
     return (
       <form
-        class="mt-2 space-y-4"
+        class="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           const input = event.currentTarget.elements.namedItem("pdf-password");
           void read(file, input instanceof HTMLInputElement ? input.value : "");
         }}
       >
+        {header("Senha do PDF", "O arquivo está protegido")}
         <div>
           <label class={LABEL} for="pdf-password">
             Senha do PDF
           </label>
-          <input id="pdf-password" type="password" class={`${FIELD_SHEET} mt-2`} />
+          <input id="pdf-password" type="password" class={`${FIELD_PAGE} mt-2`} />
           <p class={HINT}>
             {phase.wrong
               ? "Senha incorreta. Tente de novo."
               : "Muitos bancos protegem a fatura com parte do CPF. A senha não é guardada."}
           </p>
         </div>
-        <div class="flex gap-2">
+        <SheetFooter>
           <Button variant="secondary" onClick={() => setPhase({ step: "choose" })}>
             Voltar
           </Button>
           <Button type="submit" icon="lock-simple" class="flex-1">
             Abrir
           </Button>
-        </div>
+        </SheetFooter>
       </form>
     );
   }
 
   if (phase.step === "done") {
     const { transactions, series, confirmed } = phase.result;
-    const { imported, existing, skipped: unread } = phase.summary;
+    const { imported, existing, skipped: unread, uncategorized } = phase.summary;
     return (
-      <div class="mt-2">
-        <p class="text-center text-lg font-medium" role="status">
+      <div>
+        {header("Importar extrato ou fatura", "Resumo da importação")}
+        <p class="mt-4 flex items-center gap-2.5 text-sm font-semibold" role="status">
+          <Icon name="check" size={18} class="shrink-0 text-income-fg" />
           {transactions === 0 && confirmed === 0
             ? "Nada novo para importar"
             : transactions === 0
               ? `${confirmed} ${confirmed === 1 ? "estimativa confirmada" : "estimativas confirmadas"}`
               : `${transactions} ${transactions === 1 ? "lançamento importado" : "lançamentos importados"}`}
         </p>
-        <dl class="mt-4 grid grid-cols-3 gap-2 text-center" aria-label="Resumo da importação">
-          <SummaryCount label="Importadas" value={imported} />
-          <SummaryCount label="Já existiam" value={existing} />
-          <SummaryCount label="Não interpretadas" value={unread.length} />
+        <div class="mt-4">
+          <FileCard
+            name={fileName}
+            pages={pages}
+            onChange={() => {
+              pickAfterChoose.current = true;
+              setPhase({ step: "choose" });
+            }}
+          />
+        </div>
+        <div class="mt-4">
+          {/* Já gravado: a discordância da detecção só importa antes de salvar. */}
+          <RecognizedAs kind={doc} detected={null} period={entriesPeriod(rows)} />
+        </div>
+        <dl class="mt-4 grid grid-cols-3 gap-2" aria-label="Resumo da importação">
+          <SummaryCount label="importadas" value={imported} icon="check" tone="text-income-fg" />
+          <SummaryCount
+            label="já existiam, puladas"
+            value={existing}
+            icon="repeat"
+            tone="text-fg"
+          />
+          <SummaryCount
+            label="não interpretadas"
+            value={unread.length}
+            icon="warning"
+            tone="text-warning-fg"
+          />
         </dl>
         {transactions > 0 && confirmed > 0 && (
           <p class={HINT}>
@@ -337,24 +519,70 @@ export function ImportSheet({
           </p>
         )}
         {unread.length > 0 && (
+          <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-warning/[0.12] px-3.5 py-3 text-sm">
+            <Icon name="warning" size={18} class="mt-px shrink-0 text-warning-fg" />
+            {unread.length === 1
+              ? "1 linha não foi entendida e ficou de fora. Revise para completar."
+              : `${unread.length} linhas não foram entendidas e ficaram de fora. Revise para completar.`}
+          </p>
+        )}
+        {uncategorized.length > 0 && onClassify !== undefined && (
+          <div class="mt-4 flex items-center gap-3 rounded-2xl bg-surface-2 p-3.5">
+            <DashedTile />
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-semibold">
+                {uncategorized.length}{" "}
+                {uncategorized.length === 1 ? "ficou sem categoria" : "ficaram sem categoria"}
+              </p>
+              <p class="mt-0.5 text-[13px] leading-[1.3] text-muted">
+                Os parecidos também estavam sem categoria
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onClassify(uncategorized)}
+              class="hf-press inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold text-accent-300"
+            >
+              Classificar
+            </button>
+          </div>
+        )}
+        {unread.length > 0 && (
           <div class="mt-4">
             <p class={LABEL}>Linhas que o leitor não interpretou</p>
             <ul class="mt-2 divide-y divide-divider" aria-label="Linhas não interpretadas">
               {unread.map((line, index) => (
                 <li key={`${index}-${line.text}`} class="py-2">
                   <p class="break-words text-[13px] text-fg">{line.text}</p>
-                  <p class="text-xs text-fg/55">{SKIP_REASON_LABEL[line.reason]}</p>
+                  <p class="text-xs text-muted">{SKIP_REASON_LABEL[line.reason]}</p>
                 </li>
               ))}
             </ul>
             <p class={HINT}>
-              Lance à mão o que faltar. O texto fica só aqui, no aparelho: nada é enviado.
+              Revise para completar. O texto fica só aqui, no aparelho: nada é enviado.
             </p>
           </div>
         )}
-        <Button class="mt-6 w-full" icon="check" onClick={onClose}>
-          Fechar
-        </Button>
+        <SheetFooter>
+          {unread.length > 0 && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                // Refaz a classificação contra o banco já gravado: o que acabou de entrar é "já existe".
+                const rebuilt = buildRows(lines, referenceMonth);
+                setRows(rebuilt.rows);
+                setSkipped(rebuilt.skipped);
+                setFilter("unread");
+                setPhase({ step: "review" });
+              }}
+            >
+              Revisar linhas
+            </Button>
+          )}
+          <Button class="flex-1" onClick={onClose}>
+            Concluir
+          </Button>
+        </SheetFooter>
       </div>
     );
   }
@@ -364,17 +592,104 @@ export function ImportSheet({
     // Reimportar o mesmo arquivo deixa tudo travado: sem este caminho a pessoa
     // nunca veria o resumo dizendo que tudo já existia.
     const onlyExisting = selected === 0 && rows.some((row) => row.existing);
+    const counts: Record<Filter, number> = {
+      all: rows.length + skipped.length,
+      new: rows.filter((row) => !row.existing).length,
+      existing: rows.filter((row) => row.existing).length,
+      unread: skipped.length,
+    };
+    const visible = rows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row }) =>
+        filter === "all" || filter === "unread"
+          ? filter === "all"
+          : filter === "new"
+            ? !row.existing
+            : row.existing,
+      );
+    const showUnread = filter === "all" || filter === "unread";
+    // Linhas e "Não entendi" na ordem em que estão no PDF (`at`); sem posição, vão ao fim.
+    const merged = [
+      ...visible.map((item) => ({ kind: "row" as const, at: item.row.at ?? 1e9, ...item })),
+      ...(showUnread ? skipped : []).map((line) => ({
+        kind: "unread" as const,
+        at: line.at ?? 1e9,
+        line,
+      })),
+    ].sort((x, y) => x.at - y.at);
+    const unreadItem = (line: SkippedLine) => {
+      const date = printedDate(line.text, referenceMonth);
+      return (
+        <li
+          key={`unread-${line.at}-${line.text}`}
+          class="my-2 flex gap-3 rounded-2xl border-l-[3px] border-warning bg-warning/[0.12] py-3 pr-3 pl-3"
+        >
+          <input
+            type="checkbox"
+            aria-label={`Não entendi: ${line.text}`}
+            checked={false}
+            disabled
+            class="mt-0.5 size-[22px] shrink-0 bg-transparent"
+          />
+          <div class="flex min-w-0 flex-1 flex-col gap-2">
+            <div class="flex items-baseline justify-between gap-2">
+              <span class="min-w-0 break-words font-mono text-sm font-semibold tracking-[-0.02em]">
+                {date === null ? "" : `${date.slice(8, 10)}/${date.slice(5, 7)} `}
+                {date === null ? line.text : printedRest(line.text)}
+              </span>
+              <span class="shrink-0 text-[13px] text-muted">sem valor</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <StatusChip tone="warning">Não entendi</StatusChip>
+              <button
+                type="button"
+                onClick={() => setCompleting(line)}
+                class="hf-press inline-flex h-8 items-center rounded-full bg-surface-2 px-3.5 text-[13px] font-semibold"
+              >
+                Completar
+              </button>
+            </div>
+          </div>
+        </li>
+      );
+    };
+    const readAsOther =
+      detected !== null && detected !== doc && (detected === "account" || cards.length > 0);
     return (
-      <div class="mt-2">
+      <div>
+        {header("Revisar linha a linha", fileName ?? "Confira antes de salvar")}
+        <div class="mt-4">
+          <RecognizedAs
+            kind={doc}
+            detected={detected}
+            period={entriesPeriod(rows)}
+            cardName={methods.find((method) => method.id === methodId)?.name ?? null}
+            onReadAs={readAsOther ? readAs : undefined}
+          />
+        </div>
+        <fieldset class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+          <legend class="sr-only">Filtrar linhas</legend>
+          {FILTERS.map((item) => (
+            <RadioChip
+              key={item.value}
+              name="import-filter"
+              value={item.value}
+              checked={filter === item.value}
+              onSelect={() => setFilter(item.value)}
+            >
+              {item.label} {counts[item.value]}
+            </RadioChip>
+          ))}
+        </fieldset>
         {doc === "card" && (
-          <div>
+          <div class="mt-4">
             <label class={LABEL} for="import-month">
               Mês da fatura (vencimento)
             </label>
             <input
               id="import-month"
               type="month"
-              class={`${FIELD_SHEET} mt-2`}
+              class={`${FIELD_PAGE} mt-2`}
               value={referenceMonth}
               onChange={(event) => changeMonth(event.currentTarget.value)}
             />
@@ -382,104 +697,145 @@ export function ImportSheet({
           </div>
         )}
 
-        <ul class="mt-4 divide-y divide-divider" aria-label="Lançamentos encontrados">
-          {rows.map((row, index) => {
+        <ul class="mt-2" aria-label="Lançamentos encontrados">
+          {merged.map((item) => {
+            if (item.kind === "unread") return unreadItem(item.line);
+            const { row, index } = item;
             const categories = listCategoriesFor(state, row.kind);
             const linkable = estimates.filter((estimate) => estimate.kind === row.kind);
             const linked = linkable.find((estimate) => estimate.id === row.linkTo) ?? null;
             const minor = row.kind === "income" ? row.amountMinor : -row.amountMinor;
+            const category = categories.find((item) => item.id === row.categoryId) ?? null;
             return (
               <li
                 key={`${index}-${row.rawDescription}`}
-                class={`py-3 ${row.selected ? "" : "opacity-55"}`}
+                class={`flex gap-3 border-b border-divider py-3 ${row.selected ? "" : "opacity-55"}`}
               >
-                <div class="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`Importar ${row.description}`}
-                    checked={row.selected}
-                    disabled={row.existing}
-                    onChange={(event) => patch(index, { selected: event.currentTarget.checked })}
-                    class="size-5 shrink-0 accent-[var(--color-accent)]"
-                  />
-                  <span class="hf-num w-[4.25rem] shrink-0 text-[13px] text-fg/60">
-                    {shortDate(row.date)}
-                  </span>
-                  <input
-                    type="text"
-                    aria-label="Descrição"
-                    value={row.description}
-                    disabled={row.existing}
-                    onInput={(event) => patch(index, { description: event.currentTarget.value })}
-                    class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1.5
-                      py-1 text-[15px] text-fg outline-none focus:border-accent"
-                  />
-                  <span
-                    class={`hf-num shrink-0 text-sm font-medium ${
-                      row.kind === "income" ? "text-income-fg" : "text-expense-fg"
-                    }`}
-                  >
-                    {signedBRL(minor, "always")}
-                  </span>
-                </div>
-                <div class="mt-2 flex flex-wrap items-center gap-2 pl-8">
-                  <select
-                    aria-label={`Categoria de ${row.description}`}
-                    value={row.categoryId ?? ""}
-                    // Vinculada, a linha herda a categoria da série.
-                    disabled={row.existing || row.linkTo != null}
-                    onChange={(event) =>
-                      patch(index, { categoryId: event.currentTarget.value || null })
-                    }
-                    class="h-8 max-w-[11rem] rounded-md border border-divider bg-bg px-2 text-[13px]
-                      text-fg"
-                  >
-                    <option value="">Sem categoria</option>
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                  {row.installment !== null && (
-                    <span class="inline-flex items-center gap-1 rounded-md bg-accent-900 px-2 py-1 text-xs text-accent-200">
-                      <Icon name="repeat" size={12} />
-                      {row.installment.k}/{row.installment.n}
+                <input
+                  type="checkbox"
+                  aria-label={`Importar ${row.description}`}
+                  checked={row.selected}
+                  disabled={row.existing}
+                  onChange={(event) => patch(index, { selected: event.currentTarget.checked })}
+                  class="mt-0.5 size-[22px] shrink-0 accent-[var(--color-accent)]"
+                />
+                <div class="flex min-w-0 flex-1 flex-col gap-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="hf-num w-[3.75rem] shrink-0 text-[13px] text-muted">
+                      {shortDate(row.date)}
                     </span>
-                  )}
-                  {row.note !== null && <span class="text-xs text-fg/55">{row.note}</span>}
-                </div>
-                {/*
-                  Só avulsa: parcela vira série própria. A sugestão já vem
-                  marcada quando há uma candidata só; o seletor é o caminho
-                  manual e o jeito de desfazer.
-                */}
-                {row.installment === null && !row.existing && linkable.length > 0 && (
-                  <div class="mt-2 flex flex-wrap items-center gap-2 pl-8">
-                    <select
-                      aria-label={`Estimativa que ${row.description} confirma`}
-                      value={row.linkTo ?? ""}
-                      onChange={(event) => link(index, event.currentTarget.value || null)}
-                      class="h-8 max-w-[15rem] rounded-md border border-divider bg-bg px-2 text-[13px]
-                        text-fg"
+                    <input
+                      type="text"
+                      aria-label="Descrição"
+                      value={row.description}
+                      disabled={row.existing}
+                      onInput={(event) => patch(index, { description: event.currentTarget.value })}
+                      class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1
+                        py-0.5 font-mono text-sm font-semibold tracking-[-0.02em] text-fg
+                        outline-none focus:border-accent"
+                    />
+                    <span
+                      class={`hf-num shrink-0 text-sm font-semibold ${
+                        row.kind === "income" ? "text-income-fg" : "text-fg"
+                      }`}
                     >
-                      <option value="">Lançamento novo</option>
-                      {linkable.map((estimate) => (
-                        <option key={estimate.id} value={estimate.id}>
-                          Confirma {estimate.description} ·{" "}
-                          {periodLabel(estimate.occurredOn.slice(0, 7))} · ~
-                          {brl(estimate.amountMinor)}
-                        </option>
-                      ))}
-                    </select>
-                    {linked !== null && (
-                      <span class="inline-flex items-center gap-1 text-xs text-accent-300">
-                        <Icon name="check" size={12} />
-                        confirma {linked.description} · {periodLabel(linked.occurredOn.slice(0, 7))}
+                      {signedBRL(minor, "always")}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    {!row.existing && !row.maybe && (
+                      <span class="inline-flex h-[22px] items-center rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold text-income-fg">
+                        Nova
                       </span>
                     )}
+                    <label
+                      class="relative inline-flex h-8 max-w-[13rem] items-center gap-1.5 rounded-full
+                        bg-surface-2 pr-2.5 pl-1 text-[13px] font-semibold has-[:focus-visible]:outline-2
+                        has-[:focus-visible]:outline-accent"
+                    >
+                      {category === null ? (
+                        <DashedTile size={24} iconSize={13} />
+                      ) : (
+                        <IconTile
+                          icon={category.icon}
+                          color={category.color}
+                          size={24}
+                          iconSize={13}
+                          shape="circle"
+                        />
+                      )}
+                      <select
+                        aria-label={`Categoria de ${row.description}`}
+                        value={row.categoryId ?? ""}
+                        // Vinculada, a linha herda a categoria da série.
+                        disabled={row.existing || row.linkTo != null}
+                        onChange={(event) =>
+                          patch(index, { categoryId: event.currentTarget.value || null })
+                        }
+                        class="min-w-0 appearance-none bg-transparent pr-5 text-[13px] font-semibold
+                          text-fg outline-none"
+                      >
+                        <option value="">Sem categoria</option>
+                        {categories.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                      <Icon
+                        name="caret-down"
+                        size={14}
+                        class="pointer-events-none absolute right-2.5 text-muted"
+                      />
+                    </label>
+                    {row.installment !== null && (
+                      <span class="inline-flex h-[22px] items-center gap-1 rounded-full bg-accent-900 px-2.5 text-xs font-semibold text-accent-200">
+                        <Icon name="repeat" size={12} />
+                        {row.installment.k}/{row.installment.n}
+                      </span>
+                    )}
+                    {row.note !== null &&
+                      (row.existing || row.maybe ? (
+                        <span class="inline-flex h-[22px] items-center rounded-full bg-surface-2 px-2.5 text-xs font-semibold">
+                          {row.note}
+                        </span>
+                      ) : (
+                        <span class="text-xs text-muted">{row.note}</span>
+                      ))}
                   </div>
-                )}
+                  {/*
+                    Só avulsa: parcela vira série própria. A sugestão já vem
+                    marcada quando há uma candidata só; o seletor é o caminho
+                    manual e o jeito de desfazer.
+                  */}
+                  {row.installment === null && !row.existing && linkable.length > 0 && (
+                    <div class="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label={`Estimativa que ${row.description} confirma`}
+                        value={row.linkTo ?? ""}
+                        onChange={(event) => link(index, event.currentTarget.value || null)}
+                        class="h-8 max-w-[15rem] rounded-full bg-surface-2 px-3 text-[13px]
+                          font-semibold text-fg"
+                      >
+                        <option value="">Lançamento novo</option>
+                        {linkable.map((estimate) => (
+                          <option key={estimate.id} value={estimate.id}>
+                            Confirma {estimate.description} ·{" "}
+                            {periodLabel(estimate.occurredOn.slice(0, 7))} · ~
+                            {brl(estimate.amountMinor)}
+                          </option>
+                        ))}
+                      </select>
+                      {linked !== null && (
+                        <span class="inline-flex items-center gap-1 text-xs text-accent-300">
+                          <Icon name="check" size={12} />
+                          confirma {linked.description} ·{" "}
+                          {periodLabel(linked.occurredOn.slice(0, 7))}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </li>
             );
           })}
@@ -494,7 +850,7 @@ export function ImportSheet({
 
         {alert}
 
-        <div class="sticky bottom-0 mt-4 flex gap-2 bg-surface pt-2">
+        <SheetFooter>
           <Button variant="secondary" onClick={() => setPhase({ step: "choose" })}>
             Voltar
           </Button>
@@ -506,7 +862,7 @@ export function ImportSheet({
           >
             {saving ? "Importando..." : onlyExisting ? "Ver resumo" : `Importar ${selected}`}
           </Button>
-        </div>
+        </SheetFooter>
       </div>
     );
   }
@@ -527,68 +883,76 @@ export function ImportSheet({
     );
   }
   return (
-    <div class="mt-2 space-y-5">
-      <Segmented
-        name="import-doc"
-        legend="Tipo de documento"
-        variant="pill"
-        options={DOC_OPTIONS}
-        value={doc}
-        onChange={chooseDoc}
-      />
+    <div>
+      {header("Importar extrato ou fatura", "Tipo, forma de pagamento e arquivo")}
+      <div class="mt-4 space-y-5">
+        <Segmented
+          name="import-doc"
+          legend="Tipo de documento"
+          variant="pill"
+          options={DOC_OPTIONS}
+          value={doc}
+          onChange={chooseDoc}
+        />
 
-      <div>
-        <p class={LABEL}>{doc === "card" ? "Cartão" : "Forma de pagamento (opcional)"}</p>
-        {offered.length === 0 && doc === "card" ? (
-          <p class={HINT}>
-            Cadastre um cartão de crédito em Ajustes → Formas de pagamento para importar faturas.
-          </p>
-        ) : (
-          <div class="mt-2 flex flex-wrap gap-2">
-            {doc === "account" && (
-              <RadioChip
-                name="import-method"
-                value=""
-                checked={methodId === null}
-                onSelect={() => setMethodId(null)}
-              >
-                Nenhuma
-              </RadioChip>
-            )}
-            {offered.map((method) => (
-              <RadioChip
-                key={method.id}
-                name="import-method"
-                value={method.id}
-                checked={methodId === method.id}
-                onSelect={() => setMethodId(method.id)}
-                color={method.color}
-              >
-                {method.name}
-              </RadioChip>
-            ))}
-          </div>
-        )}
-        {doc === "card" && selectedCard !== null && cardDetail(selectedCard) !== null && (
-          <p class={HINT}>{cardDetail(selectedCard)}</p>
-        )}
-        {doc === "card" && onCreateCard !== undefined && (
-          <NewCardButton class="mt-3" onClick={() => setCreatingCard(true)} />
-        )}
-      </div>
+        <div>
+          <p class={LABEL}>{doc === "card" ? "Cartão" : "Forma de pagamento (opcional)"}</p>
+          {offered.length === 0 && doc === "card" ? (
+            <p class={HINT}>
+              Cadastre um cartão de crédito em Ajustes → Formas de pagamento para importar faturas.
+            </p>
+          ) : (
+            <div class="mt-2 flex flex-wrap gap-2">
+              {doc === "account" && (
+                <RadioChip
+                  name="import-method"
+                  value=""
+                  checked={methodId === null}
+                  onSelect={() => setMethodId(null)}
+                >
+                  Nenhuma
+                </RadioChip>
+              )}
+              {offered.map((method) => (
+                <RadioChip
+                  key={method.id}
+                  name="import-method"
+                  value={method.id}
+                  checked={methodId === method.id}
+                  onSelect={() => setMethodId(method.id)}
+                  color={method.color}
+                >
+                  {method.name}
+                </RadioChip>
+              ))}
+            </div>
+          )}
+          {doc === "card" && selectedCard !== null && cardDetail(selectedCard) !== null && (
+            <p class={HINT}>{cardDetail(selectedCard)}</p>
+          )}
+          {doc === "card" && onCreateCard !== undefined && (
+            <NewCardButton class="mt-3" onClick={() => setCreatingCard(true)} />
+          )}
+        </div>
 
-      <div>
-        <label
-          class={`${SECONDARY} w-full cursor-pointer has-[:focus-visible]:outline-2
-            has-[:focus-visible]:outline-accent ${needsCard ? "pointer-events-none opacity-45" : ""}`}
-        >
-          <Icon name="file-pdf" size={18} />
-          Escolher PDF
+        <div>
+          <Button
+            class="w-full"
+            icon="file-pdf"
+            iconSide="left"
+            disabled={needsCard}
+            onClick={() => fileInput.current?.click()}
+          >
+            Escolher PDF
+          </Button>
           <input
+            ref={fileInput}
             type="file"
             accept="application/pdf,.pdf"
             aria-label="Escolher PDF"
             disabled={needsCard}
+            tabIndex={-1}
+            aria-hidden="true"
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
@@ -596,14 +960,14 @@ export function ImportSheet({
             }}
             class="sr-only"
           />
-        </label>
-        <p class={HINT}>
-          Use o PDF baixado do app ou do site do banco. O arquivo é lido aqui no aparelho e não sai
-          dele. Você revisa tudo antes de salvar.
-        </p>
-      </div>
+          <p class={HINT}>
+            Use o PDF baixado do app ou do site do banco. O arquivo é lido aqui no aparelho e não
+            sai dele. Você revisa tudo antes de salvar.
+          </p>
+        </div>
 
-      {alert}
+        {alert}
+      </div>
     </div>
   );
 }

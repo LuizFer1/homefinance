@@ -166,9 +166,9 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
         <div key={step} data-dir={dir} class="hf-step mt-2">
           {step === "Arquivo" && (
             <>
-              <div class="rounded-lg bg-bg px-3.5 py-3.5">
-                <p class="text-[15px] font-medium">Arquivo gerado em Exportar</p>
-                <p class="mt-2 text-sm leading-normal text-fg/70 text-pretty">
+              <div class="rounded-2xl bg-surface-2 px-4 py-3.5">
+                <p class="text-[15px] font-semibold">Arquivo gerado em Exportar</p>
+                <p class="mt-2 text-sm leading-normal text-muted text-pretty">
                   Escolha o arquivo JSON do HomeFinance. Nada é gravado antes de você conferir a
                   prévia e confirmar. Importar não apaga o que já está neste aparelho: só entra o
                   que o arquivo tem de novo ou de mais recente.
@@ -190,7 +190,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                 />
               </label>
               {reading && (
-                <p role="status" class="mt-3 text-sm text-fg/60">
+                <p role="status" class="mt-3 text-sm text-muted">
                   Lendo e conferindo {fileName}…
                 </p>
               )}
@@ -200,7 +200,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                 </p>
               )}
               {problem !== null && (
-                <p role="alert" class="mt-3 text-sm text-expense-fg">
+                <p role="alert" class="mt-3 text-sm text-danger-fg">
                   {problem}
                 </p>
               )}
@@ -209,22 +209,36 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
 
           {step === "Prévia" && plan !== null && (
             <>
-              <div class="rounded-lg bg-bg px-3.5 py-3">
-                <p class="break-all text-[15px] font-medium">{fileName}</p>
-                <p class={HINT}>
-                  {plan.total === 0
-                    ? "Este aparelho já tem tudo o que o arquivo traz."
-                    : `${plural(plan.total, "linha entra", "linhas entram")} neste aparelho. Nada do que já está aqui é apagado.`}
-                </p>
+              <div class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-4 py-3">
+                <span
+                  aria-hidden="true"
+                  class="grid size-10 shrink-0 place-items-center rounded-xl bg-accent/16 text-accent"
+                >
+                  <Icon name="database" size={20} />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="break-all text-[15px] font-semibold">{fileName}</p>
+                  <p class={HINT}>
+                    {plan.total === 0
+                      ? "Este aparelho já tem tudo o que o arquivo traz."
+                      : `${plural(plan.total, "linha entra", "linhas entram")} neste aparelho. Nada do que já está aqui é apagado.`}
+                  </p>
+                </div>
               </div>
               {listed.length > 0 && (
-                <ul aria-label="Conteúdo do arquivo" class="mt-3 overflow-hidden rounded-lg bg-bg">
+                <ul
+                  aria-label="Conteúdo do arquivo"
+                  class="mt-3 overflow-hidden rounded-[18px] bg-surface-2"
+                >
                   {listed.map((table) => {
                     const c = plan.counts[table];
                     return (
-                      <li key={table} class="border-b border-divider px-3.5 py-2.5 last:border-b-0">
-                        <p class="text-[15px]">{TABLE_LABELS[table]}</p>
-                        <p class="hf-num mt-0.5 text-xs text-fg/60">
+                      <li
+                        key={table}
+                        class="min-h-9 border-b border-divider px-4 py-1.5 last:border-b-0"
+                      >
+                        <p class="text-sm text-muted">{TABLE_LABELS[table]}</p>
+                        <p class="hf-num mt-0.5 text-xs text-muted">
                           {c.created} novas · {c.updated} atualizadas · {c.deleted} apagadas ·{" "}
                           {c.ignored} ignoradas
                         </p>
@@ -240,7 +254,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                 </p>
               )}
               {problem !== null && (
-                <p role="alert" class="mt-3 text-sm text-expense-fg">
+                <p role="alert" class="mt-3 text-sm text-danger-fg">
                   {problem}
                 </p>
               )}
@@ -249,7 +263,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
         </div>
       </div>
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 bg-surface px-5 pt-2">
+      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 border-t border-divider bg-surface px-5 pt-3">
         <Button
           variant="secondary"
           onClick={() => (index === 0 || done !== null ? onClose() : goTo("Arquivo"))}

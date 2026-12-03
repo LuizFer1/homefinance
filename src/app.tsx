@@ -1,5 +1,4 @@
-import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import type { PrepareResult } from "./data/import";
 import { listBudgets } from "./domain/budgets/list";
 import { isCompleteCard, listCreditCards } from "./domain/cards/card";
@@ -21,12 +20,14 @@ import {
   listTransactions,
 } from "./domain/projections/selectors";
 import { canEditFollowing, planSeriesEdit } from "./domain/recurrence/edit-plan";
+import { recoveryCandidates } from "./domain/recurrence/recovery";
 import { findSimilar, type SimilarQuery } from "./domain/transactions/similar";
 import { AssetSheet } from "./features/assets/asset-sheet";
 import type { AssetsStore } from "./features/assets/store";
+import { BookSheet } from "./features/books/book-sheet";
 import { BusinessWizard } from "./features/books/business-wizard";
 import type { BooksStore } from "./features/books/store";
-import { BrandMark } from "./features/brand/brand-mark";
+import { DatabaseErrorScreen, LoadingScreen } from "./features/boot/boot-screens";
 import { BudgetsPage } from "./features/budgets/budgets-page";
 import type { BudgetsStore } from "./features/budgets/store";
 import { BusinessPage } from "./features/business/business-page";
@@ -46,11 +47,12 @@ import type { ReadPdf } from "./features/import/read-pdf";
 import type { ImportStore } from "./features/import/store";
 import type { OnboardingStore } from "./features/onboarding/store";
 import { OnboardingWizard } from "./features/onboarding/wizard";
-import { PrivacyToggle } from "./features/privacy/privacy-toggle";
 import { ProfilePage } from "./features/profile/profile-page";
 import type { ProfileStore } from "./features/profile/store";
 import { AdjustSheet } from "./features/recurrence/adjust-sheet";
 import { ConfirmSheet } from "./features/recurrence/confirm-sheet";
+import { RecoveryBanner, RecoverySheet } from "./features/recurrence/recovery-sheet";
+import { SeriesSheet } from "./features/recurrence/series-sheet";
 import type { RecurrenceStore } from "./features/recurrence/store";
 import { RegistryPage } from "./features/registry/registry-page";
 import type { RegistryStore } from "./features/registry/store";
@@ -64,13 +66,15 @@ import { ignoreHandled, type Session } from "./features/session/session";
 import { SettingsPage, type SettingsSection } from "./features/settings/settings-page";
 import { HubPage } from "./features/sync/hub-page";
 import type { SyncStore } from "./features/sync/store";
-import type { ThemeToggleProps } from "./features/theme/theme-toggle";
+import { installmentFor } from "./features/transactions/installment-label";
 import type { EditScope } from "./features/transactions/series-scope-choice";
 import { SimilarSheet } from "./features/transactions/similar-sheet";
 import type { TransactionsStore } from "./features/transactions/store";
 import { TransactionWizard } from "./features/transactions/transaction-wizard";
 import { UncategorizedSheet } from "./features/transactions/uncategorized-sheet";
+import { Fab } from "./features/ui/fab";
 import { Modal } from "./features/ui/modal";
+import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
 import { UpdateBanner } from "./features/update/update-banner";
@@ -102,6 +106,8 @@ export interface AppProps {
   sync: SyncStore;
   /** Sugestão para "Nome deste aparelho" ao parear (`guessDeviceName`). */
   deviceNameGuess: string;
+  /** Bytes usados pelo site (`readUsage`); injetado, o happy-dom não tem `navigator.storage`. */
+  estimate?: () => Promise<number | null>;
   /** Leitor de PDF sob demanda. Injetado: o `happy-dom` não roda o pdf.js. */
   readPdf: ReadPdf;
   /** Pipeline da foto já ligado ao canvas. Injetado: `happy-dom` não tem um. */
@@ -118,8 +124,6 @@ export interface AppProps {
   today: string;
   /** Hora local 0..23, injetada pelo mesmo motivo que `today`. */
   hour: number;
-  /** `localStorage` e `document` vêm de fora pelo mesmo motivo que o relógio. */
-  theme: ThemeToggleProps;
 }
 
 const SHELL = "hf-backdrop min-h-dvh text-fg";
@@ -186,14 +190,6 @@ function reserveSheetTitle(sheet: ReserveSheet | null): string {
   return sheet?.editing ? "Editar guardado" : "Guardar";
 }
 
-function Shell({ children }: { children: ComponentChildren }) {
-  return (
-    <div class={SHELL}>
-      <main class="mx-auto w-full max-w-md px-5 py-16">{children}</main>
-    </div>
-  );
-}
-
 export function App({
   session,
   store,
@@ -211,6 +207,7 @@ export function App({
   update,
   sync,
   deviceNameGuess,
+  estimate,
   readPdf,
   processFile,
   onReset,
@@ -219,7 +216,6 @@ export function App({
   onImportApply,
   today,
   hour,
-  theme,
 }: AppProps) {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [composing, setComposing] = useState<TransactionKind | null>(null);
@@ -232,15 +228,28 @@ export function App({
   const [adjusting, setAdjusting] = useState<Ulid | null>(null);
   // Estimativa em confirmação, ou null. Aberta pelo bloco "A confirmar".
   const [confirming, setConfirming] = useState<Transaction | null>(null);
+  // Ocorrência a partir da qual se ajusta a recorrência, ou null. Aberto pelo
+  // Confirmar valor e pelo formulário de edição, que fecham antes.
+  const [seriesOf, setSeriesOf] = useState<Transaction | null>(null);
   const [classifying, setClassifying] = useState(false);
+  // Ids vindos do resumo da importação: restringem o Classificar ao que acabou de entrar.
+  const [classifyIds, setClassifyIds] = useState<Ulid[] | undefined>(undefined);
   // Assistente "Criar conta comercial" aberto. Só abre sem conta comercial.
   const [creatingBusiness, setCreatingBusiness] = useState(false);
+  // Sheet "Trocar de conta": só escolhe a visão (meta local), não grava dado de negócio.
+  const [switchingBook, setSwitchingBook] = useState(false);
   // "Ajustar cartões" aberto à mão (pelas Faturas), mesmo depois de um "Depois".
   const [fixingCards, setFixingCards] = useState(false);
   // O boot (fusão dos padrões, materialização) já rodou. O aviso dos cartões
   // espera por ele: as cópias antigas do genérico ainda estão para ser fundidas, e
   // abrir antes mostraria grupos que o boot está prestes a desfazer.
   const [booted, setBooted] = useState(false);
+  // A primeira rodada do sync terminou (bem ou mal), ou não há hub. O aviso da
+  // folha de recuperação espera por ela: o outro aparelho pode já ter respondido ou
+  // gravado a competência, e perguntar antes ofereceria recriar o que ele apagou.
+  const [firstSyncSettled, setFirstSyncSettled] = useState(false);
+  // Folha "Recuperar lançamentos" aberta (competências que a colisão do id engoliu).
+  const [recovering, setRecovering] = useState(false);
   // Reclassificação que oferece "aplicar às semelhantes", ou null.
   const [similar, setSimilar] = useState<SimilarQuery | null>(null);
   // Cor do brilho do topo enquanto o Perfil está aberto: acompanha a cor que a
@@ -265,6 +274,15 @@ export function App({
   const sheetReserveGone = reserveSheet !== null && !isAlive(reservesById[reserveSheet.reserveId]);
   const formReserveGone =
     reserveForm !== null && reserveForm.id !== null && !isAlive(reservesById[reserveForm.id]);
+  // O título do sheet é o nome do diálogo: acompanha o que o formulário mostra no topo.
+  const reserveFormTitle =
+    reserveForm?.id != null
+      ? reservesById[reserveForm.id]?.kind === "emergency"
+        ? "Reserva de emergência"
+        : "Editar caixinha"
+      : reserveForm?.initialKind === "emergency"
+        ? "Reserva de emergência"
+        : "Nova caixinha";
   useEffect(() => {
     if (viewedReserveGone) setReserveView(RESERVE_LIST);
   }, [viewedReserveGone]);
@@ -311,14 +329,26 @@ export function App({
       .then(() => registry.mergeLegacyDefaults().catch(ignoreHandled))
       .then(() => recurrence.materializeDue(today).catch(ignoreHandled))
       .then(() => reserves.materializeDue(today).catch(ignoreHandled))
+      // Duplicata v1/v2 que um sync anterior deixou (o pull já repara, mas o app
+      // pode ter fechado antes): fica a v1.
+      .then(() => recurrence.repairDuplicates().catch(ignoreHandled))
       .then(() => setBooted(true))
-      .then(() => sync.init())
-      .then(() => sync.sync({ auto: true }).catch(ignoreHandled))
+      // Falha do `init` ou da rodada não pode esconder o aviso para sempre (hub
+      // desligado): "assentou" é terminar, não dar certo. Sem hub, `sync` volta na
+      // hora. A falha do `init` segue adiante (o reparo de autoria não roda sem sync).
+      .then(() =>
+        sync
+          .init()
+          .then(() => sync.sync({ auto: true }).catch(ignoreHandled))
+          .finally(() => setFirstSyncSettled(true)),
+      )
       // Ocorrências que nasceram com o autor do aparelho (versões anteriores à
       // coluna `userId` na série) voltam para quem criou a série. Depois do
       // sync, e não antes: com dados parciais o autor deduzido poderia sair
       // errado, e uma vez gravado na série ele não é mais deduzido.
       .then(() => recurrence.repairAuthors().catch(ignoreHandled))
+      // Séries parceladas de antes da coluna `installments` ganham o número de parcelas.
+      .then(() => recurrence.repairInstallments().catch(ignoreHandled))
       .catch(ignoreHandled);
   }, [session, registry, recurrence, reserves, sync, cards, today]);
 
@@ -352,6 +382,17 @@ export function App({
     void books.repairActiveBook().catch(ignoreHandled);
   }, [books, ready, activeBook, business]);
 
+  // Competências perdidas pela colisão do id (spec do id estável, §6). Só depois
+  // do boot (antes da materialização, o mês corrente ainda não foi gravado) e da
+  // primeira rodada do sync (o que o outro aparelho já gravou na linha). Some
+  // sozinho quando a pessoa (ou o outro aparelho, pelo sync) responde. Memo: varre
+  // as tabelas inteiras, e o App renderiza a cada quadro do arraste.
+  const fullState = session.fullState.value;
+  const lost = useMemo(
+    () => (booted && firstSyncSettled ? recoveryCandidates(fullState, activeBook, today) : []),
+    [booted, firstSyncSettled, fullState, activeBook, today],
+  );
+
   const tabs = screensFor(activeBook);
   // A aba Negócio só existe na comercial. Se a conta ativa voltar para a pessoal por
   // baixo dela (reparo, sync), a tela cairia em branco e o arraste ficaria sem índice:
@@ -372,6 +413,7 @@ export function App({
   // (`editing` nulo) ou para editar. Dois estados independentes permitiriam
   // abrir os dois ao mesmo tempo.
   const modalOpen = composing !== null || editing !== null;
+  const keyboardOpen = useKeyboardOpen();
 
   function goToScreen(id: ScreenId) {
     setScreen(id);
@@ -395,6 +437,7 @@ export function App({
       !modalOpen &&
       !importing &&
       !creatingBusiness &&
+      !switchingBook &&
       reserveView.kind === "list" &&
       reserveSheet === null &&
       reserveForm === null &&
@@ -403,23 +446,15 @@ export function App({
     onChange: goToScreen,
   });
 
-  if (session.status.value === "loading") {
-    return (
-      <Shell>
-        <BrandMark size={44} />
-        <p class="mt-4 text-fg/55">Carregando...</p>
-      </Shell>
-    );
-  }
+  if (session.status.value === "loading") return <LoadingScreen />;
 
   if (session.status.value === "error") {
     return (
-      <Shell>
-        <BrandMark size={44} />
-        <p role="alert" class="mt-4 rounded-lg bg-expense/10 p-4 text-sm text-expense-fg">
-          Não foi possível abrir o armazenamento local: {session.error.value}
-        </p>
-      </Shell>
+      <DatabaseErrorScreen
+        message={session.error.value}
+        // Recarregar refaz a abertura do zero, inclusive o pedido de armazenamento.
+        onRetry={() => window.location.reload()}
+      />
     );
   }
 
@@ -428,7 +463,8 @@ export function App({
   // baixo dele.
   if (onboarding.needsOnboarding.value) {
     return (
-      <div class={SHELL}>
+      // Sem o brilho de fundo do `SHELL`: a prancha do primeiro uso é chapada.
+      <div class="min-h-dvh bg-bg text-fg">
         <OnboardingWizard onComplete={onboarding.complete} processFile={processFile} />
       </div>
     );
@@ -448,8 +484,11 @@ export function App({
     importing ||
     adjusting !== null ||
     confirming !== null ||
+    seriesOf !== null ||
     classifying ||
+    recovering ||
     creatingBusiness ||
+    switchingBook ||
     reserveSheet !== null ||
     reserveForm !== null ||
     assetSheet !== null ||
@@ -470,16 +509,14 @@ export function App({
     setEditing(null);
   }
 
-  // Na pessoal: vai para a comercial, ou abre o assistente se ela ainda não existe. Na
-  // comercial: volta para a pessoal. Falha já está em `session.error`.
+  // O chip abre o sheet "Trocar de conta"; a escolha chama `setActiveBook` e fecha.
   function handleSwitchBook() {
-    if (activeBook === "business") {
-      void session.setActiveBook("personal").catch(ignoreHandled);
-    } else if (business !== null) {
-      void session.setActiveBook("business").catch(ignoreHandled);
-    } else {
-      setCreatingBusiness(true);
-    }
+    setSwitchingBook(true);
+  }
+
+  function pickBook(book: Book) {
+    setSwitchingBook(false);
+    if (book !== activeBook) void session.setActiveBook(book).catch(ignoreHandled);
   }
 
   // Escritas fire-and-forget: a falha já aparece pelo `session.error`, no
@@ -575,6 +612,7 @@ export function App({
           onDeposit={() => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
           onWithdraw={() => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
           onOpenMovement={openMovement}
+          onOpenExpense={setEditing}
         />
       );
     }
@@ -584,6 +622,9 @@ export function App({
         today={today}
         onOpen={(id) => setReserveView({ kind: "detail", id })}
         onNew={(kind) => setReserveForm({ id: null, initialKind: kind })}
+        onDeposit={(id) => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
+        onWithdraw={(id) => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
+        onEdit={(id) => setReserveForm({ id, initialKind: "emergency" })}
         onCreateEmergency={(multiple, essentialOverrideMinor) => {
           void reserves
             .create(
@@ -636,10 +677,24 @@ export function App({
 
   const editingAuthor = editing === null ? null : findUser(state, editing.userId);
   const editingSeriesId = editing?.recurrenceId ?? null;
-  // Variável não tem reajuste (a estimativa é a média) nem volta a ser fixa:
-  // as duas ações só existem na ocorrência de série fixa.
-  const editingSeriesFixed =
-    editingSeriesId !== null && state.recurrences[editingSeriesId]?.variable !== true;
+
+  // Um só lugar para "há sheet por cima": o FAB some com qualquer um. Sheet novo
+  // entra aqui, ou o botão ficaria sobre ele.
+  const anySheetOpen =
+    modalOpen ||
+    importing ||
+    adjusting !== null ||
+    similar !== null ||
+    (recovering && lost.length > 0) ||
+    classifying ||
+    creatingBusiness ||
+    switchingBook ||
+    migrationOpen ||
+    confirming !== null ||
+    reserveSheet !== null ||
+    reserveForm !== null ||
+    assetSheet !== null ||
+    debtSheet !== null;
 
   return (
     <div class={SHELL} style={glow === null ? undefined : { "--hf-glow": cssVarForToken(glow) }}>
@@ -659,7 +714,7 @@ export function App({
       )}
       <main
         class="hf-swipe mx-auto w-full max-w-md px-5 pt-[max(1.25rem,env(safe-area-inset-top))]
-          pb-[calc(var(--hf-nav-h)+env(safe-area-inset-bottom)+2rem)]"
+          pb-[calc(var(--hf-nav-h)+env(safe-area-inset-bottom)+6rem)]"
         onPointerDown={swipe.onPointerDown}
         onPointerMove={swipe.onPointerMove}
         onPointerUp={swipe.onPointerUp}
@@ -667,9 +722,13 @@ export function App({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <PrivacyToggle />
+        {update.ready.value && currentScreen !== "inicio" && (
+          <UpdateBanner onApply={update.apply} />
+        )}
 
-        {update.ready.value && <UpdateBanner onApply={update.apply} />}
+        {lost.length > 0 && (
+          <RecoveryBanner count={lost.length} onOpen={() => setRecovering(true)} />
+        )}
 
         {session.error.value !== null && (
           <p role="alert" class="mb-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
@@ -697,7 +756,9 @@ export function App({
             key={activeBook}
             book={activeBook}
             businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
             onSwitchBook={handleSwitchBook}
+            banner={update.ready.value && <UpdateBanner onApply={update.apply} />}
             items={items}
             state={state}
             profile={profile}
@@ -722,6 +783,9 @@ export function App({
             onEditAsset={(asset) => setAssetSheet({ editing: asset })}
             onNewDebt={() => setDebtSheet({ editing: null })}
             onEditDebt={(debt) => setDebtSheet({ editing: debt })}
+            onSwitchBook={handleSwitchBook}
+            businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
           />
         )}
 
@@ -735,7 +799,6 @@ export function App({
               cardCount={listCreditCards(state).filter(isCompleteCard).length}
               budgetCount={listBudgets(state).length}
               profile={profile}
-              theme={theme}
               update={update}
               onOpen={openSection}
               onReset={onReset}
@@ -747,6 +810,14 @@ export function App({
               onImportPrepare={onImportPrepare}
               onImportApply={onImportApply}
               sync={sync}
+              deviceName={sync.link.value?.deviceName || deviceNameGuess}
+              transactionCount={
+                Object.values(session.fullState.value.transactions).filter(
+                  (row) => row.deletedAt === null,
+                ).length
+              }
+              estimate={estimate}
+              onImportPdf={() => setImporting(true)}
             />
           ) : section === "profile" ? (
             profile !== null ? (
@@ -779,6 +850,7 @@ export function App({
               onBack={() => setSection(null)}
               onFixCards={() => setFixingCards(true)}
               onOpenPayments={() => openSection("paymentMethod")}
+              store={cards}
             />
           ) : section === "help" ? (
             <HelpPage onBack={() => setSection(null)} />
@@ -787,6 +859,8 @@ export function App({
               sync={sync}
               deviceNameGuess={deviceNameGuess}
               onBack={() => setSection(null)}
+              onHome={() => goToScreen("inicio")}
+              onStale={() => void update.check(true)}
             />
           ) : (
             <RegistryPage
@@ -796,6 +870,7 @@ export function App({
               today={today}
               store={registry}
               onBack={() => setSection(null)}
+              onFixCards={() => setFixingCards(true)}
             />
           ))}
       </main>
@@ -807,12 +882,11 @@ export function App({
       */}
       <nav
         aria-label="Seções"
-        class="fixed inset-x-0 bottom-0 z-10 bg-[linear-gradient(to_bottom,color-mix(in_srgb,var(--color-bg)_80%,transparent),var(--color-bg)_45%)]
+        class="fixed inset-x-0 bottom-0 z-10 border-t border-divider bg-surface
           pb-[max(1.125rem,env(safe-area-inset-bottom))]"
       >
-        <div aria-hidden="true" class="hf-rule-both absolute inset-x-0 top-0" />
         <div
-          class={`mx-auto grid h-[var(--hf-nav-h)] w-full max-w-md px-3 ${
+          class={`mx-auto grid h-[var(--hf-nav-h)] w-full max-w-md px-1.5 ${
             tabs.length === 5 ? "grid-cols-5" : "grid-cols-4"
           }`}
         >
@@ -824,16 +898,17 @@ export function App({
                 type="button"
                 aria-current={active ? "page" : undefined}
                 onClick={() => goToScreen(id)}
-                class={`hf-press relative flex flex-col items-center justify-center gap-[3px]
-                  text-[11px] font-medium ${active ? "text-accent-300" : "text-fg/55"}`}
+                class={`hf-press flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${
+                  active ? "font-semibold text-fg" : "font-medium text-muted"
+                }`}
               >
                 <span
-                  aria-hidden="true"
-                  class={`absolute top-0 h-0.5 w-[22px] rounded-full transition-colors duration-200 ${
-                    active ? "bg-accent shadow-[0_0_12px_var(--color-accent)]" : "bg-transparent"
+                  class={`grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ${
+                    active ? "bg-accent-900 text-accent" : "bg-transparent"
                   }`}
-                />
-                <Icon name={icon} size={24} weight={active ? "fill" : "regular"} />
+                >
+                  <Icon name={icon} size={22} weight="regular" />
+                </span>
                 {label}
               </button>
             );
@@ -841,16 +916,35 @@ export function App({
         </div>
       </nav>
 
+      {/* FAB: só em Início e Resumo, e nunca sobre um sheet ou o teclado. */}
+      {(currentScreen === "inicio" || currentScreen === "dashboard") &&
+        !keyboardOpen &&
+        !anySheetOpen && (
+          <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]">
+            <div class="mx-auto flex w-full max-w-md justify-end px-5">
+              <div class="pointer-events-auto">
+                <Fab onClick={() => setComposing("expense")}>Lançamento</Fab>
+              </div>
+            </div>
+          </div>
+        )}
+
       <Modal open={importing} title="Importar PDF" onClose={() => setImporting(false)}>
         {/* Montada só enquanto aberta: fechar descarta a revisão pela metade. */}
         {importing && (
           <ImportSheet
             state={state}
+            fullState={session.fullState.value}
             book={session.activeBook.value}
             today={today}
             readPdf={readPdf}
             onCreateCard={registry.addPaymentMethod}
             onImport={(plan) => importer.commit(plan, today)}
+            onClassify={(ids) => {
+              setImporting(false);
+              setClassifyIds(ids);
+              setClassifying(true);
+            }}
             onClose={() => setImporting(false)}
           />
         )}
@@ -889,6 +983,7 @@ export function App({
             categories={categories}
             paymentMethods={pickableMethods}
             onCreateCard={registry.addPaymentMethod}
+            installment={editing === null ? null : installmentFor(state, editing)}
             author={
               editingAuthor === null
                 ? null
@@ -899,20 +994,12 @@ export function App({
               closeModal();
               openSection("category");
             }}
-            onAdjustSeries={
-              editingSeriesId === null || !editingSeriesFixed
+            onAdjustRecurrence={
+              editing === null || editingSeriesId === null
                 ? undefined
                 : () => {
                     closeModal();
-                    setAdjusting(editingSeriesId);
-                  }
-            }
-            onMakeVariable={
-              editingSeriesId === null || !editingSeriesFixed
-                ? undefined
-                : () => {
-                    closeModal();
-                    void recurrence.makeVariable(editingSeriesId).catch(ignoreHandled);
+                    setSeriesOf(editing);
                   }
             }
           />
@@ -958,12 +1045,55 @@ export function App({
         )}
       </Modal>
 
-      <Modal open={classifying} title="Sem categoria" onClose={() => setClassifying(false)}>
+      <Modal
+        open={recovering && lost.length > 0}
+        title="Recuperar lançamentos"
+        onClose={() => setRecovering(false)}
+      >
+        {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
+        {recovering && lost.length > 0 && (
+          <RecoverySheet
+            lost={lost}
+            onApply={recurrence.recoverOccurrences}
+            onClose={() => setRecovering(false)}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={classifying}
+        title="Sem categoria"
+        onClose={() => {
+          setClassifying(false);
+          setClassifyIds(undefined);
+        }}
+      >
         {classifying && (
           <UncategorizedSheet
             state={state}
+            ids={classifyIds}
             onApply={(ids, categoryId) => store.setCategory(ids, categoryId)}
-            onClose={() => setClassifying(false)}
+            onClose={() => {
+              setClassifying(false);
+              setClassifyIds(undefined);
+            }}
+          />
+        )}
+      </Modal>
+
+      <Modal open={switchingBook} title="Trocar de conta" onClose={() => setSwitchingBook(false)}>
+        {switchingBook && (
+          <BookSheet
+            activeBook={activeBook}
+            business={business}
+            users={Object.values(session.fullState.value.users)}
+            localUserId={session.localUserId.value}
+            onPick={pickBook}
+            onCreate={() => {
+              setSwitchingBook(false);
+              setCreatingBusiness(true);
+            }}
+            onClose={() => setSwitchingBook(false)}
           />
         )}
       </Modal>
@@ -982,7 +1112,7 @@ export function App({
         )}
       </Modal>
 
-      <Modal open={migrationOpen} title="Ajustar cartões" onClose={closeMigration}>
+      <Modal open={migrationOpen} title="Migrar cartões" onClose={closeMigration}>
         {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
         {migrationOpen && (
           <MigrationSheet
@@ -1007,7 +1137,35 @@ export function App({
               setConfirming(null);
               void store.confirm(id, actual).catch(ignoreHandled);
             }}
+            onAdjust={() => {
+              const record = confirming;
+              setConfirming(null);
+              setSeriesOf(record);
+            }}
             onClose={() => setConfirming(null)}
+          />
+        )}
+      </Modal>
+
+      <Modal open={seriesOf !== null} title="Ajustar recorrência" onClose={() => setSeriesOf(null)}>
+        {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
+        {seriesOf !== null && (
+          <SeriesSheet
+            key={seriesOf.id}
+            state={state}
+            record={seriesOf}
+            today={today}
+            paymentMethods={pickableMethods}
+            onSave={(change) =>
+              change.scope === "following"
+                ? recurrence.editFollowing(seriesOf.id, change.draft, change.extras)
+                : store.edit(seriesOf.id, change.draft)
+            }
+            onReadjust={(recurrenceId) => {
+              setSeriesOf(null);
+              setAdjusting(recurrenceId);
+            }}
+            onClose={() => setSeriesOf(null)}
           />
         )}
       </Modal>
@@ -1034,7 +1192,7 @@ export function App({
               closeReserveSheet();
               const write =
                 movement === null
-                  ? reserves.deposit(reserveId, input, setRecurring)
+                  ? reserves.deposit(input.reserveId ?? reserveId, input, setRecurring)
                   : reserves.editMovement(movement.id, { ...input, reason: null });
               void write.catch(ignoreHandled);
             }}
@@ -1058,7 +1216,7 @@ export function App({
               closeReserveSheet();
               const write =
                 movement === null
-                  ? reserves.withdraw(reserveId, input)
+                  ? reserves.withdraw(input.reserveId ?? reserveId, input)
                   : reserves.editMovement(movement.id, input);
               void write.catch(ignoreHandled);
             }}
@@ -1081,7 +1239,7 @@ export function App({
       */}
       <Modal
         open={reserveForm !== null}
-        title={reserveForm?.id ? "Editar reserva" : "Nova reserva"}
+        title={reserveFormTitle}
         onClose={() => setReserveForm(null)}
       >
         {reserveForm !== null && !formReserveGone && (

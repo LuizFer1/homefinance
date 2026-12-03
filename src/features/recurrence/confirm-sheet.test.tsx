@@ -53,4 +53,26 @@ describe("ConfirmSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     expect(onConfirm).toHaveBeenCalledWith({ amountMinor: 32_000, occurredOn: "2026-10-10" });
   });
+
+  it("com onAdjust o botão Ajustar abre a recorrência; sem ele fica o Cancelar", () => {
+    const onAdjust = vi.fn();
+    render(
+      <ConfirmSheet
+        record={LUZ}
+        today="2026-10-20"
+        onConfirm={vi.fn()}
+        onAdjust={onAdjust}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar" }));
+
+    expect(onAdjust).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    cleanup();
+    renderSheet();
+    expect(screen.queryByRole("button", { name: "Ajustar" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDefined();
+  });
 });

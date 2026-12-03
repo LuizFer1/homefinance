@@ -4,12 +4,11 @@ import {
   HELP_TEXT_PT,
   HELP_TOPIC_LABELS_PT,
   type HelpEntryShape,
+  type HelpText,
   type HelpTopic,
 } from "./content";
 
-export interface HelpEntry extends HelpEntryShape {
-  question: string;
-  answer: readonly string[];
+export interface HelpEntry extends HelpEntryShape, HelpText {
   /** Pergunta, resposta e tema já normalizados: a busca vira `includes`, sem refazer o trabalho a cada tecla. */
   haystack: string;
   /** Só a pergunta normalizada, para ela pesar mais que o corpo. */
@@ -22,7 +21,7 @@ export interface HelpEntry extends HelpEntryShape {
  */
 export function buildHelpEntries(
   structure: readonly HelpEntryShape[] = HELP_STRUCTURE,
-  text: Record<string, { question: string; answer: readonly string[] }> = HELP_TEXT_PT,
+  text: Record<string, HelpText> = HELP_TEXT_PT,
   topicLabels: Record<HelpTopic, string> = HELP_TOPIC_LABELS_PT,
 ): HelpEntry[] {
   const entries: HelpEntry[] = [];
@@ -34,7 +33,7 @@ export function buildHelpEntries(
       ...copy,
       title: normalizeDescription(copy.question),
       haystack: normalizeDescription(
-        `${copy.question} ${copy.answer.join(" ")} ${topicLabels[shape.topic]}`,
+        `${copy.question} ${copy.answer.join(" ")} ${stepWords(copy.steps).join(" ")} ${topicLabels[shape.topic]}`,
       ),
     });
   }
@@ -57,4 +56,41 @@ export function searchHelp(entries: readonly HelpEntry[], query: string): HelpEn
   const hits = entries.filter((entry) => terms.every((term) => entry.haystack.includes(term)));
   const inTitle = hits.filter((entry) => terms.every((term) => entry.title.includes(term)));
   return [...inTitle, ...hits.filter((entry) => !inTitle.includes(entry))];
+}
+
+const WORDS_PER_MINUTE = 200;
+
+function stepWords(steps: HelpText["steps"]): string[] {
+  return (steps ?? []).flatMap((step) => [step.title, step.detail ?? ""]);
+}
+
+/**
+ * Minutos de leitura: palavras do artigo ÷ 200, arredondado para cima, no
+ * mínimo 1. Com variantes conta a maior das duas, que é o que a pessoa lê.
+ */
+export function readMinutes(entry: HelpEntry): number {
+  const count = (parts: readonly string[]) => parts.join(" ").split(/\s+/).filter(Boolean).length;
+  const variantWords = Object.values(entry.variants ?? {}).map((steps) => count(stepWords(steps)));
+  const words = count(entry.answer) + Math.max(count(stepWords(entry.steps)), ...variantWords, 0);
+  return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
+}
+
+/**
+ * Até 3 artigos para o "Talvez ajude" do "Não": primeiro os do mesmo tema, depois
+ * as sugestões fixas e por fim os demais. Um tema com um artigo só (Resumo)
+ * ficaria sem nada embaixo do título.
+ */
+export function relatedEntries(
+  entries: readonly HelpEntry[],
+  entry: HelpEntry,
+  suggestions: readonly string[] = [],
+): HelpEntry[] {
+  const others = entries.filter((other) => other.id !== entry.id);
+  const suggested = suggestions.flatMap((id) => others.filter((other) => other.id === id));
+  const ordered = [
+    ...others.filter((other) => other.topic === entry.topic),
+    ...suggested,
+    ...others,
+  ];
+  return [...new Set(ordered)].slice(0, 3);
 }

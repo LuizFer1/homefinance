@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { type BudgetStatus, budgetAlerts, budgetReport } from "../../domain/budgets/status";
 import type { AppState } from "../../domain/model/app-state";
@@ -8,6 +9,7 @@ import { filterByMonth } from "../../domain/projections/breakdown";
 import { cardSpend } from "../../domain/projections/card-bar";
 import { estimatedTotals, pendingEstimates } from "../../domain/projections/estimates";
 import { filterTransactions, hasFilters, NO_FILTERS } from "../../domain/projections/filter";
+import { previousMonthComparison } from "../../domain/projections/insights";
 import { monthLabelLong, monthOf } from "../../domain/projections/periods";
 import { totals } from "../../domain/projections/selectors";
 import { uncategorized } from "../../domain/projections/uncategorized";
@@ -15,14 +17,16 @@ import { availableBalance, savedInMonth } from "../../domain/reserves/balances";
 import { BookSwitchButton } from "../books/book-switch";
 import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
+import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
 import { periodLabel } from "../recurrence/adjust-sheet";
+import { ThemeButton } from "../theme/theme-button";
+import { DashedTile } from "../transactions/pick-parts";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
 import { BudgetBar } from "../ui/budget-bar";
 import { greetingFor } from "../ui/greeting";
 import { brl, compactBRL, MINUS, Money, moneyParts } from "../ui/money";
-import { QuickActions } from "../ui/quick-actions";
 import { IconTile } from "../ui/tile";
 
 export interface HomePageProps {
@@ -47,11 +51,14 @@ export interface HomePageProps {
   book?: Book;
   /** Nome do negócio, que substitui a saudação no cabeçalho da conta comercial. */
   businessName?: string | null;
+  businessIcon?: string | null;
   /**
    * Troca de conta (ou abre o assistente, se ainda não há conta comercial). Sem ele,
    * o botão não aparece.
    */
   onSwitchBook?: () => void;
+  /** Faixa logo abaixo do cabeçalho (aviso de versão nova), como na prancha. */
+  banner?: ComponentChildren;
 }
 
 /** "Setembro" — nome do mês, sem o ano, com inicial maiúscula. */
@@ -89,6 +96,7 @@ function MonthCard({
   // subtrai na compra, como o resto do app), nunca uma soma por fora.
   const spend = cardSpend(monthItems, state);
   const otherExpenseMinor = Math.max(0, summary.expenseMinor - spend.cardMinor);
+  const comparison = previousMonthComparison(items, month, today);
 
   return (
     <section aria-label={`Resumo de ${monthName(month)}`} class="mt-6 rounded-lg bg-surface p-4">
@@ -191,6 +199,12 @@ function MonthCard({
           )}
         </div>
       )}
+      {comparison.previous !== null && comparison.expenseChangePercent !== null && (
+        <ExpenseComparison
+          percent={comparison.expenseChangePercent}
+          previousMonth={comparison.previousMonth}
+        />
+      )}
       {/*
         Os números acima já contam as estimativas — o mês "fecha" com elas. A
         linha só diz quanto disso ainda é palpite.
@@ -207,6 +221,31 @@ function MonthCard({
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * "Despesas 4% abaixo de outubro, no mesmo dia". Acima é aviso, abaixo é boa
+ * notícia e igual é neutro; a cor reforça o texto, que já diz a direção. A
+ * porcentagem não é dinheiro: segue visível com "Ocultar valores".
+ */
+function ExpenseComparison({ percent, previousMonth }: { percent: number; previousMonth: string }) {
+  const name = monthName(previousMonth).toLocaleLowerCase("pt-BR");
+  const tone = percent > 0 ? "text-warning-fg" : percent < 0 ? "text-income-fg" : "text-fg/65";
+  return (
+    <p data-testid="month-comparison" class={`mt-2.5 flex items-center gap-1.5 text-xs ${tone}`}>
+      {percent !== 0 && <Icon name={percent > 0 ? "trend-up" : "trend-down"} size={14} />}
+      <span>
+        {percent === 0 ? (
+          `Despesas iguais a ${name}, no mesmo dia`
+        ) : (
+          <>
+            Despesas <span class="hf-num">{Math.abs(percent)}%</span>{" "}
+            {percent > 0 ? "acima" : "abaixo"} de {name}, no mesmo dia
+          </>
+        )}
+      </span>
+    </p>
   );
 }
 
@@ -341,7 +380,9 @@ export function HomePage({
   onOpenInvoices,
   book = "personal",
   businessName = null,
+  businessIcon = null,
   onSwitchBook,
+  banner,
 }: HomePageProps) {
   // O que está nas reservas não é para gastar: contá-lo aqui de novo mostraria
   // o mesmo dinheiro em dois lugares (saldo e reserva) e o saldo pareceria maior
@@ -360,33 +401,51 @@ export function HomePage({
 
   return (
     <>
-      <header class="flex items-center justify-between gap-2">
-        {book === "business" && businessName !== null ? (
-          <h1 data-testid="business-title" class="min-w-0 truncate text-sm font-medium text-fg/85">
-            {businessName}
-          </h1>
-        ) : (
-          <h1 class="min-w-0 truncate text-sm text-fg/65">{greetingFor(hour, profile?.name)}</h1>
+      {/*
+        Avatar de 48px, saudação e chip de conta empilhados, olho de 44px e o tema na ponta
+        direita (o lançamento fica no FAB da casca). A troca de conta não depende do perfil:
+        sem ele a pessoa ainda precisa voltar.
+      */}
+      <header class="flex items-center gap-3">
+        {profile !== null && (
+          <button
+            type="button"
+            aria-label="Editar perfil"
+            onClick={onOpenProfile}
+            class="hf-press shrink-0 rounded-full"
+          >
+            <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={48} />
+          </button>
         )}
-        {/*
-          Troca de conta e avatar juntos, nesta ordem, nas duas contas: o botão fica no
-          mesmo lugar, e o avatar (36px) não encolhe o alvo de toque do botão (44px).
-          O botão não depende do perfil: sem ele a pessoa ainda precisa voltar.
-        */}
-        <div class="flex shrink-0 items-center gap-1">
-          {onSwitchBook !== undefined && <BookSwitchButton book={book} onSwitch={onSwitchBook} />}
-          {profile !== null && (
-            <button
-              type="button"
-              aria-label="Editar perfil"
-              onClick={onOpenProfile}
-              class="hf-press shrink-0 rounded-full"
+        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+          {book === "business" && businessName !== null ? (
+            <h1
+              data-testid="business-title"
+              class="min-w-0 truncate text-xl leading-tight font-bold tracking-[-0.01em]"
             >
-              <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={36} />
-            </button>
+              {businessName}
+            </h1>
+          ) : (
+            <h1 class="min-w-0 truncate text-xl leading-tight font-bold tracking-[-0.01em]">
+              {greetingFor(hour, profile?.name)}
+            </h1>
+          )}
+          {onSwitchBook !== undefined && (
+            <BookSwitchButton
+              book={book}
+              onSwitch={onSwitchBook}
+              businessName={businessName}
+              icon={businessIcon}
+            />
           )}
         </div>
+        <div class="flex shrink-0 items-center gap-2">
+          <PrivacyToggle />
+          <ThemeButton />
+        </div>
       </header>
+
+      {banner !== undefined && banner !== false && <div class="mt-4">{banner}</div>}
 
       <p class="hf-label mt-5">Saldo total</p>
       <p class="mt-1.5">
@@ -398,8 +457,6 @@ export function HomePage({
       )}
 
       <PendingEstimates state={state} onConfirm={onConfirm} />
-
-      <QuickActions onExpense={() => onCompose("expense")} onIncome={() => onCompose("income")} />
 
       {/*
         Secundária e discreta: importar é mensal, lançar é diário. Com o mesmo
@@ -424,19 +481,23 @@ export function HomePage({
           type="button"
           onClick={onClassify}
           data-testid="uncategorized-counter"
-          class="hf-press mt-3 flex h-10 w-full items-center justify-between gap-2 rounded-lg px-3.5 text-[13px] text-fg/70 hover:bg-fg/[0.05]"
+          class="hf-press mt-3 flex w-full items-center gap-3 rounded-[20px] bg-surface px-4 py-3.5 text-left
+            shadow-[var(--hf-card-ring)]"
         >
-          <span>
-            <span class="hf-num font-medium text-fg">{pendingCategory}</span>{" "}
-            {pendingCategory === 1 ? "lançamento sem categoria" : "lançamentos sem categoria"}
+          <DashedTile />
+          <span class="min-w-0 flex-1 text-[15px] font-semibold">
+            <span class="hf-num">{pendingCategory}</span> sem categoria
           </span>
-          <span class="font-medium text-accent-300">Classificar</span>
+          <span class="inline-flex h-9 items-center rounded-full bg-accent-900 px-3.5 text-sm font-semibold text-accent-300">
+            Classificar
+          </span>
         </button>
       )}
 
       {items.length > 0 && (
         <FilterBar
           state={state}
+          items={items}
           filters={filters}
           onChange={setFilters}
           sheetOpen={filtersOpen}
@@ -444,7 +505,7 @@ export function HomePage({
         />
       )}
 
-      {filtering && <FilterSummary items={shown} />}
+      {filtering && shown.length > 0 && <FilterSummary items={shown} />}
 
       {filtering && shown.length === 0 ? (
         <NothingFound onClear={() => setFilters(NO_FILTERS)} />
@@ -455,7 +516,12 @@ export function HomePage({
           today={today}
           currentUserId={profile?.id ?? null}
           onEdit={onEdit}
+          onCompose={() => onCompose("expense")}
         />
+      )}
+
+      {filtering && shown.length > 0 && (
+        <p class="mt-4 text-center text-[13px] text-muted">Fim da lista filtrada</p>
       )}
     </>
   );

@@ -39,17 +39,11 @@ describe("Progress", () => {
     expect(onGo).not.toHaveBeenCalled();
   });
 
-  it("diz a etapa atual e qual vem depois", () => {
+  it("mostra só X de N colado aos segmentos", () => {
     render(<Progress steps={STEPS} current={0} maxReachable={2} onGo={vi.fn()} />);
 
-    expect(screen.getByText(/passo 1 de 3/)).toBeDefined();
-    expect(screen.getByText("Próximo: Categoria")).toBeDefined();
-  });
-
-  it("anuncia o último passo em vez de um próximo inexistente", () => {
-    render(<Progress steps={STEPS} current={2} maxReachable={2} onGo={vi.fn()} />);
-
-    expect(screen.getByText("Último passo")).toBeDefined();
+    expect(screen.getByText("1 de 3")).toBeDefined();
+    expect(screen.queryByText(/Próximo/)).toBeNull();
   });
 
   it("no modo contagem mostra só X de N", () => {

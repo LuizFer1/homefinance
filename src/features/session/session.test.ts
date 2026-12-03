@@ -60,6 +60,30 @@ describe("createSession", () => {
     expect(segunda.state.value.recurrenceAdjustments[row.id]).toEqual(row);
   });
 
+  it("boot hidrata os pagamentos de fatura e putRows os devolve ao estado", async () => {
+    const primeira = createSession(testSessionDeps(db));
+    await primeira.init();
+    const row = await primeira.mutate("invoicePayments", (repo) =>
+      repo.create({
+        paymentMethodId: "C1",
+        invoiceMonth: "2026-11",
+        paidOn: "2026-12-10",
+        amountMinor: 210_487,
+        userId: null,
+      }),
+    );
+    expect(primeira.state.value.invoicePayments[row.id]).toEqual(row);
+
+    const segunda = createSession(testSessionDeps(db));
+    await segunda.init();
+    expect(segunda.state.value.invoicePayments[row.id]).toEqual(row);
+
+    const outra = { ...row, id: "P2", amountMinor: 1 };
+    await segunda.putRows({ invoicePayments: [outra] });
+    expect(segunda.state.value.invoicePayments.P2).toEqual(outra);
+    expect(await db.invoicePayments.get("P2")).toEqual(outra);
+  });
+
   it("reabrir reusa o deviceId gravado no primeiro boot", async () => {
     const primeira = createSession(testSessionDeps(db));
     await primeira.init();

@@ -68,6 +68,20 @@ export interface Recurrence extends BaseRow, BookScoped {
    * reescreve. Ausente nas séries anteriores à coluna (ver `planAuthorRepair`).
    */
   userId?: Ulid | null;
+  /**
+   * Série nascida de uma parcela de PDF: a v2 da semente da linha. É por ela que
+   * a fatura seguinte acha a série mesmo quando o id dela é v2 (o lugar v1 era
+   * de outra série; spec do id estável, §4.3). Ausente nas séries de antes do
+   * campo e nas criadas à mão.
+   */
+  importKey?: string | null;
+  /**
+   * Parcelado em N vezes (2..48): a série é uma compra dividida, e cada ocorrência é
+   * a parcela k de N. Ausente ou `null`: série comum, mesmo que tenha data final.
+   * Valor fora de 2..48 (versão futura, escritor estranho) vale `null`: degrada para
+   * "↻ Mensal" em vez de derrubar a tela.
+   */
+  installments?: number | null;
 }
 
 /**
@@ -84,7 +98,8 @@ export type RecurrenceRule = Pick<
   variable: boolean;
   /**
    * Parcelado em N vezes: o valor do lançamento é o total, e a série grava a
-   * parcela (ver `splitInstallments`). Só o formulário usa; não é coluna.
+   * parcela (ver `splitInstallments`). A store grava o número em
+   * `Recurrence.installments`.
    */
   installments?: number;
 };

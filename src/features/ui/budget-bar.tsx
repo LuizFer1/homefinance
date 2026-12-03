@@ -1,4 +1,5 @@
 import type { BudgetLevel } from "../../domain/budgets/status";
+import { Icon } from "../icons/icon";
 
 export interface BudgetBarProps {
   /** `gasto / meta`, sem teto: acima de 1 é meta estourada. */
@@ -12,8 +13,8 @@ export interface BudgetBarProps {
 
 const FILL: Record<BudgetLevel, string> = {
   ok: "bg-accent",
-  warning: "bg-warning",
-  over: "bg-expense",
+  warning: "bg-accent",
+  over: "bg-warning",
 };
 
 /**
@@ -28,9 +29,14 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
   // `floor`, e não `round`: 99,6% não pode ser lido como "100%" enquanto a meta
   // ainda não foi atingida.
   const percent = Math.floor(ratio * 100);
-  const text = level === "over" ? `Meta estourada: ${percent}% usado` : `${percent}% da meta usada`;
+  const text =
+    level === "over"
+      ? `Meta estourada: ${percent}% usado`
+      : level === "warning"
+        ? `Perto da meta: ${percent}% usado`
+        : `${percent}% da meta usada`;
 
-  return (
+  const bar = (
     <div
       role="progressbar"
       aria-label={label}
@@ -38,8 +44,8 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
       aria-valuemax={100}
       aria-valuenow={Math.min(100, percent)}
       aria-valuetext={text}
-      class={`relative w-full overflow-hidden rounded-full bg-neutral-800 ${
-        size === "lg" ? "h-3" : "h-1.5"
+      class={`relative w-full overflow-hidden rounded-full bg-surface-2 ${
+        size === "lg" ? "h-2.5" : "h-1.5"
       }`}
     >
       <div
@@ -58,6 +64,17 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
           style={{ left: `${100 / ratio}%` }}
         />
       )}
+    </div>
+  );
+
+  if (level !== "warning") return bar;
+  // Sinal que não depende de cor: o ícone acompanha a barra no nível de atenção.
+  return (
+    <div class="flex items-center gap-1.5">
+      <div class="min-w-0 flex-1">{bar}</div>
+      <span class="text-warning-fg">
+        <Icon name="warning-circle" size={12} />
+      </span>
     </div>
   );
 }

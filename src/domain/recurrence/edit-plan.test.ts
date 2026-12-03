@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stableEntityId } from "../ids/stable-id";
+import { stableEntityIdV1 } from "../ids/stable-id";
 import { type AppState, EMPTY_APP_STATE } from "../model/app-state";
 import type { PaymentMethod } from "../model/payment-method";
 import type { Recurrence } from "../model/recurrence";
@@ -32,7 +32,7 @@ function ocorrencia(period: string, over: Partial<Transaction> = {}): Transactio
   const key = occurrenceKey(ALUGUEL.id, period);
   return {
     ...ALIVE,
-    id: stableEntityId(key),
+    id: stableEntityIdV1(key),
     kind: "expense",
     description: "Aluguel",
     amountMinor: 200_000,
@@ -271,12 +271,12 @@ describe("planSeriesEdit: o que muda", () => {
     const semanal = { ...ALUGUEL, frequency: "weekly" as const, startOn: "2026-06-01" };
     const key = (day: string) => occurrenceKey(semanal.id, day);
     const s1 = ocorrencia("x", {
-      id: stableEntityId(key("2026-06-01")),
+      id: stableEntityIdV1(key("2026-06-01")),
       occurrenceKey: key("2026-06-01"),
       occurredOn: "2026-06-01",
     });
     const s2 = ocorrencia("x", {
-      id: stableEntityId(key("2026-06-08")),
+      id: stableEntityIdV1(key("2026-06-08")),
       occurrenceKey: key("2026-06-08"),
       occurredOn: "2026-06-08",
     });
@@ -304,5 +304,121 @@ describe("planSeriesEdit: o que muda", () => {
       rascunho(jul, { amountMinor: 230_000 }),
     );
     expect(plan?.adjustmentPlan?.adjustmentId).toBe(julho.id);
+  });
+});
+
+describe("planSeriesEdit: dia, fim e valor variável da série", () => {
+  it("o dia novo vai para a série e para as próximas que ainda caem no dia antigo", () => {
+    const moved = ocorrencia("2026-08", { occurredOn: "2026-08-12" });
+    const plan = planSeriesEdit(estado([JUN, JUL, moved, SET]), JUN.id, rascunho(JUN), {
+      scheduleN: 10,
+    });
+    expect(plan?.fields).toEqual(["scheduleN"]);
+    expect(plan?.seriesPatch).toEqual({ scheduleN: 10 });
+    // A editada acompanha o dia novo; a de agosto, movida à mão, fica.
+    expect(plan?.transaction.occurredOn).toBe("2026-06-10");
+    expect(plan?.following.map((row) => [row.id, row.occurredOn])).toEqual([
+      [JUL.id, "2026-07-10"],
+      [SET.id, "2026-09-10"],
+    ]);
+    expect(plan?.kept.map((row) => row.id)).toEqual([moved.id]);
+  });
+
+  it("a data que o rascunho escolheu na editada não é desfeita pelo dia novo", () => {
+    const plan = planSeriesEdit(
+      estado([JUN, JUL]),
+      JUN.id,
+      rascunho(JUN, { occurredOn: "2026-06-20" }),
+      { scheduleN: 10 },
+    );
+    expect(plan?.transaction.occurredOn).toBe("2026-06-20");
+  });
+
+  it("o mesmo dia da série não é mudança", () => {
+    expect(planSeriesEdit(estado([JUN, JUL]), JUN.id, rascunho(JUN), { scheduleN: 5 })).toBeNull();
+  });
+
+  it("o fim leva à série sem reescrever as ocorrências", () => {
+    const plan = planSeriesEdit(estado([JUN, JUL]), JUN.id, rascunho(JUN), {
+      endOn: "2026-12-31",
+    });
+    expect(plan?.fields).toEqual(["endOn"]);
+    expect(plan?.seriesPatch).toEqual({ endOn: "2026-12-31" });
+    expect(plan?.following).toEqual([]);
+    // Tirar a data final também é mudança.
+    const aberta = planSeriesEdit(
+      estado([JUN, JUL], { ...ALUGUEL, endOn: "2026-12-31" }),
+      JUN.id,
+      rascunho(JUN),
+      { endOn: null },
+    );
+    expect(aberta?.seriesPatch).toEqual({ endOn: null });
+  });
+
+  it("ligar o valor variável não leva valor nem reajuste", () => {
+    const plan = planSeriesEdit(estado([JUN, JUL]), JUN.id, rascunho(JUN, { amountMinor: 1 }), {
+      variable: true,
+    });
+    expect(plan?.fields).toEqual(["variable"]);
+    expect(plan?.adjustment).toBeNull();
+  });
+
+  it("desligar o valor variável grava false e o valor novo vira reajuste", () => {
+    const variavel = { ...ALUGUEL, variable: true };
+    const jun = ocorrencia("2026-06", { amountMinor: 190_000 });
+    const plan = planSeriesEdit(
+      estado([jun, JUL], variavel),
+      jun.id,
+      rascunho(jun, { amountMinor: 210_000 }),
+      { variable: false },
+    );
+    expect(plan?.fields).toEqual(["variable", "amountMinor"]);
+    expect(plan?.seriesPatch).toEqual({ variable: false });
+    expect(plan?.adjustment?.amountMinor).toBe(210_000);
+    // Numa série variável que continua variável, o valor segue sendo a média.
+    expect(
+      planSeriesEdit(
+        estado([jun, JUL], variavel),
+        jun.id,
+        rascunho(jun, { amountMinor: 210_000 }),
+        { variable: true },
+      ),
+    ).toBeNull();
+  });
+
+  it("desligar o valor variável sem mudar o valor grava o mostrado como reajuste", () => {
+    const variavel = { ...ALUGUEL, variable: true };
+    const jun = ocorrencia("2026-06", { amountMinor: 190_000 });
+    const plan = planSeriesEdit(estado([jun, JUL], variavel), jun.id, rascunho(jun), {
+      variable: false,
+    });
+    expect(plan?.fields).toEqual(["variable", "amountMinor"]);
+    expect(plan?.adjustment?.amountMinor).toBe(190_000);
+  });
+
+  it("mudar o dia leva a data final que coincidia com o dia antigo", () => {
+    const serie = { ...ALUGUEL, endOn: "2026-09-05" };
+    const plan = planSeriesEdit(estado([JUN, JUL], serie), JUN.id, rascunho(JUN), {
+      scheduleN: 10,
+    });
+    expect(plan?.seriesPatch).toEqual({ scheduleN: 10, endOn: "2026-09-10" });
+  });
+
+  it("série parcelada: a última parcela anda com o dia novo", () => {
+    const parcelada = { ...ALUGUEL, endOn: "2026-08-05", installments: 3 };
+    const plan = planSeriesEdit(estado([JUN, JUL], parcelada), JUN.id, rascunho(JUN), {
+      scheduleN: 20,
+      endOn: parcelada.endOn,
+    });
+    expect(plan?.seriesPatch.endOn).toBe("2026-08-20");
+  });
+
+  it("data final escolhida de propósito não é reescrita pelo dia", () => {
+    const serie = { ...ALUGUEL, endOn: "2026-09-05" };
+    const plan = planSeriesEdit(estado([JUN, JUL], serie), JUN.id, rascunho(JUN), {
+      scheduleN: 10,
+      endOn: "2026-12-31",
+    });
+    expect(plan?.seriesPatch.endOn).toBe("2026-12-31");
   });
 });
