@@ -126,6 +126,8 @@ export interface AppProps {
   today: string;
   /** Hora local 0..23, injetada pelo mesmo motivo que `today`. */
   hour: number;
+  /** Recarrega a página (limite de erro da raiz). Injetável para o teste; padrão: `location.reload`. */
+  reload?: () => void;
 }
 
 const SHELL = "hf-backdrop min-h-dvh text-fg";
@@ -195,20 +197,22 @@ function reserveSheetTitle(sheet: ReserveSheet | null): string {
 /**
  * Limite da raiz: pega o que escapar do limite da tela (cabeçalho, sheets, modais,
  * wizard do primeiro uso). Mora aqui, e não em `main.tsx`, para o `onExport` vir das
- * mesmas props e o teste montar o App inteiro com o limite. Sem abas: só as três saídas.
+ * mesmas props e o teste montar o App inteiro com o limite. Sem abas: só Recarregar e
+ * Exportar.
  *
- * "Tentar de novo" remonta o `AppContent`, e o efeito de boot roda de novo: `session.init`
- * relê o disco, e materialização e reparos são idempotentes (ids determinísticos).
+ * Sem "Tentar de novo" aqui, de propósito: remontar o `AppContent` rodaria o efeito de boot
+ * outra vez, e se a primeira sequência ainda estiver em andamento ficariam duas em paralelo
+ * (`session.init` recriando o relógio sem ver uma gravação a caminho, `StaleRowsError`,
+ * deep link de pareamento perdido). Recarregar a página é o reinício limpo.
  */
 export function App(props: AppProps) {
   return (
     <ErrorBoundary
-      fallback={({ error, reset }) => (
+      fallback={({ error }) => (
         <ErrorScreen
           variant="root"
           error={error}
-          onRetry={reset}
-          onReload={() => window.location.reload()}
+          onReload={props.reload ?? (() => window.location.reload())}
           onExport={props.onExport}
         />
       )}

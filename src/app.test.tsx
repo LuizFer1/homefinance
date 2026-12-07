@@ -1874,6 +1874,8 @@ describe("App · erro ao desenhar uma tela", () => {
       expect(screen.getByRole("heading", { name: "Não deu para mostrar esta tela" })).toBeDefined(),
     );
     expect(screen.getByRole("button", { name: "Exportar meus dados" })).toBeDefined();
+    // A tela quebrada levou o próprio h1 junto: o da mensagem é o único da página.
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
 
     fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
 
@@ -1881,30 +1883,41 @@ describe("App · erro ao desenhar uma tela", () => {
     expect(screen.getByText("Aparência")).toBeDefined();
   });
 
-  it("erro fora do limite da tela cai no limite da raiz, e tentar de novo recupera", async () => {
+  it("erro fora do limite da tela cai no limite da raiz: sem tentar de novo, só recarregar e exportar", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const stores = buildStores(await cadastrado());
-    let quebrado = true;
     // `update.ready` é lido no desenho do App, fora do limite da tela.
     const update = {
       ...stores.update,
       ready: {
-        get value() {
-          if (quebrado) throw new Error("estado inesperado");
-          return false;
+        get value(): boolean {
+          throw new Error("estado inesperado");
         },
       },
     } as unknown as typeof stores.update;
-    render(<App {...stores} update={update} today="2026-08-08" hour={9} />);
+    const reload = vi.fn();
+    const onExport = vi.fn(async () => {});
+    render(
+      <App
+        {...stores}
+        update={update}
+        reload={reload}
+        onExport={onExport}
+        today="2026-08-08"
+        hour={9}
+      />,
+    );
 
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Algo deu errado" })).toBeDefined(),
     );
-    expect(screen.getByRole("button", { name: "Exportar meus dados" })).toBeDefined();
+    // Remontar o App rodaria o boot de novo, talvez em paralelo com o primeiro.
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
 
-    quebrado = false;
-    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Recarregar" }));
+    expect(reload).toHaveBeenCalledTimes(1);
 
-    await waitFor(() => expect(screen.getByRole("heading", { name: /Bom dia/i })).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+    await waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
   });
 });

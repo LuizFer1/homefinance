@@ -30,7 +30,12 @@ export interface ErrorScreenProps {
   /** `screen` fica dentro do `<main>` do app (abas visíveis); `root` ocupa a página. */
   variant: "screen" | "root";
   error: unknown;
-  onRetry: () => void;
+  /**
+   * Ausente na raiz: remontar o App inteiro rodaria o boot de novo, possivelmente em
+   * paralelo com um boot ainda em andamento (duas `session.init`, dois syncs). Lá a
+   * saída é recarregar a página.
+   */
+  onRetry?: () => void;
   onReload: () => void;
   /**
    * O mesmo `onExport` do app: lê do Dexie, não do estado em memória. Por isso
@@ -79,7 +84,7 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
         Seus dados continuam guardados neste aparelho.{" "}
         <b class="font-semibold text-fg">Nada foi apagado.</b>{" "}
         {root
-          ? "Tente de novo ou recarregue o app. Se continuar, exporte uma cópia dos dados."
+          ? "Recarregue o app. Se continuar, exporte uma cópia dos dados antes de qualquer outra coisa."
           : "Você pode trocar de aba no menu, tentar de novo ou exportar uma cópia dos dados."}
       </p>
 
@@ -94,10 +99,18 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
       </details>
 
       <div class="mt-6 flex flex-col gap-3">
-        <Button icon="arrow-clockwise" iconSide="left" onClick={onRetry} class="w-full">
-          Tentar de novo
-        </Button>
-        <Button variant="secondary" onClick={onReload} class="w-full">
+        {onRetry !== undefined && (
+          <Button icon="arrow-clockwise" iconSide="left" onClick={onRetry} class="w-full">
+            Tentar de novo
+          </Button>
+        )}
+        <Button
+          variant={onRetry === undefined ? "primary" : "secondary"}
+          icon={onRetry === undefined ? "arrow-clockwise" : undefined}
+          iconSide="left"
+          onClick={onReload}
+          class="w-full"
+        >
           Recarregar
         </Button>
         <Button

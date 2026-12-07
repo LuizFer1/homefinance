@@ -48,6 +48,14 @@ describe("ErrorScreen", () => {
     expect(screen.getByRole("alert").textContent).not.toMatch(/menu/i);
   });
 
+  it("na raiz, sem onRetry, não há Tentar de novo e Recarregar vira a ação principal", () => {
+    const props = tela({ variant: "root", onRetry: undefined });
+
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Recarregar" }));
+    expect(props.onReload).toHaveBeenCalledTimes(1);
+  });
+
   it("o texto do erro fica num bloco recolhido", () => {
     tela({ error: new Error("valor inesperado") });
 
