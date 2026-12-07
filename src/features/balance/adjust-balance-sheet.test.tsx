@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeFinanceDb } from "../../data/db";
 import { openTestDb, testSessionDeps } from "../../data/test-db.fake";
+import type { AppState } from "../../domain/model/app-state";
+import { ALIVE } from "../../domain/model/row.fake";
+import type { User } from "../../domain/model/user";
 import { adjustment, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { createSession, type Session } from "../session/session";
 import { HOLD_MS } from "../ui/hold-button";
@@ -146,6 +149,97 @@ describe("AdjustBalanceSheet (props soltas)", () => {
   });
 });
 
+describe("AdjustBalanceSheet: linhas que degradam e autoria", () => {
+  const holdDelete = async (name: RegExp) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.pointerDown(screen.getByRole("button", { name }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HOLD_MS);
+    });
+    vi.useRealTimers();
+  };
+
+  const user = (id: string, name: string): User => ({
+    ...ALIVE,
+    id,
+    name,
+    color: "teal",
+    avatar: null,
+  });
+
+  const renderSheet = (state: AppState, currentUserId: string | null = null) => {
+    const onRemove = vi.fn().mockResolvedValue(undefined);
+    render(
+      <AdjustBalanceSheet
+        state={state}
+        currentUserId={currentUserId}
+        onAdjust={vi.fn()}
+        onRemove={onRemove}
+        onClose={vi.fn()}
+      />,
+    );
+    return onRemove;
+  };
+
+  it.each([
+    ["ausente", undefined],
+    ["não-string", 20_261_207],
+    ["malformada", "07/12/2026"],
+    ["inexistente no calendário", "2026-02-30"],
+  ])(
+    "data %s: mostra 'Sem data' e a linha segue listada e excluível",
+    async (_nome, occurredOn) => {
+      const broken = { ...adjustment("A1", 100_000, "2026-11-20"), occurredOn } as never;
+      const onRemove = renderSheet(stateOf({ adjustments: [broken] }));
+
+      const row = within(screen.getByRole("list", { name: "Ajustes anteriores" })).getByRole(
+        "listitem",
+      );
+      expect(text(row)).toContain("+R$ 1.000,00");
+      expect(text(row)).toContain("Sem data");
+      expect(text(row)).not.toContain("NaN");
+
+      await holdDelete(/Excluir ajuste/);
+      expect(onRemove).toHaveBeenCalledWith("A1");
+    },
+  );
+
+  it("com mais de um perfil mostra o autor: Você para o do aparelho, o primeiro nome dos outros", () => {
+    const state: AppState = {
+      ...stateOf({
+        adjustments: [
+          adjustment("A1", 100_000, "2026-12-05", { userId: "U1" }),
+          adjustment("A2", 50_000, "2026-12-04", { userId: "U2" }),
+          adjustment("A3", 20_000, "2026-12-03", { userId: null }),
+          adjustment("A4", 10_000, "2026-12-02", { userId: "DESCONHECIDO" }),
+        ],
+      }),
+      users: { U1: user("U1", "Luiz Fernando"), U2: user("U2", "Ana Souza") },
+    };
+    renderSheet(state, "U1");
+
+    const rows = within(screen.getByRole("list", { name: "Ajustes anteriores" }))
+      .getAllByRole("listitem")
+      .map((li) => text(li));
+    expect(rows[0]).toContain("5 dez · Você");
+    expect(rows[1]).toContain("4 dez · Ana");
+    // Autor nulo ou desconhecido não mostra nada.
+    expect(rows[2]).toMatch(/3 dez$/u);
+    expect(rows[3]).toMatch(/2 dez$/u);
+  });
+
+  it("com um perfil só, o autor não aparece", () => {
+    const state: AppState = {
+      ...stateOf({ adjustments: [adjustment("A1", 100_000, "2026-12-05", { userId: "U1" })] }),
+      users: { U1: user("U1", "Luiz") },
+    };
+    renderSheet(state, "U1");
+    const list = screen.getByRole("list", { name: "Ajustes anteriores" });
+    expect(text(list)).toContain("5 dez");
+    expect(text(list)).not.toContain("Você");
+  });
+});
+
 describe("AdjustBalanceSheet (com a sessão e a store de verdade)", () => {
   let db: HomeFinanceDb;
   let session: Session;
@@ -220,5 +314,24 @@ describe("AdjustBalanceSheet (com a sessão e a store de verdade)", () => {
     expect(screen.queryByText("Ajustes anteriores")).toBeNull();
     const [row] = await db.balanceAdjustments.toArray();
     expect(row?.deletedAt).not.toBeNull();
+  });
+
+  it("ajuste que mudou no disco: excluir mostra o aviso na tela e não grava por cima", async () => {
+    const row = await store.adjust(900_000, "2026-12-01");
+    const ahead = { ...row, updatedAt: "9999999999999-0000-01J9F3K2M7QX8YB4TVWZ0DCEHZ", dirty: 0 };
+    await db.balanceAdjustments.put(ahead as never);
+    render(<Harness onClose={vi.fn()} />);
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.pointerDown(screen.getByRole("button", { name: /Excluir ajuste/ }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(HOLD_MS);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toContain("Os dados mudaram em outra aba"),
+    );
+    expect(await db.balanceAdjustments.get(row?.id ?? "")).toEqual(ahead);
   });
 });

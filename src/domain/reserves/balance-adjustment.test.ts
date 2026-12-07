@@ -11,7 +11,14 @@ import {
 } from "../projections/insights";
 import { lastMonths } from "../projections/periods";
 import { listTransactions, totals } from "../projections/selectors";
-import { adjustmentsTotal, availableBalance, monthBalance, savedInMonth } from "./balances";
+import {
+  adjustmentDate,
+  adjustmentsTotal,
+  availableBalance,
+  listAdjustments,
+  monthBalance,
+  savedInMonth,
+} from "./balances";
 import { adjustment, movement, reserve, stateOf, tx } from "./fixtures.fake";
 
 const TODAY = "2026-09-20";
@@ -97,5 +104,33 @@ describe("ajuste de saldo", () => {
     for (const probe of probes) expect(probe(withAdjustment)).toEqual(probe(without));
     // E o Saldo total muda, de fato.
     expect(availableBalance(withAdjustment)).toBe(availableBalance(without) + 1_930_000);
+  });
+});
+
+describe("data do ajuste", () => {
+  const withDate = (id: string, occurredOn: unknown) =>
+    ({ ...adjustment(id, 1_000), occurredOn }) as never;
+
+  it("só vale um YYYY-MM-DD que existe no calendário", () => {
+    expect(adjustmentDate(adjustment("A1", 1, "2026-12-07"))).toBe("2026-12-07");
+    expect(adjustmentDate(withDate("A2", undefined))).toBeNull();
+    expect(adjustmentDate(withDate("A3", null))).toBeNull();
+    expect(adjustmentDate(withDate("A4", 20261207))).toBeNull();
+    expect(adjustmentDate(withDate("A5", "07/12/2026"))).toBeNull();
+    expect(adjustmentDate(withDate("A6", "2026-02-30"))).toBeNull();
+    expect(adjustmentDate(withDate("A7", ""))).toBeNull();
+  });
+
+  it("sem data válida a linha segue listada, no fim, e continua somando no saldo", () => {
+    const state = stateOf({
+      adjustments: [
+        withDate("A1", undefined),
+        withDate("A2", "lixo"),
+        adjustment("A3", 5_000, "2026-12-01"),
+        adjustment("A4", 7_000, "2026-12-05"),
+      ],
+    });
+    expect(listAdjustments(state).map((a) => a.id)).toEqual(["A4", "A3", "A2", "A1"]);
+    expect(availableBalance(state)).toBe(1_000 + 1_000 + 5_000 + 7_000);
   });
 });

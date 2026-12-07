@@ -1099,6 +1099,7 @@ export function App({
             state={state}
             onAdjust={(target) => balance.adjust(target, today)}
             onRemove={balance.remove}
+            currentUserId={profile?.id ?? null}
             onClose={() => setAdjustingBalance(false)}
           />
         )}

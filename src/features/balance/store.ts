@@ -62,7 +62,14 @@ export function createBalanceStore(session: Session): BalanceStore {
         const current = session.state.value.balanceAdjustments[id];
         if (current === undefined) throw new Error("Ajuste não existe");
         if (!isAlive(current)) return;
-        await session.mutate("balanceAdjustments", (repo) => repo.remove(id));
+        // Com a versão esperada, e não `repo.remove`: o state pode estar velho (outra aba, sync)
+        // e o ajuste ter mudado no disco desde o boot. Divergiu, nada é gravado e a sessão
+        // se cura (`StaleRowsError`, que vira o aviso do sheet) em vez de gravar por cima.
+        const { hlc } = session.clock().stamp();
+        await session.putRowsIfCurrent(
+          { balanceAdjustments: [{ ...current, deletedAt: hlc, updatedAt: hlc, dirty: 1 }] },
+          { balanceAdjustments: { [id]: current.updatedAt } },
+        );
       }),
   };
 }

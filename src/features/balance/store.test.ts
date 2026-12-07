@@ -4,7 +4,7 @@ import { openTestDb, testSessionDeps } from "../../data/test-db.fake";
 import { ALIVE } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
 import { availableBalance, monthBalance } from "../../domain/reserves/balances";
-import { createSession, type Session } from "../session/session";
+import { createSession, type Session, StaleRowsError } from "../session/session";
 import { type BalanceStore, createBalanceStore } from "./store";
 
 let db: HomeFinanceDb;
@@ -133,5 +133,24 @@ describe("createBalanceStore.remove", () => {
     await store.remove(row?.id ?? "");
     await expect(store.remove(row?.id ?? "")).resolves.toBeUndefined();
     await expect(store.remove("NAOEXISTE")).rejects.toThrow("Ajuste não existe");
+  });
+});
+
+describe("createBalanceStore.remove com o banco à frente do estado", () => {
+  it("se o ajuste mudou no disco desde o boot, não grava por cima: StaleRowsError e o estado se cura", async () => {
+    const row = await store.adjust(700_000, "2026-12-07");
+    const id = row?.id ?? "";
+    // Outra aba ou o sync regravou a linha (versão nova) sem a sessão saber.
+    const ahead = { ...row, updatedAt: "9999999999999-0000-01J9F3K2M7QX8YB4TVWZ0DCEHZ", dirty: 0 };
+    await db.balanceAdjustments.put(ahead as never);
+
+    await expect(store.remove(id)).rejects.toBeInstanceOf(StaleRowsError);
+
+    expect(session.error.value).toBe("Os dados mudaram em outra aba. Feche e abra de novo.");
+    const stored = await db.balanceAdjustments.get(id);
+    expect(stored).toEqual(ahead);
+    expect(stored?.deletedAt).toBeNull();
+    // A sessão passou a enxergar o que o banco tem.
+    expect(session.state.value.balanceAdjustments[id]?.updatedAt).toBe(ahead.updatedAt);
   });
 });

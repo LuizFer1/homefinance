@@ -1,3 +1,4 @@
+import { isIsoDate } from "../business/rules";
 import type { Ulid } from "../ids/ulid";
 import type { AppState } from "../model/app-state";
 import type { BalanceAdjustment } from "../model/balance-adjustment";
@@ -49,13 +50,28 @@ export function adjustmentsTotal(state: AppState): number {
   return sum;
 }
 
-/** Ajustes vivos, o mais recente primeiro (data e, no empate, id: ULID = ordem de criação). */
+/**
+ * O dia do ajuste, ou `null` se a linha não traz um 'YYYY-MM-DD' que exista no
+ * calendário (linha de backup ou de versão futura via sync). A data só serve à
+ * lista: sem ela o ajuste continua somando no saldo e continua excluível.
+ */
+export function adjustmentDate(adjustment: BalanceAdjustment): string | null {
+  return isIsoDate(adjustment.occurredOn) ? adjustment.occurredOn : null;
+}
+
+/**
+ * Ajustes vivos, o mais recente primeiro (data e, no empate, id: ULID = ordem de
+ * criação). Sem data válida vale o fim da lista: não há como saber quando foi.
+ */
 export function listAdjustments(state: AppState): BalanceAdjustment[] {
   return Object.values(state.balanceAdjustments)
     .filter((a) => isAlive(a) && Number.isSafeInteger(a.amountMinor))
-    .sort((a, b) =>
-      a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? 1 : -1) : a.id < b.id ? 1 : -1,
-    );
+    .sort((a, b) => {
+      const dayA = adjustmentDate(a) ?? "";
+      const dayB = adjustmentDate(b) ?? "";
+      if (dayA !== dayB) return dayA < dayB ? 1 : -1;
+      return a.id < b.id ? 1 : -1;
+    });
 }
 
 /**
