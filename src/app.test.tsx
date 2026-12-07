@@ -1298,6 +1298,50 @@ describe("reservas", () => {
     await waitFor(() => expect(screen.getByTestId("total-balance").textContent).toContain("2.500"));
   });
 
+  it("ajustar saldo pelo Início muda o saldo total sem criar lançamento nem mexer na renda", async () => {
+    const db = await cadastrado();
+    await db.transactions.put(
+      buildRow<Transaction>(seedClock(), {
+        kind: "income",
+        description: "Salário",
+        amountMinor: 300_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: null,
+        cashbackMinor: null,
+        occurredOn: "2026-08-05",
+        userId: PERFIL_LOCAL,
+        recurrenceId: null,
+        occurrenceKey: null,
+      }),
+    );
+    await pronto(db);
+    expect(screen.getByTestId("total-balance").textContent).toContain("3.000");
+    const resumo = () => screen.getByRole("region", { name: /Resumo de/ }).textContent;
+    const antes = resumo();
+    expect(antes).toContain("3.000");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar saldo" }));
+    fireEvent.input(await screen.findByRole("textbox", { name: "Valor" }), {
+      target: { value: "800000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText(/Seu saldo vai de/).textContent).toMatch(
+      /R\$\s3\.000,00 para R\$\s8\.000,00/u,
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Ajustar saldo" })).getByRole("button", {
+        name: "Ajustar saldo",
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByTestId("total-balance").textContent).toContain("8.000"));
+    expect(await db.balanceAdjustments.count()).toBe(1);
+    expect(await db.transactions.count()).toBe(1);
+    // Receitas, despesas e a barra do mês não se mexem: o ajuste não é lançamento.
+    expect(resumo()).toBe(antes);
+  });
+
   it("reserva apagada por fora volta para a lista em vez de um detalhe vazio", async () => {
     const stores = await pronto();
     let id = "";
@@ -1833,5 +1877,91 @@ describe("painel comercial", () => {
     });
     expect(abasNaBarra()).toContain("Negócio");
     expect(texto(screen.getByTestId("business-capital"))).toBe("R$ 1.000,00");
+  });
+});
+
+describe("App · erro ao desenhar uma tela", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Lançamento com data que não é texto: o que um backup ou sync estragado traria. */
+  async function comLinhaEstragada(): Promise<HomeFinanceDb> {
+    const db = await cadastrado();
+    await db.transactions.put(
+      buildRow<Transaction>(
+        seedClock(),
+        {
+          kind: "expense",
+          description: "Luz",
+          amountMinor: 10_000,
+          currency: "BRL",
+          categoryId: null,
+          paymentMethodId: null,
+          cashbackMinor: null,
+          occurredOn: 20260805 as unknown as string,
+          userId: null,
+          recurrenceId: null,
+          occurrenceKey: null,
+        },
+        "01JC000000000000000000LUZ1",
+      ),
+    );
+    return db;
+  }
+
+  it("mostra a mensagem no lugar da tela, mantém as abas e a outra aba abre", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<App {...buildStores(await comLinhaEstragada())} today="2026-08-08" hour={9} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Não deu para mostrar esta tela" })).toBeDefined(),
+    );
+    expect(screen.getByRole("button", { name: "Exportar meus dados" })).toBeDefined();
+    // A tela quebrada levou o próprio h1 junto: o da mensagem é o único da página.
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+
+    await waitFor(() => expect(screen.queryByText("Não deu para mostrar esta tela")).toBeNull());
+    expect(screen.getByText("Aparência")).toBeDefined();
+  });
+
+  it("erro fora do limite da tela cai no limite da raiz: sem tentar de novo, só recarregar e exportar", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const stores = buildStores(await cadastrado());
+    // `update.ready` é lido no desenho do App, fora do limite da tela.
+    const update = {
+      ...stores.update,
+      ready: {
+        get value(): boolean {
+          throw new Error("estado inesperado");
+        },
+      },
+    } as unknown as typeof stores.update;
+    const reload = vi.fn();
+    const onExport = vi.fn(async () => {});
+    render(
+      <App
+        {...stores}
+        update={update}
+        reload={reload}
+        onExport={onExport}
+        today="2026-08-08"
+        hour={9}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Algo deu errado" })).toBeDefined(),
+    );
+    // Remontar o App rodaria o boot de novo, talvez em paralelo com o primeiro.
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Recarregar" }));
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+    await waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
   });
 });

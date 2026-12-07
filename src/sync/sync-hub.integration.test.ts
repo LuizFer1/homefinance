@@ -38,8 +38,10 @@ import {
 import { installmentRule } from "../domain/recurrence/installments";
 import { recoveryCandidates } from "../domain/recurrence/recovery";
 import { occurrenceKey } from "../domain/recurrence/schedule";
+import { availableBalance } from "../domain/reserves/balances";
 import { depositId, depositSeed } from "../domain/reserves/deposits";
 import { movement, reserve } from "../domain/reserves/fixtures.fake";
+import { createBalanceStore } from "../features/balance/store";
 import { createBudgetsStore } from "../features/budgets/store";
 import { createCardsStore } from "../features/cards/store";
 import { createImportStore } from "../features/import/store";
@@ -2036,4 +2038,90 @@ describe("folha de recuperação entre dois aparelhos: a resposta perde para esc
       }
     });
   }
+});
+
+describe("ajuste de saldo entre dois aparelhos", () => {
+  const monthSalary = (d: Device) =>
+    d.session.mutate("transactions", (repo) =>
+      repo.create({
+        kind: "income",
+        description: "Salário",
+        amountMinor: 300_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: null,
+        cashbackMinor: null,
+        occurredOn: "2026-12-01",
+        userId: null,
+        recurrenceId: null,
+        occurrenceKey: null,
+      }),
+    );
+
+  it("o ajuste de um aparelho muda o Saldo total do outro; desfazer converge e apaga nos dois", async () => {
+    const hub = createFakeHub();
+    const a = await device(hub, "A", 0);
+    const b = await device(hub, "B", 60_000);
+    await monthSalary(a);
+    await a.sync.sync();
+    await b.sync.sync();
+    expect(availableBalance(b.session.state.value)).toBe(300_000);
+
+    const ajuste = await createBalanceStore(a.session).adjust(1_000_000, "2026-12-07");
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.sync.sync();
+
+    for (const d of [a, b]) expect(availableBalance(d.session.state.value)).toBe(1_000_000);
+    expect(b.session.state.value.balanceAdjustments).toEqual(
+      a.session.state.value.balanceAdjustments,
+    );
+    expect(Object.values(b.session.state.value.balanceAdjustments)[0]).toMatchObject({
+      amountMinor: 700_000,
+      dirty: 0,
+    });
+
+    await createBalanceStore(b.session).remove(ajuste?.id ?? "");
+    await b.sync.sync();
+    await a.sync.sync();
+    for (const d of [a, b]) expect(availableBalance(d.session.state.value)).toBe(300_000);
+    expect(Object.values(a.session.state.value.balanceAdjustments)[0]?.deletedAt).not.toBeNull();
+  });
+
+  it("dois ajustes offline somam as diferenças e convergem na mesma conta, sem perder nenhum", async () => {
+    const hub = createFakeHub();
+    const a = await device(hub, "A", 0);
+    const b = await device(hub, "B", 60_000);
+    await monthSalary(a);
+    await a.sync.sync();
+    await b.sync.sync();
+
+    await createBalanceStore(a.session).adjust(400_000, "2026-12-07");
+    await createBalanceStore(b.session).adjust(250_000, "2026-12-08");
+    await a.sync.sync();
+    await b.sync.sync();
+    await a.sync.sync();
+
+    expect(Object.keys(a.session.state.value.balanceAdjustments)).toHaveLength(2);
+    expect(a.session.state.value.balanceAdjustments).toEqual(
+      b.session.state.value.balanceAdjustments,
+    );
+    // +100.000 e -50.000: cada aparelho gravou a diferença que viu, e a soma é a de verdade.
+    expect(availableBalance(a.session.state.value)).toBe(350_000);
+    expect(availableBalance(b.session.state.value)).toBe(350_000);
+  });
+
+  it("o ajuste da conta comercial não aparece no saldo da pessoal do outro aparelho", async () => {
+    const hub = createFakeHub();
+    const a = await device(hub, "A", 0);
+    const b = await device(hub, "B", 60_000);
+    await a.session.setActiveBook("business");
+    await createBalanceStore(a.session).adjust(90_000, "2026-12-07");
+    await a.sync.sync();
+    await b.sync.sync();
+
+    expect(availableBalance(b.session.state.value)).toBe(0);
+    await b.session.setActiveBook("business");
+    expect(availableBalance(b.session.state.value)).toBe(90_000);
+  });
 });

@@ -43,6 +43,8 @@ export interface HomePageProps {
   onOpenProfile: () => void;
   /** Abre a fila de lançamentos sem categoria. Sem ele, o contador não aparece. */
   onClassify?: () => void;
+  /** Abre o ajuste de saldo. Sem ele, a ação ao lado do "Saldo total" não aparece. */
+  onAdjustBalance?: () => void;
   /** Abre o Orçamento. Sem ele, o aviso de meta em risco não aparece. */
   onOpenBudgets?: () => void;
   /** Abre as faturas dos cartões. Sem ele, a legenda da barra não leva a lugar nenhum. */
@@ -376,6 +378,7 @@ export function HomePage({
   onConfirm,
   onOpenProfile,
   onClassify,
+  onAdjustBalance,
   onOpenBudgets,
   onOpenInvoices,
   book = "personal",
@@ -447,7 +450,20 @@ export function HomePage({
 
       {banner !== undefined && banner !== false && <div class="mt-4">{banner}</div>}
 
-      <p class="hf-label mt-5">Saldo total</p>
+      <div class="mt-5 flex items-center justify-between gap-3">
+        <p class="hf-label">Saldo total</p>
+        {onAdjustBalance !== undefined && (
+          <button
+            type="button"
+            onClick={onAdjustBalance}
+            class="hf-press -my-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm
+              font-semibold text-accent-300"
+          >
+            <Icon name="pencil-simple" size={16} />
+            Ajustar saldo
+          </button>
+        )}
+      </div>
       <p class="mt-1.5">
         <Money minor={available} size={44} testId="total-balance" />
       </p>

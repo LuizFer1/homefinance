@@ -24,6 +24,8 @@ import { recoveryCandidates } from "./domain/recurrence/recovery";
 import { findSimilar, type SimilarQuery } from "./domain/transactions/similar";
 import { AssetSheet } from "./features/assets/asset-sheet";
 import type { AssetsStore } from "./features/assets/store";
+import { AdjustBalanceSheet } from "./features/balance/adjust-balance-sheet";
+import { createBalanceStore } from "./features/balance/store";
 import { BookSheet } from "./features/books/book-sheet";
 import { BusinessWizard } from "./features/books/business-wizard";
 import type { BooksStore } from "./features/books/store";
@@ -38,6 +40,8 @@ import { cssVarForToken } from "./features/colors/color-token";
 import { DashboardPage } from "./features/dashboard/dashboard-page";
 import { DebtSheet } from "./features/debts/debt-sheet";
 import type { DebtsStore } from "./features/debts/store";
+import { ErrorBoundary } from "./features/error/error-boundary";
+import { ErrorScreen } from "./features/error/error-screen";
 import { pendingHelp } from "./features/help/deep-link";
 import { HelpPage } from "./features/help/help-page";
 import { HomePage } from "./features/home/home-page";
@@ -124,6 +128,8 @@ export interface AppProps {
   today: string;
   /** Hora local 0..23, injetada pelo mesmo motivo que `today`. */
   hour: number;
+  /** Recarrega a página (limite de erro da raiz). Injetável para o teste; padrão: `location.reload`. */
+  reload?: () => void;
 }
 
 const SHELL = "hf-backdrop min-h-dvh text-fg";
@@ -190,7 +196,35 @@ function reserveSheetTitle(sheet: ReserveSheet | null): string {
   return sheet?.editing ? "Editar guardado" : "Guardar";
 }
 
-export function App({
+/**
+ * Limite da raiz: pega o que escapar do limite da tela (cabeçalho, sheets, modais,
+ * wizard do primeiro uso). Mora aqui, e não em `main.tsx`, para o `onExport` vir das
+ * mesmas props e o teste montar o App inteiro com o limite. Sem abas: só Recarregar e
+ * Exportar.
+ *
+ * Sem "Tentar de novo" aqui, de propósito: remontar o `AppContent` rodaria o efeito de boot
+ * outra vez, e se a primeira sequência ainda estiver em andamento ficariam duas em paralelo
+ * (`session.init` recriando o relógio sem ver uma gravação a caminho, `StaleRowsError`,
+ * deep link de pareamento perdido). Recarregar a página é o reinício limpo.
+ */
+export function App(props: AppProps) {
+  return (
+    <ErrorBoundary
+      fallback={({ error }) => (
+        <ErrorScreen
+          variant="root"
+          error={error}
+          onReload={props.reload ?? (() => window.location.reload())}
+          onExport={props.onExport}
+        />
+      )}
+    >
+      <AppContent {...props} />
+    </ErrorBoundary>
+  );
+}
+
+function AppContent({
   session,
   store,
   registry,
@@ -232,6 +266,10 @@ export function App({
   // Confirmar valor e pelo formulário de edição, que fecham antes.
   const [seriesOf, setSeriesOf] = useState<Transaction | null>(null);
   const [classifying, setClassifying] = useState(false);
+  const [adjustingBalance, setAdjustingBalance] = useState(false);
+  // A store é só a porta de escrita sobre a sessão; criá-la aqui evita uma prop nova (e uma
+  // linha em main.tsx) para algo sem estado próprio.
+  const balance = useMemo(() => createBalanceStore(session), [session]);
   // Ids vindos do resumo da importação: restringem o Classificar ao que acabou de entrar.
   const [classifyIds, setClassifyIds] = useState<Ulid[] | undefined>(undefined);
   // Assistente "Criar conta comercial" aberto. Só abre sem conta comercial.
@@ -736,143 +774,161 @@ export function App({
           </p>
         )}
 
-        {currentScreen === "dashboard" && (
-          <DashboardPage
-            items={items}
-            state={state}
-            today={today}
-            onGoHome={() => goToScreen("inicio")}
-            onOpenBudgets={() => openSection("budget")}
-            currentUserId={profile?.id ?? null}
-            onEdit={setEditing}
-            business={activeBook === "business"}
-          />
-        )}
-
-        {currentScreen === "inicio" && (
-          <HomePage
-            // `key` pela conta: o recorte da lista (filtro por categoria, busca) é da
-            // conta de onde saiu, e na outra apontaria para uma categoria que não existe.
-            key={activeBook}
-            book={activeBook}
-            businessName={business?.name ?? null}
-            businessIcon={business?.icon ?? null}
-            onSwitchBook={handleSwitchBook}
-            banner={update.ready.value && <UpdateBanner onApply={update.apply} />}
-            items={items}
-            state={state}
-            profile={profile}
-            today={today}
-            hour={hour}
-            onCompose={setComposing}
-            onImport={() => setImporting(true)}
-            onEdit={setEditing}
-            onConfirm={setConfirming}
-            onClassify={() => setClassifying(true)}
-            onOpenBudgets={() => openSection("budget")}
-            onOpenInvoices={() => openSection("invoices")}
-            onOpenProfile={() => openSection("profile")}
-          />
-        )}
-
-        {currentScreen === "negocio" && (
-          <BusinessPage
-            state={state}
-            today={today}
-            onNewAsset={() => setAssetSheet({ editing: null })}
-            onEditAsset={(asset) => setAssetSheet({ editing: asset })}
-            onNewDebt={() => setDebtSheet({ editing: null })}
-            onEditDebt={(debt) => setDebtSheet({ editing: debt })}
-            onSwitchBook={handleSwitchBook}
-            businessName={business?.name ?? null}
-            businessIcon={business?.icon ?? null}
-          />
-        )}
-
-        {currentScreen === "reservas" && renderReserves()}
-
-        {currentScreen === "config" &&
-          (section === null ? (
-            <SettingsPage
-              categoryCount={categories.length}
-              paymentMethodCount={paymentMethods.length}
-              cardCount={listCreditCards(state).filter(isCompleteCard).length}
-              budgetCount={listBudgets(state).length}
-              profile={profile}
-              update={update}
-              onOpen={openSection}
-              onReset={onReset}
-              // O arquivo exporta o banco inteiro (as duas contas): a prévia conta o
-              // estado completo, e não a visão filtrada pela conta ativa.
-              state={session.fullState.value}
-              today={today}
+        {/*
+          Só o conteúdo da aba: a barra de abas fica fora e segue de pé, e é por ela que a
+          pessoa sai da tela quebrada (trocar de aba ou sub-tela limpa o erro).
+        */}
+        <ErrorBoundary
+          resetKey={`${currentScreen}:${section ?? ""}:${reserveView.kind}`}
+          fallback={({ error, reset }) => (
+            <ErrorScreen
+              variant="screen"
+              error={error}
+              onRetry={reset}
+              onReload={() => window.location.reload()}
               onExport={onExport}
-              onImportPrepare={onImportPrepare}
-              onImportApply={onImportApply}
-              sync={sync}
-              deviceName={sync.link.value?.deviceName || deviceNameGuess}
-              transactionCount={
-                Object.values(session.fullState.value.transactions).filter(
-                  (row) => row.deletedAt === null,
-                ).length
-              }
-              estimate={estimate}
-              onImportPdf={() => setImporting(true)}
             />
-          ) : section === "profile" ? (
-            profile !== null ? (
-              <ProfilePage
+          )}
+        >
+          {currentScreen === "dashboard" && (
+            <DashboardPage
+              items={items}
+              state={state}
+              today={today}
+              onGoHome={() => goToScreen("inicio")}
+              onOpenBudgets={() => openSection("budget")}
+              currentUserId={profile?.id ?? null}
+              onEdit={setEditing}
+              business={activeBook === "business"}
+            />
+          )}
+
+          {currentScreen === "inicio" && (
+            <HomePage
+              // `key` pela conta: o recorte da lista (filtro por categoria, busca) é da
+              // conta de onde saiu, e na outra apontaria para uma categoria que não existe.
+              key={activeBook}
+              book={activeBook}
+              businessName={business?.name ?? null}
+              businessIcon={business?.icon ?? null}
+              onSwitchBook={handleSwitchBook}
+              banner={update.ready.value && <UpdateBanner onApply={update.apply} />}
+              items={items}
+              state={state}
+              profile={profile}
+              today={today}
+              hour={hour}
+              onCompose={setComposing}
+              onImport={() => setImporting(true)}
+              onEdit={setEditing}
+              onConfirm={setConfirming}
+              onClassify={() => setClassifying(true)}
+              onAdjustBalance={() => setAdjustingBalance(true)}
+              onOpenBudgets={() => openSection("budget")}
+              onOpenInvoices={() => openSection("invoices")}
+              onOpenProfile={() => openSection("profile")}
+            />
+          )}
+
+          {currentScreen === "negocio" && (
+            <BusinessPage
+              state={state}
+              today={today}
+              onNewAsset={() => setAssetSheet({ editing: null })}
+              onEditAsset={(asset) => setAssetSheet({ editing: asset })}
+              onNewDebt={() => setDebtSheet({ editing: null })}
+              onEditDebt={(debt) => setDebtSheet({ editing: debt })}
+              onSwitchBook={handleSwitchBook}
+              businessName={business?.name ?? null}
+              businessIcon={business?.icon ?? null}
+            />
+          )}
+
+          {currentScreen === "reservas" && renderReserves()}
+
+          {currentScreen === "config" &&
+            (section === null ? (
+              <SettingsPage
+                categoryCount={categories.length}
+                paymentMethodCount={paymentMethods.length}
+                cardCount={listCreditCards(state).filter(isCompleteCard).length}
+                budgetCount={listBudgets(state).length}
                 profile={profile}
-                store={profileStore}
-                processFile={processFile}
-                onColorPreview={setGlow}
-                onDismissGlobalError={() => {
-                  session.error.value = null;
-                }}
-                onBack={() => {
-                  setGlow(null);
-                  setSection(null);
-                }}
+                update={update}
+                onOpen={openSection}
+                onReset={onReset}
+                // O arquivo exporta o banco inteiro (as duas contas): a prévia conta o
+                // estado completo, e não a visão filtrada pela conta ativa.
+                state={session.fullState.value}
+                today={today}
+                onExport={onExport}
+                onImportPrepare={onImportPrepare}
+                onImportApply={onImportApply}
+                sync={sync}
+                deviceName={sync.link.value?.deviceName || deviceNameGuess}
+                transactionCount={
+                  Object.values(session.fullState.value.transactions).filter(
+                    (row) => row.deletedAt === null,
+                  ).length
+                }
+                estimate={estimate}
+                onImportPdf={() => setImporting(true)}
               />
-            ) : null
-          ) : section === "budget" ? (
-            <BudgetsPage
-              state={state}
-              items={items}
-              today={today}
-              store={budgets}
-              onBack={() => setSection(null)}
-            />
-          ) : section === "invoices" ? (
-            <InvoicesPage
-              state={state}
-              today={today}
-              onBack={() => setSection(null)}
-              onFixCards={() => setFixingCards(true)}
-              onOpenPayments={() => openSection("paymentMethod")}
-              store={cards}
-            />
-          ) : section === "help" ? (
-            <HelpPage onBack={() => setSection(null)} />
-          ) : section === "hub" ? (
-            <HubPage
-              sync={sync}
-              deviceNameGuess={deviceNameGuess}
-              onBack={() => setSection(null)}
-              onHome={() => goToScreen("inicio")}
-              onStale={() => void update.check(true)}
-            />
-          ) : (
-            <RegistryPage
-              entity={section}
-              state={state}
-              items={items}
-              today={today}
-              store={registry}
-              onBack={() => setSection(null)}
-              onFixCards={() => setFixingCards(true)}
-            />
-          ))}
+            ) : section === "profile" ? (
+              profile !== null ? (
+                <ProfilePage
+                  profile={profile}
+                  store={profileStore}
+                  processFile={processFile}
+                  onColorPreview={setGlow}
+                  onDismissGlobalError={() => {
+                    session.error.value = null;
+                  }}
+                  onBack={() => {
+                    setGlow(null);
+                    setSection(null);
+                  }}
+                />
+              ) : null
+            ) : section === "budget" ? (
+              <BudgetsPage
+                state={state}
+                items={items}
+                today={today}
+                store={budgets}
+                onBack={() => setSection(null)}
+              />
+            ) : section === "invoices" ? (
+              <InvoicesPage
+                state={state}
+                today={today}
+                onBack={() => setSection(null)}
+                onFixCards={() => setFixingCards(true)}
+                onOpenPayments={() => openSection("paymentMethod")}
+                store={cards}
+              />
+            ) : section === "help" ? (
+              <HelpPage onBack={() => setSection(null)} />
+            ) : section === "hub" ? (
+              <HubPage
+                sync={sync}
+                deviceNameGuess={deviceNameGuess}
+                onBack={() => setSection(null)}
+                onHome={() => goToScreen("inicio")}
+                onStale={() => void update.check(true)}
+              />
+            ) : (
+              <RegistryPage
+                entity={section}
+                state={state}
+                items={items}
+                today={today}
+                store={registry}
+                onBack={() => setSection(null)}
+                onFixCards={() => setFixingCards(true)}
+              />
+            ))}
+        </ErrorBoundary>
       </main>
 
       {/*
@@ -1077,6 +1133,23 @@ export function App({
               setClassifying(false);
               setClassifyIds(undefined);
             }}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={adjustingBalance}
+        title="Ajustar saldo"
+        onClose={() => setAdjustingBalance(false)}
+      >
+        {/* Montada só enquanto aberta: fechar descarta o que foi digitado pela metade. */}
+        {adjustingBalance && (
+          <AdjustBalanceSheet
+            state={state}
+            onAdjust={(target) => balance.adjust(target, today)}
+            onRemove={balance.remove}
+            currentUserId={profile?.id ?? null}
+            onClose={() => setAdjustingBalance(false)}
           />
         )}
       </Modal>

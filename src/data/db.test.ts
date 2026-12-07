@@ -161,4 +161,46 @@ describe("HomeFinanceDb", () => {
     expect(await db.invoicePayments.where("dirty").equals(1).count()).toBe(1);
     await db.delete();
   });
+
+  it("upgrade da v7 cria balanceAdjustments e não perde dados", async () => {
+    const name = `homefinance-v7-${Date.now()}`;
+    const v7 = new Dexie(name);
+    v7.version(7).stores({
+      users: "id, dirty",
+      categories: "id, dirty",
+      paymentMethods: "id, dirty",
+      transactions: "id, occurredOn, recurrenceId, dirty",
+      recurrences: "id, dirty",
+      recurrenceAdjustments: "id, recurrenceId, dirty",
+      reserves: "id, dirty",
+      reserveMovements: "id, reserveId, dirty",
+      budgets: "id, dirty",
+      books: "id, dirty",
+      assets: "id, dirty",
+      debts: "id, dirty",
+      invoicePayments: "id, dirty",
+      meta: "key",
+    });
+    const transacao = { id: "T1", occurredOn: "2026-08-05", recurrenceId: null, dirty: 1 };
+    const fatura = { id: "P1", dirty: 0, book: "business" };
+    await v7.table("transactions").put(transacao);
+    await v7.table("invoicePayments").put(fatura);
+    await v7.table("meta").bulkPut([
+      { key: "localUserId", value: "U1" },
+      { key: "deviceId", value: "D1" },
+    ]);
+    v7.close();
+
+    const db = new HomeFinanceDb(name);
+    await db.open();
+
+    expect(await db.transactions.get("T1")).toEqual(transacao);
+    expect(await db.invoicePayments.get("P1")).toEqual(fatura);
+    expect(await db.meta.get("localUserId")).toEqual({ key: "localUserId", value: "U1" });
+    expect(await db.meta.get("deviceId")).toEqual({ key: "deviceId", value: "D1" });
+    expect(await db.balanceAdjustments.count()).toBe(0);
+    await db.balanceAdjustments.put({ id: "A1", amountMinor: 5_000, dirty: 1 } as never);
+    expect(await db.balanceAdjustments.where("dirty").equals(1).count()).toBe(1);
+    await db.delete();
+  });
 });
