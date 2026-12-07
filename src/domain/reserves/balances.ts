@@ -1,5 +1,6 @@
 import type { Ulid } from "../ids/ulid";
 import type { AppState } from "../model/app-state";
+import type { BalanceAdjustment } from "../model/balance-adjustment";
 import { isAlive } from "../model/base";
 import type { Reserve } from "../model/reserve";
 import { filterByMonth } from "../projections/breakdown";
@@ -46,6 +47,15 @@ export function adjustmentsTotal(state: AppState): number {
     if (isAlive(a) && Number.isSafeInteger(a.amountMinor)) sum += a.amountMinor;
   }
   return sum;
+}
+
+/** Ajustes vivos, o mais recente primeiro (data e, no empate, id: ULID = ordem de criação). */
+export function listAdjustments(state: AppState): BalanceAdjustment[] {
+  return Object.values(state.balanceAdjustments)
+    .filter((a) => isAlive(a) && Number.isSafeInteger(a.amountMinor))
+    .sort((a, b) =>
+      a.occurredOn !== b.occurredOn ? (a.occurredOn < b.occurredOn ? 1 : -1) : a.id < b.id ? 1 : -1,
+    );
 }
 
 /**

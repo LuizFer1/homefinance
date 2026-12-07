@@ -1,12 +1,15 @@
-import { cleanup, render, screen } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
+import { adjustment, movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { hideValues } from "../privacy/privacy";
 import { HomePage } from "./home-page";
 
 afterEach(cleanup);
 
-function renderHome(parts: Parameters<typeof stateOf>[0]) {
+function renderHome(
+  parts: Parameters<typeof stateOf>[0],
+  extra: { onAdjustBalance?: () => void } = {},
+) {
   const state = stateOf(parts);
   const items = Object.values(state.transactions);
   render(
@@ -21,6 +24,7 @@ function renderHome(parts: Parameters<typeof stateOf>[0]) {
       onEdit={vi.fn()}
       onConfirm={vi.fn()}
       onOpenProfile={vi.fn()}
+      {...extra}
     />,
   );
 }
@@ -111,5 +115,34 @@ describe("HomePage · comparação com o mês anterior", () => {
   it("o cabeçalho traz o botão de tema", () => {
     renderHome({ transactions: [salary] });
     expect(screen.getByRole("button", { name: /Mudar para o tema/ })).toBeDefined();
+  });
+});
+
+describe("HomePage com ajuste de saldo", () => {
+  it("o ajuste entra no saldo total e fica fora da renda e da despesa do mês", () => {
+    renderHome({
+      transactions: [salary, tx("mercado", "expense", 100_000, "2026-09-08")],
+      adjustments: [adjustment("a1", 250_000, "2026-09-12")],
+    });
+    expect(screen.getByTestId("total-balance").textContent).toContain("7.500");
+    const resumo = screen.getByRole("region", { name: /Resumo de/ }).textContent;
+    expect(resumo).toContain("6.000");
+    expect(resumo).toContain("1.000");
+    cleanup();
+
+    renderHome({ transactions: [salary, tx("mercado", "expense", 100_000, "2026-09-08")] });
+    expect(screen.getByTestId("total-balance").textContent).toContain("5.000");
+    expect(screen.getByRole("region", { name: /Resumo de/ }).textContent).toBe(resumo);
+  });
+
+  it("a ação Ajustar saldo só aparece com o gancho e o aciona", () => {
+    renderHome({ transactions: [salary] });
+    expect(screen.queryByRole("button", { name: "Ajustar saldo" })).toBeNull();
+    cleanup();
+
+    const onAdjustBalance = vi.fn();
+    renderHome({ transactions: [salary] }, { onAdjustBalance });
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar saldo" }));
+    expect(onAdjustBalance).toHaveBeenCalledTimes(1);
   });
 });
