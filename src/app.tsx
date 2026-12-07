@@ -24,6 +24,8 @@ import { recoveryCandidates } from "./domain/recurrence/recovery";
 import { findSimilar, type SimilarQuery } from "./domain/transactions/similar";
 import { AssetSheet } from "./features/assets/asset-sheet";
 import type { AssetsStore } from "./features/assets/store";
+import { AdjustBalanceSheet } from "./features/balance/adjust-balance-sheet";
+import { createBalanceStore } from "./features/balance/store";
 import { BookSheet } from "./features/books/book-sheet";
 import { BusinessWizard } from "./features/books/business-wizard";
 import type { BooksStore } from "./features/books/store";
@@ -264,6 +266,10 @@ function AppContent({
   // Confirmar valor e pelo formulário de edição, que fecham antes.
   const [seriesOf, setSeriesOf] = useState<Transaction | null>(null);
   const [classifying, setClassifying] = useState(false);
+  const [adjustingBalance, setAdjustingBalance] = useState(false);
+  // A store é só a porta de escrita sobre a sessão; criá-la aqui evita uma prop nova (e uma
+  // linha em main.tsx) para algo sem estado próprio.
+  const balance = useMemo(() => createBalanceStore(session), [session]);
   // Ids vindos do resumo da importação: restringem o Classificar ao que acabou de entrar.
   const [classifyIds, setClassifyIds] = useState<Ulid[] | undefined>(undefined);
   // Assistente "Criar conta comercial" aberto. Só abre sem conta comercial.
@@ -817,6 +823,7 @@ function AppContent({
               onEdit={setEditing}
               onConfirm={setConfirming}
               onClassify={() => setClassifying(true)}
+              onAdjustBalance={() => setAdjustingBalance(true)}
               onOpenBudgets={() => openSection("budget")}
               onOpenInvoices={() => openSection("invoices")}
               onOpenProfile={() => openSection("profile")}
@@ -1126,6 +1133,23 @@ function AppContent({
               setClassifying(false);
               setClassifyIds(undefined);
             }}
+          />
+        )}
+      </Modal>
+
+      <Modal
+        open={adjustingBalance}
+        title="Ajustar saldo"
+        onClose={() => setAdjustingBalance(false)}
+      >
+        {/* Montada só enquanto aberta: fechar descarta o que foi digitado pela metade. */}
+        {adjustingBalance && (
+          <AdjustBalanceSheet
+            state={state}
+            onAdjust={(target) => balance.adjust(target, today)}
+            onRemove={balance.remove}
+            currentUserId={profile?.id ?? null}
+            onClose={() => setAdjustingBalance(false)}
           />
         )}
       </Modal>

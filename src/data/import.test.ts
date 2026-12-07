@@ -362,3 +362,54 @@ describe("importar com duas contas", () => {
     expect(Object.keys(session.state.value.categories)).toContain(pessoal.id);
   });
 });
+
+describe("importar com ajustes de saldo", () => {
+  async function seedAdjustments() {
+    const session = await sessionOf(source);
+    const pessoal = await session.mutate("balanceAdjustments", (repo) =>
+      repo.create({ amountMinor: 120_000, occurredOn: "2026-12-01", userId: null }),
+    );
+    await session.setActiveBook("business");
+    const comercial = await session.mutate("balanceAdjustments", (repo) =>
+      repo.create({ amountMinor: -30_000, occurredOn: "2026-12-02", userId: null }),
+    );
+    const apagado = await session.mutate("balanceAdjustments", (repo) =>
+      repo.create({ amountMinor: 1_000, occurredOn: "2026-12-03", userId: null }),
+    );
+    await session.mutate("balanceAdjustments", (repo) => repo.remove(apagado.id));
+    return { pessoal, comercial, apagado };
+  }
+
+  it("a exportação traz a tabela, com a conta e a lápide, e reimporta igual", async () => {
+    const { pessoal, comercial, apagado } = await seedAdjustments();
+    const text = await exportText(source);
+    const file = JSON.parse(text);
+    expect(file.tables.balanceAdjustments).toHaveLength(3);
+    expect(file.tables.balanceAdjustments.every((row: object) => !("dirty" in row))).toBe(true);
+
+    const { session } = await importInto(target, text);
+
+    expect(await snapshot(target)).toEqual(await snapshot(source));
+    const full = session.fullState.value;
+    expect(bookOf(full.balanceAdjustments[pessoal.id])).toBe("personal");
+    expect(bookOf(full.balanceAdjustments[comercial.id])).toBe("business");
+    expect(full.balanceAdjustments[apagado.id]?.deletedAt).not.toBeNull();
+  });
+
+  it("backup antigo, sem a tabela, importa sem derrubar nada", async () => {
+    await seedSource();
+    const old = JSON.parse(await exportText(source));
+    delete old.tables.balanceAdjustments;
+
+    const { session, plan } = await importInto(target, JSON.stringify(old));
+
+    expect(plan.total).toBe(3);
+    expect(plan.counts.balanceAdjustments).toEqual({
+      created: 0,
+      updated: 0,
+      deleted: 0,
+      ignored: 0,
+    });
+    expect(session.fullState.value.balanceAdjustments).toEqual({});
+  });
+});

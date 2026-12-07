@@ -1298,6 +1298,50 @@ describe("reservas", () => {
     await waitFor(() => expect(screen.getByTestId("total-balance").textContent).toContain("2.500"));
   });
 
+  it("ajustar saldo pelo Início muda o saldo total sem criar lançamento nem mexer na renda", async () => {
+    const db = await cadastrado();
+    await db.transactions.put(
+      buildRow<Transaction>(seedClock(), {
+        kind: "income",
+        description: "Salário",
+        amountMinor: 300_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: null,
+        cashbackMinor: null,
+        occurredOn: "2026-08-05",
+        userId: PERFIL_LOCAL,
+        recurrenceId: null,
+        occurrenceKey: null,
+      }),
+    );
+    await pronto(db);
+    expect(screen.getByTestId("total-balance").textContent).toContain("3.000");
+    const resumo = () => screen.getByRole("region", { name: /Resumo de/ }).textContent;
+    const antes = resumo();
+    expect(antes).toContain("3.000");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar saldo" }));
+    fireEvent.input(await screen.findByRole("textbox", { name: "Valor" }), {
+      target: { value: "800000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText(/Seu saldo vai de/).textContent).toMatch(
+      /R\$\s3\.000,00 para R\$\s8\.000,00/u,
+    );
+    fireEvent.click(
+      within(screen.getByRole("dialog", { name: "Ajustar saldo" })).getByRole("button", {
+        name: "Ajustar saldo",
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByTestId("total-balance").textContent).toContain("8.000"));
+    expect(await db.balanceAdjustments.count()).toBe(1);
+    expect(await db.transactions.count()).toBe(1);
+    // Receitas, despesas e a barra do mês não se mexem: o ajuste não é lançamento.
+    expect(resumo()).toBe(antes);
+  });
+
   it("reserva apagada por fora volta para a lista em vez de um detalhe vazio", async () => {
     const stores = await pronto();
     let id = "";
