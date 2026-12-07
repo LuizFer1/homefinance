@@ -1,5 +1,7 @@
+import { isIsoDate } from "../business/rules";
 import type { Ulid } from "../ids/ulid";
 import type { AppState } from "../model/app-state";
+import type { BalanceAdjustment } from "../model/balance-adjustment";
 import { isAlive } from "../model/base";
 import type { Reserve } from "../model/reserve";
 import { filterByMonth } from "../projections/breakdown";
@@ -35,11 +37,53 @@ export function monthBalance(state: AppState, month: string): number {
   );
 }
 
-/** "Saldo total" do Início: o dinheiro que não está separado em reserva nenhuma. */
+/**
+ * Soma dos ajustes de saldo vivos. Linha que não traz um inteiro em `amountMinor`
+ * (versão futura chegando por sync) vale 0: degradar é melhor que derrubar o
+ * Início, e a linha continua no banco.
+ */
+export function adjustmentsTotal(state: AppState): number {
+  let sum = 0;
+  for (const a of Object.values(state.balanceAdjustments)) {
+    if (isAlive(a) && Number.isSafeInteger(a.amountMinor)) sum += a.amountMinor;
+  }
+  return sum;
+}
+
+/**
+ * O dia do ajuste, ou `null` se a linha não traz um 'YYYY-MM-DD' que exista no
+ * calendário (linha de backup ou de versão futura via sync). A data só serve à
+ * lista: sem ela o ajuste continua somando no saldo e continua excluível.
+ */
+export function adjustmentDate(adjustment: BalanceAdjustment): string | null {
+  return isIsoDate(adjustment.occurredOn) ? adjustment.occurredOn : null;
+}
+
+/**
+ * Ajustes vivos, o mais recente primeiro (data e, no empate, id: ULID = ordem de
+ * criação). Sem data válida vale o fim da lista: não há como saber quando foi.
+ */
+export function listAdjustments(state: AppState): BalanceAdjustment[] {
+  return Object.values(state.balanceAdjustments)
+    .filter((a) => isAlive(a) && Number.isSafeInteger(a.amountMinor))
+    .sort((a, b) => {
+      const dayA = adjustmentDate(a) ?? "";
+      const dayB = adjustmentDate(b) ?? "";
+      if (dayA !== dayB) return dayA < dayB ? 1 : -1;
+      return a.id < b.id ? 1 : -1;
+    });
+}
+
+/**
+ * "Saldo total" do Início: o dinheiro que não está separado em reserva nenhuma,
+ * corrigido pelos ajustes de saldo. Os ajustes entram **só aqui**: não são
+ * receita nem despesa, então `totals`, `monthBalance`, o detalhamento, os
+ * insights e a taxa de poupança seguem sem enxergá-los.
+ */
 export function availableBalance(state: AppState): number {
   let saved = 0;
   for (const m of aliveMovements(state)) saved += m.amountMinor;
-  return totals(listTransactions(state)).balanceMinor - saved;
+  return totals(listTransactions(state)).balanceMinor - saved + adjustmentsTotal(state);
 }
 
 /**
