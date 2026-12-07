@@ -1835,3 +1835,76 @@ describe("painel comercial", () => {
     expect(texto(screen.getByTestId("business-capital"))).toBe("R$ 1.000,00");
   });
 });
+
+describe("App · erro ao desenhar uma tela", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Lançamento com data que não é texto: o que um backup ou sync estragado traria. */
+  async function comLinhaEstragada(): Promise<HomeFinanceDb> {
+    const db = await cadastrado();
+    await db.transactions.put(
+      buildRow<Transaction>(
+        seedClock(),
+        {
+          kind: "expense",
+          description: "Luz",
+          amountMinor: 10_000,
+          currency: "BRL",
+          categoryId: null,
+          paymentMethodId: null,
+          cashbackMinor: null,
+          occurredOn: 20260805 as unknown as string,
+          userId: null,
+          recurrenceId: null,
+          occurrenceKey: null,
+        },
+        "01JC000000000000000000LUZ1",
+      ),
+    );
+    return db;
+  }
+
+  it("mostra a mensagem no lugar da tela, mantém as abas e a outra aba abre", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<App {...buildStores(await comLinhaEstragada())} today="2026-08-08" hour={9} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Não deu para mostrar esta tela" })).toBeDefined(),
+    );
+    expect(screen.getByRole("button", { name: "Exportar meus dados" })).toBeDefined();
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+
+    await waitFor(() => expect(screen.queryByText("Não deu para mostrar esta tela")).toBeNull());
+    expect(screen.getByText("Aparência")).toBeDefined();
+  });
+
+  it("erro fora do limite da tela cai no limite da raiz, e tentar de novo recupera", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const stores = buildStores(await cadastrado());
+    let quebrado = true;
+    // `update.ready` é lido no desenho do App, fora do limite da tela.
+    const update = {
+      ...stores.update,
+      ready: {
+        get value() {
+          if (quebrado) throw new Error("estado inesperado");
+          return false;
+        },
+      },
+    } as unknown as typeof stores.update;
+    render(<App {...stores} update={update} today="2026-08-08" hour={9} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Algo deu errado" })).toBeDefined(),
+    );
+    expect(screen.getByRole("button", { name: "Exportar meus dados" })).toBeDefined();
+
+    quebrado = false;
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: /Bom dia/i })).toBeDefined());
+  });
+});
