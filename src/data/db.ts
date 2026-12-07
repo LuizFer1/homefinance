@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import type { Asset } from "../domain/model/asset";
+import type { BalanceAdjustment } from "../domain/model/balance-adjustment";
 import type { BookAccount } from "../domain/model/book-account";
 import type { Budget } from "../domain/model/budget";
 import type { Category } from "../domain/model/category";
@@ -41,6 +42,7 @@ export class HomeFinanceDb extends Dexie {
   readonly assets: Table<Asset, string>;
   readonly debts: Table<Debt, string>;
   readonly invoicePayments: Table<InvoicePayment, string>;
+  readonly balanceAdjustments: Table<BalanceAdjustment, string>;
   readonly meta: Table<MetaRow, string>;
 
   constructor(name = "homefinance") {
@@ -69,6 +71,8 @@ export class HomeFinanceDb extends Dexie {
     this.version(6).stores({ books: "id, dirty", assets: "id, dirty", debts: "id, dirty" });
     // Pagamentos de fatura: tabela nova, nenhuma linha existente muda de forma.
     this.version(7).stores({ invoicePayments: "id, dirty" });
+    // Ajustes de saldo: tabela nova, nenhuma linha existente muda de forma.
+    this.version(8).stores({ balanceAdjustments: "id, dirty" });
     this.users = this.table("users");
     this.categories = this.table("categories");
     this.paymentMethods = this.table("paymentMethods");
@@ -82,6 +86,7 @@ export class HomeFinanceDb extends Dexie {
     this.assets = this.table("assets");
     this.debts = this.table("debts");
     this.invoicePayments = this.table("invoicePayments");
+    this.balanceAdjustments = this.table("balanceAdjustments");
     this.meta = this.table("meta");
   }
 }

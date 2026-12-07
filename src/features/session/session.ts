@@ -250,6 +250,7 @@ export function createSession(deps: SessionDeps): Session {
       assets,
       debts,
       invoicePayments,
+      balanceAdjustments,
     ] = await deps.db.transaction("r", tables, () =>
       Promise.all([
         deps.db.users.toArray(),
@@ -265,6 +266,7 @@ export function createSession(deps: SessionDeps): Session {
         deps.db.assets.toArray(),
         deps.db.debts.toArray(),
         deps.db.invoicePayments.toArray(),
+        deps.db.balanceAdjustments.toArray(),
       ]),
     );
     return resolveMerged({
@@ -281,6 +283,7 @@ export function createSession(deps: SessionDeps): Session {
       assets: toRecord(assets),
       debts: toRecord(debts),
       invoicePayments: toRecord(invoicePayments),
+      balanceAdjustments: toRecord(balanceAdjustments),
     });
   }
 
