@@ -1,5 +1,6 @@
 import type { AppState } from "../model/app-state";
 import { EMPTY_APP_STATE } from "../model/app-state";
+import type { BalanceAdjustment } from "../model/balance-adjustment";
 import type { Reserve, ReserveMovement } from "../model/reserve";
 import { ALIVE } from "../model/row.fake";
 import type { Transaction } from "../model/transaction";
@@ -69,10 +70,20 @@ export function movement(
   };
 }
 
+export function adjustment(
+  id: string,
+  amountMinor: number,
+  occurredOn = "2026-09-12",
+  extra: Partial<BalanceAdjustment> = {},
+): BalanceAdjustment {
+  return { ...ALIVE, id, amountMinor, occurredOn, userId: null, ...extra };
+}
+
 export function stateOf(parts: {
   transactions?: Transaction[];
   reserves?: Reserve[];
   movements?: ReserveMovement[];
+  adjustments?: BalanceAdjustment[];
 }): AppState {
   const byId = <T extends { id: string }>(rows: T[] = []) =>
     Object.fromEntries(rows.map((row) => [row.id, row]));
@@ -81,5 +92,6 @@ export function stateOf(parts: {
     transactions: byId(parts.transactions),
     reserves: byId(parts.reserves),
     reserveMovements: byId(parts.movements),
+    balanceAdjustments: byId(parts.adjustments),
   };
 }

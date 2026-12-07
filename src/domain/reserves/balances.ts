@@ -35,11 +35,29 @@ export function monthBalance(state: AppState, month: string): number {
   );
 }
 
-/** "Saldo total" do Início: o dinheiro que não está separado em reserva nenhuma. */
+/**
+ * Soma dos ajustes de saldo vivos. Linha que não traz um inteiro em `amountMinor`
+ * (versão futura chegando por sync) vale 0: degradar é melhor que derrubar o
+ * Início, e a linha continua no banco.
+ */
+export function adjustmentsTotal(state: AppState): number {
+  let sum = 0;
+  for (const a of Object.values(state.balanceAdjustments)) {
+    if (isAlive(a) && Number.isSafeInteger(a.amountMinor)) sum += a.amountMinor;
+  }
+  return sum;
+}
+
+/**
+ * "Saldo total" do Início: o dinheiro que não está separado em reserva nenhuma,
+ * corrigido pelos ajustes de saldo. Os ajustes entram **só aqui**: não são
+ * receita nem despesa, então `totals`, `monthBalance`, o detalhamento, os
+ * insights e a taxa de poupança seguem sem enxergá-los.
+ */
 export function availableBalance(state: AppState): number {
   let saved = 0;
   for (const m of aliveMovements(state)) saved += m.amountMinor;
-  return totals(listTransactions(state)).balanceMinor - saved;
+  return totals(listTransactions(state)).balanceMinor - saved + adjustmentsTotal(state);
 }
 
 /**
