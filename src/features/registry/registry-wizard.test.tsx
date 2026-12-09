@@ -343,6 +343,48 @@ function escolherCredito() {
   fireEvent.click(screen.getByRole("radio", { name: "Crédito" }));
 }
 
+describe("crédito leva ao cadastro rápido de cartão", () => {
+  it("numa forma nova, escolher Crédito entrega o nome digitado e não abre a etapa Cartão", () => {
+    const onPickCredit = vi.fn();
+    montar({ entity: "paymentMethod", onPickCredit });
+    digitarNome("  Meu roxo ");
+
+    escolherCredito();
+
+    expect(onPickCredit).toHaveBeenCalledExactlyOnceWith("Meu roxo");
+    expect(screen.queryByRole("button", { name: "Cartão" })).toBeNull();
+  });
+
+  it("os outros tipos seguem no wizard, sem chamar o atalho", () => {
+    const onPickCredit = vi.fn();
+    montar({ entity: "paymentMethod", onPickCredit });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Pix" }));
+
+    expect(onPickCredit).not.toHaveBeenCalled();
+    expect((screen.getByRole("radio", { name: "Pix" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("na edição de uma forma existente, Crédito segue pelas etapas do wizard (Nome, Cartão, Cor)", () => {
+    const onPickCredit = vi.fn();
+    const pix: PaymentMethod = { ...METODO, kind: "pix", name: "Pix" };
+    montar({ entity: "paymentMethod", editing: pix, onPickCredit });
+
+    escolherCredito();
+
+    expect(onPickCredit).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Cartão" })).toBeDefined();
+  });
+
+  it("devolve o nome ao voltar do cadastro rápido", () => {
+    montar({ entity: "paymentMethod", initialName: "Meu roxo" });
+
+    expect((screen.getByRole("textbox", { name: "Nome" }) as HTMLInputElement).value).toBe(
+      "Meu roxo",
+    );
+  });
+});
+
 describe("cartão de crédito", () => {
   it("só crédito ganha a etapa de dados do cartão", () => {
     montar({ entity: "paymentMethod" });

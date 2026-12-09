@@ -46,6 +46,15 @@ export interface RegistryWizardProps {
   onCancel: () => void;
   /** Só na edição: segurar a lixeira do cabeçalho exclui o registro. */
   onDelete?: () => void;
+  /**
+   * Escolher "Crédito" numa forma NOVA entrega o que já foi digitado a quem abre o
+   * `QuickCardSheet`: criar cartão tem um caminho só (Cartão → Nome e cor → Prévia, "Salvar
+   * cartão"), venha do Cadastros, do lançamento ou da importação. Sem isto, ou na edição de
+   * uma forma que já existe, "Crédito" segue pelas etapas Nome → Cartão → Cor deste wizard.
+   */
+  onPickCredit?: (name: string) => void;
+  /** Nome já digitado, ao voltar do `QuickCardSheet` cancelado. */
+  initialName?: string;
 }
 
 const STEPS = ["Nome", "Ícone", "Cor"] as const;
@@ -150,11 +159,13 @@ export function RegistryWizard({
   onSubmit,
   onCancel,
   onDelete,
+  onPickCredit,
+  initialName = "",
 }: RegistryWizardProps) {
   const isPayment = entity === "paymentMethod";
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"next" | "back">("next");
-  const [name, setName] = useState(editing?.name ?? "");
+  const [name, setName] = useState(editing?.name ?? initialName);
   const [icon, setIcon] = useState(editing?.icon ?? (isPayment ? "wallet" : "tag"));
   const [color, setColor] = useState(editing?.color ?? "slate");
   // 'other' é o único default que não afirma nada errado sobre a forma. Nascer
@@ -382,7 +393,11 @@ export function RegistryWizard({
                           value={value}
                           icon={PAYMENT_KIND_ICONS[value]}
                           checked={kind === value}
-                          onSelect={() => setKind(value)}
+                          onSelect={() =>
+                            value === "credit" && editing === null && onPickCredit !== undefined
+                              ? onPickCredit(name.trim())
+                              : setKind(value)
+                          }
                         >
                           {PAYMENT_KIND_LABELS[value]}
                         </RadioChip>

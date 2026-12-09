@@ -29,6 +29,8 @@ export interface QuickCardSheetProps {
   /** O cartão já gravado: quem abriu o sheet o seleciona no seu lugar. */
   onCreated: (card: PaymentMethod) => void;
   onCancel: () => void;
+  /** Nome já digitado antes de abrir o sheet (a forma de pagamento nova que virou cartão). */
+  initialName?: string;
 }
 
 const STEPS = ["Cartão", "Nome e cor", "Prévia"] as const;
@@ -53,11 +55,12 @@ export function QuickCardSheet({
   onCreate,
   onCreated,
   onCancel,
+  initialName = "",
 }: QuickCardSheetProps) {
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"next" | "back">("next");
   const [card, setCard] = useState<CardFieldsValue>({ bank: "", closingDay: "", dueDay: "" });
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [color, setColor] = useState<ColorToken>("violet");
   // Falha ao gravar (rede/IndexedDB): fica no pé. Erro de campo mora sob o campo.
   const [problem, setProblem] = useState<string | null>(null);

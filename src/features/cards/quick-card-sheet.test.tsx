@@ -105,6 +105,27 @@ describe("cadastro rápido de cartão", () => {
     expect(screen.getByLabelText("Nome").getAttribute("aria-describedby")).toBe(alerta.id);
   });
 
+  it("abre com o nome já digitado em 'Nova forma de pagamento'", async () => {
+    const onCreate = vi.fn(async () => salvo({} as PaymentMethodDraft));
+    render(
+      <QuickCardSheet
+        existingNames={[]}
+        initialName="Meu roxo"
+        onCreate={onCreate as never}
+        onCreated={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    preencher("Inter", "10", "20");
+    continuar();
+
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Meu roxo");
+    continuar();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar cartão" }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: "Meu roxo" }));
+  });
+
   it("o nome sugerido é o banco e a prévia mostra cor e ciclo", () => {
     montar();
     preencher("Nubank", "5", "12");
