@@ -157,17 +157,12 @@ export function DashboardPage({
   const header = (
     <>
       <PageHeader title="Resumo" action={<PrivacyToggle />} />
-      <div class="mt-3 flex items-center justify-between gap-2">
+      {/*
+        O histórico dos meses tem uma entrada só, a linha "Últimos 6 meses" do card do saldo:
+        o ícone ao lado do seletor abria o mesmo sheet e a tela parecia ter duas coisas.
+      */}
+      <div class="mt-3">
         <MonthPicker month={month} current={current} onChange={setMonth} />
-        <button
-          type="button"
-          aria-label="Histórico dos meses"
-          onClick={() => setSheet("history")}
-          class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg
-            shadow-[var(--hf-card-ring)]"
-        >
-          <Icon name="clock-counter-clockwise" size={20} />
-        </button>
       </div>
     </>
   );

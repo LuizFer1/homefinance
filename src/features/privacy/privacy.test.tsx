@@ -277,6 +277,17 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
       expect(leaks(container)).toEqual([]);
     });
 
+    it("o valor mostrado ao tocar na barra do histórico também sai mascarado", () => {
+      setHideValues(true);
+      const { container } = render(<DashboardPage items={all} state={full} today="2026-09-20" />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Últimos 6 meses" }));
+      fireEvent.click(screen.getByTestId("bar-pick-2026-08"));
+
+      expect(screen.getByTestId("bar-detail-2026-08").textContent).toContain(MASK);
+      expect(leaks(container)).toEqual([]);
+    });
+
     it("o dia aberto pelo calendário também não mostra valor", () => {
       setHideValues(true);
       const { container } = render(<DashboardPage items={all} state={full} today="2026-09-20" />);

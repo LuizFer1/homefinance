@@ -244,6 +244,65 @@ describe("DashboardPage", () => {
     expect(sheet.getByText(/^Faltou em média R\$\s300 por mês nos meses fechados$/u)).toBeDefined();
   });
 
+  it("o histórico tem uma entrada só: a linha do card, sem o ícone ao lado do seletor (RES-8)", () => {
+    render(
+      <DashboardPage
+        items={[record({ id: "a", amountMinor: 30_000, occurredOn: "2026-07-05" })]}
+        state={stateWith()}
+        today={TODAY}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Histórico dos meses" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Últimos 6 meses" })).toHaveLength(1);
+  });
+
+  it("mês sem lançamento mostra '—' e 'sem lançamentos', não 'R$ 0,00 sobrou'", () => {
+    render(
+      <DashboardPage
+        items={[record({ id: "a", amountMinor: 30_000, occurredOn: "2026-07-05" })]}
+        state={stateWith()}
+        today={TODAY}
+      />,
+    );
+
+    tap("Últimos 6 meses");
+    const sheet = openSheet("Últimos 6 meses") as HTMLElement;
+    const june = within(within(sheet).getByTestId("bar-row-2026-06"));
+    expect(june.getByText("—")).toBeDefined();
+    expect(june.getByText("sem lançamentos")).toBeDefined();
+    expect(june.queryByText(/sobrou|faltou/)).toBeNull();
+    expect(june.queryByRole("button")).toBeNull();
+    // Mês com dado segue como era.
+    const july = within(within(sheet).getByTestId("bar-row-2026-07"));
+    expect(july.getByText("faltou")).toBeDefined();
+  });
+
+  it("tocar nas barras mostra receita e despesa do mês, e tocar de novo esconde", () => {
+    render(
+      <DashboardPage
+        items={[
+          record({ id: "a", kind: "income", amountMinor: 60_000, occurredOn: "2026-07-02" }),
+          record({ id: "b", amountMinor: 30_000, occurredOn: "2026-07-05" }),
+        ]}
+        state={stateWith()}
+        today={TODAY}
+      />,
+    );
+
+    tap("Últimos 6 meses");
+    const sheet = within(openSheet("Últimos 6 meses") as HTMLElement);
+    expect(sheet.queryByTestId("bar-detail-2026-07")).toBeNull();
+
+    fireEvent.click(sheet.getByTestId("bar-pick-2026-07"));
+    const detail = sheet.getByTestId("bar-detail-2026-07").textContent ?? "";
+    expect(detail).toMatch(/Receita R\$\s600,00/u);
+    expect(detail).toMatch(/Despesa R\$\s300,00/u);
+
+    fireEvent.click(sheet.getByTestId("bar-pick-2026-07"));
+    expect(sheet.queryByTestId("bar-detail-2026-07")).toBeNull();
+  });
+
   it("sem mês fechado a série não mostra média", () => {
     render(
       <DashboardPage
@@ -1147,6 +1206,37 @@ describe("DashboardPage", () => {
       expect(screen.getByTestId("heat-average").textContent).toContain("35");
       expect(screen.getByTestId("heat-peak").textContent).toContain("300");
       expect(screen.getByTestId("heat-empty").textContent).toBe("8");
+    });
+
+    it("dia futuro é só contorno, diferente do dia passado sem saída (RES-9)", () => {
+      render(<DashboardPage items={month} state={stateWith()} today={TODAY} />);
+      tap("Saídas por dia");
+
+      const past = screen.getByTestId("heat-day-6"); // passado, sem saída
+      const future = screen.getByTestId("heat-day-20");
+      expect(past.className).toContain("bg-surface-2");
+      expect(past.getAttribute("data-future")).toBeNull();
+      expect(future.getAttribute("data-future")).toBe("true");
+      expect(future.className).not.toContain("bg-surface-2");
+      expect(future.className).toContain("inset_0_0_0_1px");
+      // Hoje não é futuro.
+      expect(screen.getByTestId("heat-day-10").getAttribute("data-future")).toBeNull();
+      expect(future.getAttribute("aria-label")).toBe("Dia 20: ainda não chegou");
+    });
+
+    it("a legenda diz menos → mais e o que é o contorno; a célula não repete o valor", () => {
+      render(<DashboardPage items={month} state={stateWith()} today={TODAY} />);
+      tap("Saídas por dia");
+
+      const legend = screen.getByTestId("heat-legend");
+      expect(legend.textContent).toContain("menos");
+      expect(legend.textContent).toContain("mais");
+      expect(legend.textContent).toContain("dia que ainda não chegou");
+      expect(legend.querySelectorAll("[data-testid^='heat-legend-']")).toHaveLength(5);
+      // O valor sai da célula (a ~9 px não se lia): fica no rótulo e no sheet do dia.
+      const cell = screen.getByTestId("heat-day-3");
+      expect(cell.textContent).toBe("3");
+      expect(cell.getAttribute("aria-label")).toMatch(/^Dia 3: saída de R\$\s300,00$/u);
     });
 
     it("tocar no dia fecha o calendario e lista os lancamentos dele", () => {
