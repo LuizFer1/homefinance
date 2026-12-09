@@ -49,6 +49,7 @@ export const HELP_STRUCTURE: readonly HelpEntryShape[] = [
   { id: "start-categories", topic: "start" },
   { id: "start-category-suggestion", topic: "start" },
   { id: "start-apply-similar", topic: "start" },
+  { id: "start-app-icon", topic: "start" },
   { id: "recurrence-create", topic: "recurrence" },
   { id: "recurrence-installments", topic: "recurrence" },
   { id: "recurrence-variable", topic: "recurrence" },
@@ -186,6 +187,54 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       "Sim. Em **Ajustes**, abra **Categorias** ou **Formas de pagamento**. O app já vem com alguns padrões, e você pode renomear, trocar cor e ícone ou criar os seus.",
       "Apagar uma categoria não apaga os lançamentos dela: eles passam a aparecer como **Sem categoria**.",
     ],
+  },
+  "start-app-icon": {
+    question: "O ícone do app continua o antigo?",
+    link: { label: "Abrir Ajustes", target: "config" },
+    answer: [
+      "A logo do app mudou, mas o ícone da tela inicial é gravado quando o app é instalado, e só o sistema do celular o troca. No Android o Chrome faz isso sozinho depois de algum tempo; no iPhone só reinstalando.",
+      "Cuidado: **remover o atalho pode apagar os dados do app** neste aparelho. Antes de qualquer remoção, faça uma cópia em **Exportar dados** e guarde o arquivo. Sem a cópia, não remova.",
+    ],
+    variants: {
+      android: [
+        {
+          title: "Abra o app algumas vezes",
+          detail:
+            "O Chrome confere o ícone de tempos em tempos, ao abrir o app, e troca sozinho. Ele pode pedir uma confirmação: aceite.",
+        },
+        {
+          title: "Se continuar o antigo, exporte seus dados",
+          detail:
+            "Em **Ajustes**, toque em **Exportar dados** e guarde o arquivo onde só você acessa. Sem esta cópia, não siga adiante.",
+        },
+        {
+          title: "Remova o atalho e instale de novo pela página",
+          detail:
+            "Com a página do app aberta no Chrome, use o menu e **Instalar app**. Depois, em **Ajustes**, toque em **Importar backup** e escolha o arquivo.",
+        },
+      ],
+      iphone: [
+        {
+          title: "Entenda: o ícone só troca reinstalando",
+          detail:
+            "O iPhone grava o ícone na hora em que o app é adicionado à tela de início e nunca o atualiza sozinho.",
+        },
+        {
+          title: "Exporte seus dados antes",
+          detail:
+            "No iPhone, remover o atalho apaga os dados do app. Em **Ajustes**, toque em **Exportar dados** e guarde o arquivo em um lugar seguro, como o app Arquivos.",
+        },
+        {
+          title: "Remova o atalho e adicione de novo",
+          detail:
+            "No Safari, abra a página do app e use Compartilhar, depois **Adicionar à Tela de Início**.",
+        },
+        {
+          title: "Restaure a cópia",
+          detail: "Em **Ajustes**, toque em **Importar backup** e escolha o arquivo guardado.",
+        },
+      ],
+    },
   },
   "recurrence-create": {
     question: "Como faço um lançamento se repetir todo mês?",

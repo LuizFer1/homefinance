@@ -81,6 +81,24 @@ describe("conteúdo da ajuda", () => {
     }
   });
 
+  it("o artigo do ícone antigo manda exportar antes de remover o atalho, nos dois sistemas", () => {
+    const copy = HELP_TEXT_PT["start-app-icon"];
+    expect(copy?.question).toBe("O ícone do app continua o antigo?");
+    const steps = (list: readonly { title: string; detail?: string }[] = []) =>
+      plainText(list.map((step) => `${step.title} ${step.detail ?? ""}`).join(" "));
+    const answer = plainText((copy?.answer ?? []).join(" "));
+    // Nunca afirma que remover é seguro: o aviso de perda de dados vem antes.
+    expect(answer).toContain("remover o atalho pode apagar os dados");
+    for (const platform of ["android", "iphone"] as const) {
+      const text = steps(copy?.variants?.[platform]);
+      expect(text, platform).toContain("Exportar dados");
+      expect(text.indexOf("Exportar dados"), platform).toBeLessThan(text.indexOf("Remova"));
+      expect(text, platform).toContain("Importar backup");
+    }
+    expect(steps(copy?.variants?.iphone)).toContain("apaga os dados do app");
+    expect(steps(copy?.variants?.android)).toContain("algumas vezes");
+  });
+
   it("o tema das abas descreve o Saldo total e a aba Negócio", () => {
     const text = plainText((HELP_TEXT_PT["start-tabs"]?.answer ?? []).join(" "));
     expect(text).toContain("Início mostra o Saldo total");
@@ -99,6 +117,7 @@ describe("conteúdo da ajuda", () => {
       "recurrence-adjust",
       "recurrence-installments",
       "reserves-move",
+      "start-app-icon",
       "sync-pair",
     ]);
   });
