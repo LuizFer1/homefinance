@@ -53,5 +53,5 @@ export const FALLBACK_ICON_LABEL = "Ícone";
 
 /** Nome em português da chave; chave sem rótulo cai em "Ícone" em vez de quebrar. */
 export function iconLabel(key: string): string {
-  return key in ICON_SET ? ICON_LABELS[key as IconKey] : FALLBACK_ICON_LABEL;
+  return Object.hasOwn(ICON_SET, key) ? ICON_LABELS[key as IconKey] : FALLBACK_ICON_LABEL;
 }

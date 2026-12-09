@@ -25,6 +25,11 @@ describe("IconPicker", () => {
     expect(Object.keys(ICON_LABELS).sort()).toEqual(Object.keys(ICON_SET).sort());
   });
 
+  it("chave do protótipo (toString, constructor) cai no rótulo neutro, não numa função", () => {
+    expect(iconLabel("toString")).toBe(FALLBACK_ICON_LABEL);
+    expect(iconLabel("constructor")).toBe(FALLBACK_ICON_LABEL);
+  });
+
   it("chave desconhecida não quebra: rótulo neutro e continua marcada", () => {
     expect(iconLabel("futuro-v9")).toBe(FALLBACK_ICON_LABEL);
     render(
