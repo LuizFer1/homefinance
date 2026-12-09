@@ -281,6 +281,25 @@ describe("BudgetsPage", () => {
     expect(screen.queryByRole("radio", { name: "Investimentos" })).toBeNull();
   });
 
+  it("gasto em Transferência sem meta não oferece Definir meta", () => {
+    const transfer = defaultId("categories", "transfer");
+    open({
+      state: {
+        ...state,
+        categories: {
+          ...state.categories,
+          [transfer]: { ...category(transfer, "Transferência"), kind: "both" },
+        },
+      },
+      items: [...items, tx("t", "expense", 5_000, "2026-09-07", transfer)],
+    });
+
+    const semMeta = within(screen.getByRole("region", { name: "Gastos sem meta" }));
+    expect(semMeta.getByText("Transferência")).toBeDefined();
+    expect(semMeta.queryByRole("button", { name: "Definir meta para Transferência" })).toBeNull();
+    expect(semMeta.getByRole("button", { name: "Definir meta para Pet" })).toBeDefined();
+  });
+
   it("meta já gravada para Transferência continua na lista de metas", () => {
     const transfer = defaultId("categories", "transfer");
     open({

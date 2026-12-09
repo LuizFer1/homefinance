@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { budgetableCategories, budgetOf } from "../../domain/budgets/list";
+import { budgetableCategories, budgetOf, isBudgetable } from "../../domain/budgets/list";
 import {
   type BudgetStatus,
   budgetReport,
@@ -219,8 +219,8 @@ function UnbudgetedRow({
           {brl(spend.spentMinor)} em {monthLabelShort(month)}
         </span>
       </span>
-      {/* "Sem categoria" não é uma categoria: não tem como ter meta. */}
-      {category !== null && (
+      {/* "Sem categoria" não é uma categoria, e transferência/investimento não são gasto: sem meta. */}
+      {category !== null && isBudgetable(category) && (
         <Button
           variant="small"
           icon="plus"
@@ -385,7 +385,9 @@ function BudgetSheet({
               </fieldset>
             ) : (
               <fieldset
-                aria-describedby={blocked === "Categoria" ? "budget-category-error" : undefined}
+                aria-describedby={
+                  blocked === "Categoria" && category === null ? "budget-category-error" : undefined
+                }
               >
                 <legend class="sr-only">Categoria</legend>
                 {blocked === "Categoria" && category === null && (
