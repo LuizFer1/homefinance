@@ -94,6 +94,49 @@ export function fittedSize(size: number, chars: number): number {
   return Math.round(size * (step?.scale ?? FIT_SMALLEST));
 }
 
+/**
+ * Quadros de meia largura (grade de 2 colunas): o miolo útil tem ~111 px em 360, um terço do
+ * saldo grande. Somar 3 ao comprimento faz os mesmos degraus de `fittedSize` descerem 3
+ * caracteres antes: "R$ 12.000,00" (9) ainda cabe no corpo cheio, "R$ 123.456,78" (10) não.
+ */
+export const HALF_WIDTH_EXTRA = 3;
+
+export interface FitAmountProps {
+  minor: number;
+  /** Corpo em px até o qual o valor cresce; abaixo disso ele encolhe por degraus. */
+  size: number;
+  /** Caracteres somados à contagem antes de escolher o degrau. */
+  extra?: number;
+  class?: string;
+  testId?: string;
+}
+
+/**
+ * Valor em texto corrido (com "R$ " e centavos) cujo corpo encolhe em vez de cortar. É o par
+ * de `Money` para quadros estreitos: nunca `truncate` em dinheiro, porque "R$ 1.100…" some com
+ * o que o quadro existe para mostrar.
+ */
+export function FitAmount({
+  minor,
+  size,
+  extra = HALF_WIDTH_EXTRA,
+  class: className = "",
+  testId,
+}: FitAmountProps) {
+  const { sign, whole, cents } = moneyParts(minor);
+  const fontSize = fittedSize(size, (sign + whole + cents).length + extra);
+
+  return (
+    <span
+      data-testid={testId}
+      class={`hf-num block whitespace-nowrap ${className}`.trim()}
+      style={{ fontSize: `${fontSize}px` }}
+    >
+      {brl(minor)}
+    </span>
+  );
+}
+
 export interface MoneyProps {
   minor: number;
   signed?: "auto" | "always";

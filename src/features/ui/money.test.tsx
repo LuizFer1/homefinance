@@ -1,7 +1,16 @@
 import { cleanup, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it } from "vitest";
 import { hideValues } from "../privacy/privacy";
-import { compactBRL, fittedSize, MINUS, Money, moneyParts, shortBRL, signedBRL } from "./money";
+import {
+  compactBRL,
+  FitAmount,
+  fittedSize,
+  MINUS,
+  Money,
+  moneyParts,
+  shortBRL,
+  signedBRL,
+} from "./money";
 
 afterEach(cleanup);
 
@@ -85,6 +94,35 @@ describe("Money com fit", () => {
     render(<Money minor={-123_456_789} size={44} fit testId="oculto" />);
     expect(sizeOf("oculto")).toBe("44px");
     hideValues.value = false;
+  });
+});
+
+describe("FitAmount (quadros de meia largura)", () => {
+  const sizeOf = (testId: string) => (screen.getByTestId(testId) as HTMLElement).style.fontSize;
+
+  it("R$ 12.000,00 fica no corpo cheio e valores maiores encolhem, sem truncate", () => {
+    render(
+      <>
+        <FitAmount minor={1_200_000} size={18} testId="doze-mil" />
+        <FitAmount minor={2_100_000} size={18} testId="vinte-e-um-mil" />
+        <FitAmount minor={12_345_678_90} size={18} testId="grande" />
+      </>,
+    );
+
+    expect(sizeOf("doze-mil")).toBe("17px");
+    expect(sizeOf("vinte-e-um-mil")).toBe("17px");
+    expect(Number.parseInt(sizeOf("grande"), 10)).toBeLessThan(15);
+    // O texto é inteiro: nada de reticências, e a classe não corta.
+    expect((screen.getByTestId("doze-mil").textContent ?? "").replace(/ /gu, " ")).toBe(
+      "R$ 12.000,00",
+    );
+    expect(screen.getByTestId("grande").className).not.toContain("truncate");
+    expect(screen.getByTestId("grande").className).toContain("whitespace-nowrap");
+  });
+
+  it("valor curto fica no corpo cheio", () => {
+    render(<FitAmount minor={85_000} size={18} testId="curto" />);
+    expect(sizeOf("curto")).toBe("18px");
   });
 });
 
