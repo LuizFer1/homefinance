@@ -95,6 +95,12 @@ function escolher(nome: RegExp | string) {
   fireEvent.click(screen.getByRole("radio", { name: nome }));
 }
 
+/** "Nas contas" e cashback moram em "Mais opções", recolhido de saída: abre só se estiver fechado. */
+function maisOpcoes() {
+  const botao = screen.getByRole("button", { name: /^Mais opções/ });
+  if (botao.getAttribute("aria-expanded") === "false") fireEvent.click(botao);
+}
+
 /** Nomes oferecidos na grade em foco, na ordem em que aparecem. */
 function opcoes(): string[] {
   return screen.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent ?? "");
@@ -384,6 +390,7 @@ describe("cashback condicionado", () => {
   it("mostra o campo para credito e para debito", () => {
     montar();
     ateOPagamento();
+    maisOpcoes();
 
     escolher(/^Cartao credito/);
     expect(screen.getByLabelText(/cashback/i)).toBeDefined();
@@ -395,6 +402,7 @@ describe("cashback condicionado", () => {
   it("esconde o campo para dinheiro, pix e outros", () => {
     montar();
     ateOPagamento();
+    maisOpcoes();
 
     for (const nome of ["Dinheiro", "Pix", "Vale"]) {
       escolher(nome);
@@ -405,6 +413,7 @@ describe("cashback condicionado", () => {
   it("esconde o campo sem forma de pagamento escolhida", () => {
     montar();
     ateOPagamento();
+    maisOpcoes();
 
     expect(screen.queryByLabelText(/cashback/i)).toBeNull();
   });
@@ -414,11 +423,13 @@ describe("cashback condicionado", () => {
     montar();
     ateOPagamento();
     escolher(/^Cartao credito/);
+    maisOpcoes();
     expect(screen.getByLabelText(/cashback/i)).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: /Dados/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Receita" }));
     fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
+    maisOpcoes();
 
     expect(screen.queryByLabelText(/cashback/i)).toBeNull();
   });
@@ -472,6 +483,61 @@ describe("limpeza do cashback", () => {
   });
 });
 
+describe("etapa Pagamento: data à vista e opções recolhidas", () => {
+  it("a data vem antes da lista de formas de pagamento", () => {
+    montar();
+    ateOPagamento();
+
+    const hoje = screen.getByRole("button", { name: "Hoje" });
+    const primeiraForma = screen.getByRole("radio", { name: "Sem forma de pagamento" });
+    // DOCUMENT_POSITION_FOLLOWING: a forma vem depois da data no documento.
+    expect(hoje.compareDocumentPosition(primeiraForma) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getByRole("button", { name: "Ontem" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Outra data" })).toBeDefined();
+  });
+
+  it("Nas contas e cashback nascem recolhidos e abrem em Mais opções", () => {
+    montar();
+    ateOPagamento();
+    escolher(/^Cartao credito/);
+
+    const botao = screen.getByRole("button", { name: /^Mais opções/ });
+    expect(botao.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("radio", { name: "Transferência" })).toBeNull();
+    expect(screen.queryByLabelText(/cashback/i)).toBeNull();
+
+    fireEvent.click(botao);
+
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Transferência" })).toBeDefined();
+    expect(screen.getByLabelText(/cashback/i)).toBeDefined();
+  });
+
+  it("recolhido, diz o que está escolhido fora do padrão", () => {
+    montar();
+    ateOPagamento();
+    maisOpcoes();
+    escolher("Transferência");
+    fireEvent.click(screen.getByRole("button", { name: /^Mais opções/ }));
+
+    expect(screen.getByRole("button", { name: /Mais opções · Transferência/ })).toBeDefined();
+  });
+
+  it("a edição de uma transferência já abre as opções, para o valor não ficar escondido", () => {
+    montar({ editing: { ...RECORD, reportState: "transfer" } });
+    fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
+
+    expect(screen.getByRole("button", { name: /^Mais opções/ }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+    expect((screen.getByRole("radio", { name: "Transferência" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+  });
+});
+
 describe("estado nas contas", () => {
   it("lançamento novo sem escolha não grava reportState", () => {
     const { onSubmit } = montar();
@@ -484,6 +550,7 @@ describe("estado nas contas", () => {
   it("marcar como transferência emite reportState transfer", () => {
     const { onSubmit } = montar();
     ateOPagamento();
+    maisOpcoes();
     escolher("Transferência");
     enviar();
 
@@ -508,6 +575,7 @@ describe("estado nas contas", () => {
     const futuro = { ...RECORD, reportState: "archived" } as unknown as Transaction;
     const { onSubmit } = montar({ editing: futuro });
     fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
+    maisOpcoes();
     expect((screen.getByRole("radio", { name: "Conta" }) as HTMLInputElement).checked).toBe(true);
 
     enviar();

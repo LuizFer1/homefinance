@@ -244,6 +244,11 @@ export function TransactionWizard({
   // Sugestão dispensada, por categoria: mudar a descrição para outra loja pode
   // sugerir outra categoria, e essa o usuário ainda não viu.
   const [dismissedSuggestion, setDismissedSuggestion] = useState<Ulid | null>(null);
+  // "Mais opções" da etapa Pagamento (Nas contas e cashback): aberto de saída só quando a
+  // edição já traz um valor fora do padrão, para ele não ficar escondido de quem o conferiria.
+  const [moreOpen, setMoreOpen] = useState(
+    editing !== null && (initialCount !== "counts" || editing.cashbackMinor != null),
+  );
 
   const selectedMethod = paymentMethods.find((method) => method.id === paymentMethodId) ?? null;
   const showsCashback = offersCashback(selectedMethod?.kind ?? null, kind);
@@ -1043,7 +1048,24 @@ export function TransactionWizard({
                 </span>
               </p>
 
-              <fieldset class="mt-4">
+              {/*
+                A data vem antes da lista de formas: a lista cresce com os cartões e a data
+                (Hoje / Ontem / Outra data) ficava abaixo da dobra, escondida de quem lança a
+                despesa de ontem.
+              */}
+              <div class="mt-4">
+                <DateChips
+                  value={occurredOn}
+                  today={today}
+                  onChange={(next) => {
+                    setOccurredOn(next);
+                    // Na etapa Repetir, o dia default acompanha a data escolhida aqui.
+                    if (repeatMode !== "repeats") setScheduleN(Number(next.slice(8, 10)) || 1);
+                  }}
+                />
+              </div>
+
+              <fieldset class="mt-5">
                 <legend class={LABEL}>Forma de pagamento</legend>
                 {paymentMethods.length === 0 && !methodIsDead ? (
                   <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
@@ -1087,18 +1109,6 @@ export function TransactionWizard({
                 )}
               </fieldset>
 
-              <div class="mt-5">
-                <DateChips
-                  value={occurredOn}
-                  today={today}
-                  onChange={(next) => {
-                    setOccurredOn(next);
-                    // Na etapa Repetir, o dia default acompanha a data escolhida aqui.
-                    if (repeatMode !== "repeats") setScheduleN(Number(next.slice(8, 10)) || 1);
-                  }}
-                />
-              </div>
-
               {offersInstallments && (
                 <InstallmentStepper
                   count={installmentCount}
@@ -1115,52 +1125,84 @@ export function TransactionWizard({
                 </p>
               )}
 
-              <fieldset class="mt-5">
-                <legend class={LABEL}>Nas contas</legend>
-                <Segmented
-                  name="count-mode"
-                  legend="Nas contas"
-                  dense
-                  class="mt-2"
-                  options={COUNT_OPTIONS}
-                  value={countMode}
-                  onChange={setCountMode}
-                />
-                <p class={HINT}>{COUNT_HINTS[countMode]}</p>
-              </fieldset>
+              {/*
+                "Nas contas" e cashback são exceções: quase todo lançamento conta como está e
+                não tem cashback. Recolhidos, a etapa decide só o que a maioria decide; abertos
+                de saída quando a edição já traz um valor fora do padrão.
+              */}
+              <button
+                type="button"
+                aria-expanded={moreOpen}
+                aria-controls="more-options"
+                onClick={() => setMoreOpen(!moreOpen)}
+                class="hf-press mt-5 flex min-h-11 w-full items-center gap-2 rounded-lg text-left
+                  text-sm font-semibold text-accent"
+              >
+                <span class="min-w-0 flex-1 truncate">
+                  Mais opções
+                  {!moreOpen && countMode !== "counts" && (
+                    <span class="font-normal text-muted">
+                      {" "}
+                      · {COUNT_OPTIONS.find((option) => option.value === countMode)?.label}
+                    </span>
+                  )}
+                  {!moreOpen && showsCashback && cashback !== "" && (
+                    <span class="font-normal text-muted"> · cashback</span>
+                  )}
+                </span>
+                <Icon name={moreOpen ? "caret-up" : "caret-down"} size={16} />
+              </button>
 
-              {showsCashback && (
-                <div class="hf-disclose mt-5">
-                  <div class="flex items-center gap-2">
-                    <label class={LABEL} for="cashback">
-                      Cashback
-                    </label>
-                    <span class="rounded bg-accent-900 px-1.5 py-0.5 text-[10px] font-semibold text-accent-200">
-                      {CASHBACK_SOURCE[selectedMethod?.kind ?? ""] ?? ""}
-                    </span>
-                  </div>
-                  <div class="relative mt-2">
-                    <span
-                      aria-hidden="true"
-                      class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted"
-                    >
-                      R$
-                    </span>
-                    <input
-                      id="cashback"
-                      name="cashback"
-                      type="text"
-                      inputMode="numeric"
-                      autocomplete="off"
-                      placeholder="0,00"
-                      class={`${FIELD_SHEET} hf-num pl-10`}
-                      value={maskDigits(cashback)}
-                      onInput={(event) => setCashback(digitsOf(event.currentTarget))}
+              {moreOpen && (
+                <div id="more-options" class="hf-disclose">
+                  <fieldset class="mt-5">
+                    <legend class={LABEL}>Nas contas</legend>
+                    <Segmented
+                      name="count-mode"
+                      legend="Nas contas"
+                      dense
+                      class="mt-2"
+                      options={COUNT_OPTIONS}
+                      value={countMode}
+                      onChange={setCountMode}
                     />
-                  </div>
-                  <p class={HINT}>
-                    Quanto voltou. Não entra no saldo — fica registrado na despesa.
-                  </p>
+                    <p class={HINT}>{COUNT_HINTS[countMode]}</p>
+                  </fieldset>
+
+                  {showsCashback && (
+                    <div class="hf-disclose mt-5">
+                      <div class="flex items-center gap-2">
+                        <label class={LABEL} for="cashback">
+                          Cashback
+                        </label>
+                        <span class="rounded bg-accent-900 px-1.5 py-0.5 text-[10px] font-semibold text-accent-200">
+                          {CASHBACK_SOURCE[selectedMethod?.kind ?? ""] ?? ""}
+                        </span>
+                      </div>
+                      <div class="relative mt-2">
+                        <span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted"
+                        >
+                          R$
+                        </span>
+                        <input
+                          id="cashback"
+                          name="cashback"
+                          type="text"
+                          inputMode="numeric"
+                          autocomplete="off"
+                          placeholder="0,00"
+                          class={`${FIELD_SHEET} hf-num pl-10`}
+                          value={maskDigits(cashback)}
+                          onInput={(event) => setCashback(digitsOf(event.currentTarget))}
+                        />
+                      </div>
+                      <p class={HINT}>
+                        Quanto voltou. Não entra no saldo — fica registrado na despesa.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </>

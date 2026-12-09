@@ -90,6 +90,7 @@ describe("wizard de lançamento: cartões", () => {
     ateOPagamento();
 
     fireEvent.click(screen.getByRole("radio", { name: /^Itaú Platinum/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Mais opções/ }));
     expect(screen.getByLabelText(/cashback/i)).toBeDefined();
     enviar();
 
@@ -104,6 +105,7 @@ describe("wizard de lançamento: cartões", () => {
     ateOPagamento();
 
     fireEvent.click(screen.getByRole("radio", { name: "Pix" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Mais opções/ }));
 
     expect(screen.queryByLabelText(/cashback/i)).toBeNull();
   });
