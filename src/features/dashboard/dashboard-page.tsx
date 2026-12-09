@@ -323,13 +323,13 @@ export function DashboardPage({
             )}
             {(categories.length > shown.length ||
               (onOpenBudgets !== undefined && budgets.length > 0)) && (
-              <div class="mt-4 grid grid-cols-2 gap-2.5">
-                {categories.length > shown.length ? (
+              // Largura pelo conteúdo e quebra de linha, não duas colunas fixas: em `grid-cols-2` o
+              // rótulo era cortado ("Ver todas a…") e um link sozinho ficava na coluna da direita.
+              <div class="mt-4 flex flex-wrap gap-2.5">
+                {categories.length > shown.length && (
                   <Button variant="outline" onClick={() => setSheet("categories")}>
                     Ver todas as {categories.length}
                   </Button>
-                ) : (
-                  <span />
                 )}
                 {onOpenBudgets !== undefined && budgets.length > 0 && (
                   <Button variant="outline" onClick={onOpenBudgets}>

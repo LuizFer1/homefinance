@@ -813,6 +813,57 @@ describe("DashboardPage", () => {
       expect(sheet.getByText("Cat G")).toBeDefined();
     });
 
+    describe("links do rodapé (#171)", () => {
+      const footer = (name: string) =>
+        screen.getByRole("button", { name }).parentElement as HTMLElement;
+
+      it("com dois links: largura pelo conteúdo, quebra de linha e rótulos inteiros", () => {
+        render(
+          <DashboardPage
+            items={spend}
+            state={withBudgets(budget("A", 100_000))}
+            today={TODAY}
+            onOpenBudgets={() => {}}
+          />,
+        );
+
+        const links = footer("Ver todas as 7");
+        expect(links.className).toContain("flex-wrap");
+        // Duas colunas fixas cortavam o rótulo ("Ver todas a…", "Ver orçame…").
+        expect(links.className).not.toContain("grid");
+        expect(
+          within(links)
+            .getAllByRole("button")
+            .map((b) => b.textContent),
+        ).toEqual(["Ver todas as 7", "Ver orçamento"]);
+      });
+
+      it("um link sozinho ocupa o lugar natural, sem coluna vazia", () => {
+        render(<DashboardPage items={spend} state={stateWith(cats)} today={TODAY} />);
+
+        const links = footer("Ver todas as 7");
+        expect(links.className).toContain("flex-wrap");
+        expect(links.querySelectorAll("button")).toHaveLength(1);
+        // Nada de `<span />` segurando a coluna da esquerda.
+        expect(links.children).toHaveLength(1);
+      });
+
+      it("só 'Ver orçamento' (mês sem excesso de categorias) também fica à esquerda", () => {
+        render(
+          <DashboardPage
+            items={[record({ id: "a", categoryId: "A", amountMinor: 5000 })]}
+            state={withBudgets(budget("A", 100_000))}
+            today={TODAY}
+            onOpenBudgets={() => {}}
+          />,
+        );
+
+        const links = footer("Ver orçamento");
+        expect(links.children).toHaveLength(1);
+        expect(links.className).toContain("flex-wrap");
+      });
+    });
+
     it("categoria fora das cinco entra quando a meta está em atenção ou estourada", () => {
       // G gastou 10 de um limite de 11 (90%): atenção. F tem meta folgada e fica de fora.
       render(
