@@ -1103,6 +1103,19 @@ describe("parcelas no passo Pagamento", () => {
     expect(screen.getByRole("button", { name: "Mais parcelas" })).toBeDefined();
   });
 
+  it("receita não parcela mesmo no crédito, e grava à vista", () => {
+    const { onSubmit } = montar({ today: "2026-08-15" });
+    fireEvent.click(screen.getByRole("radio", { name: "Receita" }));
+    ateOPagamento("Venda", "100,00");
+    escolher(/Cartao credito/);
+
+    expect(screen.queryByRole("button", { name: "Mais parcelas" })).toBeNull();
+    expect(screen.queryByText("À vista")).toBeNull();
+    enviar();
+    // Sem regra de recorrência (o segundo argumento): nada de série de parcelas.
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ kind: "income" }), null);
+  });
+
   it("some no Pix, no débito e no dinheiro, e volta a 1x", () => {
     const { onSubmit } = abrirParcelas();
     maisParcelas(3);

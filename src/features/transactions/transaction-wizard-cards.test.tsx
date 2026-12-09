@@ -184,6 +184,27 @@ describe("wizard de lançamento: cadastro rápido de cartão", () => {
     );
   });
 
+  it("receita é Forma de recebimento, sem parcelas e sem Novo cartão de crédito", () => {
+    comCadastro(vi.fn(criar));
+    fireEvent.click(screen.getByRole("radio", { name: "Receita" }));
+    ateOPagamento();
+
+    expect(screen.getByText("Forma de recebimento")).toBeDefined();
+    expect(screen.queryByText("Forma de pagamento")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Novo cartão de crédito" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mais parcelas" })).toBeNull();
+    expect(screen.queryByText("À vista")).toBeNull();
+  });
+
+  it("despesa continua com Forma de pagamento, parcelas e Novo cartão (o inverso)", () => {
+    comCadastro(vi.fn(criar));
+    ateOPagamento();
+
+    expect(screen.getByText("Forma de pagamento")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Novo cartão de crédito" })).toBeDefined();
+    expect(screen.getByText("À vista")).toBeDefined();
+  });
+
   it("cancelar volta ao pagamento sem criar nada", () => {
     const onCreate = vi.fn(criar);
     comCadastro(onCreate);

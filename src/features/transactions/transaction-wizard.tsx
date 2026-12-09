@@ -339,8 +339,11 @@ export function TransactionWizard({
   const maxInstallments = canSplit ? maxInstallmentsFor(amountMinor) : 1;
   // Dinheiro, Pix e débito não parcelam: a escolha some e volta a 1x (a prévia
   // e o submit leem a contagem efetiva, nunca o estado cru).
+  // Receita também não parcela: "Parcelas 1× À vista" numa venda lia como se o cliente pagasse
+  // em vezes, e o atalho de cartão novo só serve a quem paga.
   const offersInstallments =
     canConfigureRecurrence &&
+    kind === "expense" &&
     (selectedMethod === null ||
       selectedMethod.kind === "credit" ||
       selectedMethod.kind === "other");
@@ -1098,7 +1101,9 @@ export function TransactionWizard({
               </div>
 
               <fieldset class="mt-5">
-                <legend class={LABEL}>Forma de pagamento</legend>
+                <legend class={LABEL}>
+                  {kind === "income" ? "Forma de recebimento" : "Forma de pagamento"}
+                </legend>
                 {paymentMethods.length === 0 && !methodIsDead ? (
                   <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
                     Nenhuma forma de pagamento ainda. Cadastre em Pagamentos.
@@ -1107,7 +1112,9 @@ export function TransactionWizard({
                   <div class="mt-1">
                     <MethodRow
                       first
-                      name="Sem forma de pagamento"
+                      name={
+                        kind === "income" ? "Sem forma de recebimento" : "Sem forma de pagamento"
+                      }
                       icon="prohibit"
                       color={null}
                       checked={paymentMethodId === null}
@@ -1136,7 +1143,7 @@ export function TransactionWizard({
                     ))}
                   </div>
                 )}
-                {onCreateCard !== undefined && (
+                {onCreateCard !== undefined && kind === "expense" && (
                   <NewCardButton class="mt-3" onClick={() => setCreatingCard(true)} />
                 )}
               </fieldset>
