@@ -627,7 +627,7 @@ describe("navegacao", () => {
     await addTransaction("Mercado", "12,34");
 
     irParaCadastro(/^Categorias/);
-    fireEvent.click(screen.getByRole("button", { name: /\+ Nova categoria/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Nova categoria$/ }));
     fireEvent.input(screen.getByRole("textbox", { name: "Nome" }), {
       target: { value: "Alimentacao" },
     });
@@ -649,12 +649,12 @@ describe("navegacao", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
 
     irParaCadastro(/^Categorias/);
-    fireEvent.click(screen.getByRole("button", { name: /\+ Nova categoria/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Nova categoria$/ }));
     expect(screen.queryByLabelText(/tipo de pagamento/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
 
     irParaCadastro(/^Formas de pagamento/);
-    fireEvent.click(screen.getByRole("button", { name: /\+ Nova forma de pagamento/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Nova forma de pagamento$/ }));
     expect(screen.getByLabelText(/tipo de pagamento/i)).toBeDefined();
   });
 });

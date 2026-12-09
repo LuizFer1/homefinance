@@ -68,7 +68,7 @@ const stateWith = (over: Partial<AppState>): AppState => ({
 
 /** O formulario agora vive num modal: e preciso abri-lo primeiro. */
 function abrirCadastro() {
-  fireEvent.click(screen.getByRole("button", { name: /\+ nova (categoria|forma)/i }));
+  fireEvent.click(screen.getByRole("button", { name: /^nova (categoria|forma)/i }));
 }
 
 function abrirEdicao() {
@@ -117,6 +117,16 @@ describe("RegistryPage", () => {
     expect(screen.getByRole("region", { name: "Formas de pagamento" })).toBeDefined();
     abrirCadastro();
     expect(screen.getByLabelText(/tipo de pagamento/i)).toBeDefined();
+  });
+
+  it("o botão de criar tem nome acessível sem o + literal (leitor de tela lia mais Nova categoria)", () => {
+    const props = { state: EMPTY_APP_STATE, items: [], today: "2026-09-24", onBack: vi.fn() };
+    const { unmount } = render(<RegistryPage entity="category" store={fakeStore()} {...props} />);
+    expect(screen.getByRole("button", { name: "Nova categoria" })).toBeDefined();
+    unmount();
+
+    render(<RegistryPage entity="paymentMethod" store={fakeStore()} {...props} />);
+    expect(screen.getByRole("button", { name: "Nova forma de pagamento" })).toBeDefined();
   });
 
   it("criar categoria chama a store da entidade certa", () => {

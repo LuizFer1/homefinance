@@ -126,7 +126,7 @@ export function RegistryPage({
         action={
           <button
             type="button"
-            aria-label={`+ ${copy.create}`}
+            aria-label={copy.create}
             onClick={() => setComposing(true)}
             class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
               text-fg shadow-[var(--hf-card-ring)]"
