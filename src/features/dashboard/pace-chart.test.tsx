@@ -19,6 +19,8 @@ function pace(cutoff: number): SpendingPace {
     cutoff,
     spentMinor: cutoff * 1000,
     normalAtCutoffMinor: null,
+    change: null,
+    changePercent: null,
   };
 }
 

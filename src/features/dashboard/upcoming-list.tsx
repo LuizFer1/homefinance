@@ -1,3 +1,5 @@
+import { isCompleteCard } from "../../domain/cards/card";
+import { invoiceMonthOf } from "../../domain/cards/invoice";
 import {
   INVOICE_WARNING_PERCENT,
   type UpcomingInvoice,
@@ -171,6 +173,15 @@ export function UpcomingList({
           : null;
         const method = methodRow && methodRow.deletedAt === null ? methodRow.name : null;
         const installment = series ? installmentOf(series, item.date) : null;
+        // Parcela no crédito: o dinheiro sai no vencimento da fatura, não neste dia. A lista
+        // segue por data de compra (o painel do hub faz o mesmo), e a linha diz de que fatura é.
+        const invoiceMonth =
+          installment !== null &&
+          methodRow &&
+          methodRow.deletedAt === null &&
+          isCompleteCard(methodRow)
+            ? invoiceMonthOf(item.date, methodRow.closingDay as number)
+            : null;
         const frequency = series
           ? (FREQUENCY_LABELS[series.frequency]?.toLowerCase() ?? null)
           : null;
@@ -200,6 +211,11 @@ export function UpcomingList({
                       {installment !== null
                         ? `${method === null ? "" : " · "}parcela ${installment.k} de ${installment.n}`
                         : method !== null && frequency !== null && ` · ↻ ${frequency}`}
+                      {invoiceMonth !== null && (
+                        <span data-testid="upcoming-invoice-month">
+                          {" · "}entra na fatura de {monthLabelShort(invoiceMonth)}
+                        </span>
+                      )}
                     </>
                   )}
                 </span>

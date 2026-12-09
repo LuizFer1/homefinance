@@ -1531,6 +1531,120 @@ describe("DashboardPage", () => {
         expect(card.textContent).not.toContain("parcela 7");
       });
 
+      describe("parcela no cartão de crédito (RES-12)", () => {
+        const METHOD = "01J9F3K2M7QX8YB4TVWZ0DCEM1";
+        const parcel = recurrence({
+          id: "01J9F3K2M7QX8YB4TVWZ0DCEH6",
+          description: "Geladeira",
+          scheduleN: 12,
+          startOn: "2026-03-12",
+          endOn: "2026-12-12",
+          installments: 10,
+          paymentMethodId: METHOD,
+        });
+        const withMethod = (method: PaymentMethod): AppState => ({
+          ...stateWith(),
+          paymentMethods: { [METHOD]: method },
+          recurrences: { [parcel.id]: parcel },
+        });
+        const nubank = (extra: Partial<PaymentMethod>): PaymentMethod => ({
+          ...ALIVE,
+          id: METHOD,
+          name: "Nubank",
+          icon: "credit-card",
+          color: "violet",
+          kind: "credit",
+          mergedInto: null,
+          bank: "Nubank",
+          closingDay: 5,
+          dueDay: 12,
+          ...extra,
+        });
+        const upcomingText = (state: AppState) => {
+          render(<DashboardPage items={[record({ id: "a" })]} state={state} today={TODAY} />);
+          return screen.getByRole("region", { name: "Próximas saídas" }).textContent ?? "";
+        };
+
+        it("diz de que fatura é a parcela: depois do fechamento cai na do mês seguinte", () => {
+          // Parcela de 12/ago, fechamento dia 5: entra na fatura que fecha em setembro.
+          expect(upcomingText(withMethod(nubank({})))).toContain(
+            "Nubank · parcela 6 de 10 · entra na fatura de set",
+          );
+        });
+
+        it("antes do fechamento é a fatura do próprio mês", () => {
+          expect(upcomingText(withMethod(nubank({ closingDay: 20, dueDay: 28 })))).toContain(
+            "parcela 6 de 10 · entra na fatura de ago",
+          );
+        });
+
+        it("a lista não muda: a parcela segue na data dela, uma vez só", () => {
+          render(
+            <DashboardPage
+              items={[record({ id: "a" })]}
+              state={withMethod(nubank({}))}
+              today={TODAY}
+            />,
+          );
+          const card = within(screen.getByRole("region", { name: "Próximas saídas" }));
+          expect(card.getAllByText("Geladeira")).toHaveLength(1);
+          expect(card.getByText("em 2 dias")).toBeDefined();
+        });
+
+        it("com a fatura aberta a parcela futura não entra nela: a lista não repete nada", () => {
+          // Reproduzido antes de decidir: a 1ª parcela (jul) está na fatura que fecha em agosto;
+          // a 2ª (12/ago) só vira lançamento no dia 12 e entra na de setembro. Não há duas linhas
+          // da mesma parcela, então a lista de Próximas saídas fica como está (o hub faz igual).
+          const key = occurrenceKey(parcel.id, "2026-07");
+          const first = record({
+            id: stableEntityIdV1(key),
+            description: "Geladeira",
+            amountMinor: 20_000,
+            occurredOn: "2026-07-12",
+            paymentMethodId: METHOD,
+            recurrenceId: parcel.id,
+            occurrenceKey: key,
+          });
+          const state = withMethod(nubank({ closingDay: 5, dueDay: 12 }));
+          render(
+            <DashboardPage
+              items={[first]}
+              state={{ ...state, transactions: { [first.id]: first } }}
+              today={TODAY}
+            />,
+          );
+
+          const card = within(screen.getByRole("region", { name: "Próximas saídas" }));
+          // Fatura de agosto (aberta) com só a 1ª parcela, e a 2ª como saída própria.
+          expect(card.getAllByTestId("upcoming-invoice")).toHaveLength(1);
+          expect(card.getByTestId("invoice-amount").textContent).toMatch(/200,00/u);
+          expect(card.getAllByText("Geladeira")).toHaveLength(1);
+        });
+
+        it("débito, cartão por completar e série comum não ganham o texto", () => {
+          expect(upcomingText(withMethod(nubank({ kind: "debit" })))).not.toContain(
+            "entra na fatura",
+          );
+          cleanup();
+          expect(
+            upcomingText(withMethod(nubank({ bank: undefined, closingDay: null, dueDay: null }))),
+          ).not.toContain("entra na fatura");
+          cleanup();
+          const plain = recurrence({
+            id: "01J9F3K2M7QX8YB4TVWZ0DCEH7",
+            description: "Aluguel",
+            scheduleN: 13,
+            paymentMethodId: METHOD,
+          });
+          const state: AppState = {
+            ...stateWith(),
+            paymentMethods: { [METHOD]: nubank({}) },
+            recurrences: { [plain.id]: plain },
+          };
+          expect(upcomingText(state)).not.toContain("entra na fatura");
+        });
+      });
+
       it("com três ou menos não oferece ver todas", () => {
         const few: AppState = {
           ...stateWith(),
