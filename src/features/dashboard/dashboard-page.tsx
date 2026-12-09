@@ -60,6 +60,11 @@ export interface DashboardPageProps {
   onGoHome?: () => void;
   /** Abre o Orçamento. Sem ele, o link "Ver orçamento" não tem para onde levar e some. */
   onOpenBudgets?: () => void;
+  /**
+   * Abre o lançamento de receita recorrente ("Cadastrar salário" do card sem renda fixa).
+   * Sem ele o card só explica, sem botão.
+   */
+  onRegisterIncome?: () => void;
   /** Perfil deste aparelho, para o "Você" nas linhas do dia. */
   currentUserId?: Ulid | null;
   /** Abre a edição de um lançamento da lista do dia. Sem ele, tocar na linha não faz nada. */
@@ -139,6 +144,7 @@ export function DashboardPage({
   today,
   onGoHome,
   onOpenBudgets,
+  onRegisterIncome,
   currentUserId = null,
   onEdit,
   business = false,
@@ -337,7 +343,7 @@ export function DashboardPage({
 
         {(showFree || upcomingCount > 0) && (
           <Block title="O que vem">
-            {showFree && <FreeMoneyCard free={free} />}
+            {showFree && <FreeMoneyCard free={free} onRegisterIncome={onRegisterIncome} />}
             {upcomingCount > 0 && (
               <section
                 aria-label="Próximas saídas"

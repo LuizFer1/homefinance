@@ -547,6 +547,64 @@ describe("navegacao", () => {
     );
   });
 
+  it("'Cadastrar salário' do Resumo abre o lançamento como receita que se repete", async () => {
+    const db = await cadastrado();
+    const clock = seedClock();
+    // Uma saída recorrente e nenhuma entrada: o card "Já comprometido" com o convite.
+    await db.recurrences.put(
+      buildRow<Recurrence>(
+        clock,
+        {
+          kind: "expense",
+          description: "Aluguel",
+          amountMinor: 80_000,
+          currency: "BRL",
+          categoryId: null,
+          paymentMethodId: null,
+          cashbackMinor: null,
+          frequency: "monthly",
+          scheduleType: "dayOfMonth",
+          scheduleN: 10,
+          startOn: "2026-06-10",
+          endOn: null,
+          active: true,
+        },
+        "01JC0000000000000000000009",
+      ),
+    );
+    await db.transactions.put(
+      buildRow<Transaction>(
+        clock,
+        {
+          kind: "expense",
+          description: "Padaria",
+          amountMinor: 1_500,
+          currency: "BRL",
+          categoryId: null,
+          paymentMethodId: null,
+          cashbackMinor: null,
+          occurredOn: "2026-08-05",
+          userId: null,
+          recurrenceId: null,
+          occurrenceKey: null,
+        },
+        "01JC0000000000000000000008",
+      ),
+    );
+    render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Resumo" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cadastrar salário" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Descrição")).toBeDefined());
+    expect(screen.getByRole("radio", { name: "Receita" })).toHaveProperty("checked", true);
+    fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Salário" } });
+    tapAmount("5000,00");
+    fireEvent.click(screen.getByRole("button", { name: /Repetir/ }));
+    expect(screen.getByRole("radio", { name: "Repete" })).toHaveProperty("checked", true);
+  });
+
   it("troca para categorias e volta para lancamentos", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());

@@ -72,6 +72,11 @@ export interface TransactionWizardProps {
   today: string;
   /** Tipo pré-selecionado na criação. Ignorado na edição, onde o registro manda. */
   initialKind?: TransactionKind;
+  /**
+   * Abre a etapa "Repetir" já em "Repetir todo mês". Para quem chega de um convite do
+   * tipo "Cadastrar salário"; ignorado na edição, que não mexe na regra da série.
+   */
+  initialRepeats?: boolean;
   categories: Category[];
   paymentMethods: PaymentMethod[];
   /** Só na edição: segurar a lixeira do cabeçalho exclui o lançamento. */
@@ -168,6 +173,7 @@ export function TransactionWizard({
   onCancel,
   today,
   initialKind,
+  initialRepeats = false,
   categories,
   paymentMethods,
   onDelete,
@@ -207,7 +213,9 @@ export function TransactionWizard({
     editing?.cashbackMinor == null ? "" : String(editing.cashbackMinor),
   );
   // Série só na criação: editar ocorrência materializada não reescreve a regra.
-  const [repeatMode, setRepeatMode] = useState<RepeatMode>("once");
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>(
+    editing === null && initialRepeats ? "repeats" : "once",
+  );
   // 1 é à vista. O valor guardado é a escolha; o que vale é limitado ao total e à
   // forma de pagamento (`installmentCount`), sem apagar a escolha.
   const [installmentsChoice, setInstallmentsChoice] = useState(1);

@@ -253,6 +253,8 @@ function AppContent({
 }: AppProps) {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [composing, setComposing] = useState<TransactionKind | null>(null);
+  // "Cadastrar salário" do Resumo abre o lançamento já como receita que se repete.
+  const [composeRepeats, setComposeRepeats] = useState(false);
   const [screen, setScreen] = useState<ScreenId>("inicio");
   const [section, setSection] = useState<SettingsSection | null>(null);
   const [importing, setImporting] = useState(false);
@@ -544,6 +546,7 @@ function AppContent({
 
   function closeModal() {
     setComposing(null);
+    setComposeRepeats(false);
     setEditing(null);
   }
 
@@ -797,6 +800,10 @@ function AppContent({
               today={today}
               onGoHome={() => goToScreen("inicio")}
               onOpenBudgets={() => openSection("budget")}
+              onRegisterIncome={() => {
+                setComposeRepeats(true);
+                setComposing("income");
+              }}
               currentUserId={profile?.id ?? null}
               onEdit={setEditing}
               business={activeBook === "business"}
@@ -1036,6 +1043,7 @@ function AppContent({
             categoryIndex={buildCategoryIndex(state)}
             today={today}
             initialKind={composing ?? undefined}
+            initialRepeats={composeRepeats}
             categories={categories}
             paymentMethods={pickableMethods}
             onCreateCard={registry.addPaymentMethod}

@@ -1174,18 +1174,74 @@ describe("DashboardPage", () => {
       );
     });
 
-    it("sem entrada recorrente, sem porcentagem: convida a cadastrar o salário", () => {
-      const onlyExpense: AppState = {
-        ...stateWith(),
-        recurrences: { [series[1]?.id ?? ""]: series[1] as Recurrence },
-      };
+    const onlyExpense: AppState = {
+      ...stateWith(),
+      recurrences: { [series[1]?.id ?? ""]: series[1] as Recurrence },
+    };
+
+    it("sem entrada recorrente: 'Já comprometido' em positivo, sem barra, com o convite", () => {
+      const onRegisterIncome = vi.fn();
+      render(
+        <DashboardPage
+          items={[record({ id: "a" })]}
+          state={onlyExpense}
+          today={TODAY}
+          onRegisterIncome={onRegisterIncome}
+        />,
+      );
+
+      const card = within(screen.getByRole("region", { name: "Comprometido no mês que vem" }));
+      expect(card.getByRole("heading", { name: "Já comprometido em setembro" })).toBeDefined();
+      // Positivo e sem "~": nenhuma série é variável.
+      expect(card.getByTestId("committed-money").textContent).toMatch(/230,00/u);
+      expect(card.getByTestId("committed-money").textContent).not.toContain("-");
+      expect(card.getByTestId("committed-money").textContent).not.toContain("−");
+      // Sem o número negativo que lia como sentença, sem barra nem marcas.
+      expect(screen.queryByTestId("free-money")).toBeNull();
+      expect(screen.queryByText(/Livre em/)).toBeNull();
+      expect(card.queryByRole("img")).toBeNull();
+      expect(screen.queryByTestId("committed-mark-50")).toBeNull();
+      expect(card.getByText(/Cadastre o salário como recorrente/)).toBeDefined();
+
+      fireEvent.click(card.getByRole("button", { name: "Cadastrar salário" }));
+      expect(onRegisterIncome).toHaveBeenCalledTimes(1);
+    });
+
+    it("sem a ação de cadastrar, o convite fica só no texto", () => {
       render(<DashboardPage items={[record({ id: "a" })]} state={onlyExpense} today={TODAY} />);
 
-      expect(screen.getByTestId("free-money-expense").textContent).toMatch(
-        /^R\$\s230,00 já comprometido$/u,
-      );
+      expect(screen.queryByRole("button", { name: "Cadastrar salário" })).toBeNull();
       expect(screen.getByText(/Cadastre o salário como recorrente/)).toBeDefined();
-      expect(screen.queryByTestId("committed-mark-50")).toBeNull();
+    });
+
+    it("com salário recorrente nada muda: Livre em, barra e sem botão de cadastrar", () => {
+      render(
+        <DashboardPage
+          items={[record({ id: "a" })]}
+          state={state}
+          today={TODAY}
+          onRegisterIncome={() => {}}
+        />,
+      );
+
+      expect(screen.getByText("Livre em setembro")).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Cadastrar salário" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Comprometido no mês que vem" })).toBeNull();
+      expect(screen.getByTestId("committed-mark-50")).toBeDefined();
+    });
+
+    it("o '~' da estimativa fica do tamanho do número, junto dele", () => {
+      const variable: AppState = {
+        ...stateWith(),
+        recurrences: {
+          X: recurrence({ id: "X", description: "Luz", amountMinor: 12_000, variable: true }),
+        },
+      };
+      render(<DashboardPage items={[record({ id: "a" })]} state={variable} today={TODAY} />);
+
+      const card = screen.getByRole("region", { name: "Comprometido no mês que vem" });
+      expect(within(card).getByText("~").style.fontSize).toBe("36px");
+      expect(within(card).getByTestId("committed-money").style.fontSize).toBe("36px");
     });
 
     it("a barra do comprometido é neutra e fala só em porcentagem", () => {

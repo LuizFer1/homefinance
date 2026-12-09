@@ -609,6 +609,22 @@ describe("categoria filtrada pelo tipo do lancamento", () => {
     );
   });
 
+  it("initialRepeats abre o lançamento já como série mensal, e sem ele é avulso", () => {
+    const { onSubmit } = montar({ initialKind: "income", initialRepeats: true });
+    preencherDados("Salário", "5000,00");
+    enviar();
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "income", description: "Salário" }),
+      expect.objectContaining({ frequency: "monthly", scheduleType: "dayOfMonth" }),
+    );
+    cleanup();
+
+    const avulso = montar({ initialKind: "income" });
+    preencherDados("Salário", "5000,00");
+    enviar();
+    expect(avulso.onSubmit).toHaveBeenCalledWith(expect.anything(), null);
+  });
+
   it("valor variável entra na regra da série", () => {
     const { onSubmit } = montar({ today: "2026-08-11" });
     preencherDados("Conta de luz", "200,00");
