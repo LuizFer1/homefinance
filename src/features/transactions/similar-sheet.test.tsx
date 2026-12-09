@@ -56,7 +56,7 @@ describe("SimilarSheet", () => {
     const { onApply, onClose } = open();
     fireEvent.click(screen.getByRole("checkbox", { name: /Selecionar MERCADO EXTRA/ }));
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar a 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar categoria" }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onApply).toHaveBeenCalledTimes(1);
@@ -67,7 +67,7 @@ describe("SimilarSheet", () => {
     const onApply = vi.fn().mockRejectedValue(new StaleRowsError());
     const { onClose } = open(onApply);
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar a 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar categoria" }));
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/Nada foi alterado/);

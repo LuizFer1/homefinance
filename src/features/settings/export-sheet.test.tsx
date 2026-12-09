@@ -25,6 +25,14 @@ describe("ExportSheet", () => {
     expect(onExport).not.toHaveBeenCalled();
   });
 
+  it("a etapa 1 cancela e o Continuar vai sem seta", () => {
+    const onClose = vi.fn();
+    render(<ExportSheet state={STATE} today="2026-10-21" onExport={vi.fn()} onClose={onClose} />);
+    expect(screen.getByRole("button", { name: "Continuar" }).querySelector("svg")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("na previa mostra o nome do arquivo e baixa ao confirmar", async () => {
     const onExport = open();
 

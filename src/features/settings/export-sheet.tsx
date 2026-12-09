@@ -201,7 +201,7 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
       <SheetFooter>
         {index === 0 ? (
           <Button variant="secondary" onClick={onClose}>
-            Fechar
+            Cancelar
           </Button>
         ) : (
           <FooterBack compact onClick={() => goTo(STEPS[index - 1] ?? step)} />

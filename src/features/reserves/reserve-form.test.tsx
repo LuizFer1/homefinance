@@ -71,7 +71,7 @@ function continuar(vezes = 1) {
   }
 }
 
-function enviar(rotulo: "Criar reserva" | "Salvar") {
+function enviar(rotulo: "Criar reserva" | "Salvar reserva") {
   fireEvent.click(screen.getByRole("button", { name: rotulo }));
 }
 
@@ -245,7 +245,7 @@ describe("ReserveForm: caixinha", () => {
     expect(screen.getByText(/Faltam R\$\s?5\.000 · até jun 2027/)).toBeDefined();
     continuar();
     expect(screen.getByText(/o saldo volta para o mês atual/)).toBeDefined();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Viagem", icon: "car", recurringAmountMinor: 30_000 }),
     );
@@ -258,7 +258,7 @@ describe("ReserveForm: caixinha", () => {
     ateAMeta();
     expect(prazo().hasAttribute("min")).toBe(false);
     expect(prazo().closest("form")?.noValidate).toBe(true);
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ deadline: "2026-08" }));
   });
 
@@ -267,7 +267,7 @@ describe("ReserveForm: caixinha", () => {
     digitarNome("Viagem longa");
     ateAMeta();
     expect(screen.getByText(/Guardando R\$\s?300 todo mês/)).toBeDefined();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Viagem longa", recurringAmountMinor: 30_000 }),
     );
@@ -277,7 +277,7 @@ describe("ReserveForm: caixinha", () => {
     const reached = { ...GOAL, targetMinor: 100_000, deadline: "2027-06" };
     const { onSubmit } = mount({ editing: reached, state: stateOf({ reserves: [reached] }) });
     ateAMeta();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ recurringAmountMinor: 30_000 }),
     );
@@ -291,7 +291,7 @@ describe("ReserveForm: caixinha", () => {
     });
     ateAMeta();
     fireEvent.input(prazo(), { target: { value: "" } });
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ recurringAmountMinor: 30_000 }),
     );
@@ -301,7 +301,7 @@ describe("ReserveForm: caixinha", () => {
     const { onSubmit } = mount({ editing: GOAL, state: goalState });
     ateAMeta();
     fireEvent.click(screen.getByRole("checkbox", { name: /todo mês/ }));
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ recurringAmountMinor: null }));
   });
 
@@ -383,7 +383,7 @@ describe("ReserveForm: emergência", () => {
     expect(screen.getByLabelText("Valor por mês")).toBeDefined();
     expect(screen.getByText(/12 meses do custo essencial/)).toBeDefined();
     expect(screen.getByText(/o saldo volta para o mês atual/)).toBeDefined();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith({
       kind: "emergency",
       name: "",
@@ -424,7 +424,7 @@ describe("ReserveForm: emergência", () => {
     continuar();
     fireEvent.click(screen.getByRole("checkbox", { name: /Guardar todo mês/ }));
     expect(screen.getByText("Digite o valor por mês")).toBeDefined();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(screen.getByRole("alert").textContent).toBe("Informe o valor por mês.");
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -453,7 +453,7 @@ describe("ReserveForm: emergência", () => {
     expect(calculado).toBeGreaterThan(0);
     expect(alvo()).toBe(String(calculado * 6));
     continuar();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "emergency", essentialOverrideMinor: null }),
     );

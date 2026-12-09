@@ -275,7 +275,7 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
           <SheetFooter>
             {current === 0 ? (
               <Button variant="secondary" onClick={onClose}>
-                Fechar
+                Cancelar
               </Button>
             ) : (
               <FooterBack compact={current === 2} onClick={() => goTo(current - 1)} />
@@ -283,7 +283,6 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
             {current < 2 ? (
               <Button
                 key="avancar"
-                icon="arrow-right"
                 class="flex-1"
                 disabled={current >= maxReachable}
                 onClick={() => goTo(current + 1)}

@@ -268,7 +268,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
           <SheetFooter>
             {current === 0 ? (
               <Button variant="secondary" onClick={onClose}>
-                Agora não
+                Cancelar
               </Button>
             ) : (
               <FooterBack
@@ -279,7 +279,6 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
             {current < STEPS.length - 1 ? (
               <Button
                 key="avancar"
-                icon="arrow-right"
                 class="flex-1"
                 disabled={current >= maxReachable}
                 onClick={() => goToIndex(current + 1)}
@@ -295,7 +294,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                 disabled={busy}
                 onClick={apply}
               >
-                Aplicar a {selected.length}
+                Aplicar categoria
               </Button>
             )}
           </SheetFooter>

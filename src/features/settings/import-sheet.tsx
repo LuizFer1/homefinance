@@ -294,7 +294,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
       <SheetFooter>
         {index === 0 || done !== null ? (
           <Button variant="secondary" onClick={onClose}>
-            Fechar
+            {done !== null ? "Fechar" : "Cancelar"}
           </Button>
         ) : (
           <FooterBack compact onClick={() => goTo("Arquivo")} />

@@ -732,10 +732,10 @@ export function ReserveForm({
         )}
         {isLast ? (
           <Button key="enviar" type="submit" icon="check" iconSide="left" class="flex-1">
-            {editing === null ? "Criar reserva" : "Salvar"}
+            {editing === null ? "Criar reserva" : "Salvar reserva"}
           </Button>
         ) : (
-          <Button key="avancar" icon="arrow-right" class="flex-1" onClick={() => goTo(step + 1)}>
+          <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>
             Continuar
           </Button>
         )}

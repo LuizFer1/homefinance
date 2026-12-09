@@ -525,7 +525,7 @@ export function RegistryWizard({
         )}
         {isLast ? (
           <Button key="enviar" type="submit" class="flex-1">
-            {editing === null ? "Adicionar" : "Salvar"}
+            {editing === null ? "Adicionar" : "Salvar"} {isPayment ? "forma" : "categoria"}
           </Button>
         ) : (
           <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>

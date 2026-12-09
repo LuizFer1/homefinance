@@ -240,7 +240,6 @@ export function CompleteSheet({
         {current < 2 ? (
           <Button
             key="avancar"
-            icon="arrow-right"
             class="flex-1"
             disabled={current >= maxReachable}
             onClick={() => goTo(current + 1)}

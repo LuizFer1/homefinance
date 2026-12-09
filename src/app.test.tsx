@@ -402,7 +402,7 @@ describe("App", () => {
 
     await waitFor(() => expect(screen.getByText(/Outros 1 lançamento/)).toBeDefined());
     fireEvent.click(screen.getByRole("button", { name: /Continuar/, hidden: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar a 1", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar categoria", hidden: true }));
 
     await waitFor(async () => {
       const rows = await db.transactions.toArray();
@@ -1352,7 +1352,8 @@ describe("reservas", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    // O "Guardar" da página fica atrás do sheet: o do rodapé é o último.
+    fireEvent.click(screen.getAllByRole("button", { name: "Guardar" }).at(-1) as HTMLElement);
 
     await waitFor(() => expect(screen.queryByLabelText("Valor")).toBeNull());
     fireEvent.click(naBarra().getByRole("button", { name: "Início" }));
@@ -1484,7 +1485,7 @@ describe("reservas", () => {
     for (let i = 0; i < 3; i++) {
       fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
     }
-    fireEvent.click(within(sheet).getByRole("button", { name: "Salvar" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Salvar reserva" }));
 
     expect(await screen.findByRole("heading", { name: "Viagem longa" })).toBeDefined();
     expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();

@@ -155,6 +155,16 @@ describe("navegação entre etapas", () => {
     expect(screen.getByRole("button", { name: /^Adicionar/ })).toBeDefined();
   });
 
+  it("o botão final nomeia verbo e objeto, e o Voltar vira só a seta", () => {
+    montar();
+    digitarNome("Mercado");
+    continuar();
+    continuar();
+
+    expect(screen.getByRole("button", { name: /^Adicionar (forma|categoria)$/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Voltar" }).textContent).toBe("");
+  });
+
   it("fechar não emite nada", () => {
     const { onSubmit, onCancel } = montar();
 
