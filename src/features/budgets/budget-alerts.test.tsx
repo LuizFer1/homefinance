@@ -214,12 +214,14 @@ describe("metas nas categorias do Resumo", () => {
     expect(card.queryByRole("progressbar", { name: "Meta de Extra" })).toBeNull();
   });
 
-  it("sem metas, as barras são só a fatia e o link do Orçamento some", () => {
+  it("sem metas, as barras são só a escala e o link do Orçamento some", () => {
     dashboard(withoutBudgets, vi.fn());
     const card = within(screen.getByRole("region", { name: "Para onde foi" }));
     expect(card.queryByRole("progressbar")).toBeNull();
     expect(card.queryByRole("button", { name: "Ver orçamento" })).toBeNull();
-    expect(card.getByText("68%")).toBeDefined();
+    // Sem meta não há porcentagem na linha: a fatia do mês fica no sheet "Todas as categorias".
+    expect(card.queryByText("68%")).toBeNull();
+    expect(card.queryByTestId("limit-legend")).toBeNull();
   });
 
   it("ocultar valores: a linha com meta não carrega valor algum, nem para o leitor de tela", () => {

@@ -838,8 +838,9 @@ describe("DashboardPage", () => {
     );
 
     expect(screen.getByText("2 categorias")).toBeDefined();
-    expect(screen.getByText("75%")).toBeDefined();
     expect(screen.getByText("Sem categoria")).toBeDefined();
+    // Só o valor à direita: a fatia do mês ("75%") fica no sheet "Todas as categorias".
+    expect(screen.queryByText("75%")).toBeNull();
     // Duas linhas cabem inteiras: não há o que "ver todas".
     expect(screen.queryByRole("button", { name: /Ver todas/ })).toBeNull();
   });
@@ -958,7 +959,31 @@ describe("DashboardPage", () => {
       expect(plain.getByTestId("category-fill").className).toContain("bg-chart-neutral");
       expect(plain.queryByTestId("category-limit")).toBeNull();
       expect(plain.queryByRole("progressbar")).toBeNull();
-      expect(plain.getByText("25%")).toBeDefined();
+      // A fatia do total não aparece na linha: só o valor, e a porcentagem é a da meta.
+      expect(plain.queryByText("25%")).toBeNull();
+      expect(plain.getByText(/R\$\s70,00/u)).toBeDefined();
+    });
+
+    it("o traço do limite ganha uma legenda, e só quando alguma categoria tem meta (RES-10)", () => {
+      const { unmount } = render(
+        <DashboardPage items={spend} state={withBudgets(budget("B", 5000))} today={TODAY} />,
+      );
+      expect(screen.getByTestId("limit-legend").textContent).toBe(
+        "O traço na barra marca o limite da categoria",
+      );
+      unmount();
+
+      render(<DashboardPage items={spend} state={withBudgets()} today={TODAY} />);
+      expect(screen.queryByTestId("limit-legend")).toBeNull();
+    });
+
+    it("a fatia do mês fica no sheet 'Todas as categorias'", () => {
+      render(<DashboardPage items={spend} state={withBudgets()} today={TODAY} />);
+
+      tap("Ver todas as 7");
+      const sheet = within(openSheet("Todas as categorias") as HTMLElement);
+      // A: 7 de 28 mil → 25,0% do mês.
+      expect(sheet.getByText(/25,0% do mês/u)).toBeDefined();
     });
 
     const block = () => screen.getByRole("region", { name: "Para onde foi" });

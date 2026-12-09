@@ -118,92 +118,108 @@ export function CategoryRows({
   // Multiplica antes de dividir: 7000 / 100000 * 100 dá 7,000000000000001 em ponto flutuante.
   const percentOf = (amountMinor: number) => Math.min(100, (amountMinor * 100) / scale);
 
+  const hasLimit = variant === "card" && rows.some((row) => row.budget !== null);
+
   return (
-    <ul>
-      {rows.map((row, index) => {
-        const budget = row.budget;
-        // `floor`, como na `BudgetBar`: 99,6% não pode ser lido como meta atingida.
-        const used = budget === null ? 0 : Math.floor(budget.usedRatio * 100);
-        return (
-          <li
-            key={row.id ?? "sem-categoria"}
-            data-testid={`category-row-${row.id ?? "none"}`}
-            class={`min-h-[60px] py-3 ${index > 0 ? "border-t border-divider" : ""}`}
-          >
-            <div class="flex items-center gap-3">
-              <IconTile icon={row.icon} color={row.color} size={36} iconSize={18} shape="circle" />
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-medium">{row.name}</span>
-                {row.aboveNormal !== null && (
-                  <span data-testid="above-normal" class="block text-xs text-warning">
-                    ↑ {row.aboveNormal.changePercent}% do normal
-                  </span>
-                )}
-                {variant === "list" && (
-                  <span class="hf-num block text-xs text-muted">
-                    {PERCENT.format(row.share * 100)}% do mês
-                    {budget !== null && (
-                      <>
-                        {" · "}
-                        <MetaText level={budget.level} used={used} />
-                      </>
-                    )}
-                  </span>
-                )}
-                {variant === "card" && budget !== null && (
-                  <span class="hf-num block text-xs">
-                    <MetaText level={budget.level} used={used} />
-                  </span>
-                )}
-              </span>
-              <span class="text-right">
-                <span class="hf-num block text-[15px] font-semibold">{brl(row.amountMinor)}</span>
-                {variant === "card" && (
-                  <span class="hf-num block text-xs text-muted">
-                    {Math.round(row.share * 100)}%
-                  </span>
-                )}
-              </span>
-            </div>
-            {variant === "card" && (
-              <div
-                class="relative mt-1 ml-12 h-3"
-                {...(budget === null
-                  ? { "aria-hidden": true }
-                  : {
-                      role: "progressbar",
-                      "aria-label": `Meta de ${row.name}`,
-                      "aria-valuemin": 0,
-                      "aria-valuemax": 100,
-                      "aria-valuenow": Math.min(100, used),
-                      "aria-valuetext":
-                        budget.level === "over"
-                          ? `Meta estourada: ${used}% usado`
-                          : `${used}% da meta usada`,
-                    })}
-              >
-                <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">
-                  <div
-                    data-testid="category-fill"
-                    class={`h-full rounded-full ${FILL[budget?.level ?? "ok"]}`}
-                    // Piso de 2%: uma categoria pequena ao lado de uma grande sumiria da barra.
-                    style={{ width: `${Math.max(2, percentOf(row.amountMinor))}%` }}
-                  />
-                </div>
-                {budget !== null && (
-                  <span
-                    data-testid="category-limit"
-                    aria-hidden="true"
-                    class="absolute inset-y-0 -translate-x-1/2 border-l-2 border-dotted border-fg/80"
-                    style={{ left: `${percentOf(budget.limitMinor)}%` }}
-                  />
-                )}
+    <>
+      <ul>
+        {rows.map((row, index) => {
+          const budget = row.budget;
+          // `floor`, como na `BudgetBar`: 99,6% não pode ser lido como meta atingida.
+          const used = budget === null ? 0 : Math.floor(budget.usedRatio * 100);
+          return (
+            <li
+              key={row.id ?? "sem-categoria"}
+              data-testid={`category-row-${row.id ?? "none"}`}
+              class={`min-h-[60px] py-3 ${index > 0 ? "border-t border-divider" : ""}`}
+            >
+              <div class="flex items-center gap-3">
+                <IconTile
+                  icon={row.icon}
+                  color={row.color}
+                  size={36}
+                  iconSize={18}
+                  shape="circle"
+                />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-[15px] font-medium">{row.name}</span>
+                  {row.aboveNormal !== null && (
+                    <span data-testid="above-normal" class="block text-xs text-warning">
+                      ↑ {row.aboveNormal.changePercent}% do normal
+                    </span>
+                  )}
+                  {variant === "list" && (
+                    <span class="hf-num block text-xs text-muted">
+                      {PERCENT.format(row.share * 100)}% do mês
+                      {budget !== null && (
+                        <>
+                          {" · "}
+                          <MetaText level={budget.level} used={used} />
+                        </>
+                      )}
+                    </span>
+                  )}
+                  {variant === "card" && budget !== null && (
+                    <span class="hf-num block text-xs">
+                      <MetaText level={budget.level} used={used} />
+                    </span>
+                  )}
+                </span>
+                {/*
+                Só o valor à direita. A fatia do mês ("34%") convivia com o uso do limite
+                ("94% · perto da meta") e eram duas porcentagens sem dizer de quê; a fatia
+                fica no sheet "Todas as categorias" (variante `list`).
+              */}
+                <span class="hf-num text-right text-[15px] font-semibold">
+                  {brl(row.amountMinor)}
+                </span>
               </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+              {variant === "card" && (
+                <div
+                  class="relative mt-1 ml-12 h-3"
+                  {...(budget === null
+                    ? { "aria-hidden": true }
+                    : {
+                        role: "progressbar",
+                        "aria-label": `Meta de ${row.name}`,
+                        "aria-valuemin": 0,
+                        "aria-valuemax": 100,
+                        "aria-valuenow": Math.min(100, used),
+                        "aria-valuetext":
+                          budget.level === "over"
+                            ? `Meta estourada: ${used}% usado`
+                            : `${used}% da meta usada`,
+                      })}
+                >
+                  <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">
+                    <div
+                      data-testid="category-fill"
+                      class={`h-full rounded-full ${FILL[budget?.level ?? "ok"]}`}
+                      // Piso de 2%: uma categoria pequena ao lado de uma grande sumiria da barra.
+                      style={{ width: `${Math.max(2, percentOf(row.amountMinor))}%` }}
+                    />
+                  </div>
+                  {budget !== null && (
+                    <span
+                      data-testid="category-limit"
+                      aria-hidden="true"
+                      class="absolute inset-y-0 -translate-x-1/2 border-l-2 border-dotted border-fg/80"
+                      style={{ left: `${percentOf(budget.limitMinor)}%` }}
+                    />
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {/* O traço pontilhado na barra é o limite da categoria; sem a legenda ninguém adivinha. */}
+      {hasLimit && (
+        <p data-testid="limit-legend" class="mt-1 text-xs text-muted">
+          O traço na barra marca o limite da categoria
+        </p>
+      )}
+    </>
   );
 }
 
