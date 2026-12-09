@@ -118,6 +118,7 @@ function PairForm({
   onScan: () => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const alertRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (focusPair) form.current?.querySelector<HTMLButtonElement>("button[type=submit]")?.focus();
   }, [focusPair]);
@@ -138,6 +139,10 @@ function PairForm({
     normalizedAddress !== null && normalizedToken !== null && name.length > 0 && name.length <= 64;
   const busy = sync.status.value === "pairing";
   const unreachable = sync.lastError.value?.kind === "unreachable";
+  // A falha leva o foco ao alerta: o toque em "Parear" precisa de retorno na parte visível.
+  useEffect(() => {
+    if (problem !== null) alertRef.current?.focus();
+  }, [problem]);
 
   async function handleSubmit(event: Event) {
     event.preventDefault();
@@ -245,7 +250,28 @@ function PairForm({
         onInput={(event) => setDeviceName(event.currentTarget.value)}
       />
 
-      <Button type="submit" class="mt-6 w-full" disabled={!valid || busy}>
+      {/*
+        O alerta vem ANTES do botão: depois do "Ler o QR code" ele nascia abaixo da dobra, e
+        justo quando o hub não responde a tela visível não mudava em nada. Recebe o foco, o
+        que também o leva para dentro da área visível.
+      */}
+      {problem !== null && (
+        <p ref={alertRef} role="alert" tabIndex={-1} class={`${ALERT} mt-5 outline-none`}>
+          {problem}
+          {unreachable && normalizedAddress !== null && (
+            <>
+              {" "}
+              <GuideLink address={normalizedAddress} />
+            </>
+          )}
+        </p>
+      )}
+
+      <Button
+        type="submit"
+        class={`${problem !== null ? "mt-4" : "mt-6"} w-full`}
+        disabled={!valid || busy}
+      >
         {busy ? "Pareando…" : "Parear"}
       </Button>
       <button
@@ -257,18 +283,6 @@ function PairForm({
         <Icon name="qr-code" size={18} />
         Ler o QR code
       </button>
-
-      {problem !== null && (
-        <p role="alert" class={ALERT}>
-          {problem}
-          {unreachable && normalizedAddress !== null && (
-            <>
-              {" "}
-              <GuideLink address={normalizedAddress} />
-            </>
-          )}
-        </p>
-      )}
     </form>
   );
 }

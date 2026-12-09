@@ -139,6 +139,54 @@ describe("HubPage — não pareado", () => {
     );
     expect(screen.getAllByRole("link", { name: "Abrir o guia do certificado" }).length).toBe(2);
   });
+
+  it("o alerta de falha vem antes do botão Parear e do Ler o QR code, e recebe o foco", async () => {
+    // HUB-1: depois do "Ler o QR code" o alerta nascia abaixo da dobra e a tela não mudava.
+    const store = fakeStore();
+    store.pair.mockImplementation(async () => {
+      store.lastError.value = { kind: "unreachable", message: "Não foi possível falar com o hub." };
+      throw new Error("x");
+    });
+    montar(store);
+    irParaCodigo();
+    preencher("192.168.0.5", "ABCDEF");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Parear" }));
+
+    const alerta = await screen.findByRole("alert");
+    const parear = screen.getByRole("button", { name: "Parear" });
+    const qr = screen.getByRole("button", { name: "Ler o QR code" });
+    const ordem = Array.from(alerta.parentElement?.children ?? []);
+    expect(ordem.indexOf(alerta)).toBeGreaterThan(-1);
+    expect(ordem.indexOf(alerta)).toBeLessThan(ordem.indexOf(parear));
+    expect(ordem.indexOf(alerta)).toBeLessThan(ordem.indexOf(qr));
+    await waitFor(() => expect(document.activeElement).toBe(alerta));
+  });
+
+  it("código inválido também aparece acima do botão, e uma nova tentativa leva o foco de novo", async () => {
+    const store = fakeStore();
+    store.pair.mockImplementation(async () => {
+      store.lastError.value = {
+        kind: "invalid_token",
+        message: "Código inválido ou expirado. Gere outro no hub.",
+      };
+      throw new Error("x");
+    });
+    montar(store);
+    irParaCodigo();
+    preencher("192.168.0.5", "ABCDEF");
+    fireEvent.click(screen.getByRole("button", { name: "Parear" }));
+
+    let alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toContain("Código inválido");
+    await waitFor(() => expect(document.activeElement).toBe(alerta));
+
+    (screen.getByLabelText("Código") as HTMLInputElement).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Parear" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert")));
+    alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toContain("Código inválido");
+  });
 });
 
 describe("HubPage — pareado", () => {
