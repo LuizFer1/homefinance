@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { defaultId } from "../../domain/defaults/defaults";
 import { EMPTY_APP_STATE } from "../../domain/model/app-state";
 import type { Budget } from "../../domain/model/budget";
 import type { Category } from "../../domain/model/category";
@@ -216,19 +217,26 @@ describe("BudgetsPage", () => {
     const store = open();
     fireEvent.click(screen.getByRole("button", { name: "Nova meta" }));
 
-    // Sem categoria não dá para avançar, e salvar só existe na prévia.
-    expect((screen.getByRole("button", { name: "Continuar" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    // O botão não trava: sem categoria o toque explica o que falta e salvar só existe na prévia.
+    const continuar = screen.getByRole("button", { name: "Continuar" }) as HTMLButtonElement;
+    expect(continuar.disabled).toBe(false);
+    fireEvent.click(continuar);
+    expect(screen.getByRole("alert").textContent).toBe("Escolha uma categoria.");
     expect(screen.queryByRole("button", { name: "Salvar meta" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Pet" }));
+    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    // Sem limite também não avança.
-    expect((screen.getByRole("button", { name: "Continuar" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
-    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "20000" } });
+    // Sem limite também não avança, e o erro fica sob o campo, que ganha o foco.
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    const campo = screen.getByLabelText("Meta por mês");
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toBe("Informe o limite do mês.");
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
+    fireEvent.input(campo, { target: { value: "20000" } });
+    expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(screen.queryByLabelText("Meta por mês")).toBeNull();
@@ -236,6 +244,64 @@ describe("BudgetsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
 
     expect(store.set).toHaveBeenCalledWith("PET", 20_000);
+  });
+
+  it("a grade de categorias tem três colunas em telas estreitas e quatro a partir de 414 px", () => {
+    // Em quatro colunas "Transporte" e "Alimentação" viravam reticências (#172, igual à #144).
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Nova meta" }));
+
+    const grade = screen.getAllByRole("radio")[0]?.closest("div.grid");
+    expect(grade?.className).toContain("grid-cols-3");
+    expect(grade?.className).toContain("min-[414px]:grid-cols-4");
+    expect(grade?.className).not.toMatch(/(^|\s)grid-cols-4/);
+  });
+
+  it("Transferência e Investimentos não são oferecidas como categoria de meta", () => {
+    const extra = [
+      { ...category(defaultId("categories", "transfer"), "Transferência"), kind: "both" as const },
+      {
+        ...category(defaultId("categories", "investments"), "Investimentos"),
+        kind: "both" as const,
+      },
+    ];
+    open({
+      state: {
+        ...state,
+        categories: {
+          ...state.categories,
+          ...Object.fromEntries(extra.map((c) => [c.id, c])),
+        },
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Nova meta" }));
+
+    expect(screen.getByRole("radio", { name: "Pet" })).toBeDefined();
+    expect(screen.queryByRole("radio", { name: "Transferência" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Investimentos" })).toBeNull();
+  });
+
+  it("meta já gravada para Transferência continua na lista de metas", () => {
+    const transfer = defaultId("categories", "transfer");
+    open({
+      state: {
+        ...state,
+        categories: {
+          ...state.categories,
+          [transfer]: { ...category(transfer, "Transferência"), kind: "both" },
+        },
+        budgets: {
+          ...state.budgets,
+          "B-TRF": { ...budget(transfer, 30_000), id: "B-TRF" },
+        },
+      },
+    });
+
+    expect(
+      within(screen.getByRole("list", { name: "Metas" })).getByRole("progressbar", {
+        name: "Meta de Transferência",
+      }),
+    ).toBeDefined();
   });
 
   it("a prévia compara o gasto do mês com o novo limite", () => {

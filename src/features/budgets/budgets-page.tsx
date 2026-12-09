@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { budgetOf } from "../../domain/budgets/list";
+import { budgetableCategories, budgetOf } from "../../domain/budgets/list";
 import {
   type BudgetStatus,
   budgetReport,
@@ -17,7 +17,8 @@ import { ignoreHandled } from "../session/session";
 import { CategoryTile } from "../transactions/choice-tiles";
 import { BudgetBar } from "../ui/budget-bar";
 import { Button } from "../ui/button";
-import { HINT, LABEL } from "../ui/field";
+import { FIELD_ERROR, HINT } from "../ui/field";
+import { Field } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
 import { Modal, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, Money } from "../ui/money";
@@ -26,6 +27,7 @@ import { PageHeader } from "../ui/page-header";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { IconTile } from "../ui/tile";
+import { useFieldFocus } from "../ui/use-field-focus";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import type { BudgetsStore } from "./store";
 
@@ -268,6 +270,10 @@ function BudgetSheet({
   // tem o que decidir: abre direto no limite.
   const [step, setStep] = useState<Step>(categoryId === null ? "Categoria" : "Limite");
   const [dir, setDir] = useState<"next" | "back">("next");
+  // Etapa onde o toque em "Continuar" foi barrado: o erro mora nela e some quando a
+  // pessoa corrige (escolhe a categoria ou digita o limite).
+  const [blocked, setBlocked] = useState<Step | null>(null);
+  const requestFocus = useFieldFocus();
 
   const editing = current !== null;
   const taken = new Set(
@@ -275,7 +281,8 @@ function BudgetSheet({
       .filter((category) => budgetOf(state, category.id) !== null)
       .map((category) => category.id),
   );
-  const choices = listCategoriesFor(state, "expense").filter((category) => !taken.has(category.id));
+  // Só o que é gasto de verdade: transferência e investimento não têm meta (regra no domínio).
+  const choices = budgetableCategories(state).filter((category) => !taken.has(category.id));
   const limitMinor = minorOf(digits);
   const category = chosen === null ? null : (state.categories[chosen] ?? null);
   const name = category?.name ?? null;
@@ -285,7 +292,12 @@ function BudgetSheet({
   const index = STEPS.indexOf(step);
 
   function goTo(next: Step) {
-    const target = Math.min(STEPS.indexOf(next), maxReachable);
+    const requested = STEPS.indexOf(next);
+    const target = Math.min(requested, maxReachable);
+    // O botão não trava: o toque sem categoria ou sem limite explica o que falta.
+    const stopped = target < requested ? (STEPS[target] ?? null) : null;
+    setBlocked(stopped);
+    if (stopped === "Limite") requestFocus("budget-limit");
     setDir(target < index ? "back" : "next");
     setStep(STEPS[target] ?? step);
   }
@@ -357,7 +369,7 @@ function BudgetSheet({
               // Trocar a categoria de uma meta existente seria criar outra: fica travada.
               <fieldset>
                 <legend class="sr-only">Categoria</legend>
-                <div class="grid grid-cols-4 gap-2">
+                <div class="grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
                   <CategoryTile
                     group="budget-category"
                     name={category.name}
@@ -372,14 +384,21 @@ function BudgetSheet({
                 </p>
               </fieldset>
             ) : (
-              <fieldset>
+              <fieldset
+                aria-describedby={blocked === "Categoria" ? "budget-category-error" : undefined}
+              >
                 <legend class="sr-only">Categoria</legend>
+                {blocked === "Categoria" && category === null && (
+                  <p id="budget-category-error" role="alert" class={`${FIELD_ERROR} mb-3`}>
+                    Escolha uma categoria.
+                  </p>
+                )}
                 {choices.length === 0 ? (
                   <p class="rounded-[18px] bg-surface-2 px-4 py-3 text-sm text-muted">
                     Toda categoria de despesa já tem meta.
                   </p>
                 ) : (
-                  <div class="grid grid-cols-4 gap-2">
+                  <div class="grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
                     {choices.map((choice) => (
                       <CategoryTile
                         key={choice.id}
@@ -410,38 +429,44 @@ function BudgetSheet({
                   <p class="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</p>
                 </div>
               )}
-              <div class="py-4 text-center">
-                <label class={LABEL} for="budget-limit">
-                  Meta por mês
-                </label>
-                <div class="mt-1.5 flex items-baseline justify-center gap-2.5">
-                  <span aria-hidden="true" class="text-[24px] font-medium text-muted">
-                    R$
-                  </span>
-                  {/* Espelho invisível na mesma célula: o input ganha a largura do texto sem `style`. */}
-                  <span class="inline-grid max-w-full min-w-0">
-                    <span
-                      aria-hidden="true"
-                      class="hf-num invisible col-start-1 row-start-1 pr-0.5 text-[40px] leading-[1.1]
-                        font-bold tracking-[-0.03em] whitespace-pre"
-                    >
-                      {maskDigits(digits) || "0,00"}
+              <Field
+                id="budget-limit"
+                label="Meta por mês"
+                error={blocked === "Limite" && limitMinor <= 0 ? "Informe o limite do mês." : null}
+                class="py-4 text-center"
+                labelClass="mb-0"
+                errorClass="justify-center"
+              >
+                {(control) => (
+                  <div class="mt-1.5 flex items-baseline justify-center gap-2.5">
+                    <span aria-hidden="true" class="text-[24px] font-medium text-muted">
+                      R$
                     </span>
-                    <input
-                      id="budget-limit"
-                      type="text"
-                      inputMode="numeric"
-                      autocomplete="off"
-                      placeholder="0,00"
-                      value={maskDigits(digits)}
-                      onInput={(event) => setDigits(digitsOf(event.currentTarget))}
-                      class="hf-num col-start-1 row-start-1 w-0 min-w-full bg-transparent p-0
+                    {/* Espelho invisível na mesma célula: o input ganha a largura do texto sem `style`. */}
+                    <span class="inline-grid max-w-full min-w-0">
+                      <span
+                        aria-hidden="true"
+                        class="hf-num invisible col-start-1 row-start-1 pr-0.5 text-[40px] leading-[1.1]
+                        font-bold tracking-[-0.03em] whitespace-pre"
+                      >
+                        {maskDigits(digits) || "0,00"}
+                      </span>
+                      <input
+                        {...control}
+                        type="text"
+                        inputMode="numeric"
+                        autocomplete="off"
+                        placeholder="0,00"
+                        value={maskDigits(digits)}
+                        onInput={(event) => setDigits(digitsOf(event.currentTarget))}
+                        class="hf-num col-start-1 row-start-1 w-0 min-w-full bg-transparent p-0
                       text-center text-[40px] leading-[1.1] font-bold tracking-[-0.03em] text-fg
                       caret-accent outline-none placeholder:text-muted focus-visible:outline-none"
-                    />
-                  </span>
-                </div>
-              </div>
+                      />
+                    </span>
+                  </div>
+                )}
+              </Field>
               <p class="flex items-start gap-2.5 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] text-muted">
                 <Icon name="info" size={16} class="mt-px shrink-0" />
                 <span>Vale todo mês, até você mudar ou excluir.</span>
@@ -500,21 +525,16 @@ function BudgetSheet({
           {index === 0 ? "Cancelar" : "Voltar"}
         </Button>
         {index < 2 ? (
-          <Button
-            key="avancar"
-            class="flex-1"
-            disabled={index >= maxReachable}
-            onClick={() => goTo(STEPS[index + 1] ?? step)}
-          >
+          <Button key="avancar" class="flex-1" onClick={() => goTo(STEPS[index + 1] ?? step)}>
             Continuar
           </Button>
         ) : (
           <Button
             key="salvar"
             class="flex-1"
-            disabled={chosen === null || limitMinor <= 0}
             onClick={() => {
               if (chosen !== null && limitMinor > 0) onSave(chosen, limitMinor);
+              else goTo("Prévia");
             }}
           >
             Salvar meta
