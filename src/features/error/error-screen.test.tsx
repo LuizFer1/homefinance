@@ -120,14 +120,28 @@ describe("ErrorScreen", () => {
     expect(onExport).toHaveBeenCalledTimes(1);
   });
 
-  it("mostra o motivo quando o export falha", async () => {
-    tela({ onExport: vi.fn(() => Promise.reject(new Error("banco indisponivel"))) });
+  it("mostra o motivo em português quando o export falha, sem a mensagem crua", async () => {
+    const quota = new Error("The quota has been exceeded.");
+    quota.name = "QuotaExceededError";
+    tela({ onExport: vi.fn(() => Promise.reject(quota)) });
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("alert").at(-1)?.textContent).toMatch(
+        /^Não foi possível gerar o arquivo\. Não há espaço livre/,
+      ),
+    );
+  });
+
+  it("export com erro desconhecido cai no texto padrão, nunca no inglês cru", async () => {
+    tela({ onExport: vi.fn(() => Promise.reject(new Error("e.slice is not a function"))) });
 
     fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
 
     await waitFor(() =>
       expect(screen.getAllByRole("alert").at(-1)?.textContent).toBe(
-        "Não foi possível gerar o arquivo. banco indisponivel",
+        "Não foi possível gerar o arquivo. Tente de novo; se continuar, veja os detalhes do erro.",
       ),
     );
   });
