@@ -156,7 +156,7 @@ export function QuickCardSheet({
 
   return (
     <form onSubmit={(event) => void handleSubmit(event)} class="flex flex-col">
-      <SheetHeader title="Novo cartão de crédito" subtitle={current} onClose={onCancel} />
+      <SheetHeader title="Novo cartão de crédito" onClose={onCancel} />
 
       <div class="mt-2.5">
         <Progress

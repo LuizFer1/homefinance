@@ -122,7 +122,7 @@ export function CompleteSheet({
 
   return (
     <div class="flex flex-col">
-      <SheetHeader title="Completar linha" subtitle={STEPS[current]} onClose={onCancel} />
+      <SheetHeader title="Completar linha" onClose={onCancel} />
       <div class="mt-4">
         <Progress
           steps={STEPS}

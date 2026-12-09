@@ -106,14 +106,6 @@ function normalize(name: string): string {
   return name.trim().toLocaleLowerCase("pt-BR");
 }
 
-/** Nome da etapa sob o título do sheet, como "Nome e tipo" na prancha. */
-const STEP_SUBTITLES: Record<string, string> = {
-  Nome: "Nome e tipo",
-  Ícone: "Ícone",
-  Cartão: "Dados do cartão",
-  Cor: "Cor",
-};
-
 /**
  * Faixa-resumo do que já foi preenchido (tile, nome e contexto), no alto das etapas
  * de ícone: a escolha só faz sentido com o nome à vista. Disco de 44px, com a cor atual.
@@ -329,7 +321,6 @@ export function RegistryWizard({
     <form onSubmit={handleSubmit} class="flex flex-col">
       <SheetHeader
         title={title}
-        subtitle={STEP_SUBTITLES[stepName]}
         onClose={onCancel}
         actions={
           editing !== null && onDelete !== undefined ? (
@@ -521,7 +512,8 @@ export function RegistryWizard({
         )}
         {isLast ? (
           <Button key="enviar" type="submit" class="flex-1">
-            {editing === null ? "Adicionar" : "Salvar"} {isPayment ? "forma" : "categoria"}
+            {editing === null ? "Adicionar" : "Salvar"}{" "}
+            {isCredit ? "cartão" : isPayment ? "forma" : "categoria"}
           </Button>
         ) : (
           <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>

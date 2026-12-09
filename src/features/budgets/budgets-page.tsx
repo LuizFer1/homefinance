@@ -327,7 +327,6 @@ function BudgetSheet({
     <div class="flex flex-col">
       <SheetHeader
         title={editing ? `Meta de ${name ?? "categoria"}` : "Definir meta"}
-        subtitle={step}
         onClose={onClose}
         actions={
           editing && categoryId !== null ? (
