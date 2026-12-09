@@ -8,7 +8,7 @@ import { suggestionsFor, uncategorized } from "../../domain/projections/uncatego
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { SummaryChip } from "../ui/summary-chip";
@@ -250,7 +250,7 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                             {item.description}
                           </span>
                           <span class="mt-0.5 block truncate text-[13px] text-muted">
-                            {dayMonth(item.occurredOn)} · Sem categoria → {chosenCategory.name}
+                            {dayMonth(item.occurredOn)} · → {chosenCategory.name}
                           </span>
                         </span>
                         <span
@@ -273,12 +273,13 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
           </div>
 
           <SheetFooter>
-            <Button
-              variant="secondary"
-              onClick={() => (current === 0 ? onClose() : goTo(current - 1))}
-            >
-              {current === 0 ? "Fechar" : "Voltar"}
-            </Button>
+            {current === 0 ? (
+              <Button variant="secondary" onClick={onClose}>
+                Fechar
+              </Button>
+            ) : (
+              <FooterBack compact={current === 2} onClick={() => goTo(current - 1)} />
+            )}
             {current < 2 ? (
               <Button
                 key="avancar"
@@ -298,7 +299,7 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                 disabled={busy}
                 onClick={apply}
               >
-                Aplicar categoria ({selected.length})
+                Aplicar categoria
               </Button>
             )}
           </SheetFooter>

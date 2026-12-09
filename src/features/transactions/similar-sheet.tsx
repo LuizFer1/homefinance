@@ -10,7 +10,7 @@ import { Icon } from "../icons/icon";
 import { describeError, StaleRowsError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { useSwipeNav } from "../ui/use-swipe-nav";
@@ -232,8 +232,6 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                   <ul aria-label="Prévia" class="mt-3">
                     {selected.map((item) => {
                       const income = item.kind === "income";
-                      const was =
-                        item.categoryId === null ? null : state.categories[item.categoryId];
                       return (
                         <li
                           key={item.id}
@@ -244,8 +242,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                               {item.description}
                             </span>
                             <span class="mt-0.5 block truncate text-[13px] text-muted">
-                              {dayMonth(item.occurredOn)} · {was?.name ?? "Sem categoria"} →{" "}
-                              {category.name}
+                              {dayMonth(item.occurredOn)} · → {category.name}
                             </span>
                           </span>
                           <span
@@ -269,12 +266,16 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
           </div>
 
           <SheetFooter>
-            <Button
-              variant="secondary"
-              onClick={() => (current === 0 ? onClose() : goToIndex(current - 1))}
-            >
-              {current === 0 ? "Agora não" : "Voltar"}
-            </Button>
+            {current === 0 ? (
+              <Button variant="secondary" onClick={onClose}>
+                Agora não
+              </Button>
+            ) : (
+              <FooterBack
+                compact={current === STEPS.length - 1}
+                onClick={() => goToIndex(current - 1)}
+              />
+            )}
             {current < STEPS.length - 1 ? (
               <Button
                 key="avancar"

@@ -102,10 +102,11 @@ describe("UncategorizedSheet", () => {
 
     const preview = screen.getByRole("list", { name: "Prévia" });
     expect(preview.textContent).toContain("Cinema");
-    expect(preview.textContent).toContain("Sem categoria → Alimentação");
+    expect(preview.textContent).toContain("→ Alimentação");
+    expect(preview.textContent).not.toContain("Sem categoria");
     expect(onApply).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar categoria (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar categoria" }));
 
     await waitFor(() => expect(onApply).toHaveBeenCalledWith(["b", "a"], FOOD));
   });
