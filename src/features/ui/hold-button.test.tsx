@@ -1,0 +1,77 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/preact";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HINT_MS, HOLD_MS, HoldToDelete } from "./hold-button";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+const button = () => screen.getByRole("button", { name: /Excluir Mercado/ });
+
+describe("HoldToDelete", () => {
+  it("toque curto não exclui e mostra 'Segure para excluir', que some sozinho", () => {
+    const onConfirm = vi.fn();
+    render(<HoldToDelete label="Excluir Mercado" onConfirm={onConfirm} />);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    fireEvent.pointerDown(button());
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    fireEvent.pointerUp(button());
+
+    expect(screen.getByRole("status").textContent).toBe("Segure para excluir");
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS * 2);
+    });
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("segurar até o fim exclui e não mostra o aviso", () => {
+    const onConfirm = vi.fn();
+    render(<HoldToDelete label="Excluir Mercado" onConfirm={onConfirm} />);
+
+    fireEvent.pointerDown(button());
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS);
+    });
+    fireEvent.pointerUp(button());
+
+    expect(onConfirm).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("arrastar o dedo para fora é desistir de propósito: sem aviso", () => {
+    render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
+
+    fireEvent.pointerDown(button());
+    fireEvent.pointerLeave(button());
+
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("o aviso dura HINT_MS e recomeça a contar a cada toque curto", () => {
+    render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
+
+    fireEvent.pointerDown(button());
+    fireEvent.pointerUp(button());
+    act(() => {
+      vi.advanceTimersByTime(HINT_MS - 100);
+    });
+    expect(screen.getByRole("status")).toBeDefined();
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("a lixeira tem alvo de 40 px e margem para não colar no Fechar", () => {
+    render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
+
+    expect(button().className).toContain("size-10");
+    expect(button().parentElement?.className).toContain("mr-2");
+  });
+});
