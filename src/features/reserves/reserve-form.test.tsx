@@ -179,6 +179,17 @@ describe("ReserveForm: caixinha", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ recurringAmountMinor: null }));
   });
 
+  it("Até quando ocupa a linha inteira e não repete o ícone de calendário do navegador", () => {
+    mount();
+    ateAMeta("X");
+
+    const campo = prazo().closest("div[class*='min-h-[52px]']") as HTMLElement;
+    // O ícone do app ficava ao lado do nativo (dois calendários) e os dois campos dividiam 2 colunas.
+    expect(campo.querySelector("[data-testid='icon-calendar']")).toBeNull();
+    expect(campo.parentElement?.parentElement?.className).not.toContain("grid-cols-2");
+    expect(campo.parentElement?.parentElement?.className).toContain("flex-col");
+  });
+
   it("sem prazo: sem card de sugestão", () => {
     mount();
     ateAMeta("X");

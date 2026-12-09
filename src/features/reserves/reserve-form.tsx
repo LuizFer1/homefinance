@@ -601,7 +601,8 @@ export function ReserveForm({
 
           {current === "Meta" && (
             <>
-              <div class="grid grid-cols-2 gap-2.5">
+              {/* Uma coluna: em duas, o campo de mês ficava com ~97 px e o marcador "mês de ano" era cortado. */}
+              <div class="flex flex-col gap-2.5">
                 <MoneyField
                   id="reserve-target"
                   label="Meta"
@@ -612,8 +613,8 @@ export function ReserveForm({
                   <label for="reserve-deadline" class={LABEL}>
                     Até quando
                   </label>
+                  {/* Sem o ícone do app: o campo de mês já traz o do calendário do navegador. */}
                   <FieldShell>
-                    <Icon name="calendar" size={18} class="shrink-0 text-muted" />
                     <input
                       id="reserve-deadline"
                       type="month"
