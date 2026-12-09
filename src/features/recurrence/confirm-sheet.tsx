@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import type { Transaction } from "../../domain/model/transaction";
 import { digitsOf, MAX_MINOR, maskDigits, minorOf } from "../../domain/money/mask";
+import { CentsLegend, needsCentsLegend } from "../ui/amount-field";
 import { Button } from "../ui/button";
 import { DateButton } from "../ui/date-field";
 import { HINT, LABEL } from "../ui/field";
@@ -76,7 +77,11 @@ export function ConfirmSheet({ record, today, onConfirm, onAdjust, onClose }: Co
             />
           </span>
         </div>
-        <p class={HINT}>Entra na média das próximas estimativas.</p>
+        {needsCentsLegend(amount) ? (
+          <CentsLegend />
+        ) : (
+          <p class={HINT}>Entra na média das próximas estimativas.</p>
+        )}
       </div>
 
       <div class="mt-5">

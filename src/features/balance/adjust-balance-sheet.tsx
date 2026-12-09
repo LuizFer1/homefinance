@@ -8,14 +8,15 @@ import { findUser } from "../../domain/projections/selectors";
 import { adjustmentDate, availableBalance, listAdjustments } from "../../domain/reserves/balances";
 import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
-import { AmountField } from "../reserves/sheet-parts";
 import { describeError } from "../session/session";
 import { authorLabel } from "../transactions/transaction-list";
+import { AmountField } from "../ui/amount-field";
 import { chipClass } from "../ui/chip";
 import { LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { TenfoldNotice } from "../ui/tenfold-notice";
 
 export interface AdjustBalanceSheetProps {
   /** Visão da conta ativa: o saldo e os ajustes listados são os dela. */
@@ -185,6 +186,7 @@ export function AdjustBalanceSheet({
             <span class="hf-num font-semibold">{signedBRL(target)}</span>
           </p>
         </div>
+        <TenfoldNotice previousMinor={current} nextMinor={target} />
         <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent-900 px-3.5 py-3 text-sm text-accent-200 text-pretty">
           <Icon name="info" size={18} class="mt-px shrink-0" />
           <span>

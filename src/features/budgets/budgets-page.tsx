@@ -15,6 +15,7 @@ import { listCategoriesFor, resolvePaymentMethodName } from "../../domain/projec
 import { Icon } from "../icons/icon";
 import { ignoreHandled } from "../session/session";
 import { CategoryTile } from "../transactions/choice-tiles";
+import { CentsLegend, needsCentsLegend } from "../ui/amount-field";
 import { BudgetBar } from "../ui/budget-bar";
 import { Button } from "../ui/button";
 import { FIELD_ERROR, HINT } from "../ui/field";
@@ -469,6 +470,7 @@ function BudgetSheet({
                   </div>
                 )}
               </Field>
+              {needsCentsLegend(digits) && <CentsLegend />}
               <p class="flex items-start gap-2.5 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] text-muted">
                 <Icon name="info" size={16} class="mt-px shrink-0" />
                 <span>Vale todo mês, até você mudar ou excluir.</span>

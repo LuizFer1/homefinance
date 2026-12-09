@@ -6,7 +6,7 @@ import { isAlive } from "../../domain/model/base";
 import type { PaymentMethod } from "../../domain/model/payment-method";
 import { FREQUENCY_LABELS, type Recurrence } from "../../domain/model/recurrence";
 import type { Transaction, TransactionDraft } from "../../domain/model/transaction";
-import { digitsOf, MAX_MINOR, maskDigits, minorOf } from "../../domain/money/mask";
+import { MAX_MINOR, minorOf } from "../../domain/money/mask";
 import { monthLabelLong } from "../../domain/projections/periods";
 import {
   canEditFollowing,
@@ -19,13 +19,14 @@ import { offersCashback } from "../../domain/transactions/cashback";
 import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { MethodRow } from "../transactions/choice-tiles";
+import { AmountField } from "../ui/amount-field";
 import { chipDate, DateButton } from "../ui/date-field";
-import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
-import { Field } from "../ui/form-field";
+import { HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { TenfoldNotice } from "../ui/tenfold-notice";
 import { Toggle } from "../ui/toggle";
 import { keptLabel, updatesLabel } from "./adjust-sheet";
 
@@ -138,6 +139,9 @@ function SeriesSteps({
   const amountMinor = minorOf(amount);
   // Com o valor variável ligado a tela não pede valor: a estimativa é a média.
   const showsAmount = !(following && variable);
+  const amountLabel = following
+    ? `Valor a partir de ${monthName(period)}`
+    : `Valor de ${monthName(period)}`;
   const dayChanged = day !== series.scheduleN;
   const seriesEndOn = ending ? today : endMode === "none" ? null : endDate;
 
@@ -252,28 +256,18 @@ function SeriesSteps({
           )}
 
           {showsAmount && (
-            <Field
-              id="series-amount"
-              label={
-                following
-                  ? `Valor a partir de ${monthName(period)}`
-                  : `Valor de ${monthName(period)}`
-              }
-              error={error("series-amount")}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  type="text"
-                  inputMode="numeric"
-                  autocomplete="off"
-                  placeholder="0,00"
-                  value={maskDigits(amount)}
-                  onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-                  class={`${FIELD_PAGE} hf-num`}
-                />
-              )}
-            </Field>
+            <div>
+              <h3 class={`${LABEL} mb-1`} aria-hidden="true">
+                {amountLabel}
+              </h3>
+              <AmountField
+                id="series-amount"
+                label={amountLabel}
+                digits={amount}
+                onDigits={setAmount}
+                error={error("series-amount")}
+              />
+            </div>
           )}
           {series.variable !== true && (
             <button
@@ -454,6 +448,9 @@ function SeriesSteps({
             {line}
           </p>
         ))}
+        {amountChanged && (
+          <TenfoldNotice previousMinor={record.amountMinor} nextMinor={amountMinor} />
+        )}
         {following ? (
           <>
             {plan !== null && plan.following.length > 0 && (

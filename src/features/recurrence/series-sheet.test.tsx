@@ -112,6 +112,40 @@ describe("SeriesSheet", () => {
     continuar();
   });
 
+  it("o campo de valor é o AmountField, com R$ e a legenda dos centavos", () => {
+    montar();
+    fireEvent.input(screen.getByLabelText(/Valor a partir de novembro/), {
+      target: { value: "5" },
+    });
+
+    expect(screen.getByText(/Digite com os centavos/)).toBeDefined();
+    fireEvent.input(screen.getByLabelText(/Valor a partir de novembro/), {
+      target: { value: "5000" },
+    });
+    expect(screen.queryByText(/Digite com os centavos/)).toBeNull();
+  });
+
+  it("a prévia avisa quando o novo valor é dez vezes maior, e não avisa na mudança comum", () => {
+    montar();
+    fireEvent.input(screen.getByLabelText(/Valor a partir de novembro/), {
+      target: { value: "10235" },
+    });
+    continuar();
+    continuar();
+    continuar();
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Valor" }));
+    fireEvent.input(screen.getByLabelText(/Valor a partir de novembro/), {
+      target: { value: "96000" },
+    });
+    continuar();
+    continuar();
+    continuar();
+    expect(screen.getByText(/dez vezes maior/)).toBeDefined();
+  });
+
   it("o valor variável troca o campo de valor pela estimativa em leitura", () => {
     montar();
 

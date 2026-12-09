@@ -16,6 +16,7 @@ import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/r
 import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { CategoryTile } from "../transactions/choice-tiles";
+import { AmountField } from "../ui/amount-field";
 import { DateButton } from "../ui/date-field";
 import { LABEL } from "../ui/field";
 import { IconField } from "../ui/icon-field";
@@ -23,7 +24,7 @@ import { brl, compactBRL } from "../ui/money";
 import { Toggle } from "../ui/toggle";
 import { deadlineLabel, monthName } from "./format";
 import { MeterGoal, MonthsMeter } from "./months-meter";
-import { AmountField, ReservePicker } from "./sheet-parts";
+import { ReservePicker } from "./sheet-parts";
 import type { MovementInput } from "./store";
 
 export interface WithdrawSheetProps {
