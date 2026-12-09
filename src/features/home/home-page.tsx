@@ -194,7 +194,8 @@ function MonthCard({
             <button
               type="button"
               onClick={onOpenInvoices}
-              class="hf-press shrink-0 text-xs font-medium text-accent-300"
+              class="hf-press -my-3.5 inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-medium
+                text-accent-300"
             >
               Faturas
             </button>
