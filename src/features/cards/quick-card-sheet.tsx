@@ -8,7 +8,7 @@ import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
 import { Field } from "../ui/form-field";
 import { IconField } from "../ui/icon-field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
@@ -242,13 +242,13 @@ export function QuickCardSheet({
 
       {/* `key` distintas: ver o comentário do RegistryWizard sobre o clique que submetia cedo. */}
       <SheetFooter>
-        <Button
-          key="voltar"
-          variant="secondary"
-          onClick={() => (step === 0 ? onCancel() : goTo(step - 1))}
-        >
-          {step === 0 ? "Cancelar" : "Voltar"}
-        </Button>
+        {step === 0 ? (
+          <Button key="voltar" variant="secondary" onClick={onCancel}>
+            Cancelar
+          </Button>
+        ) : (
+          <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
+        )}
         {isLast ? (
           <Button key="salvar" type="submit" class="flex-1" disabled={saving}>
             Salvar cartão

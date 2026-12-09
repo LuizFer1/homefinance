@@ -5,7 +5,7 @@ import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
-import { SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 
@@ -198,16 +198,17 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
         </div>
       </div>
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 border-t border-divider bg-surface px-5 pt-3">
-        <Button
-          variant="secondary"
-          onClick={() => (index === 0 ? onClose() : goTo(STEPS[index - 1] ?? step))}
-        >
-          {index === 0 ? "Fechar" : "Voltar"}
-        </Button>
+      <SheetFooter>
         {index === 0 ? (
-          <Button key="avancar" icon="arrow-right" class="flex-1" onClick={() => goTo("Arquivo")}>
-            Entendi, continuar
+          <Button variant="secondary" onClick={onClose}>
+            Fechar
+          </Button>
+        ) : (
+          <FooterBack compact onClick={() => goTo(STEPS[index - 1] ?? step)} />
+        )}
+        {index === 0 ? (
+          <Button key="avancar" class="flex-1" onClick={() => goTo("Arquivo")}>
+            Continuar
           </Button>
         ) : (
           <Button
@@ -221,7 +222,7 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
             Baixar arquivo
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </div>
   );
 }

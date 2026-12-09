@@ -34,7 +34,7 @@ import { Button } from "../ui/button";
 import { RadioChip, StatusChip } from "../ui/chip";
 import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { humanError } from "../ui/human-error";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
 import { IconTile } from "../ui/tile";
@@ -459,7 +459,7 @@ export function ImportSheet({
           <Button variant="secondary" onClick={() => setPhase({ step: "choose" })}>
             Voltar
           </Button>
-          <Button type="submit" icon="lock-simple" class="flex-1">
+          <Button type="submit" icon="lock-simple" iconSide="left" class="flex-1">
             Abrir
           </Button>
         </SheetFooter>
@@ -855,11 +855,10 @@ export function ImportSheet({
         {alert}
 
         <SheetFooter>
-          <Button variant="secondary" onClick={() => setPhase({ step: "choose" })}>
-            Voltar
-          </Button>
+          <FooterBack compact onClick={() => setPhase({ step: "choose" })} />
           <Button
             icon="check"
+            iconSide="left"
             class="flex-1"
             disabled={(selected === 0 && !onlyExisting) || saving}
             onClick={() => void confirm()}

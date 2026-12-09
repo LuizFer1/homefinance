@@ -42,7 +42,7 @@ import { DateButton, DateChips } from "../ui/date-field";
 import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
 import { Field, focusField } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { MoneyKeypad } from "../ui/money-keypad";
 import { Progress } from "../ui/progress";
@@ -1136,11 +1136,7 @@ export function TransactionWizard({
         de avançar.
       */}
       <SheetFooter>
-        {step > 0 && (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
-            Voltar
-          </Button>
-        )}
+        {step > 0 && <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />}
         {editing !== null && step === 0 && (
           // Edição costuma ser um campo só: salvar direto, sem percorrer os passos.
           <Button key="salvar-direto" type="submit" variant="secondary">
@@ -1153,7 +1149,7 @@ export function TransactionWizard({
             type="submit"
             icon="check"
             iconSide="left"
-            class="min-w-0 flex-1 whitespace-nowrap px-3"
+            class="min-w-0 flex-1 whitespace-nowrap"
           >
             {editing !== null
               ? "Salvar"

@@ -49,7 +49,7 @@ const toPreview = () => {
   next();
   next();
 };
-const save = () => screen.getByRole("button", { name: /Guardar R\$/ }) as HTMLButtonElement;
+const save = () => screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement;
 const dateButton = () => screen.getByRole("button", { name: /^Data/ });
 
 describe("DepositSheet", () => {
@@ -59,11 +59,11 @@ describe("DepositSheet", () => {
     fireEvent.input(amount(), { target: { value: "50000" } });
     next();
     expect(screen.getByRole("button", { name: "Etapa anterior" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: /Guardar R\$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
     next();
     expect(screen.getByText(/fica R\$\s?2\.517,60/)).toBeDefined();
     expect(screen.getByText(/cobre/).textContent).toContain("4,0 meses");
-    fireEvent.click(screen.getByRole("button", { name: /Guardar R\$\s?500,00/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(onSubmit).toHaveBeenCalledWith(
       {
         amountMinor: 50_000,

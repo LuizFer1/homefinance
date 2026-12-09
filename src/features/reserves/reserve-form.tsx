@@ -21,7 +21,7 @@ import { Button } from "../ui/button";
 import { FIELD_ERROR, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { IconField } from "../ui/icon-field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, compactBRL, wholeBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
@@ -728,9 +728,7 @@ export function ReserveForm({
             Cancelar
           </Button>
         ) : (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
-            Voltar
-          </Button>
+          <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
         )}
         {isLast ? (
           <Button key="enviar" type="submit" icon="check" iconSide="left" class="flex-1">

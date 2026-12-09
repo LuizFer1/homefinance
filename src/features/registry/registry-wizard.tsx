@@ -23,7 +23,7 @@ import { HINT, LABEL } from "../ui/field";
 import { Field } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
 import { IconField } from "../ui/icon-field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { MINUS } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
@@ -521,9 +521,7 @@ export function RegistryWizard({
             Cancelar
           </Button>
         ) : (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
-            Voltar
-          </Button>
+          <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
         )}
         {isLast ? (
           <Button key="enviar" type="submit" class="flex-1">

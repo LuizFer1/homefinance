@@ -13,7 +13,7 @@ import { describeError, StaleRowsError } from "../session/session";
 import { MethodRow } from "../transactions/choice-tiles";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
@@ -343,12 +343,13 @@ export function MigrationSheet({
           )}
 
           <SheetFooter>
-            <Button
-              variant="secondary"
-              onClick={() => (current === 0 ? onDefer() : goTo(current - 1))}
-            >
-              {current === 0 ? "Depois" : "Voltar"}
-            </Button>
+            {current === 0 ? (
+              <Button variant="secondary" onClick={onDefer}>
+                Depois
+              </Button>
+            ) : (
+              <FooterBack compact={current === lastIndex} onClick={() => goTo(current - 1)} />
+            )}
             {current < lastIndex ? (
               <Button
                 key="avancar"

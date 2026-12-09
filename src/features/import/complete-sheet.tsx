@@ -5,7 +5,7 @@ import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
 import { Button } from "../ui/button";
 import { Calendar, chipDate } from "../ui/date-field";
 import { HINT, LABEL } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
@@ -230,12 +230,13 @@ export function CompleteSheet({
       </div>
 
       <SheetFooter>
-        <Button
-          variant="secondary"
-          onClick={() => (current === 0 ? onCancel() : goTo(current - 1))}
-        >
-          {current === 0 ? "Cancelar" : "Voltar"}
-        </Button>
+        {current === 0 ? (
+          <Button variant="secondary" onClick={onCancel}>
+            Cancelar
+          </Button>
+        ) : (
+          <FooterBack compact={current === 2} onClick={() => goTo(current - 1)} />
+        )}
         {current < 2 ? (
           <Button
             key="avancar"

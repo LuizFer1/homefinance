@@ -229,7 +229,10 @@ export function DepositSheet({
         <div class="flex items-center gap-3 rounded-2xl bg-surface-2 px-3.5 py-3">
           <SettingsTile icon="wallet" />
           <div class="min-w-0 flex-1">
-            <div class="text-[15px] font-medium">Saldo de {monthName(month)}</div>
+            <div class="text-[15px] font-medium">
+              Guardar <span class="hf-num font-semibold">{brl(amount)}</span> do saldo de{" "}
+              {monthName(month)}
+            </div>
             <div class="hf-num text-[13px] text-muted">
               {brl(monthAvailable)} → fica {brl(monthAvailable - amount)}
             </div>
@@ -268,7 +271,7 @@ export function DepositSheet({
       steps={STEPS}
       validate={validate}
       renderStep={renderStep}
-      finishLabel={`Guardar ${brl(amount)}`}
+      finishLabel="Guardar"
       onFinish={async () =>
         onSubmit(
           {

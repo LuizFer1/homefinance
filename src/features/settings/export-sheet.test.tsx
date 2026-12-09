@@ -28,7 +28,7 @@ describe("ExportSheet", () => {
   it("na previa mostra o nome do arquivo e baixa ao confirmar", async () => {
     const onExport = open();
 
-    fireEvent.click(screen.getByRole("button", { name: /entendi, continuar/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByText("homefinance-2026-10-21.json")).toBeTruthy();
     expect(screen.getByText("Metas por categoria")).toBeTruthy();
 
@@ -40,7 +40,7 @@ describe("ExportSheet", () => {
   it("mostra o erro quando a exportacao falha", async () => {
     open(() => Promise.reject(new Error("banco fechado")));
 
-    fireEvent.click(screen.getByRole("button", { name: /entendi, continuar/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: /baixar arquivo/i }));
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/banco fechado/);

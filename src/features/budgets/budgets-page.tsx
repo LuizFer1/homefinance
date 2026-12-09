@@ -20,7 +20,7 @@ import { Button } from "../ui/button";
 import { FIELD_ERROR, HINT } from "../ui/field";
 import { Field } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
-import { Modal, SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, Modal, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, Money } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
@@ -520,12 +520,13 @@ function BudgetSheet({
       </div>
 
       <SheetFooter>
-        <Button
-          variant="secondary"
-          onClick={() => (index === 0 ? onClose() : goTo(STEPS[index - 1] ?? step))}
-        >
-          {index === 0 ? "Cancelar" : "Voltar"}
-        </Button>
+        {index === 0 ? (
+          <Button variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+        ) : (
+          <FooterBack compact={index === 2} onClick={() => goTo(STEPS[index - 1] ?? step)} />
+        )}
         {index < 2 ? (
           <Button key="avancar" class="flex-1" onClick={() => goTo(STEPS[index + 1] ?? step)}>
             Continuar

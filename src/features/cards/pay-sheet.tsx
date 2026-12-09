@@ -8,7 +8,7 @@ import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { DateChips } from "../ui/date-field";
 import { FIELD_ERROR, HINT } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
@@ -172,13 +172,13 @@ export function PaySheet({ card, invoice, today, onSubmit, onClose }: PaySheetPr
 
       {/* `key` distintas: o clique em "Continuar" não pode virar o submit do botão final. */}
       <SheetFooter>
-        <Button
-          key="voltar"
-          variant="secondary"
-          onClick={() => (step === 0 ? onClose() : goTo(step - 1))}
-        >
-          {step === 0 ? "Cancelar" : "Voltar"}
-        </Button>
+        {step === 0 ? (
+          <Button key="voltar" variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+        ) : (
+          <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
+        )}
         {isLast ? (
           <Button key="pagar" type="submit" class="flex-1" disabled={busy}>
             Registrar pagamento

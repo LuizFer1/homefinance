@@ -3,7 +3,7 @@ import { useState } from "preact/hooks";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { type FieldProblem, useFieldFocus } from "../ui/use-field-focus";
@@ -202,9 +202,7 @@ export function StepSheet({
             Cancelar
           </Button>
         ) : (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(index - 1)}>
-            Voltar
-          </Button>
+          <FooterBack key="voltar" compact={index === last} onClick={() => goTo(index - 1)} />
         )}
         {index === last ? (
           <Button

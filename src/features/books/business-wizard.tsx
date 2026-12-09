@@ -7,7 +7,7 @@ import { BUSINESS_ICONS } from "../icons/icon-set";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
@@ -266,9 +266,11 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
 
       <SheetFooter>
         {index > 0 && (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(STEPS[index - 1] ?? step)}>
-            Voltar
-          </Button>
+          <FooterBack
+            key="voltar"
+            compact={step === "Prévia"}
+            onClick={() => goTo(STEPS[index - 1] ?? step)}
+          />
         )}
         {step === "Prévia" ? (
           <Button

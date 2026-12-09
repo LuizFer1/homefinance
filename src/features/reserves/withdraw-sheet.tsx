@@ -253,6 +253,10 @@ export function WithdrawSheet({
     return (
       <div class="rounded-2xl bg-warning/[0.12] px-3.5 py-3">
         <div class="hf-num flex justify-between text-sm">
+          <span>Retirar</span>
+          <span class="font-semibold">{brl(amount)}</span>
+        </div>
+        <div class="hf-num mt-1 flex justify-between text-sm">
           <span>Depois da retirada</span>
           <span class="font-semibold">{brl(after)}</span>
         </div>
@@ -302,7 +306,7 @@ export function WithdrawSheet({
       steps={STEPS}
       validate={validate}
       renderStep={renderStep}
-      finishLabel={`Retirar ${brl(amount)}`}
+      finishLabel="Retirar"
       onFinish={async () => {
         if (reason === null) return;
         const text = description.trim();

@@ -22,7 +22,7 @@ import { Avatar } from "../profile/avatar-view";
 import { Button } from "../ui/button";
 import { chipClass } from "../ui/chip";
 import { LABEL } from "../ui/field";
-import { Modal, SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, Modal, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, MINUS } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
@@ -378,9 +378,7 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
             Limpar
           </Button>
         ) : (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(STEPS[index - 1] ?? step)}>
-            Voltar
-          </Button>
+          <FooterBack key="voltar" compact={last} onClick={() => goTo(STEPS[index - 1] ?? step)} />
         )}
         {last ? (
           <Button

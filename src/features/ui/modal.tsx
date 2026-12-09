@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
+import { Button, InSheetFooter, SECONDARY } from "./button";
 
 export interface ModalProps {
   open: boolean;
@@ -148,7 +149,39 @@ export function SheetFooter({ children }: { children: ComponentChildren }) {
       class="sticky bottom-0 z-10 -mx-5 mt-4 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex gap-2.5
         border-t border-divider bg-surface px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
     >
-      {children}
+      <InSheetFooter.Provider value={true}>{children}</InSheetFooter.Provider>
     </div>
+  );
+}
+
+/**
+ * "Voltar" do rodape. Na ultima etapa (`compact`) vira so a seta, com o mesmo nome acessivel:
+ * o espaco da linha e do primario, que ali nomeia a acao e nao pode cortar.
+ */
+export function FooterBack({
+  onClick,
+  compact = false,
+  label = "Voltar",
+}: {
+  onClick: () => void;
+  compact?: boolean;
+  label?: string;
+}) {
+  if (!compact) {
+    return (
+      <Button variant="secondary" onClick={onClick}>
+        {label}
+      </Button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      class={`${SECONDARY} w-[52px] shrink-0 px-0`}
+    >
+      <Icon name="caret-left" size={20} />
+    </button>
   );
 }

@@ -45,7 +45,7 @@ function setup(extra: Partial<WithdrawSheetProps> = {}) {
 
 const amount = () => screen.getByRole("textbox", { name: "Valor" }) as HTMLInputElement;
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-const withdraw = () => screen.getByRole("button", { name: /Retirar R\$/ }) as HTMLButtonElement;
+const withdraw = () => screen.getByRole("button", { name: "Retirar" }) as HTMLButtonElement;
 
 describe("WithdrawSheet", () => {
   it("sem motivo não passa dos detalhes; com motivo retira na prévia", () => {

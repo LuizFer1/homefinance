@@ -1195,7 +1195,7 @@ describe("perfil e reset nas configuracoes", () => {
     const sheet = screen.getByRole("dialog", { name: "Exportar dados" });
     expect(onExport).not.toHaveBeenCalled();
 
-    fireEvent.click(within(sheet).getByRole("button", { name: /entendi, continuar/i }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
     expect(within(sheet).getByText("homefinance-2026-08-08.json")).toBeDefined();
     fireEvent.click(within(sheet).getByRole("button", { name: /baixar arquivo/i }));
 
@@ -1352,7 +1352,7 @@ describe("reservas", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: /Guardar R\$\s?500,00/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
 
     await waitFor(() => expect(screen.queryByLabelText("Valor")).toBeNull());
     fireEvent.click(naBarra().getByRole("button", { name: "Início" }));
