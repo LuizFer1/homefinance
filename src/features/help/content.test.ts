@@ -7,8 +7,10 @@ import {
   HELP_TEXT_PT,
   HELP_TOPIC_LABELS_PT,
   HELP_TOPICS,
+  type HelpLink,
 } from "./content";
 import { PHASE_3_IDS } from "./phase-3.fake";
+import { plainText } from "./plain-text";
 
 describe("conteúdo da ajuda", () => {
   it("todo id da estrutura tem texto, e nenhum texto está órfão", () => {
@@ -21,16 +23,69 @@ describe("conteúdo da ajuda", () => {
     const ids = new Set(HELP_STRUCTURE.map((entry) => entry.id));
     for (const chip of HELP_CHIPS) {
       expect(HELP_TOPICS).toContain(chip.topic);
-      for (const id of chip.ids ?? []) expect(ids.has(id), id).toBe(true);
     }
     expect(HELP_SUGGESTIONS.length).toBeGreaterThanOrEqual(2);
     expect(HELP_SUGGESTIONS.length).toBeLessThanOrEqual(3);
     for (const id of HELP_SUGGESTIONS) expect(ids.has(id), id).toBe(true);
   });
 
-  it("Backup aponta para exportar e importar", () => {
-    const backup = HELP_CHIPS.find((chip) => chip.label === "Backup");
-    expect(backup?.ids).toEqual(["privacy-export", "privacy-import"]);
+  it("há um chip por seção, na ordem delas e com o mesmo nome", () => {
+    expect(HELP_CHIPS.map((chip) => chip.topic)).toEqual([...HELP_TOPICS]);
+    for (const chip of HELP_CHIPS) expect(chip.label).toBe(HELP_TOPIC_LABELS_PT[chip.topic]);
+  });
+
+  /** Todo texto que a pessoa lê: pergunta, resposta, passos (com variantes) e botão de destino. */
+  function allTexts(): { id: string; text: string }[] {
+    return Object.entries(HELP_TEXT_PT).flatMap(([id, copy]) => {
+      const steps = [...(copy.steps ?? []), ...Object.values(copy.variants ?? {}).flat()];
+      const link: HelpLink[] = copy.link === undefined ? [] : [copy.link];
+      return [
+        copy.question,
+        ...copy.answer,
+        ...steps.flatMap((step) => [step.title, step.detail ?? ""]),
+        ...link.map((item) => item.label),
+      ].map((text) => ({ id, text }));
+    });
+  }
+
+  it("nenhum texto tem < ou > literais (marcador de código vazando para a tela)", () => {
+    for (const { id, text } of allTexts()) {
+      expect(text, id).not.toMatch(/[<>]/);
+    }
+  });
+
+  it("os negritos estão fechados e sobra texto sem asterisco depois de tirá-los", () => {
+    for (const { id, text } of allTexts()) {
+      expect(text.split("**").length % 2, id).toBe(1);
+      expect(plainText(text), id).not.toContain("*");
+    }
+  });
+
+  it("todo botão Abrir … tem destino conhecido e rótulo que começa com Abrir", () => {
+    const targets = new Set([
+      "inicio",
+      "dashboard",
+      "reserves",
+      "config",
+      "category",
+      "paymentMethod",
+      "budget",
+      "invoices",
+      "hub",
+    ]);
+    const links = Object.entries(HELP_TEXT_PT).filter(([, copy]) => copy.link !== undefined);
+    expect(links.length).toBeGreaterThan(10);
+    for (const [id, copy] of links) {
+      expect(targets.has(copy.link?.target ?? ""), id).toBe(true);
+      expect(copy.link?.label, id).toMatch(/^Abrir /);
+    }
+  });
+
+  it("o tema das abas descreve o Saldo total e a aba Negócio", () => {
+    const text = plainText((HELP_TEXT_PT["start-tabs"]?.answer ?? []).join(" "));
+    expect(text).toContain("Início mostra o Saldo total");
+    expect(text).not.toContain("saldo do mês");
+    expect(text).toContain("aba Negócio");
   });
 
   it("steps só existem onde declarado: os artigos que são passo a passo", () => {
@@ -76,7 +131,7 @@ describe("conteúdo da ajuda", () => {
     const entries = HELP_STRUCTURE.filter((entry) => entry.topic === "accounts");
     expect(entries.map((entry) => entry.id)).toEqual([...ACCOUNT_IDS]);
 
-    const text = (id: string) => (HELP_TEXT_PT[id]?.answer ?? []).join(" ");
+    const text = (id: string) => plainText((HELP_TEXT_PT[id]?.answer ?? []).join(" "));
     expect(text("accounts-create")).toContain("Criar conta comercial");
     expect(text("accounts-switch")).toContain("Trocar de conta");
     expect(text("accounts-separate")).toContain("nunca somam");
@@ -87,7 +142,7 @@ describe("conteúdo da ajuda", () => {
     const all = (id: string) => {
       const text = HELP_TEXT_PT[id];
       const steps = (text?.steps ?? []).map((step) => `${step.title} ${step.detail ?? ""}`);
-      return [...(text?.answer ?? []), ...steps].join(" ");
+      return plainText([...(text?.answer ?? []), ...steps].join(" "));
     };
     expect(all("recurrence-adjust")).toContain("Ajustar recorrência");
     expect(all("recurrence-adjust")).toContain("Reajustar por percentual");
@@ -105,7 +160,7 @@ describe("conteúdo da ajuda", () => {
   });
 
   it("o tema da conta comercial explica bens, dívidas, capital, o bloco Negócio e que não são receita nem despesa", () => {
-    const text = (id: string) => (HELP_TEXT_PT[id]?.answer ?? []).join(" ");
+    const text = (id: string) => plainText((HELP_TEXT_PT[id]?.answer ?? []).join(" "));
     expect(text("accounts-assets")).toContain("Novo bem");
     expect(text("accounts-assets")).toContain("Investimento, Estoque ou Equipamento");
     expect(text("accounts-debts")).toContain("Nova dívida");

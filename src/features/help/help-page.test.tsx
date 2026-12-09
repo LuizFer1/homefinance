@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNT_IDS } from "./accounts.fake";
 import { pendingHelp } from "./deep-link";
-import type { HelpFeedback, HelpVote } from "./feedback";
 import { HelpPage } from "./help-page";
 import { PHASE_3_IDS } from "./phase-3.fake";
 import { buildHelpEntries, type HelpEntry } from "./search";
@@ -12,16 +11,9 @@ afterEach(() => {
   pendingHelp.value = null;
 });
 
-function memoryFeedback(initial: Record<string, HelpVote> = {}): HelpFeedback & {
-  votes: Map<string, HelpVote>;
-} {
-  const votes = new Map(Object.entries(initial));
-  return { votes, get: (id) => votes.get(id) ?? null, set: (id, vote) => void votes.set(id, vote) };
-}
-
 describe("HelpPage", () => {
   it("lista os temas e abre o artigo ao tocar", () => {
-    render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
+    render(<HelpPage onBack={() => {}} />);
     expect(screen.getByRole("heading", { name: "Privacidade" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Onde ficam meus dados/ }));
     expect(screen.getByRole("heading", { level: 1, name: /Onde ficam meus dados/ })).toBeTruthy();
@@ -86,73 +78,100 @@ describe("HelpPage", () => {
 
   it("o passo a passo numerado aparece no artigo que tem steps", () => {
     pendingHelp.value = "sync-pair";
-    const { container } = render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
+    const { container } = render(<HelpPage onBack={() => {}} />);
     expect(container.querySelectorAll("ol > li").length).toBe(4);
     expect(screen.getByText("Abra o hub e use o mesmo Wi-Fi")).toBeTruthy();
   });
 
   it("artigo sem steps fica só em parágrafos", () => {
     pendingHelp.value = "privacy-hide";
-    const { container } = render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
+    const { container } = render(<HelpPage onBack={() => {}} />);
     expect(container.querySelector("ol")).toBeNull();
   });
 
-  it("o voto grava no armazenamento injetado, reaparece marcado e pode ser trocado", () => {
-    const feedback = memoryFeedback();
+  it("não pergunta se o artigo ajudou e não grava nada no aparelho", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
     pendingHelp.value = "privacy-hide";
-    const { unmount } = render(<HelpPage onBack={() => {}} feedback={feedback} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sim" }));
-    expect(feedback.votes.get("privacy-hide")).toBe("yes");
-    expect(screen.getByText("Que bom.")).toBeTruthy();
-    unmount();
+    render(<HelpPage onBack={() => {}} />);
 
-    pendingHelp.value = "privacy-hide";
-    render(<HelpPage onBack={() => {}} feedback={feedback} />);
-    expect(screen.getByRole("button", { name: "Sim" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Não" }));
-    expect(feedback.votes.get("privacy-hide")).toBe("no");
-    expect(screen.queryByText("Que bom.")).toBeNull();
+    expect(screen.queryByText("Este artigo ajudou?")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sim" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Não" })).toBeNull();
+    expect(setItem).not.toHaveBeenCalled();
+    setItem.mockRestore();
   });
 
-  it("Não mostra Talvez ajude com até 3 artigos do mesmo tema", () => {
+  it("o fim do artigo traz Não resolveu? Veja também com até 3 artigos, do mesmo tema primeiro", () => {
     pendingHelp.value = "privacy-hide";
-    render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Não" }));
-    const section = screen.getByRole("region", { name: "Talvez ajude" });
+    render(<HelpPage onBack={() => {}} />);
+
+    const section = screen.getByRole("region", { name: "Não resolveu? Veja também" });
     const rows = section.querySelectorAll("li button");
     expect(rows.length).toBe(3);
     fireEvent.click(rows[0] as HTMLElement);
     expect(screen.getByRole("article")).toBeTruthy();
   });
 
-  it("localStorage que lança não derruba o voto", () => {
-    const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("negado");
-    });
-    const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("cheio");
-    });
-    pendingHelp.value = "privacy-hide";
+  it("um tema de um artigo só completa o Veja também com outros temas", () => {
+    pendingHelp.value = "dashboard-heatmap";
     render(<HelpPage onBack={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sim" }));
-    expect(screen.getByText("Que bom.")).toBeTruthy();
-    get.mockRestore();
-    set.mockRestore();
+
+    const section = screen.getByRole("region", { name: "Não resolveu? Veja também" });
+    expect(section.querySelectorAll("li button").length).toBe(3);
   });
 
-  it("chips de tópico levam à seção, e Backup à pergunta de exportar", () => {
+  it("o nome de botões e telas sai em negrito, sem os asteriscos", () => {
+    pendingHelp.value = "start-apply-similar";
+    const { container } = render(<HelpPage onBack={() => {}} />);
+
+    const strong = [...container.querySelectorAll("article strong")].map((el) => el.textContent);
+    expect(strong).toContain("Aplicar às semelhantes");
+    expect(strong).toContain("Agora não");
+    expect(container.textContent).not.toContain("**");
+  });
+
+  it("o botão Abrir … do fim do artigo leva à tela dele", () => {
+    const onOpenTarget = vi.fn();
+    pendingHelp.value = "budgets-set";
+    render(<HelpPage onBack={() => {}} onOpenTarget={onOpenTarget} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Abrir Orçamento por categoria/ }));
+
+    expect(onOpenTarget).toHaveBeenCalledWith("budget");
+  });
+
+  it("sem onOpenTarget o botão Abrir … não aparece, e artigo sem destino também não", () => {
+    pendingHelp.value = "budgets-set";
+    render(<HelpPage onBack={() => {}} />);
+    expect(screen.queryByRole("button", { name: /^Abrir/ })).toBeNull();
+    cleanup();
+
+    pendingHelp.value = "privacy-hide";
+    render(<HelpPage onBack={() => {}} onOpenTarget={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: /^Abrir/ })).toBeNull();
+  });
+
+  it("há um chip por seção, com o mesmo nome dela, e o toque leva à seção", () => {
     const scrolled: string[] = [];
     Element.prototype.scrollIntoView = function (this: Element) {
       scrolled.push(this.id);
     };
-    render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
+    render(<HelpPage onBack={() => {}} />);
+    const nav = screen.getByRole("navigation", { name: "Tópicos" });
+    const chips = [...nav.querySelectorAll("button")].map((chip) => chip.textContent);
+    const sections = [...document.querySelectorAll("section[aria-label][id^='ajuda-topico-']")].map(
+      (section) => section.getAttribute("aria-label"),
+    );
+    expect(chips).toEqual(sections);
+    expect(chips).toHaveLength(11);
+
     fireEvent.click(screen.getByRole("button", { name: "Reservas" }));
-    fireEvent.click(screen.getByRole("button", { name: "Backup" }));
-    expect(scrolled).toEqual(["ajuda-topico-reserves", "ajuda-privacy-export"]);
+    fireEvent.click(screen.getByRole("button", { name: "Lançamentos que se repetem" }));
+    expect(scrolled).toEqual(["ajuda-topico-reserves", "ajuda-topico-recurrence"]);
   });
 
   it("busca sem resultado sugere artigos que abrem", () => {
-    render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
+    render(<HelpPage onBack={() => {}} />);
     fireEvent.input(screen.getByLabelText("Buscar na ajuda"), {
       target: { value: "pix agendado" },
     });
@@ -168,7 +187,7 @@ describe("HelpPage", () => {
     const scrollTo = vi.fn();
     Object.defineProperty(window, "scrollTo", { value: scrollTo, configurable: true });
     Object.defineProperty(window, "scrollY", { value: 420, configurable: true });
-    render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
+    render(<HelpPage onBack={() => {}} />);
     const row = screen.getByRole("button", { name: /Onde ficam meus dados/ });
     fireEvent.click(row);
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
@@ -179,14 +198,6 @@ describe("HelpPage", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: /Onde ficam meus dados/ }),
     );
-  });
-
-  it("Não num tema de um artigo só completa o Talvez ajude com outros temas", () => {
-    pendingHelp.value = "dashboard-heatmap";
-    render(<HelpPage onBack={() => {}} feedback={memoryFeedback()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Não" }));
-    const section = screen.getByRole("region", { name: "Talvez ajude" });
-    expect(section.querySelectorAll("li button").length).toBe(3);
   });
 
   describe("variantes por plataforma", () => {
@@ -209,7 +220,6 @@ describe("HelpPage", () => {
       render(
         <HelpPage
           onBack={() => {}}
-          feedback={memoryFeedback()}
           entries={entries}
           userAgent="Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"
         />,
@@ -226,7 +236,6 @@ describe("HelpPage", () => {
       render(
         <HelpPage
           onBack={() => {}}
-          feedback={memoryFeedback()}
           entries={entries}
           userAgent="Mozilla/5.0 (Linux; Android 14)"
         />,

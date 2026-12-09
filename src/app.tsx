@@ -42,6 +42,7 @@ import { DebtSheet } from "./features/debts/debt-sheet";
 import type { DebtsStore } from "./features/debts/store";
 import { ErrorBoundary } from "./features/error/error-boundary";
 import { ErrorScreen } from "./features/error/error-screen";
+import type { HelpTarget } from "./features/help/content";
 import { pendingHelp } from "./features/help/deep-link";
 import { HelpPage } from "./features/help/help-page";
 import { HomePage } from "./features/home/home-page";
@@ -623,6 +624,20 @@ function AppContent({
     if (next !== "profile") setGlow(null);
   }
 
+  /** O botão "Abrir …" do fim de um artigo da Ajuda: leva à tela de que ele fala. */
+  function openHelpTarget(target: HelpTarget) {
+    switch (target) {
+      case "inicio":
+      case "dashboard":
+      case "config":
+        return goToScreen(target);
+      case "reserves":
+        return goToScreen("reservas");
+      default:
+        return openSection(target);
+    }
+  }
+
   function closeReserveSheet() {
     setReserveSheet(null);
   }
@@ -920,7 +935,7 @@ function AppContent({
                 store={cards}
               />
             ) : section === "help" ? (
-              <HelpPage onBack={() => setSection(null)} />
+              <HelpPage onBack={() => setSection(null)} onOpenTarget={openHelpTarget} />
             ) : section === "hub" ? (
               <HubPage
                 sync={sync}
