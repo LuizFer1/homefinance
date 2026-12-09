@@ -34,7 +34,7 @@ export function Progress({
   const total = steps.length;
 
   const bar = (
-    <ol aria-label="Etapas" class="flex items-center gap-1.5">
+    <ol aria-label="Etapas" class="flex shrink-0 items-center gap-1.5">
       {steps.map((label, index) => {
         const reachable = index <= maxReachable;
         const done = index < current;
@@ -67,13 +67,13 @@ export function Progress({
   return (
     <div class="flex items-center gap-1.5">
       {bar}
-      <span class="hf-num ml-1.5 text-xs font-semibold text-muted">
+      {/* Contador nunca quebra: sem `whitespace-nowrap` o "1 de 3" virava "1 / de / 3" em 345 px. */}
+      <span class="hf-num ml-1.5 shrink-0 text-xs font-semibold whitespace-nowrap text-muted">
         {current + 1} de {total}
       </span>
+      {/* Só texto corta, e fora daqui: as setas moram aqui e não podem sair da linha. */}
       {aside ? (
-        <span class="ml-auto flex min-w-0 items-center gap-1.5 truncate text-xs text-muted">
-          {aside}
-        </span>
+        <span class="ml-auto flex shrink-0 items-center gap-1.5 text-xs text-muted">{aside}</span>
       ) : null}
     </div>
   );

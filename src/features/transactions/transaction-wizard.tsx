@@ -602,18 +602,15 @@ export function TransactionWizard({
           current={step}
           maxReachable={maxReachable}
           onGo={goTo}
-          aside={
-            <>
-              {editing !== null && author != null && (
-                <>
-                  <MiniAvatar name={author.name} color={author.color} />
-                  Criado por {author.name}
-                </>
-              )}
-              <StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />
-            </>
-          }
+          aside={<StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />}
         />
+        {/* Linha própria: dividindo a linha com o contador, um nome comprido o espremia. */}
+        {editing !== null && author != null && (
+          <p class="mt-2 flex min-w-0 items-center gap-1.5 text-xs text-muted">
+            <MiniAvatar name={author.name} color={author.color} />
+            <span class="min-w-0 truncate">Criado por {author.name}</span>
+          </p>
+        )}
       </div>
 
       {/*

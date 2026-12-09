@@ -947,6 +947,20 @@ describe("edição", () => {
 
     expect(screen.getByText(/Criado por Luiz/)).toBeDefined();
   });
+
+  it("o autor fica em linha própria, fora da linha do contador e das setas", () => {
+    montar({
+      editing: RECORD,
+      author: { name: "Maria Aparecida dos Santos", color: "sky" },
+    });
+
+    const autor = screen.getByText(/Criado por Maria Aparecida/);
+    const contador = screen.getByText("1 de 3");
+    // Dividindo a linha com o contador, o nome comprido o espremia ("1 / de / 3").
+    expect(autor.parentElement?.contains(contador)).toBe(false);
+    expect(autor.className).toContain("truncate");
+    expect(screen.getByRole("button", { name: "Próxima etapa" })).toBeDefined();
+  });
 });
 
 describe("TransactionWizard: sugestão de categoria", () => {
