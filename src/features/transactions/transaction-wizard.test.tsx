@@ -212,6 +212,18 @@ describe("navegação entre etapas", () => {
     expect(botao().textContent).toContain("999.999.999,99");
   });
 
+  it("a grade de categorias tem três colunas em telas estreitas e quatro a partir de 414 px", () => {
+    // Em quatro colunas os nomes padrão (Investimentos, Transferência) viravam reticências (#144).
+    montar();
+    preencherDados();
+    continuar();
+
+    const grade = screen.getAllByRole("radio")[0]?.closest("div.grid");
+    expect(grade?.className).toContain("grid-cols-3");
+    expect(grade?.className).toContain("min-[414px]:grid-cols-4");
+    expect(grade?.className).not.toMatch(/(^|\s)grid-cols-4/);
+  });
+
   it("bloqueia avanço com valor zero ou inválido", () => {
     montar();
     preencherDados("Padaria", "0");

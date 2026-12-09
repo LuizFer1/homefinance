@@ -915,12 +915,15 @@ export function TransactionWizard({
                 )}
               </div>
 
+              {/* Grade de 3 colunas abaixo de 414 px: em 4, "Investimentos" e "Transferência" não
+                  cabem numa célula de ~70 px e viravam reticências. Medido em 345 a 413 px: o
+                  corte de 380 px, que a #144 sugeria, ainda cortava em 390, 393 e 412. */}
               {categories.length === 0 && !categoryIsDead ? (
                 <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
                   Nenhuma categoria ainda. Cadastre em Categorias.
                 </p>
               ) : (
-                <div class="mt-2 grid grid-cols-4 gap-2">
+                <div class="mt-2 grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
                   <CategoryTile
                     name="Sem categoria"
                     icon="prohibit"
