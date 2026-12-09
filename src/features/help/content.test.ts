@@ -4,6 +4,7 @@ import {
   HELP_CHIPS,
   HELP_STRUCTURE,
   HELP_SUGGESTIONS,
+  HELP_TARGETS,
   HELP_TEXT_PT,
   HELP_TOPIC_LABELS_PT,
   HELP_TOPICS,
@@ -13,6 +14,13 @@ import { PHASE_3_IDS } from "./phase-3.fake";
 import { plainText } from "./plain-text";
 
 describe("conteúdo da ajuda", () => {
+  it("todo botão Abrir … aponta para uma tela que o app sabe abrir", () => {
+    for (const [id, text] of Object.entries(HELP_TEXT_PT)) {
+      if (text.link === undefined) continue;
+      expect(Object.hasOwn(HELP_TARGETS, text.link.target), id).toBe(true);
+    }
+  });
+
   it("todo id da estrutura tem texto, e nenhum texto está órfão", () => {
     const ids = HELP_STRUCTURE.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);

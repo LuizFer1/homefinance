@@ -107,8 +107,10 @@ export type HelpPlatform = "android" | "iphone";
 
 /**
  * Para onde o botão "Abrir …" do fim do artigo leva. Os valores são as telas do app (as abas
- * e as sub-telas de Ajustes); quem monta o app traduz para a navegação de verdade, e uma
- * tela que a versão não conhece (conteúdo novo, app velho) simplesmente não mostra o botão.
+ * e as sub-telas de Ajustes); quem monta o app traduz para a navegação de verdade. O conteúdo
+ * é estático e vai no mesmo bundle do app, então não existe artigo novo com app velho: a
+ * garantia de que todo alvo é tratado vem do tipo (o `switch` de `openHelpTarget`) e do teste
+ * de `content.test.ts` que confere cada `link.target` contra esta lista.
  */
 export type HelpTarget =
   | "inicio"
@@ -120,6 +122,19 @@ export type HelpTarget =
   | "budget"
   | "invoices"
   | "hub";
+
+/** Todos os alvos possíveis; `Record` obriga a lista a acompanhar o tipo. */
+export const HELP_TARGETS: Record<HelpTarget, true> = {
+  inicio: true,
+  dashboard: true,
+  reserves: true,
+  config: true,
+  category: true,
+  paymentMethod: true,
+  budget: true,
+  invoices: true,
+  hub: true,
+};
 
 export interface HelpLink {
   /** O texto do botão, já com o nome da tela: "Abrir Categorias". */
