@@ -21,6 +21,7 @@ import { Button } from "../ui/button";
 import { FIELD_ERROR, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { IconField } from "../ui/icon-field";
+import { IconPicker } from "../ui/icon-picker";
 import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, compactBRL, wholeBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
@@ -556,36 +557,13 @@ export function ReserveForm({
           )}
 
           {current === "Ícone" && (
-            <fieldset>
-              <legend class="sr-only">Ícone</legend>
-              <div class="grid grid-cols-7 gap-1.5">
-                {PICKABLE_ICONS.map((key) => {
-                  const on = icon === key;
-                  return (
-                    <label
-                      key={key}
-                      class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-xl
-                      has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                        on
-                          ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                          : "bg-surface-2 text-fg"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="icon"
-                        value={key}
-                        aria-label={key}
-                        checked={on}
-                        onChange={() => setIcon(key)}
-                        class="sr-only"
-                      />
-                      <Icon name={key} size={21} />
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <IconPicker
+              name="icon"
+              legend="Ícone"
+              keys={PICKABLE_ICONS}
+              value={icon}
+              onChange={setIcon}
+            />
           )}
 
           {current === "Cor" && (

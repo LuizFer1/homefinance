@@ -114,18 +114,18 @@ describe("navegação entre etapas", () => {
 
     continuar();
 
-    expect(screen.getByRole("radio", { name: "tag" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Etiqueta" })).toBeDefined();
   });
 
   it("avança e volta preservando o que foi escolhido", () => {
     montar();
     digitarNome("Farmacia");
     continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "pill" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Remédio" }));
     continuar();
 
     fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
-    expect((screen.getByRole("radio", { name: "pill" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: "Remédio" }) as HTMLInputElement).checked).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: /Nome/ }));
     expect((screen.getByRole("textbox", { name: "Nome" }) as HTMLInputElement).value).toBe(
@@ -202,7 +202,7 @@ describe("categoria", () => {
 
     digitarNome("Mercado");
     continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "utensils" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Talheres" }));
     continuar();
     fireEvent.click(screen.getByRole("radio", { name: "Verde" }));
     salvar();
@@ -265,7 +265,7 @@ describe("categoria", () => {
       "Mercado",
     );
     fireEvent.click(screen.getByRole("button", { name: /Ícone/ }));
-    expect((screen.getByRole("radio", { name: "pill" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: "Remédio" }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /Cor/ }));
     expect((screen.getByRole("radio", { name: "Rosa" }) as HTMLInputElement).checked).toBe(true);
   });
@@ -324,7 +324,7 @@ describe("prévia na etapa de cor", () => {
     montar();
     digitarNome("Farmacia");
     continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "pill" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Remédio" }));
     continuar();
 
     // A previa e um lancamento de exemplo com a categoria escolhida.
@@ -373,7 +373,7 @@ describe("cartão de crédito", () => {
     expect(screen.getByRole("button", { name: /Ícone/ })).toBeDefined();
     digitarNome("Pix");
     continuar();
-    expect(screen.getByRole("radio", { name: "pill" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Remédio" })).toBeDefined();
   });
 
   it("cartão novo grava o ícone padrão sem pedir escolha", () => {

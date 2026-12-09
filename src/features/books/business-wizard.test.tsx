@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { iconLabel } from "../icons/icon-labels";
 import { BUSINESS_ICONS } from "../icons/icon-set";
 import { BusinessWizard } from "./business-wizard";
 
@@ -70,7 +71,7 @@ describe("BusinessWizard", () => {
 
     expect(screen.getAllByRole("radio", { name: /^(Cinza|Violeta|Céu|Magenta)$/ })).toHaveLength(4);
     for (const key of BUSINESS_ICONS) {
-      expect(screen.getByRole("radio", { name: key })).toBeDefined();
+      expect(screen.getByRole("radio", { name: iconLabel(key) })).toBeDefined();
     }
   });
 
@@ -104,7 +105,7 @@ describe("BusinessWizard", () => {
     typeName("  Padaria do Zé ");
     next();
     fireEvent.click(screen.getByRole("radio", { name: "Magenta" }));
-    fireEvent.click(screen.getByRole("radio", { name: "coffee" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Café" }));
     next();
     fireEvent.click(screen.getByRole("button", { name: "Criar conta comercial" }));
 

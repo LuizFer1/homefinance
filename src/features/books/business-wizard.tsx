@@ -7,6 +7,7 @@ import { BUSINESS_ICONS } from "../icons/icon-set";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
+import { IconPicker } from "../ui/icon-picker";
 import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
@@ -186,34 +187,17 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                 onChange={setColor}
                 surface="surface"
               />
-              <fieldset class="mt-6">
-                <legend class={LABEL}>Ícone</legend>
-                <div class="mt-2 grid grid-cols-4 gap-2.5">
-                  {BUSINESS_ICONS.map((key) => {
-                    const on = icon === key;
-                    return (
-                      <label
-                        key={key}
-                        class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-[18px]
-                          has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                            on ? "hf-selected text-accent" : "bg-surface-2 text-fg"
-                          }`}
-                      >
-                        <input
-                          type="radio"
-                          name="business-icon"
-                          value={key}
-                          aria-label={key}
-                          checked={on}
-                          onChange={() => setIcon(key)}
-                          class="sr-only"
-                        />
-                        <Icon name={key} size={24} />
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
+              <p class={`${LABEL} mt-6`} aria-hidden="true">
+                Ícone
+              </p>
+              <IconPicker
+                name="business-icon"
+                legend="Ícone"
+                keys={BUSINESS_ICONS}
+                value={icon}
+                onChange={setIcon}
+                class="mt-2"
+              />
             </>
           )}
 

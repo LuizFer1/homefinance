@@ -153,7 +153,7 @@ describe("ReserveForm: caixinha", () => {
     const { onSubmit } = mount();
     digitarNome("Notebook novo");
     continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "laptop" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Notebook" }));
     continuar(2);
     fireEvent.input(meta(), { target: { value: "500000" } });
     fireEvent.input(prazo(), { target: { value: "2027-06" } });
@@ -213,13 +213,13 @@ describe("ReserveForm: caixinha", () => {
     const { onSubmit } = mount();
     digitarNome("Férias");
     continuar();
-    expect(screen.getByRole("radio", { name: "baby" })).toBeDefined();
-    expect(screen.getByRole("radio", { name: "laptop" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Bebê" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Notebook" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Mais ícones" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "plane-tilt" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Avião" }));
     continuar(2);
     enviar("Criar reserva");
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ icon: "plane-tilt" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ icon: "plane" }));
   });
 
   it("a prévia da cor mostra a linha como na lista", () => {

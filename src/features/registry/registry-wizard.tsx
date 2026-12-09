@@ -23,6 +23,7 @@ import { HINT, LABEL } from "../ui/field";
 import { Field } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
 import { IconField } from "../ui/icon-field";
+import { IconPicker } from "../ui/icon-picker";
 import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { MINUS } from "../ui/money";
 import { Progress } from "../ui/progress";
@@ -430,37 +431,17 @@ export function RegistryWizard({
           )}
 
           {stepName === "Ícone" && (
-            <fieldset>
+            <div>
               <SummaryCard icon={icon} color={color} title={trimmed} context={context} />
-              <legend class="sr-only">Ícone</legend>
-              <div class="mt-4 grid grid-cols-6 gap-2">
-                {PICKABLE_ICONS.map((key) => {
-                  const on = icon === key;
-                  return (
-                    <label
-                      key={key}
-                      class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-[14px]
-                      has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                        on
-                          ? "bg-accent-900 text-accent shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                          : "bg-surface-2 text-fg"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="icon"
-                        value={key}
-                        aria-label={key}
-                        checked={on}
-                        onChange={() => setIcon(key)}
-                        class="sr-only"
-                      />
-                      <Icon name={key} size={22} />
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+              <IconPicker
+                name="icon"
+                legend="Ícone"
+                keys={PICKABLE_ICONS}
+                value={icon}
+                onChange={setIcon}
+                class="mt-4"
+              />
+            </div>
           )}
 
           {stepName === "Cor" && (
