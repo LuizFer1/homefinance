@@ -111,6 +111,23 @@ describe("BudgetsPage", () => {
     expect(semMeta.queryByRole("button", { name: /Sem categoria/ })).toBeNull();
   });
 
+  it("a linha sem meta inteira é o botão: nome e valor dentro, sem rótulo repetido", () => {
+    open();
+    const semMeta = within(screen.getByRole("region", { name: "Gastos sem meta" }));
+    const pet = semMeta.getByRole("button", { name: "Definir meta para Pet" });
+
+    // Nome e gasto moram dentro do botão (toque em qualquer ponto da linha) e o texto
+    // "Definir meta" não repete seis vezes ocupando ~135 px da linha.
+    expect(pet.textContent).toContain("Pet");
+    expect(pet.textContent).toMatch(/R\$/);
+    expect(pet.textContent).not.toContain("Definir meta");
+    // O "+" é o convite visual de 44 px, escondido do leitor de tela (o aria-label já diz).
+    const mais = pet.querySelector("[aria-hidden='true'].size-11");
+    expect(mais).not.toBeNull();
+    // E o inverso: a linha de "Sem categoria" não vira botão.
+    expect(semMeta.getByText("Sem categoria").closest("button")).toBeNull();
+  });
+
   it("o estado da meta vem em texto: sobram dentro, passou fora, sem depender da cor", () => {
     open();
     const food = screen.getByRole("progressbar", { name: "Meta de Alimentação" }).closest("li");

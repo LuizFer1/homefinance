@@ -198,8 +198,9 @@ function UnbudgetedRow({
   const { category } = spend;
   const name = category?.name ?? "Sem categoria";
 
-  return (
-    <li class="relative flex min-h-16 items-center gap-3 px-4">
+  const canDefine = category !== null && isBudgetable(category);
+  const content = (
+    <>
       {category === null ? (
         // Sem categoria não é uma categoria: tile tracejado, sem cor de paleta.
         <span class="grid size-9 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted bg-transparent text-muted">
@@ -220,18 +221,35 @@ function UnbudgetedRow({
           {brl(spend.spentMinor)} em {monthLabelShort(month)}
         </span>
       </span>
-      {/* "Sem categoria" não é uma categoria, e transferência/investimento não são gasto: sem meta. */}
-      {category !== null && isBudgetable(category) && (
-        <Button
-          variant="small"
-          icon="plus"
-          iconSide="left"
-          onClick={onDefine}
-          aria-label={`Definir meta para ${name}`}
+      {canDefine && (
+        // O "+" é só a cara do convite: a linha inteira é o botão (seis botões "Definir meta"
+        // de ~135 px espremiam o nome e o valor da linha).
+        <span
+          aria-hidden="true"
+          class="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-accent-300"
         >
-          Definir meta
-        </Button>
+          <Icon name="plus" size={18} />
+        </span>
       )}
+    </>
+  );
+
+  // "Sem categoria" não é uma categoria, e transferência/investimento não são gasto: sem meta,
+  // e então a linha nem é botão.
+  if (!canDefine) {
+    return <li class="relative flex min-h-16 items-center gap-3 px-4">{content}</li>;
+  }
+
+  return (
+    <li class="relative">
+      <button
+        type="button"
+        onClick={onDefine}
+        aria-label={`Definir meta para ${name}`}
+        class="hf-press flex min-h-16 w-full items-center gap-3 px-4 text-left"
+      >
+        {content}
+      </button>
     </li>
   );
 }
