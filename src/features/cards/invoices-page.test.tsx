@@ -29,9 +29,11 @@ describe("InvoicesPage", () => {
     const aberta = screen.getByTestId("invoice");
     expect(aberta.getAttribute("data-status")).toBe("open");
     expect(screen.getByTestId("invoice-estimate")).toBeDefined();
-    expect(screen.getByTestId("card-invoices").textContent).toContain(
-      "Nubank · fatura de novembro",
-    );
+    // Título só com o cartão; o mês vai para o selo (o título cortava no mês com "Paga" ao lado).
+    const card = within(screen.getByTestId("card-invoices"));
+    expect(card.getByRole("heading", { name: "Nubank" })).toBeDefined();
+    expect(card.getByText("Novembro")).toBeDefined();
+    expect(card.queryByText(/fatura de/)).toBeNull();
     expect(screen.getByText("Fecha").nextElementSibling?.textContent).toContain("5 nov");
     expect(screen.getByText("Vence").nextElementSibling?.textContent).toContain("12 nov");
 

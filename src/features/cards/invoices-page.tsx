@@ -3,7 +3,6 @@ import { isCompleteCard, listCreditCards } from "../../domain/cards/card";
 import { cardInvoices, type Invoice } from "../../domain/cards/invoice";
 import { pendingCardGroups } from "../../domain/cards/migration";
 import type { AppState } from "../../domain/model/app-state";
-import type { PaymentMethod } from "../../domain/model/payment-method";
 import {
   dayMonth,
   monthLabelLong,
@@ -51,9 +50,13 @@ function chipLabel(invoice: Invoice): string {
   return `${capitalize(monthLabelShort(invoice.month))} · ${STATUS_TEXT[invoice.status]}`;
 }
 
-function invoiceTitle(card: PaymentMethod, invoice: Invoice): string {
+/**
+ * Mês da fatura para o selo ("Novembro"). Mora no selo e não no título: com "✓ Paga" ao lado o
+ * título "Nubank · fatura de novembro" cortava justo no mês ("fatura de d…").
+ */
+function invoiceMonthName(invoice: Invoice): string {
   const [name = ""] = monthLabelLong(invoice.month).split(" de ");
-  return `${card.name} · fatura de ${name}`;
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** Até aqui as abas cabem num segmentado; acima, viram chips com rolagem. */
@@ -246,8 +249,11 @@ export function InvoicesPage({
                   style={{ backgroundColor: cssVarForToken(card.color) }}
                 />
                 <h2 class="min-h-7 min-w-0 flex-1 truncate text-[15px] leading-7 font-semibold">
-                  {invoiceTitle(card, invoice)}
+                  {card.name}
                 </h2>
+                <span class="shrink-0">
+                  <StatusChip tone="outline">{invoiceMonthName(invoice)}</StatusChip>
+                </span>
                 {invoice.status === "overdue" && <StatusChip tone="danger">Vencida</StatusChip>}
                 {invoice.status === "paid" && (
                   <StatusChip tone="ok" icon="check">
