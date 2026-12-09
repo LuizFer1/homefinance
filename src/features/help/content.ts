@@ -220,7 +220,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       {
         title: "Confira a data e lance",
         detail:
-          "A data, acima das parcelas, é a da 1ª. Toque em Continuar até **Repetição** (**Repete** fica desativado) e em Lançar N×.",
+          "A data, acima das parcelas, é a da 1ª. Toque em Continuar até **Repetição** (**Repete** fica desativado) e em Lançar Nx.",
       },
     ],
   },

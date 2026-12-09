@@ -325,7 +325,7 @@ export function TransactionWizard({
   // centavo: o número efetivo é limitado pelo total, sem apagar a escolha.
   const canSplit = amountMinor >= 2;
   const maxInstallments = canSplit ? maxInstallmentsFor(amountMinor) : 1;
-  // Dinheiro, Pix e débito não parcelam: a escolha some e volta a 1× (a prévia
+  // Dinheiro, Pix e débito não parcelam: a escolha some e volta a 1x (a prévia
   // e o submit leem a contagem efetiva, nunca o estado cru).
   const offersInstallments =
     canConfigureRecurrence &&
@@ -1158,7 +1158,7 @@ export function TransactionWizard({
             {editing !== null
               ? "Salvar"
               : parcelled && split !== null
-                ? `Lançar ${installmentCount}×`
+                ? `Lançar ${installmentCount}x`
                 : kind === "income"
                   ? "Adicionar receita"
                   : "Adicionar despesa"}
@@ -1187,7 +1187,7 @@ const STEP_BUTTON =
   "hf-press grid size-10 place-items-center rounded-full bg-surface-3 text-fg disabled:opacity-40";
 
 /**
- * "Parcelas": de À vista (1×) a 48×, com a prévia de quanto fica cada uma e
+ * "Parcelas": de À vista (1x) a 48x, com a prévia de quanto fica cada uma e
  * quando caem. O valor digitado é o total, e a prévia usa a mesma aritmética da
  * materialização: o que ela promete é o que será gravado.
  */
@@ -1211,7 +1211,7 @@ function InstallmentStepper({ count, max, split, firstOn, onCount }: Installment
           <Icon name="minus" size={16} />
         </button>
         <output aria-live="polite" class="hf-num w-9 text-center text-base font-medium">
-          {count}×
+          {count}x
         </output>
         <button
           type="button"
@@ -1227,7 +1227,7 @@ function InstallmentStepper({ count, max, split, firstOn, onCount }: Installment
       {split !== null && (
         <div class="mt-3 rounded-2xl bg-surface-2 px-4 py-3" data-testid="installment-preview">
           <p class="hf-num text-[15px] font-medium">
-            {count}× de {brl(split.amountMinor)} · 1ª em {dayMonth(firstOn)}, última em{" "}
+            {count}x de {brl(split.amountMinor)} · 1ª em {dayMonth(firstOn)}, última em{" "}
             {dayMonth(last)} {last.slice(0, 4)}
           </p>
           {split.firstAmountMinor !== split.amountMinor && (

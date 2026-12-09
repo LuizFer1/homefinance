@@ -954,7 +954,7 @@ describe("parcelas no passo Pagamento", () => {
   it("some no Pix, no débito e no dinheiro, e volta a 1x", () => {
     const { onSubmit } = abrirParcelas();
     maisParcelas(3);
-    expect(screen.getByText("4×")).toBeDefined();
+    expect(screen.getByText("4x")).toBeDefined();
 
     for (const forma of [/Pix/, /Cartao debito/, /Dinheiro/]) {
       escolher(forma);
@@ -969,11 +969,11 @@ describe("parcelas no passo Pagamento", () => {
     maisParcelas(2);
 
     const previa = screen.getByTestId("installment-preview").textContent;
-    expect(previa).toMatch(/3× de R\$\s33,33/);
+    expect(previa).toMatch(/3x de R\$\s33,33/);
     expect(previa).toMatch(/1ª em 15 ago, última em 15 out 2026/);
     expect(previa).toMatch(/1ª parcela de R\$\s33,34/);
     avancarAteOFim();
-    expect(screen.getByRole("button", { name: "Lançar 3×" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Lançar 3x" })).toBeDefined();
   });
 
   it("divisão exata não fala em sobra", () => {
@@ -986,7 +986,7 @@ describe("parcelas no passo Pagamento", () => {
     const { onSubmit } = abrirParcelas();
     maisParcelas(9);
     avancarAteOFim();
-    fireEvent.click(screen.getByRole("button", { name: /Lançar 10×/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Lançar 10x/ }));
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ description: "Geladeira", amountMinor: 10_000 }),
@@ -1004,27 +1004,27 @@ describe("parcelas no passo Pagamento", () => {
   it("o limite é 48x e o total em centavos", () => {
     abrirParcelas();
     maisParcelas(47);
-    expect(screen.getByText("48×")).toBeDefined();
+    expect(screen.getByText("48x")).toBeDefined();
     expect(screen.getByRole("button", { name: "Mais parcelas" })).toHaveProperty("disabled", true);
 
     fireEvent.click(screen.getByRole("button", { name: /Dados/ }));
     tapAmount("0,05");
     fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
-    expect(screen.getByTestId("installment-preview").textContent).toMatch(/^5× de R\$\s0,01/);
+    expect(screen.getByTestId("installment-preview").textContent).toMatch(/^5x de R\$\s0,01/);
   });
 
-  it("12× a partir de 15 ago mostra a última em 15 jul 2027", () => {
+  it("12x a partir de 15 ago mostra a última em 15 jul 2027", () => {
     abrirParcelas();
     maisParcelas(11);
     expect(screen.getByTestId("installment-preview").textContent).toMatch(/última em 15 jul 2027/);
   });
 
-  it("trocar para Pix zera a escolha: voltar ao crédito começa em 1×", () => {
+  it("trocar para Pix zera a escolha: voltar ao crédito começa em 1x", () => {
     abrirParcelas();
     maisParcelas(4);
     escolher(/Pix/);
     escolher(/Cartao credito/);
-    expect(screen.getByText("1×")).toBeDefined();
+    expect(screen.getByText("1x")).toBeDefined();
   });
 
   it("valor de um centavo não parcela", () => {
