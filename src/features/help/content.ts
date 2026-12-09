@@ -390,7 +390,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     link: { label: "Abrir Formas de pagamento", target: "paymentMethod" },
     answer: [
       "O caminho mais rápido é o botão **Novo cartão de crédito**. Ele aparece em Ajustes, em **Formas de pagamento**, e também onde você escolhe a forma de pagamento de um lançamento e ao importar uma fatura em PDF. Um sheet curto pede **Banco**, **Fechamento** e **Vencimento**, depois o nome (em branco, vale o banco) e a cor, e mostra uma prévia antes de **Salvar cartão**. Se você veio de um lançamento ou da importação, o cartão novo já fica selecionado.",
-      "Também dá para criar em Ajustes, **Formas de pagamento**, **Nova**, com o tipo **Crédito**: depois do nome, há uma etapa **Cartão** com os mesmos campos. **Fechamento** e vencimento são dias do mês, de 1 a 31, e banco, fechamento e vencimento são obrigatórios para cartão de crédito.",
+      "Também dá para começar em Ajustes, **Formas de pagamento**, **Nova**: ao escolher o tipo **Crédito**, abre o mesmo cadastro rápido **Novo cartão de crédito**, já com o nome que você digitou. Só ao editar uma forma de pagamento que já existe você passa pela etapa **Cartão** do assistente. **Fechamento** e vencimento são dias do mês, de 1 a 31, e banco, fechamento e vencimento são obrigatórios para cartão de crédito.",
       "Esses dados definem a fatura: compra feita até o dia do fechamento (inclusive) entra na fatura que fecha naquele mês, e depois dele, na do mês seguinte. Em mês curto, vale o último dia. Cartão de crédito não tem ícone: ele é reconhecido só pela cor, que você escolhe no cadastro e que aparece nas listas, nas faturas e na barra da aba Início.",
     ],
   },
@@ -488,7 +488,8 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       },
       {
         title: "Confira a prévia e confirme",
-        detail: "O botão final nomeia a ação, como **Retirar R$ 100,00**.",
+        detail:
+          "O botão final nomeia a ação, como **Guardar** ou **Retirar**; o valor aparece na prévia.",
       },
     ],
   },
