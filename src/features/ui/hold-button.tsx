@@ -93,8 +93,7 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
   }, []);
 
   return (
-    // `mr-2`: a lixeira fica longe do "Fechar", onde um dedo apressado a alcançaria.
-    <span class="relative mr-2 shrink-0">
+    <span class="relative shrink-0">
       <button
         type="button"
         // A instrução entra no nome acessível porque ela **é** a interação: um

@@ -123,7 +123,8 @@ export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderPr
         <h2 class="truncate text-xl font-bold tracking-[-0.01em]">{title}</h2>
         {subtitle !== undefined && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
-      {actions}
+      {/* `mr-2`: a lixeira da edição fica longe do "Fechar", onde um dedo apressado a alcançaria. */}
+      {actions !== undefined && <div class="mr-2 flex shrink-0">{actions}</div>}
       <button
         type="button"
         onClick={onClose}

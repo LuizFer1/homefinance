@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HINT_MS, HOLD_MS, HoldToDelete } from "./hold-button";
+import { SheetHeader } from "./modal";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -68,10 +69,24 @@ describe("HoldToDelete", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("a lixeira tem alvo de 40 px e margem para não colar no Fechar", () => {
+  it("a lixeira tem alvo de 40 px", () => {
     render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
 
     expect(button().className).toContain("size-10");
-    expect(button().parentElement?.className).toContain("mr-2");
+  });
+
+  it("no cabeçalho do sheet ela fica afastada do Fechar; em linha de lista não leva margem", () => {
+    render(
+      <SheetHeader
+        title="Editar"
+        onClose={vi.fn()}
+        actions={<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />}
+      />,
+    );
+    expect(button().closest("div.mr-2")).not.toBeNull();
+    cleanup();
+
+    render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
+    expect(button().closest("div.mr-2")).toBeNull();
   });
 });
