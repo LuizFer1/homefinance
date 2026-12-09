@@ -8,7 +8,7 @@ import {
   parsePercent,
   percentChange,
 } from "../../domain/money/adjust";
-import { digitsOf, MAX_MINOR, maskDigits, minorOf } from "../../domain/money/mask";
+import { MAX_MINOR, minorOf } from "../../domain/money/mask";
 import { monthLabelShort } from "../../domain/projections/periods";
 import {
   type AdjustmentInput,
@@ -17,6 +17,7 @@ import {
 } from "../../domain/recurrence/adjust-plan";
 import { adjustmentsOf, amountFor } from "../../domain/recurrence/adjustments";
 import { periodOf, previousPeriod } from "../../domain/recurrence/schedule";
+import { AmountField } from "../ui/amount-field";
 import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
 import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
@@ -24,6 +25,7 @@ import { HoldToDelete } from "../ui/hold-button";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { TenfoldNotice } from "../ui/tenfold-notice";
 
 export interface AdjustSheetProps {
   state: AppState;
@@ -147,20 +149,11 @@ export function AdjustSheet({
       />
 
       {mode === "amount" ? (
-        <div class="mt-4">
-          <label class={LABEL} for="adjust-amount">
+        <div class="mt-4 text-center">
+          <p aria-hidden="true" class={LABEL}>
             Valor novo
-          </label>
-          <input
-            id="adjust-amount"
-            type="text"
-            inputMode="numeric"
-            autocomplete="off"
-            placeholder="0,00"
-            value={maskDigits(amount)}
-            onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-            class={`${FIELD_PAGE} hf-num mt-2`}
-          />
+          </p>
+          <AmountField id="adjust-amount" label="Valor novo" digits={amount} onDigits={setAmount} />
         </div>
       ) : (
         <div class="mt-4">
@@ -197,6 +190,8 @@ export function AdjustSheet({
             <p class="mt-1 text-muted">a partir de {periodLabel(fromPeriod)}</p>
             {plan.updates.length > 0 && <p class="mt-2">{updatesLabel(plan.updates.length)}</p>}
             {plan.kept.length > 0 && <p class="mt-1 text-muted">{keptLabel(plan.kept.length)}</p>}
+            {/* Um zero a mais ou a menos é o erro típico do campo por centavos. */}
+            <TenfoldNotice previousMinor={baseMinor} nextMinor={nextMinor} />
           </>
         ) : (
           <p class="text-muted">

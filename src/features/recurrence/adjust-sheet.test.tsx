@@ -120,6 +120,25 @@ describe("AdjustSheet", () => {
     });
   });
 
+  it("valor novo dez vezes menor que o vigente avisa na prévia, sem bloquear", () => {
+    const { onConfirm } = montar(estado(LANCADAS));
+
+    // Salário de R$ 3.000,00: 30000 com a máscara de centavos é R$ 300,00.
+    fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "30000" } });
+    expect(screen.getByRole("status").textContent).toContain("dez vezes menor");
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("reajuste normal não mostra o aviso de dez vezes", () => {
+    montar(estado(LANCADAS));
+
+    fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "3500,00" } });
+
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+  });
+
   it("percentual calcula o valor novo", () => {
     const { onConfirm } = montar(estado(LANCADAS));
 
