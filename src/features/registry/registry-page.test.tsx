@@ -411,7 +411,7 @@ describe("RegistryPage", () => {
     expect(screen.getByText("Sem lançamentos no mês")).toBeDefined();
   });
 
-  it("pagamentos mostram o tipo e marcam o que libera cashback", () => {
+  it("pagamentos mostram o tipo e nenhum selo de cashback na lista", () => {
     render(
       <RegistryPage
         entity="paymentMethod"
@@ -429,7 +429,8 @@ describe("RegistryPage", () => {
     );
 
     expect(screen.getByText("Crédito")).toBeDefined();
-    expect(screen.getAllByText("cashback")).toHaveLength(1);
+    // O selo parecia promessa ("este cartão dá cashback"); a opção mora só na edição da forma.
+    expect(screen.queryByText("cashback")).toBeNull();
   });
 });
 

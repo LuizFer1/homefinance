@@ -17,8 +17,6 @@ export interface RegistryListProps {
   onEdit: (item: Item) => void;
   /** Linha de meta sob o nome ("9 lançamentos no mês", "Crédito"). */
   meta?: (item: Item) => string;
-  /** Tag opcional ao lado da meta ("cashback" em crédito e débito). */
-  tag?: (item: Item) => string | null;
   /** Linha extra ao fim do cartão ("Novo cartão de crédito"). */
   footer?: ComponentChildren;
   class?: string;
@@ -61,7 +59,6 @@ export function RegistryList({
   emptyHint,
   onEdit,
   meta,
-  tag,
   footer,
   class: className = "",
 }: RegistryListProps) {
@@ -78,7 +75,6 @@ export function RegistryList({
   return (
     <ul class={`${LIST_CARD} ${className}`.trim()}>
       {items.map((item, index) => {
-        const label = tag?.(item) ?? null;
         const detail = meta?.(item) ?? "";
 
         return (
@@ -94,15 +90,7 @@ export function RegistryList({
             >
               <RegistryTile item={item} />
               <span class="min-w-0 flex-1">
-                <span class="flex items-center gap-2">
-                  <span class="truncate text-[15px] font-medium">{item.name}</span>
-                  {label !== null && (
-                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent-900 px-2 py-0.5 text-[11px] font-semibold text-accent-200">
-                      <Icon name="coins" size={11} />
-                      {label}
-                    </span>
-                  )}
-                </span>
+                <span class="block truncate text-[15px] font-medium">{item.name}</span>
                 {detail !== "" && (
                   <span class="block truncate text-[13px] text-muted">{detail}</span>
                 )}
