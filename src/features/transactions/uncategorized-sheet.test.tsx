@@ -79,6 +79,9 @@ describe("UncategorizedSheet", () => {
     // Só "Padaria do Zé" tem histórico: Cinema e Freela não têm etiqueta.
     expect(etiquetas).toHaveLength(1);
     expect(etiquetas[0]?.textContent).toBe("→ Alimentação");
+    // A linha de meta quebra: sem espaço ao lado da data a etiqueta desce inteira, nunca corta o nome.
+    expect(etiquetas[0]?.parentElement?.className).toContain("flex-wrap");
+    expect(etiquetas[0]?.className).not.toContain("min-w-0");
     const descricao = screen.getByText("Padaria do Zé");
     expect(descricao.className).toContain("line-clamp-2");
     expect(descricao.className).not.toContain("truncate");

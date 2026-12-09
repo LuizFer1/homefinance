@@ -120,16 +120,18 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
       <p class="-mt-1 text-sm text-muted">Lançamentos sem categoria</p>
 
       {items.length === 0 ? (
-        <div class="mt-6">
-          <h3 class="text-lg font-medium">Tudo classificado</h3>
-          <p class={HINT}>Nenhum lançamento está sem categoria.</p>
+        <>
+          <div class="mt-6">
+            <h3 class="text-lg font-medium">Tudo classificado</h3>
+            <p class={HINT}>Nenhum lançamento está sem categoria.</p>
+          </div>
           {/* No rodapé, como em toda etapa: um "Fechar" solto no corpo deixava o sheet meio vazio. */}
           <SheetFooter>
             <Button class="flex-1" onClick={onClose}>
               Fechar
             </Button>
           </SheetFooter>
-        </div>
+        </>
       ) : (
         <>
           <div class="mt-3">
@@ -174,10 +176,10 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                           <DashedTile />
                           <span class="min-w-0 flex-1">
                             {/* Duas linhas: "Uber viagem …" três vezes não diz qual é qual. */}
-                            <span class="line-clamp-2 block text-[15px] font-medium break-words">
+                            <span class="line-clamp-2 text-[15px] font-medium break-words">
                               {item.description}
                             </span>
-                            <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+                            <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-muted">
                               <span class="shrink-0 whitespace-nowrap">
                                 {dayMonth(item.occurredOn)}
                               </span>
@@ -185,7 +187,7 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                                 <span
                                   data-testid="suggestion-chip"
                                   title={`Sugestão: ${suggestionName}`}
-                                  class="min-w-0 truncate rounded-full bg-surface-3 px-2 py-0.5 text-xs font-medium text-fg"
+                                  class="max-w-full truncate rounded-full bg-surface-3 px-2 py-0.5 text-xs font-medium text-fg"
                                 >
                                   → {suggestionName}
                                 </span>
@@ -268,7 +270,7 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                         class="flex min-h-[60px] items-center gap-3 border-b border-divider py-3 last:border-b-0"
                       >
                         <span class="min-w-0 flex-1">
-                          <span class="line-clamp-2 block text-[15px] font-medium break-words">
+                          <span class="line-clamp-2 text-[15px] font-medium break-words">
                             {item.description}
                           </span>
                           <span class="mt-0.5 block truncate text-[13px] text-muted">
