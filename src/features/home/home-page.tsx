@@ -422,48 +422,58 @@ export function HomePage({
   const atRisk = budgetAlerts(budgetReport(items, state, monthOf(today)).rows);
   const filtering = hasFilters(filters);
   const shown = filtering ? filterTransactions(items, filters, state) : items;
+  // Sem perfil não há a coluna do avatar: a grade perde uma trilha e tudo anda uma para a esquerda.
+  const hasAvatar = profile !== null;
 
   return (
     <>
       {/*
-        Avatar de 48px, saudação e chip de conta empilhados, olho de 44px e o tema na ponta
-        direita (o lançamento fica no FAB da casca). A troca de conta não depende do perfil:
-        sem ele a pessoa ainda precisa voltar.
+        Avatar de 48px, saudação e olho de 44px e o tema na ponta direita (o lançamento fica no
+        FAB da casca); o chip de conta desce para uma segunda linha que ocupa também o espaço sob
+        o olho e o tema. Dentro da coluna da saudação (cerca de 152 px em 360) o chip cortava até
+        "Casa · Pessoal"; a saudação, por sua vez, passa a quebrar em duas linhas em vez de
+        reticências. A troca de conta não depende do perfil: sem ele a pessoa ainda precisa voltar.
       */}
-      <header class="flex items-center gap-3">
+      <header
+        class={`grid items-center gap-x-3 gap-y-1.5 ${
+          hasAvatar ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]"
+        }`}
+      >
         {profile !== null && (
           <button
             type="button"
             aria-label="Editar perfil"
             onClick={onOpenProfile}
-            class="hf-press shrink-0 rounded-full"
+            class="hf-press col-start-1 row-start-1 shrink-0 self-start rounded-full"
           >
             <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={48} />
           </button>
         )}
-        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          {book === "business" && businessName !== null ? (
-            <h1
-              data-testid="business-title"
-              class="min-w-0 truncate text-xl leading-tight font-bold tracking-[-0.01em]"
-            >
-              {businessName}
-            </h1>
-          ) : (
-            <h1 class="min-w-0 truncate text-xl leading-tight font-bold tracking-[-0.01em]">
-              {greetingFor(hour, profile?.name)}
-            </h1>
-          )}
-          {onSwitchBook !== undefined && (
+        {book === "business" && businessName !== null ? (
+          <h1
+            data-testid="business-title"
+            class="col-start-[-3] row-start-1 line-clamp-2 min-w-0 text-xl leading-tight font-bold tracking-[-0.01em] break-words"
+          >
+            {businessName}
+          </h1>
+        ) : (
+          <h1 class="col-start-[-3] row-start-1 line-clamp-2 min-w-0 text-xl leading-tight font-bold tracking-[-0.01em] break-words">
+            {greetingFor(hour, profile?.name)}
+          </h1>
+        )}
+        {onSwitchBook !== undefined && (
+          <div
+            class={`row-start-2 flex min-w-0 ${hasAvatar ? "col-span-2 col-start-2" : "col-span-2 col-start-1"}`}
+          >
             <BookSwitchButton
               book={book}
               onSwitch={onSwitchBook}
               businessName={businessName}
               icon={businessIcon}
             />
-          )}
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
+          </div>
+        )}
+        <div class="col-start-[-2] row-start-1 flex shrink-0 items-center gap-2">
           <PrivacyToggle />
           <ThemeButton />
         </div>

@@ -50,9 +50,10 @@ export function BookSwitchButton({
       >
         <Icon name={business ? (icon ?? "storefront") : "house"} size={14} />
       </span>
-      <span class="min-w-0 truncate">
-        {business ? (businessName ?? "Negócio") : "Casa"}{" "}
-        <span class="font-normal text-muted">· {business ? "Comercial" : "Pessoal"}</span>
+      {/* Só o nome cede lugar (reticências): "· Comercial" nunca some, mesmo com nome longo. */}
+      <span class="flex min-w-0 items-baseline gap-1">
+        <span class="min-w-0 truncate">{business ? (businessName ?? "Negócio") : "Casa"}</span>{" "}
+        <span class="shrink-0 font-normal text-muted">· {business ? "Comercial" : "Pessoal"}</span>
       </span>
       <Icon name="caret-down" size={16} class="text-muted" />
     </button>
