@@ -197,6 +197,21 @@ describe("navegação entre etapas", () => {
     expect(screen.getByRole("alert").textContent).toBe("Informe uma descrição.");
   });
 
+  it("o valor encolhe por degraus conforme cresce e o botão nunca passa da largura do sheet", () => {
+    montar();
+    const botao = () => screen.getByRole("button", { name: "Mostrar teclado" });
+
+    expect(botao().className).toContain("text-[48px]");
+    expect(botao().className).toContain("max-w-full");
+
+    tapAmount("1.234.567,89");
+    expect(botao().className).toContain("text-[36px]");
+
+    tapAmount("999.999.999,99");
+    expect(botao().className).toContain("text-[32px]");
+    expect(botao().textContent).toContain("999.999.999,99");
+  });
+
   it("bloqueia avanço com valor zero ou inválido", () => {
     montar();
     preencherDados("Padaria", "0");

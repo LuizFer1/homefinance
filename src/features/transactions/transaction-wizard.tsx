@@ -50,6 +50,7 @@ import { Segmented } from "../ui/segmented";
 import { StepCarets } from "../ui/step-carets";
 import { Toggle } from "../ui/toggle";
 import { useSwipeNav } from "../ui/use-swipe-nav";
+import { amountFontClass } from "./amount-size";
 import { CategoryTile, MethodRow } from "./choice-tiles";
 import { firstDetailsProblem } from "./details-validation";
 import { type EditScope, SeriesScopeChoice, type SeriesScopeSummary } from "./series-scope-choice";
@@ -497,6 +498,8 @@ export function TransactionWizard({
     },
     4,
   );
+  // Texto que o valor mostra; o corpo da fonte desce por degraus conforme o comprimento.
+  const amountShown = amount === "" ? "0,00" : maskDigits(amount);
   const amountTone = kind === "income" ? "text-income-fg" : "";
 
   if (pending !== null) {
@@ -610,13 +613,13 @@ export function TransactionWizard({
                         aria-expanded={keypadOpen}
                         onClick={() => setKeypadOpen(true)}
                         class={`hf-num inline-flex items-baseline justify-center gap-1.5 bg-transparent
-                    font-bold tracking-[-0.03em] text-[48px] leading-[1.1] ${amountTone}`}
+                    max-w-full font-bold tracking-[-0.03em] ${amountFontClass(amountShown)} leading-[1.1] ${amountTone}`}
                       >
                         <span aria-hidden="true" class="text-[0.6em] font-medium text-muted">
                           R$
                         </span>
                         <span aria-hidden="true" class={amount === "" ? "text-muted" : ""}>
-                          {amount === "" ? "0,00" : maskDigits(amount)}
+                          {amountShown}
                         </span>
                         <span
                           aria-hidden="true"
