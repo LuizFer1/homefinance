@@ -186,7 +186,7 @@ function MonthCard({
                   style={{ backgroundColor: cssVarForToken(segment.color) }}
                 />
                 <span class="max-w-[7.5rem] truncate">{segment.name}</span>
-                <span class="hf-num shrink-0 text-fg/55">{compactBRL(segment.minor)}</span>
+                <span class="hf-num shrink-0 text-muted">{compactBRL(segment.minor)}</span>
               </li>
             ))}
           </ul>
@@ -212,12 +212,12 @@ function MonthCard({
         linha só diz quanto disso ainda é palpite.
       */}
       {estimatedMinor > 0 && (
-        <p data-testid="month-estimated" class="mt-2.5 text-xs text-fg/55">
+        <p data-testid="month-estimated" class="mt-2.5 text-xs text-muted">
           Inclui <span class="hf-num">~{brl(estimatedMinor)}</span> estimado
         </p>
       )}
       {saved !== 0 && (
-        <p data-testid="month-saved" class="mt-2.5 text-xs text-fg/55">
+        <p data-testid="month-saved" class="mt-2.5 text-xs text-muted">
           {saved > 0 ? "Separado: " : "Voltou das reservas: "}
           <span class="hf-num">{compactBRL(Math.abs(saved))}</span>
         </p>
@@ -274,7 +274,7 @@ function PendingEstimates({
           <li key={record.id} class="flex items-center gap-3 py-2">
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium">{record.description}</span>
-              <span class="mt-0.5 block text-xs text-fg/55">
+              <span class="mt-0.5 block text-xs text-muted">
                 {periodLabel(record.occurredOn.slice(0, 7))} ·{" "}
                 <span class="hf-num">~{brl(record.amountMinor)}</span>
               </span>

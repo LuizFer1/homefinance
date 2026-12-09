@@ -473,13 +473,16 @@
   background-attachment: local;
 }
 
-/* Rotulo em caixa alta (11px/500, 0.08em, 60%). */
+/*
+ * Rotulo em caixa alta (11px/500, 0.08em) na cor `muted`: a 11px o 60% de `fg` dava 4,23:1 sobre
+ * `bg` no claro, abaixo dos 4,5:1; `muted` da 4,9:1 (bg), 5,3:1 (surface) e 4,6:1 (surface-2).
+ */
 @utility hf-label {
   font-size: 0.6875rem;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
+  color: var(--color-muted);
 }
 
 /* Brilho de acento da marca (o botao primario deixou de usar: agora e preenchido). */

@@ -41,7 +41,7 @@ function Amount({ item }: { item: LostOccurrence }) {
 }
 
 function When({ item }: { item: LostOccurrence }) {
-  return <span class="text-xs text-fg/55">{periodLabel(item.draft.occurredOn)}</span>;
+  return <span class="text-xs text-muted">{periodLabel(item.draft.occurredOn)}</span>;
 }
 
 /**
