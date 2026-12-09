@@ -120,8 +120,9 @@ const KINDS = [
   { value: "income", label: "Receita" },
 ] as const;
 
-/** Título do sheet por etapa, como nas pranchas (a criação tem a quarta, "Repetição"). */
-const STEP_TITLES = ["Novo lançamento", "Categoria", "Pagamento e data", "Repetição"] as const;
+// O título do sheet é fixo (a ação); o nome da etapa mora só no `aria-label` de cada
+// segmento do `Progress`. Um título que muda a cada etapa fazia este sheet seguir uma
+// regra diferente de todos os outros.
 
 /**
  * Parcelar e repetir são exclusivos: juntos permitiriam parcelamento com valor
@@ -544,7 +545,7 @@ export function TransactionWizard({
       class="flex flex-col"
     >
       <SheetHeader
-        title={editing === null ? (STEP_TITLES[step] ?? STEP_TITLES[0]) : "Editar lançamento"}
+        title={editing === null ? "Novo lançamento" : "Editar lançamento"}
         onClose={onCancel}
         actions={
           editing !== null && onDelete !== undefined ? (
@@ -1136,7 +1137,15 @@ export function TransactionWizard({
         de avançar.
       */}
       <SheetFooter>
-        {step > 0 && <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />}
+        {step > 0 ? (
+          <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
+        ) : (
+          editing === null && (
+            <Button key="cancelar" variant="secondary" onClick={onCancel}>
+              Cancelar
+            </Button>
+          )
+        )}
         {editing !== null && step === 0 && (
           // Edição costuma ser um campo só: salvar direto, sem percorrer os passos.
           <Button key="salvar-direto" type="submit" variant="secondary">
@@ -1152,7 +1161,7 @@ export function TransactionWizard({
             class="min-w-0 flex-1 whitespace-nowrap"
           >
             {editing !== null
-              ? "Salvar"
+              ? "Salvar lançamento"
               : parcelled && split !== null
                 ? `Lançar ${installmentCount}x`
                 : kind === "income"

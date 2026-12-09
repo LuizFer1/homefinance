@@ -267,6 +267,42 @@ describe("navegação entre etapas", () => {
     expect(screen.getByRole("button", { name: /^Adicionar/ })).toBeDefined();
   });
 
+  it("o título do sheet é fixo em todas as etapas; o nome da etapa fica no Progress", () => {
+    montar();
+    preencherDados();
+    const title = () => screen.getByRole("heading", { level: 2 }).textContent;
+    expect(title()).toBe("Novo lançamento");
+
+    continuar();
+    expect(title()).toBe("Novo lançamento");
+    continuar();
+    expect(title()).toBe("Novo lançamento");
+    continuar();
+    expect(title()).toBe("Novo lançamento");
+    // O nome da etapa segue acessível no segmento do indicador.
+    expect(screen.getByRole("button", { name: "Repetir" }).getAttribute("aria-current")).toBe(
+      "step",
+    );
+  });
+
+  it("rodapé: Cancelar na etapa 1, Voltar + Continuar sem seta no meio, ação nomeada no fim", () => {
+    const { onCancel } = montar();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(onCancel).toHaveBeenCalledOnce();
+
+    preencherDados();
+    expect(screen.getByRole("button", { name: "Continuar" }).querySelector("svg")).toBeNull();
+    continuar();
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Voltar" }).textContent).toBe("Voltar");
+
+    continuar();
+    continuar();
+    // Última etapa: o Voltar vira só a seta e o primário nomeia verbo e objeto.
+    expect(screen.getByRole("button", { name: "Voltar" }).textContent).toBe("");
+    expect(screen.getByRole("button", { name: "Adicionar despesa" })).toBeDefined();
+  });
+
   it("fechar não emite nada", () => {
     const { onSubmit, onCancel } = montar();
 
@@ -1162,7 +1198,7 @@ describe("só este ou este e os próximos", () => {
     continuar();
     escolher(/Alimentacao/);
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar lançamento" }));
   }
 
   it("trocar a categoria pergunta antes de gravar e avisa quantas próximas mudam", () => {
@@ -1212,7 +1248,7 @@ describe("só este ou este e os próximos", () => {
     // De volta ao passo em que estava, com a categoria escolhida no resumo.
     expect(screen.getByText("Forma de pagamento")).toBeDefined();
     expect(screen.getByText(/Alimentacao/)).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar lançamento" }));
     fireEvent.click(screen.getByRole("button", { name: "Só este" }));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: "cat-1" }),
