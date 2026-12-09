@@ -46,7 +46,15 @@ export interface SummaryCardProps {
 
 const CARD = "rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]";
 
-/** Cabeçalho dos cards do Resumo: ícone em círculo de 32px, título e um aside à direita. */
+/**
+ * Cabeçalho dos cards do Resumo: ícone em círculo de 32px, título e um aside à direita.
+ *
+ * O título encolhe com reticências (`min-w-0 truncate`) e o aside nunca quebra nem
+ * encolhe (`shrink-0 whitespace-nowrap`): antes o título era `whitespace-nowrap` sem
+ * `truncate` e vazava por cima do aside em 360 px ("Resumo do mês" sob o chip
+ * "Parcial"). O `flex-wrap` leva o aside para a linha de baixo quando o título inteiro
+ * não deixa lugar para ele; só um título que sozinho passa da largura vira reticências.
+ */
 export function CardHeader({
   icon,
   title,
@@ -57,14 +65,20 @@ export function CardHeader({
   children?: ComponentChildren;
 }) {
   return (
-    <div class="flex min-h-8 items-center justify-between gap-3">
+    <div class="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <div class="flex min-w-0 items-center gap-2.5">
         <span class="grid size-8 shrink-0 place-items-center rounded-full bg-surface-2">
           <Icon name={icon} size={16} />
         </span>
-        <h3 class="text-base font-semibold whitespace-nowrap">{title}</h3>
+        <h3 data-testid="card-title" class="min-w-0 truncate text-base font-semibold">
+          {title}
+        </h3>
       </div>
-      {children}
+      {children !== undefined && children !== null && children !== false && (
+        <div data-testid="card-aside" class="shrink-0 whitespace-nowrap">
+          {children}
+        </div>
+      )}
     </div>
   );
 }

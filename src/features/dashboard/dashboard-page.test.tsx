@@ -1480,3 +1480,29 @@ describe("DashboardPage: bloco Negócio", () => {
     expect(screen.queryByText("Dívidas totais")).toBeNull();
   });
 });
+
+describe("DashboardPage: cabeçalho dos cards (#143)", () => {
+  it("Resumo do mês, Gastos por categoria e Próximas saídas truncam o título e protegem o aside", () => {
+    const grafite = grafiteState();
+    render(
+      <DashboardPage
+        items={listTransactions(grafite)}
+        state={grafite}
+        today={GRAFITE_TODAY}
+        onOpenBudgets={() => {}}
+      />,
+    );
+
+    for (const name of ["Resumo do mês", "Gastos por categoria", "Próximas saídas"]) {
+      const title = screen.getByRole("heading", { level: 3, name });
+      expect(title.className, name).toContain("truncate");
+      expect(title.className, name).toContain("min-w-0");
+    }
+    // O chip, o total do mês e "próximos 30 dias" ficam inteiros, na própria linha se preciso.
+    for (const aside of screen.getAllByTestId("card-aside")) {
+      expect(aside.className).toContain("shrink-0");
+      expect(aside.className).toContain("whitespace-nowrap");
+    }
+    expect(screen.getAllByTestId("card-aside").length).toBeGreaterThanOrEqual(3);
+  });
+});
