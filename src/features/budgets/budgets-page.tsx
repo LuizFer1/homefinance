@@ -9,17 +9,16 @@ import {
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import type { Transaction } from "../../domain/model/transaction";
-import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
+import { minorOf } from "../../domain/money/mask";
 import { dayMonth, monthLabelShort, monthOf } from "../../domain/projections/periods";
 import { listCategoriesFor, resolvePaymentMethodName } from "../../domain/projections/selectors";
 import { Icon } from "../icons/icon";
 import { ignoreHandled } from "../session/session";
 import { CategoryTile } from "../transactions/choice-tiles";
-import { CentsLegend, needsCentsLegend } from "../ui/amount-field";
+import { AmountField } from "../ui/amount-field";
 import { BudgetBar } from "../ui/budget-bar";
 import { Button } from "../ui/button";
-import { FIELD_ERROR, HINT } from "../ui/field";
-import { Field } from "../ui/form-field";
+import { FIELD_ERROR, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { FooterBack, Modal, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, Money } from "../ui/money";
@@ -27,6 +26,7 @@ import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
+import { TenfoldNotice } from "../ui/tenfold-notice";
 import { IconTile } from "../ui/tile";
 import { useFieldFocus } from "../ui/use-field-focus";
 import { useSwipeNav } from "../ui/use-swipe-nav";
@@ -431,45 +431,20 @@ function BudgetSheet({
                   <p class="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</p>
                 </div>
               )}
-              <Field
-                id="budget-limit"
-                label="Meta por mês"
-                error={blocked === "Limite" && limitMinor <= 0 ? "Informe o limite do mês." : null}
-                class="py-4 text-center"
-                labelClass="mb-0"
-                errorClass="justify-center"
-              >
-                {(control) => (
-                  <div class="mt-1.5 flex items-baseline justify-center gap-2.5">
-                    <span aria-hidden="true" class="text-[24px] font-medium text-muted">
-                      R$
-                    </span>
-                    {/* Espelho invisível na mesma célula: o input ganha a largura do texto sem `style`. */}
-                    <span class="inline-grid max-w-full min-w-0">
-                      <span
-                        aria-hidden="true"
-                        class="hf-num invisible col-start-1 row-start-1 pr-0.5 text-[40px] leading-[1.1]
-                        font-bold tracking-[-0.03em] whitespace-pre"
-                      >
-                        {maskDigits(digits) || "0,00"}
-                      </span>
-                      <input
-                        {...control}
-                        type="text"
-                        inputMode="numeric"
-                        autocomplete="off"
-                        placeholder="0,00"
-                        value={maskDigits(digits)}
-                        onInput={(event) => setDigits(digitsOf(event.currentTarget))}
-                        class="hf-num col-start-1 row-start-1 w-0 min-w-full bg-transparent p-0
-                      text-center text-[40px] leading-[1.1] font-bold tracking-[-0.03em] text-fg
-                      caret-accent outline-none placeholder:text-muted focus-visible:outline-none"
-                      />
-                    </span>
-                  </div>
-                )}
-              </Field>
-              {needsCentsLegend(digits) && <CentsLegend />}
+              <div class="py-4 text-center">
+                <p aria-hidden="true" class={LABEL}>
+                  Meta por mês
+                </p>
+                <AmountField
+                  id="budget-limit"
+                  label="Meta por mês"
+                  digits={digits}
+                  onDigits={setDigits}
+                  error={
+                    blocked === "Limite" && limitMinor <= 0 ? "Informe o limite do mês." : null
+                  }
+                />
+              </div>
               <p class="flex items-start gap-2.5 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] text-muted">
                 <Icon name="info" size={16} class="mt-px shrink-0" />
                 <span>Vale todo mês, até você mudar ou excluir.</span>
@@ -515,6 +490,10 @@ function BudgetSheet({
                     : `Restariam ${brl(limitMinor - spentMinor)}`}
                 </p>
               </div>
+              {/* Editando uma meta: 5000 digitado onde havia R$ 500,00 vira R$ 50,00, e a prévia avisa. */}
+              {current !== null && (
+                <TenfoldNotice previousMinor={current.limitMinor} nextMinor={limitMinor} />
+              )}
             </div>
           )}
         </div>

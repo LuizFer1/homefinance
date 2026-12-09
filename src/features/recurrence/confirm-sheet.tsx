@@ -1,12 +1,13 @@
 import { useState } from "preact/hooks";
 import type { Transaction } from "../../domain/model/transaction";
-import { digitsOf, MAX_MINOR, maskDigits, minorOf } from "../../domain/money/mask";
-import { CentsLegend, needsCentsLegend } from "../ui/amount-field";
+import { MAX_MINOR, minorOf } from "../../domain/money/mask";
+import { AmountField, needsCentsLegend } from "../ui/amount-field";
 import { Button } from "../ui/button";
 import { DateButton } from "../ui/date-field";
 import { HINT, LABEL } from "../ui/field";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
+import { TenfoldNotice } from "../ui/tenfold-notice";
 import { periodLabel } from "./adjust-sheet";
 
 export interface ConfirmSheetProps {
@@ -32,9 +33,6 @@ export function ConfirmSheet({ record, today, onConfirm, onAdjust, onClose }: Co
   const amountMinor = minorOf(amount);
   const valid = amountMinor > 0 && amountMinor <= MAX_MINOR;
 
-  const shown = maskDigits(amount);
-  const SIZE = shown.length > 9 ? "text-[32px]" : "text-[44px]";
-
   return (
     <div class="flex flex-col">
       <SheetHeader title="Confirmar valor" onClose={onClose} />
@@ -44,44 +42,15 @@ export function ConfirmSheet({ record, today, onConfirm, onAdjust, onClose }: Co
         <span class="hf-num text-fg">~{brl(record.amountMinor)}</span>
       </p>
 
-      {/* Valor em destaque, centralizado como na prancha: o campo é o mesmo input de
-          antes, só sem caixa; "R$" a 0.6em e muted, número em 700 e centavos no tamanho cheio. */}
+      {/* Valor em destaque: o AmountField único do app (R$, centavos e legenda). */}
       <div class="mt-5 text-center">
-        <label class={LABEL} for="confirm-amount">
+        <p aria-hidden="true" class={LABEL}>
           Valor real
-        </label>
-        <div class="mt-1.5 flex items-baseline justify-center gap-2.5">
-          <span aria-hidden="true" class="text-[26px] font-medium text-muted">
-            R$
-          </span>
-          {/* Espelho invisível na mesma célula: o input ganha a largura do texto sem `style`. */}
-          <span class="inline-grid max-w-full min-w-0">
-            <span
-              aria-hidden="true"
-              class={`hf-num invisible col-start-1 row-start-1 pr-0.5 leading-[1.1] font-bold
-                tracking-[-0.03em] whitespace-pre ${SIZE}`}
-            >
-              {shown || "0,00"}
-            </span>
-            <input
-              id="confirm-amount"
-              type="text"
-              inputMode="numeric"
-              autocomplete="off"
-              placeholder="0,00"
-              value={shown}
-              onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-              class={`hf-num col-start-1 row-start-1 w-0 min-w-full bg-transparent p-0 text-center
-                leading-[1.1] font-bold tracking-[-0.03em] text-fg caret-accent outline-none
-                placeholder:text-muted ${SIZE}`}
-            />
-          </span>
-        </div>
-        {needsCentsLegend(amount) ? (
-          <CentsLegend />
-        ) : (
-          <p class={HINT}>Entra na média das próximas estimativas.</p>
-        )}
+        </p>
+        <AmountField id="confirm-amount" label="Valor real" digits={amount} onDigits={setAmount} />
+        {!needsCentsLegend(amount) && <p class={HINT}>Entra na média das próximas estimativas.</p>}
+        {/* Estimativa contra o valor real: um zero a mais ou a menos é o erro típico. */}
+        <TenfoldNotice previousMinor={record.amountMinor} nextMinor={amountMinor} />
       </div>
 
       <div class="mt-5">
