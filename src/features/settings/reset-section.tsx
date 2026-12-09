@@ -2,7 +2,9 @@ import { useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
-import { FIELD_DANGER, LABEL } from "../ui/field";
+import { FIELD_DANGER } from "../ui/field";
+import { Field } from "../ui/form-field";
+import { useFieldFocus } from "../ui/use-field-focus";
 
 export interface ResetSectionProps {
   /**
@@ -28,10 +30,20 @@ const CONFIRMATION = "APAGAR";
 export function ResetSection({ onReset, onClose }: ResetSectionProps) {
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  // Tocou em "Resetar conta" sem o texto exato: o erro mora sob o campo e some quando ele
+  // é corrigido. O botão fica ativo (um botão mudo não explica nada); apagar só acontece
+  // com o texto exato, conferido aqui e não pelo estado do botão.
+  const [blocked, setBlocked] = useState(false);
+  const requestFocus = useFieldFocus();
   const armed = typed === CONFIRMATION;
 
   async function handleReset() {
     setProblem(null);
+    if (!armed) {
+      setBlocked(true);
+      requestFocus("reset-confirm");
+      return;
+    }
     try {
       await onReset();
     } catch (cause) {
@@ -53,19 +65,25 @@ export function ResetSection({ onReset, onClose }: ResetSectionProps) {
         há como desfazer.
       </p>
 
-      <label class={`${LABEL} mt-5`} for="reset-confirm">
-        Para confirmar, digite {CONFIRMATION}
-      </label>
-      <input
+      <Field
         id="reset-confirm"
-        name="reset-confirm"
-        type="text"
-        autocomplete="off"
-        autocapitalize="characters"
-        class={`${FIELD_DANGER} mt-2`}
-        value={typed}
-        onInput={(event) => setTyped(event.currentTarget.value)}
-      />
+        label={`Para confirmar, digite ${CONFIRMATION}`}
+        error={blocked && !armed ? `Digite ${CONFIRMATION}, em maiúsculas, para confirmar.` : null}
+        class="mt-5"
+      >
+        {(control) => (
+          <input
+            {...control}
+            name="reset-confirm"
+            type="text"
+            autocomplete="off"
+            autocapitalize="characters"
+            class={FIELD_DANGER}
+            value={typed}
+            onInput={(event) => setTyped(event.currentTarget.value)}
+          />
+        )}
+      </Field>
 
       {problem !== null && (
         <p role="alert" class="mt-4 rounded-2xl bg-danger/10 p-3 text-sm text-danger-fg">
@@ -76,7 +94,7 @@ export function ResetSection({ onReset, onClose }: ResetSectionProps) {
         <Button variant="secondary" onClick={onClose}>
           Cancelar
         </Button>
-        <Button variant="danger" disabled={!armed} onClick={handleReset} class="flex-1">
+        <Button variant="danger" onClick={handleReset} class="flex-1">
           Resetar conta
         </Button>
       </div>
