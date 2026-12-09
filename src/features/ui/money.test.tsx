@@ -10,6 +10,7 @@ import {
   moneyParts,
   shortBRL,
   signedBRL,
+  sizeToFit,
 } from "./money";
 
 afterEach(cleanup);
@@ -98,9 +99,10 @@ describe("Money com fit", () => {
 });
 
 describe("FitAmount (quadros de meia largura)", () => {
-  const sizeOf = (testId: string) => (screen.getByTestId(testId) as HTMLElement).style.fontSize;
+  const sizeOf = (testId: string) =>
+    Number.parseInt((screen.getByTestId(testId) as HTMLElement).style.fontSize, 10);
 
-  it("R$ 12.000,00 fica no corpo cheio e valores maiores encolhem, sem truncate", () => {
+  it("R$ 12.000,00 e R$ 21.000,00 encolhem um pouco, e valores maiores encolhem mais, sem truncate", () => {
     render(
       <>
         <FitAmount minor={1_200_000} size={18} testId="doze-mil" />
@@ -109,9 +111,10 @@ describe("FitAmount (quadros de meia largura)", () => {
       </>,
     );
 
-    expect(sizeOf("doze-mil")).toBe("17px");
-    expect(sizeOf("vinte-e-um-mil")).toBe("17px");
-    expect(Number.parseInt(sizeOf("grande"), 10)).toBeLessThan(15);
+    // Medido em 360 px: 9 caracteres a 16 px ocupam ~105 px dos 111 do quadro.
+    expect(sizeOf("doze-mil")).toBe(16);
+    expect(sizeOf("vinte-e-um-mil")).toBe(16);
+    expect(sizeOf("grande")).toBeLessThan(sizeOf("doze-mil"));
     // O texto é inteiro: nada de reticências, e a classe não corta.
     expect((screen.getByTestId("doze-mil").textContent ?? "").replace(/ /gu, " ")).toBe(
       "R$ 12.000,00",
@@ -122,7 +125,14 @@ describe("FitAmount (quadros de meia largura)", () => {
 
   it("valor curto fica no corpo cheio", () => {
     render(<FitAmount minor={85_000} size={18} testId="curto" />);
-    expect(sizeOf("curto")).toBe("18px");
+    expect(sizeOf("curto")).toBe(18);
+  });
+
+  it("o corpo só desce: mais caracteres nunca dão fonte maior, e há um piso legível", () => {
+    const sizes = [4, 6, 8, 9, 10, 12, 13, 16, 30].map((chars) => sizeToFit(18, chars, 108));
+    expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
+    expect(sizes[0]).toBe(18);
+    expect(sizes.at(-1)).toBe(11);
   });
 });
 

@@ -95,18 +95,31 @@ export function fittedSize(size: number, chars: number): number {
 }
 
 /**
- * Quadros de meia largura (grade de 2 colunas): o miolo útil tem ~111 px em 360, um terço do
- * saldo grande. Somar 3 ao comprimento faz os mesmos degraus de `fittedSize` descerem 3
- * caracteres antes: "R$ 12.000,00" (9) ainda cabe no corpo cheio, "R$ 123.456,78" (10) não.
+ * Largura útil (px) do valor num quadro de meia largura em 360 px: a página tem 16 de calha de
+ * cada lado, o bloco 20 de respiro, a grade de 2 colunas 10 de vão e o quadro 14 de respiro, o
+ * que deixa 111; 108 dá uma folga para o arredondamento da fonte.
  */
-export const HALF_WIDTH_EXTRA = 3;
+export const HALF_WIDTH_PX = 108;
+
+/** Menor corpo que o valor aceita antes de preferir ficar ilegível a cortar. */
+const FIT_MIN_SIZE = 11;
+
+/**
+ * Corpo em px para `chars` caracteres (sinal + inteiro + centavos) caberem em `widthPx`.
+ * Medido no Chromium com a Inter semibold: o texto "R$ " + n caracteres ocupa ~(0,62 n + 1,0)em
+ * (R$ 12.000,00: 9 caracteres, 112 px a 17 px). Determinístico como `fittedSize`: o happy-dom não
+ * mede layout e medir no DOM faria o valor piscar na primeira pintura.
+ */
+export function sizeToFit(size: number, chars: number, widthPx: number): number {
+  const em = 0.62 * chars + 1.0;
+  return Math.max(FIT_MIN_SIZE, Math.min(size, Math.floor(widthPx / em)));
+}
 
 export interface FitAmountProps {
   minor: number;
-  /** Corpo em px até o qual o valor cresce; abaixo disso ele encolhe por degraus. */
+  /** Corpo em px até o qual o valor cresce; abaixo disso ele encolhe até caber em `widthPx`. */
   size: number;
-  /** Caracteres somados à contagem antes de escolher o degrau. */
-  extra?: number;
+  widthPx?: number;
   class?: string;
   testId?: string;
 }
@@ -119,12 +132,12 @@ export interface FitAmountProps {
 export function FitAmount({
   minor,
   size,
-  extra = HALF_WIDTH_EXTRA,
+  widthPx = HALF_WIDTH_PX,
   class: className = "",
   testId,
 }: FitAmountProps) {
   const { sign, whole, cents } = moneyParts(minor);
-  const fontSize = fittedSize(size, (sign + whole + cents).length + extra);
+  const fontSize = sizeToFit(size, (sign + whole + cents).length, widthPx);
 
   return (
     <span
