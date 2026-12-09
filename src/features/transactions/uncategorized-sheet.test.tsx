@@ -72,6 +72,35 @@ describe("UncategorizedSheet", () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
+  it("a sugestão aparece como etiqueta '→ Alimentação' na linha, e a descrição ocupa até duas linhas", () => {
+    open();
+
+    const etiquetas = screen.getAllByTestId("suggestion-chip");
+    // Só "Padaria do Zé" tem histórico: Cinema e Freela não têm etiqueta.
+    expect(etiquetas).toHaveLength(1);
+    expect(etiquetas[0]?.textContent).toBe("→ Alimentação");
+    const descricao = screen.getByText("Padaria do Zé");
+    expect(descricao.className).toContain("line-clamp-2");
+    expect(descricao.className).not.toContain("truncate");
+    // A data não encolhe: o que corta é a etiqueta, nunca o dia.
+    expect(screen.getAllByText(/^\d{1,2} \p{L}{3}$/u)[0]?.className).toContain("shrink-0");
+  });
+
+  it("chip de categoria com nome longo fica dentro da largura e o rótulo corta", () => {
+    const longo = "Assinaturas de streaming e serviços digitais";
+    const comLonga = {
+      ...state,
+      categories: { ...state.categories, longa: category("longa", longo, "expense") },
+    };
+    render(<UncategorizedSheet state={comLonga} onApply={vi.fn()} onClose={vi.fn()} />);
+    check("Selecionar Cinema");
+    next();
+
+    const chip = tile(longo).closest("label") as HTMLElement;
+    expect(chip.className).toContain("max-w-full");
+    expect(chip.querySelector("span.truncate")?.textContent).toBe(longo);
+  });
+
   it("sugestões que divergem não pré-selecionam nada", () => {
     open();
     check("Selecionar Padaria do Zé");

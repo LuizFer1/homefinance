@@ -170,12 +170,23 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                           <CheckMark checked={picked.has(item.id)} />
                           <DashedTile />
                           <span class="min-w-0 flex-1">
-                            <span class="block truncate text-[15px] font-medium">
+                            {/* Duas linhas: "Uber viagem …" três vezes não diz qual é qual. */}
+                            <span class="line-clamp-2 block text-[15px] font-medium break-words">
                               {item.description}
                             </span>
-                            <span class="mt-0.5 block truncate text-[13px] text-muted">
-                              {dayMonth(item.occurredOn)}
-                              {suggestionName != null && ` · sugestão: ${suggestionName}`}
+                            <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+                              <span class="shrink-0 whitespace-nowrap">
+                                {dayMonth(item.occurredOn)}
+                              </span>
+                              {suggestionName != null && (
+                                <span
+                                  data-testid="suggestion-chip"
+                                  title={`Sugestão: ${suggestionName}`}
+                                  class="min-w-0 truncate rounded-full bg-surface-3 px-2 py-0.5 text-xs font-medium text-fg"
+                                >
+                                  → {suggestionName}
+                                </span>
+                              )}
                             </span>
                           </span>
                           <span
@@ -246,7 +257,7 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                         class="flex min-h-[60px] items-center gap-3 border-b border-divider py-3 last:border-b-0"
                       >
                         <span class="min-w-0 flex-1">
-                          <span class="block truncate text-[15px] font-medium">
+                          <span class="line-clamp-2 block text-[15px] font-medium break-words">
                             {item.description}
                           </span>
                           <span class="mt-0.5 block truncate text-[13px] text-muted">
