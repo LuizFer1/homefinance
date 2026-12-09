@@ -70,11 +70,40 @@ export function brl(minor: number): string {
   return hideValues.value ? MASK : formatBRL(minor);
 }
 
+/**
+ * Degraus do tamanho do saldo grande, pelo comprimento de sinal + inteiro + centavos
+ * ("−1.234.567,89" tem 13). Determinístico de propósito: medir o texto no DOM dependeria
+ * de layout (o happy-dom não tem) e piscaria na primeira pintura.
+ *
+ * Medido a 44 px na Inter bold, "R$" a 0,6em: cada caractere ocupa ~0,48em e o "R$" com
+ * a folga ~1,6em, então n caracteres pedem ~(1,6 + 0,48 n)em. O miolo de uma tela de 360 px
+ * tem 328 px: a 44 px cabem 11 caracteres; os degraus abaixo seguem 328 / (1,6 + 0,48 n),
+ * arredondado para baixo, sem nunca cortar o dinheiro nem truncar com reticências.
+ */
+const FIT_STEPS: ReadonlyArray<{ maxChars: number; scale: number }> = [
+  { maxChars: 11, scale: 1 },
+  { maxChars: 12, scale: 0.95 },
+  { maxChars: 13, scale: 0.9 },
+  { maxChars: 14, scale: 0.85 },
+];
+const FIT_SMALLEST = 0.8;
+
+/** Corpo em px do valor com `fit`: `size` até 11 caracteres, e menor a cada degrau acima. */
+export function fittedSize(size: number, chars: number): number {
+  const step = FIT_STEPS.find((candidate) => chars <= candidate.maxChars);
+  return Math.round(size * (step?.scale ?? FIT_SMALLEST));
+}
+
 export interface MoneyProps {
   minor: number;
   signed?: "auto" | "always";
   /** Tamanho do inteiro em px. "R$" sai a 60%, atenuado; os centavos têm o tamanho cheio. */
   size: number;
+  /**
+   * `size` vira o teto: o corpo desce por degraus conforme o comprimento do texto
+   * formatado, para o valor caber inteiro na largura (sem rolagem lateral nem corte).
+   */
+  fit?: boolean;
   class?: string;
   /** Cor do "R$". Padrão `text-muted`; em valor negativo ele acompanha a cor do valor. */
   unitClass?: string;
@@ -89,6 +118,7 @@ export function Money({
   minor,
   signed = "auto",
   size,
+  fit = false,
   class: className = "",
   unitClass,
   testId,
@@ -96,12 +126,13 @@ export function Money({
   const { sign, whole, cents } = moneyParts(minor, signed);
   const hidden = hideValues.value;
   const unit = unitClass ?? (minor < 0 ? "" : "text-muted");
+  const fontSize = fit ? fittedSize(size, (sign + whole + cents).length) : size;
 
   return (
     <span
       data-testid={testId}
       class={`hf-num inline-flex items-baseline font-bold tracking-[-0.03em] ${className}`.trim()}
-      style={{ fontSize: `${size}px`, lineHeight: 1.1 }}
+      style={{ fontSize: `${fontSize}px`, lineHeight: 1.1 }}
     >
       {/* O leitor de tela lê o valor inteiro de uma vez, não em três pedaços. */}
       <span class="sr-only">{hidden ? "valor oculto" : signedBRL(minor, signed)}</span>

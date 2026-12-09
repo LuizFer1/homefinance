@@ -465,7 +465,7 @@ export function HomePage({
         )}
       </div>
       <p class="mt-1.5">
-        <Money minor={available} size={44} testId="total-balance" />
+        <Money minor={available} size={44} fit testId="total-balance" />
       </p>
 
       {!filtering && (items.length > 0 || savedThisMonth) && (
