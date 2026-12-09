@@ -155,6 +155,20 @@
   --color-tag-indigo: oklch(0.56 0.15 265);
   --color-tag-violet: oklch(0.56 0.17 295);
   --color-tag-fuchsia: oklch(0.58 0.17 335);
+  /* Letra sobre cada `tag-*` (etiqueta de autor): medida >= 4,5:1 em todos os doze. */
+  --color-on-tag-slate: #0a0a0a;
+  --color-on-tag-rose: #0a0a0a;
+  --color-on-tag-red: #0a0a0a;
+  --color-on-tag-orange: #0a0a0a;
+  --color-on-tag-amber: #0a0a0a;
+  --color-on-tag-lime: #0a0a0a;
+  --color-on-tag-emerald: #0a0a0a;
+  --color-on-tag-teal: #0a0a0a;
+  --color-on-tag-sky: #0a0a0a;
+  --color-on-tag-indigo: #ffffff;
+  --color-on-tag-violet: #ffffff;
+  --color-on-tag-fuchsia: #ffffff;
+  --color-on-neutral: #0a0a0a;
 
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -236,6 +250,20 @@
   --color-tag-indigo: oklch(0.74 0.11 265);
   --color-tag-violet: oklch(0.74 0.12 295);
   --color-tag-fuchsia: oklch(0.76 0.12 335);
+  /* Letra sobre cada `tag-*` (etiqueta de autor): medida >= 4,5:1 em todos os doze. */
+  --color-on-tag-slate: #131313;
+  --color-on-tag-rose: #131313;
+  --color-on-tag-red: #131313;
+  --color-on-tag-orange: #131313;
+  --color-on-tag-amber: #131313;
+  --color-on-tag-lime: #131313;
+  --color-on-tag-emerald: #131313;
+  --color-on-tag-teal: #131313;
+  --color-on-tag-sky: #131313;
+  --color-on-tag-indigo: #131313;
+  --color-on-tag-violet: #131313;
+  --color-on-tag-fuchsia: #131313;
+  --color-on-neutral: #131313;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -298,6 +326,20 @@
     --color-tag-indigo: oklch(0.74 0.11 265);
     --color-tag-violet: oklch(0.74 0.12 295);
     --color-tag-fuchsia: oklch(0.76 0.12 335);
+    /* Letra sobre cada `tag-*` (etiqueta de autor): medida >= 4,5:1 em todos os doze. */
+    --color-on-tag-slate: #131313;
+    --color-on-tag-rose: #131313;
+    --color-on-tag-red: #131313;
+    --color-on-tag-orange: #131313;
+    --color-on-tag-amber: #131313;
+    --color-on-tag-lime: #131313;
+    --color-on-tag-emerald: #131313;
+    --color-on-tag-teal: #131313;
+    --color-on-tag-sky: #131313;
+    --color-on-tag-indigo: #131313;
+    --color-on-tag-violet: #131313;
+    --color-on-tag-fuchsia: #131313;
+    --color-on-neutral: #131313;
   }
 }
 

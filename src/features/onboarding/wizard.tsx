@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { ColorToken } from "../../domain/model/tokens";
 import type { UserDraft } from "../../domain/model/user";
 import { BrandMark } from "../brand/brand-mark";
-import { cssVarForToken, tileStyle } from "../colors/color-token";
+import { cssVarForToken, onTokenColor, tileStyle } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { Avatar, initialsFor } from "../profile/avatar-view";
 import { describeError } from "../session/session";
@@ -75,8 +75,18 @@ function Radio({ on }: { on: boolean }) {
   );
 }
 
-/** Bolinha de autor da Prévia: a cor é da pessoa; a inicial usa `bg` para contrastar. */
-function Dot({ color, size, children }: { color: string; size: number; children: string }) {
+/** Bolinha de autor da Prévia: a cor é da pessoa; `ink` é a letra medida para essa cor. */
+function Dot({
+  color,
+  ink,
+  size,
+  children,
+}: {
+  color: string;
+  ink: string;
+  size: number;
+  children: string;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -84,9 +94,10 @@ function Dot({ color, size, children }: { color: string; size: number; children:
         width: `${size}px`,
         height: `${size}px`,
         backgroundColor: color,
+        color: ink,
         fontSize: `${size === 18 ? 10 : 12}px`,
       }}
-      class="inline-grid shrink-0 place-items-center rounded-full leading-none font-bold text-bg"
+      class="inline-grid shrink-0 place-items-center rounded-full leading-none font-bold"
     >
       {children}
     </span>
@@ -404,7 +415,11 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                           <AuthorBadge name={trimmed} color={color} avatar={avatar} />
                         ) : (
                           <span class="absolute -right-[3px] -bottom-[3px] grid rounded-full shadow-[0_0_0_2px_var(--color-surface)]">
-                            <Dot color="var(--color-neutral-500)" size={18}>
+                            <Dot
+                              color="var(--color-neutral-500)"
+                              ink="var(--color-on-neutral)"
+                              size={18}
+                            >
                               ?
                             </Dot>
                           </span>
@@ -424,7 +439,7 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
 
               <ul class="flex flex-col gap-3 text-sm">
                 <li class="flex items-center gap-3">
-                  <Dot color={cssVarForToken(color)} size={24}>
+                  <Dot color={cssVarForToken(color)} ink={onTokenColor(color)} size={24}>
                     {initial}
                   </Dot>
                   <span>
@@ -432,7 +447,7 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                   </span>
                 </li>
                 <li class="flex items-center gap-3">
-                  <Dot color="var(--color-neutral-500)" size={24}>
+                  <Dot color="var(--color-neutral-500)" ink="var(--color-on-neutral)" size={24}>
                     ?
                   </Dot>
                   <span>Os lançamentos de quem divide o hub chegam com a cor da pessoa.</span>

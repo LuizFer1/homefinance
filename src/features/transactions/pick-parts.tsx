@@ -1,4 +1,4 @@
-import { cssVarForToken } from "../colors/color-token";
+import { cssVarForToken, onTokenColor } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { initialsFor, isDisplayableAvatar } from "../profile/avatar-view";
 import { IconTile } from "../ui/tile";
@@ -77,8 +77,8 @@ export function AuthorBadge({
     <span
       aria-hidden="true"
       data-testid="author-avatar"
-      style={{ backgroundColor: cssVarForToken(color) }}
-      class={`${place} grid place-items-center text-[10px] leading-none font-bold text-bg ${ring}`}
+      style={{ backgroundColor: cssVarForToken(color), color: onTokenColor(color) }}
+      class={`${place} grid place-items-center text-[10px] leading-none font-bold ${ring}`}
     >
       {initialsFor(name).slice(0, 1)}
     </span>
