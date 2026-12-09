@@ -1985,6 +1985,28 @@ describe("App · erro ao desenhar uma tela", () => {
     expect(screen.getByText("Aparência")).toBeDefined();
   });
 
+  it("com a tela de erro no ar somem a faixa da sessão e o botão Lançamento; ao sair, a faixa volta", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const stores = buildStores(await comLinhaEstragada());
+    render(<App {...stores} today="2026-08-08" hour={9} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Não deu para mostrar esta tela" })).toBeDefined(),
+    );
+    act(() => {
+      stores.session.error.value = "e.slice is not a function";
+    });
+
+    // A faixa repetiria o que "Detalhes do erro" já guarda, e o FAB cobriria o bloco.
+    expect(screen.queryByText("e.slice is not a function")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lançamento" })).toBeNull();
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+
+    await waitFor(() => expect(screen.queryByText("Não deu para mostrar esta tela")).toBeNull());
+    expect(screen.getByText("e.slice is not a function")).toBeDefined();
+  });
+
   it("erro fora do limite da tela cai no limite da raiz: sem tentar de novo, só recarregar e exportar", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const stores = buildStores(await cadastrado());

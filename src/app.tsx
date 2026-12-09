@@ -77,6 +77,7 @@ import type { TransactionsStore } from "./features/transactions/store";
 import { TransactionWizard } from "./features/transactions/transaction-wizard";
 import { UncategorizedSheet } from "./features/transactions/uncategorized-sheet";
 import { Fab } from "./features/ui/fab";
+import { knownError } from "./features/ui/human-error";
 import { Modal } from "./features/ui/modal";
 import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
@@ -258,6 +259,8 @@ function AppContent({
   const [screen, setScreen] = useState<ScreenId>("inicio");
   const [section, setSection] = useState<SettingsSection | null>(null);
   const [importing, setImporting] = useState(false);
+  // O limite de erro está mostrando a tela de erro: some a faixa da sessão e o FAB.
+  const [screenFailed, setScreenFailed] = useState(false);
   // Série em reajuste, ou null. Aberto a partir de uma ocorrência no
   // assistente, que fecha antes: dois <dialog> modais empilhados disputariam
   // o foco e o Esc.
@@ -771,9 +774,10 @@ function AppContent({
           <RecoveryBanner count={lost.length} onOpen={() => setRecovering(true)} />
         )}
 
-        {session.error.value !== null && (
+        {/* Com a tela de erro no ar, a faixa só repetiria o que "Detalhes do erro" já guarda. */}
+        {session.error.value !== null && !screenFailed && (
           <p role="alert" class="mb-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
-            {session.error.value}
+            {knownError(session.error.value) ?? session.error.value}
           </p>
         )}
 
@@ -783,6 +787,7 @@ function AppContent({
         */}
         <ErrorBoundary
           resetKey={`${currentScreen}:${section ?? ""}:${reserveView.kind}`}
+          onFailedChange={setScreenFailed}
           fallback={({ error, reset }) => (
             <ErrorScreen
               variant="screen"
@@ -979,8 +984,9 @@ function AppContent({
         </div>
       </nav>
 
-      {/* FAB: só em Início e Resumo, e nunca sobre um sheet ou o teclado. */}
+      {/* FAB: só em Início e Resumo, e nunca sobre um sheet, o teclado ou a tela de erro. */}
       {(currentScreen === "inicio" || currentScreen === "dashboard") &&
+        !screenFailed &&
         !keyboardOpen &&
         !anySheetOpen && (
           <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]">

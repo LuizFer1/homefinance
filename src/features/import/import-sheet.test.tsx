@@ -172,6 +172,26 @@ describe("ImportSheet", () => {
     expect(readPdf.mock.calls[1]?.[1]).toBe("123");
   });
 
+  it("PDF inválido vira texto em português, sem a mensagem do pdf.js", async () => {
+    const invalido = new Error("Invalid PDF structure.");
+    invalido.name = "InvalidPDFException";
+    renderSheet(() => Promise.reject(invalido));
+    pickFile();
+
+    const aviso = (await screen.findByRole("alert")).textContent ?? "";
+    expect(aviso).toMatch(/não parece ser um PDF válido/);
+    expect(aviso).not.toMatch(/Invalid PDF/);
+  });
+
+  it("erro desconhecido na leitura não vaza a mensagem crua", async () => {
+    renderSheet(() => Promise.reject(new Error("e.slice is not a function")));
+    pickFile();
+
+    const aviso = (await screen.findByRole("alert")).textContent ?? "";
+    expect(aviso).toMatch(/Não foi possível ler este PDF/);
+    expect(aviso).not.toMatch(/slice/);
+  });
+
   it("distingue leitor não baixado de versão velha", async () => {
     // Online, o arquivo sumiu no deploy: pedir internet mandaria a pessoa
     // procurar um problema que ela não tem.

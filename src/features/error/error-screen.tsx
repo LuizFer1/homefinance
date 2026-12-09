@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
+import { humanError } from "../ui/human-error";
 
 /** Um stack longo estoura o bloco e a mensagem de e-mail de quem o copia. */
 const MAX_DETAILS = 4000;
@@ -63,7 +64,7 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
     } catch (cause) {
       setExporting({
         status: "failed",
-        message: `Não foi possível gerar o arquivo. ${describeError(cause)}`,
+        message: `Não foi possível gerar o arquivo. ${humanError(cause, describeError(cause))}`,
       });
     }
   }
@@ -88,10 +89,13 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
           : "Você pode trocar de aba no menu, tentar de novo ou exportar uma cópia dos dados."}
       </p>
 
-      <details class="mt-5 rounded-2xl bg-surface px-4 py-3.5 shadow-[var(--hf-card-ring)]">
-        <summary class="cursor-pointer text-sm font-semibold">Detalhes do erro</summary>
+      <details class="mt-5 rounded-2xl bg-surface px-4 shadow-[var(--hf-card-ring)]">
+        {/* O padding fica no summary: no <details> ele não abre o bloco (alvo de toque de 20 px). */}
+        <summary class="block cursor-pointer py-3.5 text-sm font-semibold">
+          Detalhes do erro
+        </summary>
         <pre
-          class="mt-2.5 max-h-60 overflow-auto font-mono text-[13px] leading-normal
+          class="mb-3.5 max-h-60 overflow-auto font-mono text-[13px] leading-normal
             break-words whitespace-pre-wrap text-muted select-all"
         >
           {errorDetails(error)}
@@ -100,19 +104,29 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
 
       <div class="mt-6 flex flex-col gap-3">
         {onRetry !== undefined && (
-          <Button icon="arrow-clockwise" iconSide="left" onClick={onRetry} class="w-full">
-            Tentar de novo
-          </Button>
+          <div class="flex flex-col gap-1.5">
+            <Button icon="arrow-clockwise" iconSide="left" onClick={onRetry} class="w-full">
+              Tentar de novo
+            </Button>
+            <p class="px-1 text-center text-[13px] text-muted">
+              Desenha esta tela outra vez, sem fechar o app.
+            </p>
+          </div>
         )}
-        <Button
-          variant={onRetry === undefined ? "primary" : "secondary"}
-          icon={onRetry === undefined ? "arrow-clockwise" : undefined}
-          iconSide="left"
-          onClick={onReload}
-          class="w-full"
-        >
-          Recarregar
-        </Button>
+        <div class="flex flex-col gap-1.5">
+          <Button
+            variant={onRetry === undefined ? "primary" : "secondary"}
+            icon={onRetry === undefined ? "arrow-clockwise" : undefined}
+            iconSide="left"
+            onClick={onReload}
+            class="w-full"
+          >
+            Recarregar
+          </Button>
+          <p class="px-1 text-center text-[13px] text-muted">
+            Abre o app do zero, como se você o tivesse fechado e aberto de novo.
+          </p>
+        </div>
         <Button
           variant="outline"
           icon="download-simple"

@@ -33,6 +33,7 @@ import { DashedTile } from "../transactions/pick-parts";
 import { Button } from "../ui/button";
 import { RadioChip, StatusChip } from "../ui/chip";
 import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
+import { humanError } from "../ui/human-error";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
@@ -152,7 +153,10 @@ function readError(cause: unknown): string {
       ? "O leitor de PDF ainda não foi baixado. Conecte-se à internet uma vez e tente de novo."
       : "O app foi atualizado e esta tela ainda é da versão anterior. Toque em “Atualizar” no aviso do início, ou feche e abra o app.";
   }
-  return `Não foi possível ler o PDF: ${describeError(cause)}`;
+  return humanError(
+    cause,
+    "Não foi possível ler este PDF. Tente de novo ou baixe a fatura outra vez.",
+  );
 }
 
 /**

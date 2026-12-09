@@ -65,6 +65,31 @@ describe("ErrorScreen", () => {
     expect(detalhes?.textContent).toContain("valor inesperado");
   });
 
+  it("uma linha de ajuda sob cada botão diz a diferença entre os dois", () => {
+    tela();
+
+    const tentar = screen.getByRole("button", { name: "Tentar de novo" }).parentElement;
+    const recarregar = screen.getByRole("button", { name: "Recarregar" }).parentElement;
+    expect(tentar?.textContent).toMatch(/Desenha esta tela outra vez/);
+    expect(recarregar?.textContent).toMatch(/Abre o app do zero/);
+  });
+
+  it("na raiz há só a linha de ajuda do Recarregar", () => {
+    tela({ variant: "root", onRetry: undefined });
+
+    expect(screen.queryByText(/Desenha esta tela outra vez/)).toBeNull();
+    expect(screen.getByText(/Abre o app do zero/)).toBeDefined();
+  });
+
+  it("o alvo de toque do Detalhes do erro é o summary, com altura de verdade", () => {
+    tela();
+
+    const summary = screen.getByText("Detalhes do erro");
+    expect(summary.tagName).toBe("SUMMARY");
+    expect(summary.className.split(" ")).toContain("block");
+    expect(summary.className).toContain("py-3.5");
+  });
+
   it("Tentar de novo e Recarregar chamam os callbacks", () => {
     const props = tela();
 
