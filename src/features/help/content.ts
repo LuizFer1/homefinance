@@ -366,7 +366,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Troquei a categoria de um lançamento. Dá para trocar nos outros iguais?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Sim. Ao editar um lançamento e salvar com outra categoria, se houver outros do mesmo tipo e com a mesma descrição em categoria diferente, abre **Aplicar às semelhantes**. A descrição precisa ser inteira igual depois de normalizada: acento, caixa, pontuação e números não contam, então Uber Trip 123 e UBER TRIP 456 são o mesmo lugar. Só a primeira palavra igual não basta.",
+      "Sim. Ao editar um lançamento e salvar com outra categoria, se houver outros do mesmo tipo, em categoria diferente, e com as duas primeiras palavras da descrição iguais, abre **Aplicar às semelhantes**. Acento, caixa, pontuação e números não contam: Uber Trip 123 e UBER TRIP 456 são o mesmo lugar, e Uber viagem centro e Uber viagem casa também. Só a primeira palavra igual não basta: Uber Eats não é Uber viagem. Descrição de uma palavra só casa com outra igual.",
       "Primeiro você vê a contagem e a lista, com todos marcados (dá para desmarcar um a um). Na segunda etapa, a prévia mostra a data e a categoria de destino de cada um. Só o botão **Aplicar categoria** grava, tudo de uma vez: se algo falhar, nada muda. Em **Cancelar**, nenhum outro lançamento é alterado.",
     ],
   },

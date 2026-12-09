@@ -13,17 +13,31 @@ export interface SimilarQuery {
   categoryId: Ulid;
 }
 
+/** Quantas palavras da descrição formam a chave de "mesma loja". */
+const KEY_WORDS = 2;
+
 /**
- * Lançamentos "da mesma loja": mesma descrição normalizada **sem número** e mesmo
- * tipo. É a mesma chave do índice de sugestão — caixa, acento, pontuação e número
- * de loja não separam "Uber Trip 123" de "UBER TRIP 456". Descrição só de números
- * normaliza para vazio e não casa com nada: sem chave, tudo pareceria igual.
+ * Chave de "mesma loja": as duas primeiras palavras da descrição normalizada (sem dígitos, sem
+ * acento, em maiúsculas), ou a única palavra quando só há uma. Duas palavras porque a primeira
+ * sozinha junta lojas diferentes ("Uber Eats" com "Uber viagem"), e a descrição inteira separa o
+ * que é a mesma loja só com um complemento a mais ("Uber viagem centro" × "Uber viagem casa").
+ * Descrição só de números normaliza para vazio e não tem chave: tudo pareceria igual.
+ */
+export function similarityKey(description: string): string {
+  return normalizeDescription(description, false).split(" ").slice(0, KEY_WORDS).join(" ");
+}
+
+/**
+ * Lançamentos "da mesma loja": mesma `similarityKey` e mesmo tipo. É a mesma normalização do
+ * índice de sugestão — caixa, acento, pontuação e número de loja não separam "Uber Trip 123" de
+ * "UBER TRIP 456".
  *
- * Só a descrição inteira conta (a primeira palavra serve para sugerir, não para
- * reescrever o histórico em lote). Mais recentes primeiro.
+ * A lista é uma **prévia**: a pessoa vê o que vai mudar e desmarca o que não for da mesma loja
+ * (a chave é mais larga que a descrição inteira, então pode trazer um falso positivo, e quem
+ * decide é ela). Mais recentes primeiro.
  */
 export function findSimilar(state: AppState, query: SimilarQuery): Transaction[] {
-  const key = normalizeDescription(query.description, false);
+  const key = similarityKey(query.description);
   if (key === "") return [];
   return Object.values(state.transactions)
     .filter(
@@ -32,7 +46,7 @@ export function findSimilar(state: AppState, query: SimilarQuery): Transaction[]
         row.id !== query.sourceId &&
         row.kind === query.kind &&
         row.categoryId !== query.categoryId &&
-        normalizeDescription(row.description, false) === key,
+        similarityKey(row.description) === key,
     )
     .sort((a, b) => (a.occurredOn < b.occurredOn ? 1 : a.occurredOn > b.occurredOn ? -1 : 0));
 }

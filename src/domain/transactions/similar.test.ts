@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stateOf, tx } from "../reserves/fixtures.fake";
-import { findSimilar } from "./similar";
+import { findSimilar, similarityKey } from "./similar";
 
 const FOOD = "cat-alimentacao";
 const TRANSPORT = "cat-transporte";
@@ -48,5 +48,58 @@ describe("findSimilar", () => {
 
   it("descrição só de números não casa com nada", () => {
     expect(findSimilar(state, { ...base, description: "12345" })).toEqual([]);
+  });
+
+  it("casa pelas duas primeiras palavras: 'Uber viagem centro' e 'Uber viagem casa' são a mesma loja", () => {
+    const viagens = stateOf({
+      transactions: [
+        tx("src", "expense", 1_000, "2026-09-01", FOOD, { description: "Uber viagem centro" }),
+        tx("casa", "expense", 1_000, "2026-08-01", null, { description: "Uber viagem casa" }),
+        tx("aeroporto", "expense", 1_000, "2026-08-02", null, {
+          description: "UBER VIAGEM 77 aeroporto",
+        }),
+      ],
+    });
+    const ids = findSimilar(viagens, {
+      ...base,
+      description: "Uber viagem centro",
+    }).map((row) => row.id);
+
+    expect(ids).toEqual(["aeroporto", "casa"]);
+  });
+
+  it("'Uber Eats' e 'Uber viagem' não casam: só a primeira palavra igual não basta", () => {
+    const outras = stateOf({
+      transactions: [
+        tx("src", "expense", 1_000, "2026-09-01", FOOD, { description: "Uber viagem" }),
+        tx("eats", "expense", 1_000, "2026-08-01", null, { description: "Uber Eats" }),
+        tx("so", "expense", 1_000, "2026-08-02", null, { description: "Uber" }),
+      ],
+    });
+
+    expect(findSimilar(outras, { ...base, description: "Uber viagem" })).toEqual([]);
+  });
+
+  it("descrição de uma palavra casa só com outra de uma palavra igual", () => {
+    const uma = stateOf({
+      transactions: [
+        tx("src", "expense", 1_000, "2026-09-01", FOOD, { description: "Netflix" }),
+        tx("igual", "expense", 1_000, "2026-08-01", null, { description: "NETFLIX 12" }),
+        tx("mais", "expense", 1_000, "2026-08-02", null, { description: "Netflix família" }),
+      ],
+    });
+
+    expect(findSimilar(uma, { ...base, description: "Netflix" }).map((row) => row.id)).toEqual([
+      "igual",
+    ]);
+  });
+});
+
+describe("similarityKey", () => {
+  it("normaliza acento, caixa, pontuação e número e guarda no máximo duas palavras", () => {
+    expect(similarityKey("Úber  viagem, centro 123")).toBe("UBER VIAGEM");
+    expect(similarityKey("Padaria Pão Quente 12")).toBe("PADARIA PAO");
+    expect(similarityKey("Netflix")).toBe("NETFLIX");
+    expect(similarityKey("12345")).toBe("");
   });
 });
