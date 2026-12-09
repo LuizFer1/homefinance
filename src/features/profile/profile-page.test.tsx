@@ -116,9 +116,20 @@ describe("ProfilePage", () => {
     fireEvent.input(screen.getByLabelText(/seu nome/i), { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: /salvar/i }));
 
-    expect(screen.getByRole("alert").textContent).toMatch(/informe seu nome/i);
+    // O erro mora sob o campo, que fica marcado e com o foco.
+    const campo = screen.getByLabelText(/seu nome/i);
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toMatch(/informe seu nome/i);
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
     expect(store.editProfile).not.toHaveBeenCalled();
     expect(onBack).not.toHaveBeenCalled();
+
+    // Corrigir o nome apaga o erro: ele não fica acusando um campo já preenchido.
+    fireEvent.input(campo, { target: { value: "Ana" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo.getAttribute("aria-invalid")).toBeNull();
   });
 
   it("troca e remove a foto", async () => {

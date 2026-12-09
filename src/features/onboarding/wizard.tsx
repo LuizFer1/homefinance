@@ -9,11 +9,12 @@ import { describeError } from "../session/session";
 import { AuthorBadge } from "../transactions/pick-parts";
 import { Button } from "../ui/button";
 import { StatusChip } from "../ui/chip";
-import { LABEL } from "../ui/field";
+import { Field } from "../ui/form-field";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
+import { useFieldFocus } from "../ui/use-field-focus";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 
 export interface OnboardingWizardProps {
@@ -124,7 +125,11 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
   const [avatar, setAvatar] = useState<string | null>(null);
   // Galeria e câmera caem no mesmo pipeline; a origem só decide qual opção fica marcada.
   const [source, setSource] = useState<"gallery" | "camera">("gallery");
+  // Falha de foto ou de gravação: fica no pé. O erro do nome mora sob o campo.
   const [problem, setProblem] = useState<string | null>(null);
+  // Tocou "Continuar" sem nome: o erro acompanha o campo e some quando ele é preenchido.
+  const [nameBlocked, setNameBlocked] = useState(false);
+  const requestFocus = useFieldFocus();
   const [saving, setSaving] = useState(false);
 
   const trimmed = name.trim();
@@ -141,9 +146,12 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
 
   function validateName(): boolean {
     if (!nameValid) {
-      setProblem("Informe seu nome.");
+      setNameBlocked(true);
+      setProblem(null);
+      requestFocus("onboarding-name");
       return false;
     }
+    setNameBlocked(false);
     setProblem(null);
     return true;
   }
@@ -250,29 +258,35 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
 
           {step === 0 && (
             <>
-              <div class="mt-[22px]">
-                <label class={LABEL} for="onboarding-name">
-                  Seu nome ou apelido
-                </label>
-                <div
-                  class="mt-2 flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
-                    shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
-                    focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                >
-                  <Icon name="pencil-simple" size={20} class="shrink-0 text-muted" />
-                  <input
-                    id="onboarding-name"
-                    name="name"
-                    type="text"
-                    autocomplete="off"
-                    placeholder="Como te chamamos?"
-                    class="min-w-0 flex-1 bg-transparent p-0 text-base font-medium text-fg
-                      outline-none placeholder:text-muted focus-visible:outline-none"
-                    value={name}
-                    onInput={(event) => setName(event.currentTarget.value)}
-                  />
-                </div>
-              </div>
+              <Field
+                id="onboarding-name"
+                label="Seu nome ou apelido"
+                error={nameBlocked && !nameValid ? "Informe seu nome." : null}
+                class="mt-[22px]"
+              >
+                {(control) => (
+                  <div
+                    class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
+                      shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
+                      focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]
+                      has-[[aria-invalid=true]]:shadow-[inset_0_0_0_2px_var(--color-danger)]
+                      has-[[aria-invalid=true]]:focus-within:shadow-[inset_0_0_0_2px_var(--color-danger)]"
+                  >
+                    <Icon name="pencil-simple" size={20} class="shrink-0 text-muted" />
+                    <input
+                      {...control}
+                      name="name"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Como te chamamos?"
+                      class="min-w-0 flex-1 bg-transparent p-0 text-base font-medium text-fg
+                        outline-none placeholder:text-muted focus-visible:outline-none"
+                      value={name}
+                      onInput={(event) => setName(event.currentTarget.value)}
+                    />
+                  </div>
+                )}
+              </Field>
 
               <div class={`${NOTE} mt-[22px]`}>
                 <Icon name="lock-simple" size={20} class="mt-0.5 shrink-0 text-accent" />

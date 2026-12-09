@@ -56,8 +56,18 @@ describe("navegacao entre etapas", () => {
 
     continuar();
 
-    expect(screen.getByRole("alert").textContent).toMatch(/informe seu nome/i);
-    expect(screen.getByLabelText(/seu nome/i)).toBeDefined();
+    // O erro mora sob o campo: marcado, ligado por aria-describedby e com o foco.
+    const campo = screen.getByLabelText(/seu nome/i);
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toMatch(/informe seu nome/i);
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
+
+    // Digitar apaga o erro, sem novo toque em "Continuar".
+    digitarNome("L");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo.getAttribute("aria-invalid")).toBeNull();
   });
 
   it("a segunda tela oferece os doze tokens da paleta", () => {

@@ -6,8 +6,10 @@ import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button, OUTLINE } from "../ui/button";
 import { FIELD_PAGE, LABEL } from "../ui/field";
+import { Field } from "../ui/form-field";
 import { PageHeader } from "../ui/page-header";
 import { Swatches } from "../ui/swatches";
+import { useFieldFocus } from "../ui/use-field-focus";
 import { Avatar } from "./avatar-view";
 import type { ProfileStore } from "./store";
 
@@ -57,6 +59,9 @@ export function ProfilePage({
   const [color, setColor] = useState<ColorToken>(() => asColorToken(profile.color));
   const [avatar, setAvatar] = useState<string | null>(profile.avatar);
   const [problem, setProblem] = useState<string | null>(null);
+  // Tocou "Salvar" sem nome: o erro mora sob o campo e some quando ele é preenchido.
+  const [nameBlocked, setNameBlocked] = useState(false);
+  const requestFocus = useFieldFocus();
   const [saving, setSaving] = useState(false);
 
   const trimmed = name.trim();
@@ -86,7 +91,9 @@ export function ProfilePage({
   async function handleSubmit(event: Event) {
     event.preventDefault();
     if (trimmed === "") {
-      setProblem("Informe seu nome.");
+      setProblem(null);
+      setNameBlocked(true);
+      requestFocus("profile-name");
       return;
     }
 
@@ -147,20 +154,24 @@ export function ProfilePage({
           </div>
         </div>
 
-        <div class="mt-8">
-          <label class={LABEL} for="profile-name">
-            Seu nome
-          </label>
-          <input
-            id="profile-name"
-            name="name"
-            type="text"
-            autocomplete="off"
-            class={`${FIELD_PAGE} mt-2`}
-            value={name}
-            onInput={(event) => setName(event.currentTarget.value)}
-          />
-        </div>
+        <Field
+          id="profile-name"
+          label="Seu nome"
+          error={nameBlocked && trimmed === "" ? "Informe seu nome." : null}
+          class="mt-8"
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="name"
+              type="text"
+              autocomplete="off"
+              class={FIELD_PAGE}
+              value={name}
+              onInput={(event) => setName(event.currentTarget.value)}
+            />
+          )}
+        </Field>
 
         <div class="mt-7">
           <p class={LABEL}>Sua cor</p>
