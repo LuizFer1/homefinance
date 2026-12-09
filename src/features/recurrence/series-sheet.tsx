@@ -257,9 +257,9 @@ function SeriesSteps({
 
           {showsAmount && (
             <div>
-              <h3 class={`${LABEL} mb-1`} aria-hidden="true">
+              <p class={`${LABEL} mb-1`} aria-hidden="true">
                 {amountLabel}
-              </h3>
+              </p>
               <AmountField
                 id="series-amount"
                 label={amountLabel}
