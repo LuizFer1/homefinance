@@ -48,9 +48,9 @@ export interface ReserveFormProps {
   onCancel: () => void;
 }
 
-type StepId = "Nome" | "Tipo" | "Ícone" | "Cor" | "Meta" | "Meses" | "Depósito";
+type StepId = "Nome" | "Tipo" | "Ícone" | "Cor" | "Meta" | "Prévia" | "Meses" | "Depósito";
 
-const GOAL_STEPS: readonly StepId[] = ["Nome", "Ícone", "Cor", "Meta"];
+const GOAL_STEPS: readonly StepId[] = ["Nome", "Ícone", "Cor", "Meta", "Prévia"];
 const EMERGENCY_CREATE_STEPS: readonly StepId[] = ["Tipo", "Meses", "Depósito"];
 const EMERGENCY_EDIT_STEPS: readonly StepId[] = ["Meses", "Depósito"];
 
@@ -162,6 +162,15 @@ function KindCard({
   );
 }
 
+function PreviewRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div class="flex min-h-11 items-center justify-between gap-3 py-2">
+      <dt class="text-muted">{label}</dt>
+      <dd class="hf-num min-w-0 text-right font-medium">{value}</dd>
+    </div>
+  );
+}
+
 /**
  * 2e: criar uma caixinha (ou a emergência), ou editar qualquer reserva, num
  * sheet em etapas como o cadastro de categoria.
@@ -170,7 +179,9 @@ function KindCard({
  * depois aparência (ícone, cor) — e ganha uma última etapa para o dinheiro:
  * meta, prazo e o depósito sugerido. O dinheiro vem por último porque a
  * sugestão depende dos dois campos juntos, e numa etapa só ela aparece à vista
- * de quem acabou de digitá-los.
+ * de quem acabou de digitá-los. A última etapa é a prévia (nome, meta, prazo, depósito
+ * mensal e dia): é ali, e não na Meta, que o botão grava, e o depósito automático nasce
+ * desligado para que ninguém assuma um compromisso mensal sem tê-lo visto.
  *
  * A emergência não tem nome, ícone nem cor (são fixos), então suas etapas são
  * outras: quantos meses guardar e quanto depositar. Separadas porque o
@@ -218,11 +229,10 @@ export function ReserveForm({
     editing?.recurring ? String(editing.recurring.amountMinor) : "",
   );
 
-  // Criar caixinha começa ligado (a sugestão é o ponto do card); a emergência
-  // exige um valor digitado, então começa desligada.
-  const [recurringOn, setRecurringOn] = useState(
-    editing === null ? !emergency : editing.recurring !== null,
-  );
+  // O depósito automático nasce desligado, na caixinha e na emergência: ele tira dinheiro do
+  // mês todo mês, e ligá-lo sem a pessoa ter pedido era o que o "Criar" gravava sem prévia.
+  // Ligar é um toque no toggle, com o valor e o dia à vista na prévia final.
+  const [recurringOn, setRecurringOn] = useState(editing !== null && editing.recurring !== null);
   const [recurringTouched, setRecurringTouched] = useState(false);
 
   const trimmed = name.trim();
@@ -371,6 +381,14 @@ export function ReserveForm({
           suggestion.deposits === 1 ? "1 depósito chega" : `${suggestion.deposits} depósitos chegam`
         } lá em ${deadlineText}`;
 
+  const finishLabel =
+    editing === null
+      ? emergency
+        ? "Criar reserva"
+        : "Criar caixinha"
+      : emergency
+        ? "Salvar reserva"
+        : "Salvar caixinha";
   const title = emergency
     ? "Reserva de emergência"
     : editing === null
@@ -432,13 +450,11 @@ export function ReserveForm({
     />
   );
 
-  // A mesma linha da meta na lista de Reservas, para a prévia mostrar a caixinha como ela vai ficar.
-  const previewMeta =
-    target <= 0
-      ? "Sem meta"
-      : balance >= target
-        ? "Meta atingida"
-        : `Faltam ${wholeBRL(target - balance)}${deadline === "" ? "" : ` · até ${deadlineLabel(deadline, today)}`}`;
+  // O dia do depósito é o que a store grava: o já gravado se o valor não mudou, senão o de hoje.
+  const depositDay =
+    recurringAmountMinor !== null && editing?.recurring?.amountMinor === recurringAmountMinor
+      ? editing.recurring.day
+      : dayOfDate(today);
 
   return (
     <form
@@ -489,11 +505,14 @@ export function ReserveForm({
           Em Meses o resumo da emergência repetiria o próprio card logo abaixo
           (meses e meta sugerida); ele só aparece em Depósito, na criação e na edição.
         */}
-          {step > 0 && current !== "Meses" && <div class="mb-5">{summary}</div>}
+          {step > 0 && current !== "Meses" && current !== "Prévia" && (
+            <div class="mb-5">{summary}</div>
+          )}
 
           {(current === "Nome" || current === "Tipo") && (
             <>
-              {editing === null && (
+              {/* Com a emergência já criada só a caixinha é possível: um tipo único não é escolha. */}
+              {editing === null && !emergencyTaken && (
                 <fieldset class="grid grid-cols-2 gap-2.5">
                   <legend class="sr-only">Tipo</legend>
                   <KindCard
@@ -518,7 +537,6 @@ export function ReserveForm({
                     icon="target"
                     onSelect={() => {
                       setPickedKind("goal");
-                      setRecurringOn(true);
                       setProblem(null);
                     }}
                   />
@@ -532,7 +550,10 @@ export function ReserveForm({
                 </p>
               ) : (
                 <>
-                  <label for="reserve-name" class={`${LABEL} ${editing === null ? "mt-5" : ""}`}>
+                  <label
+                    for="reserve-name"
+                    class={`${LABEL} ${editing === null && !emergencyTaken ? "mt-5" : ""}`}
+                  >
                     Nome
                   </label>
                   <IconField
@@ -576,7 +597,7 @@ export function ReserveForm({
                 <IconTile icon={icon} color={color} size={40} iconSize={20} shape="circle" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[15px] font-medium">{trimmed}</span>
-                  <span class="mt-0.5 block truncate text-[13px] text-muted">{previewMeta}</span>
+                  <span class="mt-0.5 block truncate text-[13px] text-muted">caixinha</span>
                 </span>
                 <span class="hf-num text-[15px] font-semibold">{brl(balance)}</span>
               </div>
@@ -642,6 +663,40 @@ export function ReserveForm({
                 </div>
               )}
             </>
+          )}
+
+          {current === "Prévia" && (
+            <section aria-label="Prévia da caixinha">
+              <div class="flex h-16 items-center gap-3 rounded-2xl bg-surface-2 px-3.5">
+                <IconTile icon={icon} color={color} size={40} iconSize={20} shape="circle" />
+                <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{trimmed}</span>
+                <span class="hf-num text-[15px] font-semibold">{brl(balance)}</span>
+              </div>
+              <dl class="mt-3 divide-y divide-divider rounded-2xl bg-surface-2 px-3.5 text-sm">
+                <PreviewRow label="Meta" value={target > 0 ? brl(target) : "Sem meta"} />
+                <PreviewRow label="Prazo" value={deadline === "" ? "Sem prazo" : deadlineText} />
+                <PreviewRow
+                  label="Depósito mensal"
+                  value={recurringAmountMinor === null ? "Desligado" : brl(recurringAmountMinor)}
+                />
+                {recurringAmountMinor !== null && (
+                  <PreviewRow label="Dia" value={`Todo dia ${depositDay}`} />
+                )}
+              </dl>
+              {recurringAmountMinor === null ? (
+                <p class={HINT}>
+                  {suggestion === null
+                    ? "Sem depósito automático: você guarda quando quiser, pelo botão Guardar."
+                    : `Sem depósito automático. Para guardar ${wholeBRL(suggestion.monthlyMinor)} todo mês, volte à Meta e ligue o depósito.`}
+                </p>
+              ) : (
+                <p class={HINT}>
+                  {editing !== null && editing.recurring?.amountMinor === recurringAmountMinor
+                    ? "O depósito continua como está."
+                    : `Começa em ${nextMonth}, todo dia ${depositDay}. Dá para desligar depois.`}
+                </p>
+              )}
+            </section>
           )}
 
           {current === "Meses" && (
@@ -716,7 +771,7 @@ export function ReserveForm({
         )}
         {isLast ? (
           <Button key="enviar" type="submit" icon="check" iconSide="left" class="flex-1">
-            {editing === null ? "Criar reserva" : "Salvar reserva"}
+            {finishLabel}
           </Button>
         ) : (
           <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>

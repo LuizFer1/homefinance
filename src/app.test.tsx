@@ -1462,10 +1462,10 @@ describe("reservas", () => {
     fireEvent.input(within(sheet).getByRole("textbox", { name: "Nome" }), {
       target: { value: "Notebook" },
     });
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
     }
-    fireEvent.click(within(sheet).getByRole("button", { name: "Criar reserva" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Criar caixinha" }));
 
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull());
     expect(await screen.findByRole("button", { name: /Notebook/ })).toBeDefined();
@@ -1483,10 +1483,10 @@ describe("reservas", () => {
     fireEvent.input(within(sheet).getByRole("textbox", { name: "Nome" }), {
       target: { value: "Viagem longa" },
     });
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
     }
-    fireEvent.click(within(sheet).getByRole("button", { name: "Salvar reserva" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Salvar caixinha" }));
 
     expect(await screen.findByRole("heading", { name: "Viagem longa" })).toBeDefined();
     expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();
