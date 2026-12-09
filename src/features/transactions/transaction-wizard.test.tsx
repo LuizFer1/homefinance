@@ -1132,7 +1132,7 @@ describe("parcelas no passo Pagamento", () => {
     escolher(/Pix/);
     abrirEtapaRepetir();
 
-    const resumo = (screen.getByTestId("launch-summary").textContent ?? "").replace(/s/g, " ");
+    const resumo = (screen.getByTestId("launch-summary").textContent ?? "").replace(/\s/g, " ");
     expect(resumo).toContain("Despesa de R$ 100,00");
     expect(resumo).toContain("Geladeira");
     expect(resumo).toContain("Pix");
