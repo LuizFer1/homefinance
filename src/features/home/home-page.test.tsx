@@ -146,3 +146,21 @@ describe("HomePage com ajuste de saldo", () => {
     expect(onAdjustBalance).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("HomePage: A confirmar", () => {
+  const luz = tx("luz", "expense", 20_000, "2026-12-10", null, {
+    description: "Conta de luz",
+    estimated: true,
+  });
+
+  it("o link Confirmar tem alvo de 44 px e o mês vem como 'Dez 2026'", () => {
+    renderHome({ transactions: [luz] });
+
+    const link = screen.getByRole("button", { name: "Confirmar Conta de luz" });
+    // 31 px de altura não eram alvo de toque; `min-h-11` são os 44 px.
+    expect(link.className).toContain("min-h-11");
+    const bloco = screen.getByRole("region", { name: "A confirmar" });
+    expect(bloco.textContent).toContain("Dez 2026");
+    expect(bloco.textContent).not.toContain("dez/2026");
+  });
+});

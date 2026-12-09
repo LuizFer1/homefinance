@@ -1,6 +1,8 @@
 import { useState } from "preact/hooks";
 import type { Transaction } from "../../domain/model/transaction";
 import { MAX_MINOR, minorOf } from "../../domain/money/mask";
+import { monthYearLabel } from "../../domain/projections/periods";
+import { Icon } from "../icons/icon";
 import { AmountField, needsCentsLegend } from "../ui/amount-field";
 import { Button } from "../ui/button";
 import { DateButton } from "../ui/date-field";
@@ -8,7 +10,6 @@ import { HINT, LABEL } from "../ui/field";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { TenfoldNotice } from "../ui/tenfold-notice";
-import { periodLabel } from "./adjust-sheet";
 
 export interface ConfirmSheetProps {
   /** A ocorrência estimada. */
@@ -38,7 +39,7 @@ export function ConfirmSheet({ record, today, onConfirm, onAdjust, onClose }: Co
       <SheetHeader title="Confirmar valor" onClose={onClose} />
 
       <p class="mt-1 text-sm text-muted">
-        {record.description} · {periodLabel(record.occurredOn.slice(0, 7))} · estimado{" "}
+        {record.description} · {monthYearLabel(record.occurredOn.slice(0, 7))} · estimado{" "}
         <span class="hf-num text-fg">~{brl(record.amountMinor)}</span>
       </p>
 
@@ -63,16 +64,23 @@ export function ConfirmSheet({ record, today, onConfirm, onAdjust, onClose }: Co
         />
       </div>
 
+      {/* Link no corpo: no rodapé, "Ajustar" ocupava o lugar do Cancelar e a saída era só o X. */}
+      {onAdjust !== undefined && (
+        <button
+          type="button"
+          onClick={onAdjust}
+          class="hf-press mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent-300"
+        >
+          <Icon name="repeat" size={16} />
+          Ajustar a série
+        </button>
+      )}
+
       <SheetFooter>
-        {onAdjust === undefined ? (
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-        ) : (
-          <Button variant="secondary" icon="repeat" iconSide="left" onClick={onAdjust}>
-            Ajustar
-          </Button>
-        )}
+        <Button variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        {/* O botão nomeia o valor que vai valer: "Confirmar" sozinho não dizia quanto. */}
         <Button
           class="flex-1"
           icon="check"
@@ -80,7 +88,7 @@ export function ConfirmSheet({ record, today, onConfirm, onAdjust, onClose }: Co
           disabled={!valid}
           onClick={() => onConfirm({ amountMinor, occurredOn })}
         >
-          Confirmar
+          {valid ? `Confirmar ${brl(amountMinor)}` : "Confirmar"}
         </Button>
       </SheetFooter>
     </div>

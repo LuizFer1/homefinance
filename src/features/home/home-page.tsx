@@ -10,7 +10,7 @@ import { cardSpend } from "../../domain/projections/card-bar";
 import { estimatedTotals, pendingEstimates } from "../../domain/projections/estimates";
 import { filterTransactions, hasFilters, NO_FILTERS } from "../../domain/projections/filter";
 import { previousMonthComparison } from "../../domain/projections/insights";
-import { monthLabelLong, monthOf } from "../../domain/projections/periods";
+import { monthLabelLong, monthOf, monthYearLabel } from "../../domain/projections/periods";
 import { totals } from "../../domain/projections/selectors";
 import { uncategorized } from "../../domain/projections/uncategorized";
 import { availableBalance, savedInMonth } from "../../domain/reserves/balances";
@@ -19,7 +19,6 @@ import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
-import { periodLabel } from "../recurrence/adjust-sheet";
 import { ThemeButton } from "../theme/theme-button";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
@@ -273,7 +272,7 @@ function PendingEstimates({
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium">{record.description}</span>
               <span class="mt-0.5 block text-xs text-muted">
-                {periodLabel(record.occurredOn.slice(0, 7))} ·{" "}
+                {monthYearLabel(record.occurredOn.slice(0, 7))} ·{" "}
                 <span class="hf-num">~{brl(record.amountMinor)}</span>
               </span>
             </span>
@@ -281,8 +280,8 @@ function PendingEstimates({
               type="button"
               aria-label={`Confirmar ${record.description}`}
               onClick={() => onConfirm(record)}
-              class="hf-press shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-medium
-                text-accent-300 hover:bg-fg/[0.06]"
+              class="hf-press inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 text-[13px]
+                font-medium text-accent-300 hover:bg-fg/[0.06]"
             >
               Confirmar
             </button>

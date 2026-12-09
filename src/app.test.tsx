@@ -848,7 +848,7 @@ describe("modal de lançamento", () => {
 
     fireEvent.click(within(bloco).getByRole("button", { name: "Confirmar Conta de luz" }));
     fireEvent.input(await screen.findByLabelText("Valor real"), { target: { value: "32000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Confirmar R\$\s?320,00$/ }));
 
     await waitFor(() => expect(screen.queryByRole("region", { name: "A confirmar" })).toBeNull());
     expect(screen.queryByTestId("month-estimated")).toBeNull();

@@ -1,15 +1,6 @@
 import { shiftMonth } from "../../domain/dates/calendar";
-import { monthLabelShort } from "../../domain/projections/periods";
+import { monthYearLabel } from "../../domain/projections/periods";
 import { Icon } from "../icons/icon";
-
-function capitalize(text: string): string {
-  return text.charAt(0).toLocaleUpperCase("pt-BR") + text.slice(1);
-}
-
-/** "Set 2026" do seletor. */
-function pickerLabel(month: string): string {
-  return `${capitalize(monthLabelShort(month))} ${month.slice(0, 4)}`;
-}
 
 export function MonthPicker({
   month,
@@ -33,7 +24,7 @@ export function MonthPicker({
         <Icon name="caret-left" size={16} />
       </button>
       <span aria-live="polite" class="hf-num px-0.5 text-[13px] font-medium">
-        {pickerLabel(month)}
+        {monthYearLabel(month)}
       </span>
       {/* O futuro não tem lançamento: a seta fica a 30% e não anda. */}
       <button
