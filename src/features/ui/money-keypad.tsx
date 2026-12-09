@@ -26,7 +26,7 @@ export function MoneyKeypad({ digits, onDigits }: MoneyKeypadProps) {
   return (
     <fieldset
       aria-label="Teclado de valor"
-      class="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0 shorter:gap-1.5"
+      class="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0 shorter:gap-1"
     >
       {KEYS.map((key) => (
         <button

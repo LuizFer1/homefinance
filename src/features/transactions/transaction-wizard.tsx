@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { cardDetail, isCreditCard } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { type CategoryIndex, suggestCategory } from "../../domain/import/suggest-category";
@@ -40,6 +40,7 @@ import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
 import { DateButton, DateChips } from "../ui/date-field";
 import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { Field, focusField } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
@@ -50,6 +51,7 @@ import { StepCarets } from "../ui/step-carets";
 import { Toggle } from "../ui/toggle";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { CategoryTile, MethodRow } from "./choice-tiles";
+import { firstDetailsProblem } from "./details-validation";
 import { type EditScope, SeriesScopeChoice, type SeriesScopeSummary } from "./series-scope-choice";
 
 export interface TransactionWizardProps {
@@ -222,7 +224,12 @@ export function TransactionWizard({
     ? (editing?.reportState as ReportState)
     : "counts";
   const [countMode, setCountMode] = useState<CountMode>(initialCount);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Um erro por campo, desenhado sob o próprio campo: depois do teclado ele ficava
+  // abaixo da dobra e "Continuar" parecia travado.
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  // `n` faz um segundo toque no mesmo campo culpado levar o foco de novo.
+  const [focusRequest, setFocusRequest] = useState<{ id: string; n: number } | null>(null);
   // Sugestão dispensada, por categoria: mudar a descrição para outra loja pode
   // sugerir outra categoria, e essa o usuário ainda não viu.
   const [dismissedSuggestion, setDismissedSuggestion] = useState<Ulid | null>(null);
@@ -301,7 +308,7 @@ export function TransactionWizard({
   const trimmed = description.trim();
   // Valor inválido deixou de ser estado possível: a máscara só admite dígitos.
   const amountMinor = minorOf(amount);
-  const detailsValid = trimmed !== "" && amountMinor > 0;
+  const detailsValid = firstDetailsProblem(amountMinor, description) === null;
   // Depois de "Dados", o resto não bloqueia: repetir, categoria e pagamento são opcionais.
   const maxReachable = detailsValid ? steps.length - 1 : 0;
   const clampedN = Math.min(31, Math.max(1, Math.trunc(scheduleN) || 1));
@@ -322,17 +329,28 @@ export function TransactionWizard({
   const parcelled = installmentCount > 1;
   const split = parcelled && canSplit ? splitInstallments(amountMinor, installmentCount) : null;
 
+  /**
+   * Marca o campo culpado (valor primeiro, a ordem da tela), leva o foco a ele e
+   * devolve `false`. O foco roda depois da pintura (efeito), porque ao validar do
+   * fim do assistente a etapa 1 ainda nem está montada.
+   */
   function validateDetails(): boolean {
-    if (trimmed === "") {
-      setProblem("Informe uma descrição.");
-      return false;
-    }
-    if (amountMinor === 0) {
-      setProblem("Informe um valor maior que zero.");
-      return false;
-    }
-    setProblem(null);
-    return true;
+    const problem = firstDetailsProblem(amountMinor, description);
+    setAmountError(problem?.field === "amount" ? problem.message : null);
+    setDescriptionError(problem?.field === "description" ? problem.message : null);
+    if (problem === null) return true;
+    setFocusRequest((current) => ({ id: problem.field, n: (current?.n ?? 0) + 1 }));
+    return false;
+  }
+
+  useEffect(() => {
+    if (focusRequest !== null) focusField(focusRequest.id);
+  }, [focusRequest]);
+
+  /** Mexer no valor tira o erro dele na hora, sem pedir novo toque em "Continuar". */
+  function changeAmount(next: string | ((current: string) => string)) {
+    setAmount(next);
+    setAmountError(null);
   }
 
   /**
@@ -351,12 +369,12 @@ export function TransactionWizard({
     }
     if (event.key === "Backspace") {
       event.preventDefault();
-      setAmount((current) => onlyDigits(current.slice(0, -1)));
+      changeAmount((current) => onlyDigits(current.slice(0, -1)));
       return;
     }
     if (!/^[0-9]$/.test(event.key)) return;
     event.preventDefault();
-    setAmount((current) => appendKey(current, event.key));
+    changeAmount((current) => appendKey(current, event.key));
   }
 
   /**
@@ -385,7 +403,6 @@ export function TransactionWizard({
     // Sair da etapa 1 valida na hora, com o erro junto do campo. Validar só no
     // fim mostraria o problema a duas telas de distância de onde ele nasceu.
     if (step === 0 && index > 0 && !validateDetails()) return;
-    setProblem(null);
     setDir(index < step ? "back" : "next");
     setStep(index);
   }
@@ -525,7 +542,7 @@ export function TransactionWizard({
         }
       />
 
-      <div class="mt-5">
+      <div class="mt-5 short:mt-4">
         <Progress
           steps={steps}
           current={step}
@@ -559,7 +576,7 @@ export function TransactionWizard({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-5">
+        <div key={step} data-dir={dir} class="hf-step mt-5 short:mt-4">
           {step === 0 && (
             <>
               <Segmented
@@ -574,65 +591,84 @@ export function TransactionWizard({
               Valor em grupo e não em <input>: quem digita é o teclado do app, e o
               <output> anuncia o número mascarado. O cursor é só desenho.
             */}
-              <div class="mt-4 py-2.5 text-center short:mt-3 short:py-1.5 shorter:mt-2 shorter:py-0.5">
-                <span class={LABEL}>Valor</span>
-                {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
-                <div role="group" aria-label="Valor" class="mt-1.5">
-                  <button
-                    type="button"
-                    aria-label="Mostrar teclado"
-                    aria-expanded={keypadOpen}
-                    onClick={() => setKeypadOpen(true)}
-                    class={`hf-num inline-flex items-baseline justify-center gap-1.5 bg-transparent
+              <Field
+                id="amount"
+                label="Valor"
+                error={amountError}
+                class="mt-4 py-2.5 text-center short:mt-3 short:py-1 shorter:mt-1 shorter:py-0"
+                labelClass="mb-0"
+                errorClass="mt-0 justify-center leading-4"
+              >
+                {(control) => (
+                  <>
+                    {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
+                    <div role="group" aria-label="Valor" class="mt-1.5">
+                      <button
+                        {...control}
+                        type="button"
+                        aria-label="Mostrar teclado"
+                        aria-expanded={keypadOpen}
+                        onClick={() => setKeypadOpen(true)}
+                        class={`hf-num inline-flex items-baseline justify-center gap-1.5 bg-transparent
                     font-bold tracking-[-0.03em] text-[48px] leading-[1.1] ${amountTone}`}
-                  >
-                    <span aria-hidden="true" class="text-[0.6em] font-medium text-muted">
-                      R$
-                    </span>
-                    <span aria-hidden="true" class={amount === "" ? "text-muted" : ""}>
-                      {amount === "" ? "0,00" : maskDigits(amount)}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      class="ml-0.5 inline-block h-[0.85em] w-[3px] translate-y-[0.1em] self-center bg-accent"
-                    />
-                  </button>
-                  <output aria-live="polite" class="sr-only">
-                    {amount === "" ? "" : `R$ ${maskDigits(amount)}`}
-                  </output>
-                </div>
-              </div>
+                      >
+                        <span aria-hidden="true" class="text-[0.6em] font-medium text-muted">
+                          R$
+                        </span>
+                        <span aria-hidden="true" class={amount === "" ? "text-muted" : ""}>
+                          {amount === "" ? "0,00" : maskDigits(amount)}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          class="ml-0.5 inline-block h-[0.85em] w-[3px] translate-y-[0.1em] self-center bg-accent"
+                        />
+                      </button>
+                      <output aria-live="polite" class="sr-only">
+                        {amount === "" ? "" : `R$ ${maskDigits(amount)}`}
+                      </output>
+                    </div>
+                  </>
+                )}
+              </Field>
 
-              <div class="mt-4 shorter:mt-3">
-                <label class={`${LABEL} mb-2`} for="description">
-                  Descrição
-                </label>
-                <div
-                  class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
-                  shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
-                  focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                >
-                  <Icon name="pencil-simple" size={18} class="text-muted" />
-                  <input
-                    id="description"
-                    name="description"
-                    type="text"
-                    autocomplete="off"
-                    placeholder="Mercado, aluguel, salário..."
-                    class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
-                    placeholder:text-muted focus-visible:outline-none"
-                    value={description}
-                    onFocus={() => setKeypadOpen(false)}
-                    onInput={(event) => setDescription(event.currentTarget.value)}
-                  />
-                </div>
-              </div>
+              <Field
+                id="description"
+                label="Descrição"
+                error={descriptionError}
+                class="mt-4 shorter:mt-3"
+              >
+                {(control) => (
+                  <div
+                    class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
+                    shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
+                    focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]
+                    has-[[aria-invalid=true]]:shadow-[inset_0_0_0_2px_var(--color-danger)]"
+                  >
+                    <Icon name="pencil-simple" size={18} class="text-muted" />
+                    <input
+                      {...control}
+                      name="description"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Mercado, aluguel, salário..."
+                      class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
+                      placeholder:text-muted focus-visible:outline-none"
+                      value={description}
+                      onFocus={() => setKeypadOpen(false)}
+                      onInput={(event) => {
+                        setDescription(event.currentTarget.value);
+                        setDescriptionError(null);
+                      }}
+                    />
+                  </div>
+                )}
+              </Field>
 
               {suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
 
               {keypadOpen && (
-                <div class="mt-4 shorter:mt-3">
-                  <MoneyKeypad digits={amount} onDigits={setAmount} />
+                <div class="mt-4 shorter:mt-2">
+                  <MoneyKeypad digits={amount} onDigits={changeAmount} />
                 </div>
               )}
 
@@ -1075,12 +1111,6 @@ export function TransactionWizard({
           )}
         </div>
       </div>
-
-      {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-danger-fg">
-          {problem}
-        </p>
-      )}
 
       {/*
         Ações presas no rodapé do sheet: o polegar as acha no mesmo lugar em

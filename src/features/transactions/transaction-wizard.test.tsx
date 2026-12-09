@@ -142,14 +142,59 @@ describe("navegação entre etapas", () => {
     expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("25,50");
   });
 
-  it("bloqueia avanço com descrição vazia, mostrando o erro na etapa", () => {
-    // Validar só no fim mostraria o problema a duas telas de onde ele nasceu.
+  it("bloqueia avanço com descrição vazia, com o erro ligado ao campo", () => {
+    // Validar só no fim mostraria o problema a duas telas de onde ele nasceu; e
+    // desenhar o erro depois do teclado o deixava abaixo da dobra (#152).
+    montar();
+    tapAmount("10,00");
+
+    continuar();
+
+    const campo = screen.getByLabelText("Descrição");
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toBe("Informe uma descrição.");
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    // O erro vem logo abaixo do campo, antes do teclado (que a Descrição recolhe).
+    expect(campo.closest("div")?.parentElement?.contains(alerta)).toBe(true);
+    expect(document.activeElement).toBe(campo);
+  });
+
+  it("o erro da descrição some ao digitar, sem novo toque em Continuar", () => {
+    montar();
+    tapAmount("10,00");
+    continuar();
+    expect(screen.getByRole("alert")).toBeDefined();
+
+    fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "P" } });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Descrição").getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("sem valor nem descrição aponta o valor primeiro e leva o foco a ele", () => {
     montar();
 
     continuar();
 
+    const valor = screen.getByRole("button", { name: "Mostrar teclado" });
+    expect(screen.getByRole("alert").textContent).toBe("Informe um valor maior que zero.");
+    expect(valor.getAttribute("aria-invalid")).toBe("true");
+    expect(valor.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    expect(document.activeElement).toBe(valor);
+    // Só um erro por vez: a descrição fica para depois de corrigir o valor.
+    expect(screen.getByLabelText("Descrição").getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("digitar o valor tira o erro dele; a descrição vazia passa a ser a próxima", () => {
+    montar();
+    continuar();
+
+    tapAmount("5,00");
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    continuar();
     expect(screen.getByRole("alert").textContent).toBe("Informe uma descrição.");
-    expect(screen.getByLabelText("Descrição")).toBeDefined();
   });
 
   it("bloqueia avanço com valor zero ou inválido", () => {
