@@ -1506,3 +1506,80 @@ describe("DashboardPage: cabeçalho dos cards (#143)", () => {
     expect(screen.getAllByTestId("card-aside").length).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("DashboardPage: Como estou e Para onde vai em dois cards (#167)", () => {
+  /** Tamanhos de texto do corpo do card: fora o cabeçalho e a etiqueta, que são moldura. */
+  function bodySizes(card: HTMLElement): string[] {
+    const sizes = new Set<string>();
+    for (const el of Array.from(card.querySelectorAll<HTMLElement>("*"))) {
+      if (el.closest("[data-testid='card-title']") || el.closest("[data-testid='partial-chip']")) {
+        continue;
+      }
+      if (el.closest("[data-testid='card-aside']") || el.classList.contains("sr-only")) continue;
+      // Ícone do título e círculo do cabeçalho não têm texto.
+      if (el.tagName === "svg" || el.closest("svg")) continue;
+      const own = Array.from(el.childNodes).some(
+        (node) => node.nodeType === 3 && (node.textContent ?? "").trim() !== "",
+      );
+      if (!own) continue;
+      if (el.style.fontSize) sizes.add(el.style.fontSize);
+      for (const token of Array.from(el.classList)) {
+        if (/^text-(xs|sm|base|lg|xl|\dxl|\[\d+px\])$/u.test(token)) sizes.add(token);
+      }
+    }
+    return [...sizes];
+  }
+
+  function renderGrafite(today = GRAFITE_TODAY) {
+    const state = grafiteState();
+    render(<DashboardPage items={listTransactions(state)} state={state} today={today} />);
+  }
+
+  it("mês corrente depois do dia 5: o presente e a previsão ficam em cards separados", () => {
+    renderGrafite();
+    const now = screen.getByRole("region", { name: "Saldo do mês" });
+    const ahead = screen.getByRole("region", { name: "Para onde vai" });
+
+    // Presente: saldo, receitas, despesas, poupança e reservas.
+    for (const id of ["dashboard-balance", "total-income", "total-expense", "savings-rate"]) {
+      expect(within(now).getByTestId(id), id).toBeDefined();
+    }
+    expect(within(now).getByTestId("reserves-line")).toBeDefined();
+    // Futuro: previsão, "no ritmo atual" e a meta diária.
+    for (const id of ["forecast-line", "savings-pace", "zero-box"]) {
+      expect(within(ahead).getByTestId(id), id).toBeDefined();
+      expect(within(now).queryByTestId(id), id).toBeNull();
+    }
+    expect(within(ahead).queryByTestId("total-income")).toBeNull();
+  });
+
+  it("cada card tem no máximo dois tamanhos de texto no corpo", () => {
+    renderGrafite();
+    for (const name of ["Saldo do mês", "Para onde vai"]) {
+      const card = screen.getByRole("region", { name });
+      expect(bodySizes(card).length, `${name}: ${bodySizes(card).join(", ")}`).toBeLessThanOrEqual(
+        2,
+      );
+    }
+  });
+
+  it("até o dia 5 não há 'Para onde vai': só o card do presente", () => {
+    renderGrafite("2026-11-05");
+    expect(screen.queryByRole("region", { name: "Para onde vai" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Saldo do mês" })).toBeDefined();
+  });
+
+  it("mês passado (sem previsão) mostra só o card do presente", () => {
+    renderGrafite();
+    fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
+    expect(screen.queryByRole("region", { name: "Para onde vai" })).toBeNull();
+    expect(screen.getByTestId("savings-rate")).toBeDefined();
+  });
+
+  it("os números não mudam: a previsão é a mesma frase de antes, só em outro card", () => {
+    renderGrafite();
+    const ahead = within(screen.getByRole("region", { name: "Para onde vai" }));
+    expect(ahead.getByTestId("forecast-line").textContent).toMatch(/^Vão faltar ~R\$\s960 /u);
+    expect(ahead.getByTestId("zero-box").textContent).toMatch(/~R\$\s30 por dia até o dia 30/u);
+  });
+});

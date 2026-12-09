@@ -158,7 +158,7 @@ function ForecastLine({ forecast }: { forecast: Forecast }) {
       ? ` (sem contar ${wholeBRL(forecast.oneOffMinor)} de gastos únicos)`
       : "";
   return (
-    <p data-testid="forecast-line" class={`mt-2 flex items-start gap-2 text-sm ${tone}`}>
+    <p data-testid="forecast-line" class={`flex items-start gap-2 text-sm ${tone}`}>
       <Icon name={rounded < 0 ? "trend-down" : "trend-up"} size={16} class="mt-0.5 shrink-0" />
       <span class="text-pretty">
         {rounded < 0
@@ -188,7 +188,7 @@ function ZeroBox({ forecast }: { forecast: Forecast }) {
             : "As contas que ainda vêm já passam do saldo do mês"}
         </p>
       )}
-      <p class={`text-xs text-muted text-pretty ${allowance !== null ? "mt-1" : ""}`}>
+      <p class={`text-muted text-pretty ${allowance !== null ? "mt-1" : ""}`}>
         Sua média até aqui: ~{wholeBRL(forecast.casualDailyMinor)} por dia no gasto do dia a dia
         (avulso{forecast.oneOffMinor > 0 ? ", sem os gastos únicos" : ""})
       </p>
@@ -197,12 +197,12 @@ function ZeroBox({ forecast }: { forecast: Forecast }) {
 }
 
 /**
- * "Como estou": o saldo do mês com o ritmo de gastos colado nele.
+ * "Como estou": o que já aconteceu no mês, mais o que vem (só no mês corrente).
  *
- * Um card só, de propósito. O saldo diz quanto e o ritmo diz se está indo bem;
- * separados em dois cards, o gráfico disputava atenção com o calendário e com as
- * barras de seis meses. Aqueles dois viraram consulta: uma linha no rodapé que
- * abre um sheet.
+ * Dois cards, um por tempo verbal: "Resumo do mês" (saldo, receitas, despesas e poupança,
+ * o presente) e "Para onde vai" (previsão e meta diária, o futuro). Juntos num card só,
+ * presente e previsão se misturavam em quatro tamanhos de texto e três cores de aviso.
+ * Depois vem o ritmo de gastos, com o calendário e os seis meses a uma linha de distância.
  */
 export function SummaryCard({
   month,
@@ -244,6 +244,11 @@ export function SummaryCard({
 
   return (
     <>
+      {/*
+        "Como estou": só o que já aconteceu. Dois tamanhos de texto no corpo (o saldo em 36 e
+        o resto em `text-sm`), para o olho ler o número e depois o contexto. O que é previsão
+        mora no card de baixo ("Para onde vai"), que nem existe no mês fechado.
+      */}
       <section aria-label="Saldo do mês" class={CARD}>
         <CardHeader icon="chart-pie-slice" title="Resumo do mês">
           {isCurrent && !hasFuture && partialChip}
@@ -271,19 +276,18 @@ export function SummaryCard({
               : `${brl(Math.abs(delta))} a ${up ? "mais" : "menos"} que o seu normal`}
           </p>
         )}
-        {shownForecast !== null && <ForecastLine forecast={shownForecast} />}
-        <div class="mt-3">
+        <div class="mt-3 text-sm">
           <div class="flex min-h-12 items-center gap-2.5 border-b border-divider">
             <span aria-hidden="true" class="size-2.5 rounded-full bg-income" />
-            <span class="flex-1 text-[15px]">Receitas</span>
-            <span data-testid="total-income" class="hf-num text-[15px] font-semibold">
+            <span class="flex-1">Receitas</span>
+            <span data-testid="total-income" class="hf-num font-semibold">
               {brl(summary.incomeMinor)}
             </span>
           </div>
           <div class="flex min-h-12 items-center gap-2.5">
             <span aria-hidden="true" class="size-2.5 rounded-full bg-expense" />
-            <span class="flex-1 text-[15px]">Despesas</span>
-            <span data-testid="total-expense" class="hf-num text-[15px] font-semibold">
+            <span class="flex-1">Despesas</span>
+            <span data-testid="total-expense" class="hf-num font-semibold">
               {brl(summary.expenseMinor)}
             </span>
           </div>
@@ -299,23 +303,17 @@ export function SummaryCard({
             <span class="text-muted"> · alvo: {SAVINGS_TARGET_PERCENT}% da renda</span>
           </p>
         )}
-        {rate !== null && shownForecast?.expectedSavingsRate != null && (
-          <p data-testid="savings-pace" class="mt-1 text-xs text-muted">
-            {paceSentence(shownForecast.expectedSavingsRate)}
-          </p>
-        )}
         {/*
           Guardar não é despesa, então não abate a taxa: ela já é parte do que sobrou. A
           linha só diz para onde foi (ou de onde veio) uma parte; líquido zero some.
         */}
         {savedMinor !== 0 && (
-          <p data-testid="reserves-line" class="hf-num mt-1 text-xs text-muted text-pretty">
+          <p data-testid="reserves-line" class="hf-num mt-1 text-sm text-muted text-pretty">
             {compactBRL(Math.abs(savedMinor))}{" "}
             {savedMinor < 0 ? "saíram das reservas" : "foram para reservas"}{" "}
             {isCurrent ? "neste mês" : "no mês"}
           </p>
         )}
-        {shownForecast !== null && <ZeroBox forecast={shownForecast} />}
 
         <div aria-hidden="true" class="hf-rule mt-4" />
         {onOpenCalendar !== undefined && (
@@ -331,7 +329,7 @@ export function SummaryCard({
           a tela para dizer que não aconteceu nada.
         */}
         {cashback.totalMinor > 0 && (
-          <p data-testid="cashback-line" class="hf-num mt-2 text-xs text-muted text-pretty">
+          <p data-testid="cashback-line" class="hf-num mt-2 text-sm text-muted text-pretty">
             {brl(cashback.totalMinor)} de cashback
             {cashback.purchases > 0 &&
               ` · ${cashback.purchases} ${
@@ -340,6 +338,27 @@ export function SummaryCard({
           </p>
         )}
       </section>
+
+      {/*
+        "Para onde vai": a previsão e a meta diária, só no mês corrente depois do dia 5
+        (`forecast` nulo fora disso). Não muda número nenhum: é a mesma conta, num card à parte
+        para o presente e o futuro não se misturarem. O "No ritmo atual" mora aqui, e não na
+        taxa de poupança, porque é projeção.
+      */}
+      {shownForecast !== null && (
+        <section aria-label="Para onde vai" class={CARD}>
+          <CardHeader icon="target" title="Para onde vai" />
+          <div class="mt-4">
+            <ForecastLine forecast={shownForecast} />
+          </div>
+          {rate !== null && shownForecast.expectedSavingsRate != null && (
+            <p data-testid="savings-pace" class="mt-1 text-sm text-muted text-pretty">
+              {paceSentence(shownForecast.expectedSavingsRate)}
+            </p>
+          )}
+          <ZeroBox forecast={shownForecast} />
+        </section>
+      )}
 
       {hasExpense && (
         <section aria-label="Ritmo de gastos" class={CARD}>
