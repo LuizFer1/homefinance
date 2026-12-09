@@ -11,6 +11,7 @@ import { SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
+import { useFieldFocus } from "../ui/use-field-focus";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import type { BusinessDraft } from "./seed";
 
@@ -43,7 +44,10 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
   const [name, setName] = useState("");
   const [color, setColor] = useState<ColorToken>("sky");
   const [icon, setIcon] = useState<string>(BUSINESS_ICONS[0] ?? "store");
+  // Falha ao criar: fica no pé. O erro do nome mora sob o campo e some quando ele é preenchido.
   const [problem, setProblem] = useState<string | null>(null);
+  const [nameBlocked, setNameBlocked] = useState(false);
+  const requestFocus = useFieldFocus();
   const [busy, setBusy] = useState(false);
 
   const trimmed = name.trim();
@@ -54,7 +58,10 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
   function goTo(next: Step) {
     const target = STEPS.indexOf(next);
     if (target > maxReachable) {
-      if (step === "Negócio") setProblem("Informe o nome do negócio.");
+      if (step === "Negócio") {
+        setNameBlocked(true);
+        requestFocus("business-name");
+      }
       return;
     }
     setProblem(null);
@@ -74,7 +81,8 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
     if (busy) return;
     if (trimmed === "") {
       setStep("Negócio");
-      setProblem("Informe o nome do negócio.");
+      setNameBlocked(true);
+      requestFocus("business-name");
       return;
     }
     setBusy(true);
@@ -144,6 +152,7 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                   setProblem(null);
                   setName(value);
                 }}
+                error={nameBlocked && trimmed === "" ? "Informe o nome do negócio." : null}
                 maxLength={MAX_NAME}
                 placeholder="Padaria, Studio de Beleza…"
               />

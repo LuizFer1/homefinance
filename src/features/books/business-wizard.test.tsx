@@ -37,8 +37,16 @@ describe("BusinessWizard", () => {
     renderWizard();
 
     next();
-    expect(screen.getByRole("alert").textContent).toBe("Informe o nome do negócio.");
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toBe("Informe o nome do negócio.");
     expect(stepNow()).toBe("Negócio");
+    // O erro mora sob o campo (antes do quadro "O que muda"), com o campo marcado e focado.
+    const campo = screen.getByLabelText("Nome do negócio");
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
+    const quadro = screen.getByText("O que muda");
+    expect(alerta.compareDocumentPosition(quadro) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     typeName("   ");
     fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
