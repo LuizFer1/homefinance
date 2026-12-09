@@ -3,6 +3,7 @@ import { shiftMonth } from "../dates/calendar";
 import type { AppState } from "../model/app-state";
 import { isAlive } from "../model/base";
 import type { Recurrence, RecurrenceRule } from "../model/recurrence";
+import { occurrenceOn } from "./schedule";
 
 /** Maior parcelamento aceito: o mesmo teto da importação de PDF. */
 export const MAX_INSTALLMENTS = 48;
@@ -56,6 +57,35 @@ export function installmentRule(firstOn: string, count: number): RecurrenceRule 
     endOn: dayOfMonthClamped(shiftMonth(firstOn.slice(0, 7), count - 1), day),
     variable: false,
   };
+}
+
+export interface PlannedInstallment {
+  /** Número da parcela, de 1 a `count`. */
+  k: number;
+  /** Data civil em que a parcela cai (`YYYY-MM-DD`). */
+  on: string;
+  amountMinor: number;
+}
+
+/**
+ * As parcelas como a materialização as gera: uma por mês, no dia da compra (limitado ao
+ * mês curto), com a sobra de centavos na 1ª. A prévia do lançamento lê esta função e a
+ * série lê as mesmas peças (`installmentRule` + `splitInstallments`), então a data e o valor
+ * que a tela promete são os que serão gravados.
+ */
+export function installmentPlan(
+  firstOn: string,
+  totalMinor: number,
+  count: number,
+): PlannedInstallment[] {
+  const split = splitInstallments(totalMinor, count);
+  const day = Number(firstOn.slice(8, 10)) || 1;
+  const startMonth = firstOn.slice(0, 7);
+  return Array.from({ length: count }, (_, index) => ({
+    k: index + 1,
+    on: occurrenceOn(shiftMonth(startMonth, index), "dayOfMonth", day),
+    amountMinor: index === 0 ? split.firstAmountMinor : split.amountMinor,
+  }));
 }
 
 /** Sufixo da descrição da série, o mesmo da importação de PDF: "Loja (3x)". */

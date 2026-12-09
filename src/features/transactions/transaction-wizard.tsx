@@ -25,9 +25,11 @@ import { appendKey, digitsOf, maskDigits, minorOf, onlyDigits } from "../../doma
 import { dayMonth } from "../../domain/projections/periods";
 import {
   type InstallmentPosition,
+  installmentPlan,
   installmentRule,
   MAX_INSTALLMENTS,
   maxInstallmentsFor,
+  type PlannedInstallment,
   splitInstallments,
 } from "../../domain/recurrence/installments";
 import { isDayStep } from "../../domain/recurrence/schedule";
@@ -113,6 +115,7 @@ export interface TransactionWizardProps {
 // muda quantos lançamentos o botão final vai criar.
 const CREATE_STEPS = ["Dados", "Categoria", "Pagamento", "Repetir"] as const;
 const EDIT_STEPS = ["Dados", "Categoria", "Pagamento"] as const;
+const INSTALLED_STEPS = ["Dados", "Categoria", "Pagamento", "Parcelas"] as const;
 
 // Sem `tone`: na prancha o segmentado de tipo usa o mesmo realce `accent` dos outros.
 const KINDS = [
@@ -135,8 +138,6 @@ const REPEAT_HINTS: Record<RepeatMode, string> = {
   once: "Acontece uma vez só.",
   repeats: "Gera as próximas vezes sozinho.",
 };
-
-const INSTALLED_HINT = "Compra parcelada: as parcelas já se repetem todo mês";
 
 /** Como o lançamento entra nas contas; `counts` é a ausência de `reportState`. */
 type CountMode = "counts" | ReportState;
@@ -247,7 +248,6 @@ export function TransactionWizard({
   const selectedMethod = paymentMethods.find((method) => method.id === paymentMethodId) ?? null;
   const showsCashback = offersCashback(selectedMethod?.kind ?? null, kind);
   const canConfigureRecurrence = editing === null;
-  const steps: readonly string[] = canConfigureRecurrence ? CREATE_STEPS : EDIT_STEPS;
   // "Repetir" só existe na criação e vem por último, então não desloca os outros.
   const categoryStep = 1;
   const paymentStep = 2;
@@ -319,8 +319,6 @@ export function TransactionWizard({
   // Valor inválido deixou de ser estado possível: a máscara só admite dígitos.
   const amountMinor = minorOf(amount);
   const detailsValid = firstDetailsProblem(amountMinor, description) === null;
-  // Depois de "Dados", o resto não bloqueia: repetir, categoria e pagamento são opcionais.
-  const maxReachable = detailsValid ? steps.length - 1 : 0;
   const clampedN = Math.min(31, Math.max(1, Math.trunc(scheduleN) || 1));
   // Mudar o valor depois de escolher as vezes não pode deixar parcela de zero
   // centavo: o número efetivo é limitado pelo total, sem apagar a escolha.
@@ -338,6 +336,15 @@ export function TransactionWizard({
     : 1;
   const parcelled = installmentCount > 1;
   const split = parcelled && canSplit ? splitInstallments(amountMinor, installmentCount) : null;
+  // Parcelado, a última etapa deixa de ser "Repetir" (as parcelas já se repetem todo mês) e
+  // vira a prévia das parcelas: o número de etapas é o mesmo, só o nome e o conteúdo mudam.
+  const steps: readonly string[] = !canConfigureRecurrence
+    ? EDIT_STEPS
+    : parcelled
+      ? INSTALLED_STEPS
+      : CREATE_STEPS;
+  // Depois de "Dados", o resto não bloqueia: repetir, categoria e pagamento são opcionais.
+  const maxReachable = detailsValid ? steps.length - 1 : 0;
 
   /**
    * Marca o campo culpado (valor primeiro, a ordem da tela), leva o foco a ele e
@@ -730,9 +737,31 @@ export function TransactionWizard({
             </>
           )}
 
-          {canConfigureRecurrence && step === recurrenceStep && (
+          {canConfigureRecurrence && step === recurrenceStep && parcelled && split !== null && (
+            <InstallmentSchedule
+              plan={installmentPlan(occurredOn, amountMinor, installmentCount)}
+              totalMinor={amountMinor}
+              kind={kind}
+            />
+          )}
+
+          {canConfigureRecurrence && step === recurrenceStep && !parcelled && (
             <fieldset>
               <legend class="sr-only">Recorrência</legend>
+
+              {/* Prévia do que o botão final grava: tudo o que foi decidido nas etapas anteriores. */}
+              <p
+                class="mb-5 flex items-start gap-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] text-muted"
+                data-testid="launch-summary"
+              >
+                <Icon name="info" size={16} class="mt-0.5 shrink-0" />
+                <span class="min-w-0">
+                  {kind === "income" ? "Receita de" : "Despesa de"}{" "}
+                  <span class="hf-num font-bold text-fg">{brl(amountMinor)}</span> ·{" "}
+                  <span class="text-fg">{trimmed}</span> · {chosenCategory?.name ?? "Sem categoria"}{" "}
+                  · {selectedMethod?.name ?? "Sem forma de pagamento"} · {dayMonth(occurredOn)}
+                </span>
+              </p>
 
               <div>
                 <Segmented
@@ -740,9 +769,9 @@ export function TransactionWizard({
                   legend="Repetir"
                   options={[
                     { value: "once", label: "Não repete" },
-                    { value: "repeats", label: "Repete", disabled: parcelled },
+                    { value: "repeats", label: "Repete" },
                   ]}
-                  value={parcelled ? "once" : repeatMode}
+                  value={repeatMode}
                   onChange={(mode) => {
                     if (mode === "repeats" && repeatMode !== "repeats") {
                       setScheduleN(Number(occurredOn.slice(8, 10)) || 1);
@@ -750,10 +779,10 @@ export function TransactionWizard({
                     setRepeatMode(mode);
                   }}
                 />
-                <p class={HINT}>{parcelled ? INSTALLED_HINT : REPEAT_HINTS[repeatMode]}</p>
+                <p class={HINT}>{REPEAT_HINTS[repeatMode]}</p>
               </div>
 
-              {repeatMode === "repeats" && !parcelled && (
+              {repeatMode === "repeats" && (
                 <div key="recurrence-fields" class="hf-disclose mt-5 space-y-5">
                   <div>
                     <p class={LABEL}>Frequência</p>
@@ -1253,6 +1282,60 @@ function InstallmentStepper({ count, max, split, firstOn, onCount }: Installment
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Última etapa de uma compra parcelada: cada parcela com a data e o valor que será gravado
+ * (a mesma aritmética da materialização, `installmentPlan`). É a prévia do botão "Lançar Nx":
+ * antes dela o botão gravava a série inteira sem mostrar nada.
+ */
+function InstallmentSchedule({
+  plan,
+  totalMinor,
+  kind,
+}: {
+  plan: readonly PlannedInstallment[];
+  totalMinor: number;
+  kind: TransactionKind;
+}) {
+  const count = plan.length;
+  const first = plan[0];
+  const rest = plan[1];
+  const yearOf = (date: string) => date.slice(0, 4);
+  return (
+    <div data-testid="installment-schedule">
+      <p class={LABEL}>Parcelas</p>
+      <p class="mt-1 text-[15px]">
+        {kind === "income" ? "Receita" : "Despesa"} de{" "}
+        <span class="hf-num font-semibold">{brl(totalMinor)}</span> em{" "}
+        <span class="hf-num">{count}x</span>, uma por mês.
+      </p>
+      <ul class="mt-2" aria-label="Parcelas e datas">
+        {plan.map((item) => (
+          <li
+            key={item.k}
+            class="flex items-baseline justify-between gap-3 border-b border-divider py-2 text-sm"
+          >
+            <span class="min-w-0">
+              <span class="hf-num text-muted">
+                {item.k}/{count}
+              </span>{" "}
+              <span class="hf-num">
+                {dayMonth(item.on)} {yearOf(item.on)}
+              </span>
+            </span>
+            <span class="hf-num shrink-0 font-medium">{brl(item.amountMinor)}</span>
+          </li>
+        ))}
+      </ul>
+      {first !== undefined && rest !== undefined && first.amountMinor !== rest.amountMinor && (
+        <p class={HINT}>1ª parcela com os centavos que sobram da divisão.</p>
+      )}
+      <p class={HINT}>
+        Confira e toque em “Lançar {count}x” para gravar as {count} parcelas.
+      </p>
     </div>
   );
 }

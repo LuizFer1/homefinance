@@ -1104,22 +1104,62 @@ describe("parcelas no passo Pagamento", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ amountMinor: 1 }), null);
   });
 
-  it("parcelado desativa Repete e diz por quê", () => {
-    abrirParcelas();
-    maisParcelas(1);
-    abrirEtapaRepetir();
+  it("parcelado troca a etapa Repetir pela prévia das parcelas, com data e valor de cada uma", () => {
+    abrirParcelas("100,00");
+    maisParcelas(2);
+    const etapas = within(screen.getByRole("list", { name: "Etapas" }))
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+    expect(etapas).toEqual(["Dados", "Categoria", "Pagamento", "Parcelas"]);
 
-    expect(screen.getByRole("radio", { name: "Repete" })).toHaveProperty("disabled", true);
-    expect(screen.getByText("Compra parcelada: as parcelas já se repetem todo mês")).toBeDefined();
-    expect(screen.queryByRole("radio", { name: "Parcelado" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Parcelas" }));
+
+    expect(screen.queryByRole("radio", { name: "Repete" })).toBeNull();
+    const linhas = within(screen.getByRole("list", { name: "Parcelas e datas" })).getAllByRole(
+      "listitem",
+    );
+    expect(linhas.map((linha) => (linha.textContent ?? "").replace(/\s/g, " "))).toEqual([
+      "1/3 15 ago 2026R$ 33,34",
+      "2/3 15 set 2026R$ 33,33",
+      "3/3 15 out 2026R$ 33,33",
+    ]);
+    expect(screen.getByText(/1ª parcela com os centavos que sobram/)).toBeDefined();
   });
 
-  it("voltar a 1x libera o Repete e grava avulso", () => {
+  it("à vista, a última etapa resume o que o botão grava", () => {
+    montar({ today: "2026-08-15" });
+    ateOPagamento("Geladeira", "100,00");
+    escolher(/Pix/);
+    abrirEtapaRepetir();
+
+    const resumo = (screen.getByTestId("launch-summary").textContent ?? "").replace(/s/g, " ");
+    expect(resumo).toContain("Despesa de R$ 100,00");
+    expect(resumo).toContain("Geladeira");
+    expect(resumo).toContain("Pix");
+    expect(resumo).toContain("15 ago");
+    expect(screen.queryByRole("list", { name: "Parcelas e datas" })).toBeNull();
+  });
+
+  it("a prévia das parcelas é a última etapa e o botão final grava a série", () => {
+    const { onSubmit } = abrirParcelas("100,00");
+    maisParcelas(2);
+    fireEvent.click(screen.getByRole("button", { name: "Parcelas" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Lançar 3x" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ amountMinor: 10_000, occurredOn: "2026-08-15" }),
+      expect.objectContaining({ installments: 3 }),
+    );
+  });
+
+  it("voltar a 1x devolve a etapa Repetir e libera o Repete", () => {
     const { onSubmit } = abrirParcelas();
     maisParcelas(1);
     fireEvent.click(screen.getByRole("button", { name: "Menos parcelas" }));
     abrirEtapaRepetir();
 
+    expect(screen.queryByRole("list", { name: "Parcelas e datas" })).toBeNull();
     expect(screen.getByRole("radio", { name: "Repete" })).toHaveProperty("disabled", false);
     fireEvent.click(screen.getByRole("radio", { name: "Não repete" }));
     fireEvent.click(screen.getByRole("button", { name: /Adicionar despesa/ }));
