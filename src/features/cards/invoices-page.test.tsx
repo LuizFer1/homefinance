@@ -195,13 +195,16 @@ describe("InvoicesPage: pagamento", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("disco cheio");
   });
 
-  it("valor zerado trava a etapa de valor", () => {
+  it("valor zerado não passa da etapa de valor e o toque explica o motivo", () => {
     comStore();
     fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
     fireEvent.click(screen.getByRole("button", { name: "Pagar fatura" }));
     fireEvent.input(screen.getByRole("textbox"), { target: { value: "" } });
 
-    expect(screen.getByRole("button", { name: "Continuar" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(screen.getByRole("alert").textContent).toBe("Informe o valor pago");
+    expect(screen.queryByRole("button", { name: "Outra data" })).toBeNull();
   });
 
   it("a fatura paga mostra 'Paga em' e desfaz segurando, sem botão de registrar", () => {

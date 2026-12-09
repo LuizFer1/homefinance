@@ -12,6 +12,7 @@ import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
+import { useFieldFocus } from "../ui/use-field-focus";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import type { InvoicePaymentInput } from "./store";
 
@@ -45,7 +46,11 @@ export function PaySheet({ card, invoice, today, onSubmit, onClose }: PaySheetPr
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"next" | "back">("next");
   const [busy, setBusy] = useState(false);
+  // Falha ao gravar: fica no pé. O erro do valor mora sob o campo.
   const [problem, setProblem] = useState<string | null>(null);
+  // Tocou "Continuar" sem valor: o erro acompanha o campo e some quando ele é corrigido.
+  const [amountBlocked, setAmountBlocked] = useState(false);
+  const requestFocus = useFieldFocus();
 
   const amount = minorOf(digits);
   const amountProblem =
@@ -58,6 +63,11 @@ export function PaySheet({ card, invoice, today, onSubmit, onClose }: PaySheetPr
   function goTo(index: number) {
     const target = Math.max(0, Math.min(index, maxReachable));
     setProblem(null);
+    // O botão não trava: o toque com o valor inválido marca o campo e leva o foco a ele.
+    if (target < index && amountProblem !== null) {
+      setAmountBlocked(true);
+      requestFocus("pay-amount");
+    }
     setDir(target < step ? "back" : "next");
     setStep(target);
   }
@@ -120,13 +130,9 @@ export function PaySheet({ card, invoice, today, onSubmit, onClose }: PaySheetPr
                 id="pay-amount"
                 digits={digits}
                 onDigits={setDigits}
-                describedBy={amountProblem === null ? "pay-total" : "pay-error"}
+                describedBy="pay-total"
+                error={amountBlocked ? amountProblem : null}
               />
-              {amountProblem !== null && (
-                <p id="pay-error" class={`${FIELD_ERROR} justify-center`}>
-                  {amountProblem}
-                </p>
-              )}
               <p id="pay-total" class={`${HINT} text-center`}>
                 Total calculado da fatura: {brl(invoice.totalMinor)}
               </p>
@@ -178,12 +184,7 @@ export function PaySheet({ card, invoice, today, onSubmit, onClose }: PaySheetPr
             Registrar pagamento
           </Button>
         ) : (
-          <Button
-            key="avancar"
-            class="flex-1"
-            disabled={step >= maxReachable}
-            onClick={() => goTo(step + 1)}
-          >
+          <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>
             Continuar
           </Button>
         )}
