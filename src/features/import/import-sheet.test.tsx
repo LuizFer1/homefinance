@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stableEntityIdV2 } from "../../domain/ids/stable-id";
 import type { TextItem } from "../../domain/import/lines";
@@ -126,6 +126,62 @@ describe("ImportSheet", () => {
     expect(
       (screen.getByRole("button", { name: "Escolher PDF" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  describe("esqueleto das três fases", () => {
+    const etapas = () =>
+      within(screen.getByRole("list", { name: "Etapas" }))
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label"));
+    const atual = () =>
+      screen
+        .getByRole("list", { name: "Etapas" })
+        .querySelector("[aria-current='step']")
+        ?.getAttribute("aria-label");
+    const titulo = () => screen.getByText("Importar extrato ou fatura");
+
+    it("a escolha tem Progress de três etapas, título fixo e Escolher PDF no rodapé com Cancelar", () => {
+      const { onClose } = renderSheet(vi.fn());
+      expect(etapas()).toEqual(["Arquivo", "Revisar", "Resumo"]);
+      expect(atual()).toBe("Arquivo");
+      expect(titulo()).toBeDefined();
+      // O primário é o do rodapé, não um botão solto no corpo.
+      const escolher = screen.getByRole("button", { name: "Escolher PDF" });
+      expect(escolher.className).toContain("bg-highlight");
+      // Mesma linha de rodapé do Cancelar.
+      expect(escolher.parentElement).toBe(
+        screen.getByRole("button", { name: "Cancelar" }).parentElement,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("revisar e resumo mantêm o mesmo título e avançam o Progress", async () => {
+      const { onImport } = renderSheet(() => Promise.resolve(itemsOf(LINES)));
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      expect(titulo()).toBeDefined();
+      expect(screen.queryByText("Revisar linha a linha")).toBeNull();
+      expect(atual()).toBe("Revisar");
+
+      onImport.mockResolvedValue({ transactions: 3, series: 1, confirmed: 0 });
+      fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
+      await screen.findByLabelText("Resumo da importação");
+      expect(titulo()).toBeDefined();
+      expect(atual()).toBe("Resumo");
+      expect(screen.getByRole("button", { name: "Concluir" })).toBeDefined();
+    });
+
+    it("da revisão, a etapa Arquivo volta à escolha", async () => {
+      renderSheet(() => Promise.resolve(itemsOf(LINES)));
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Arquivo" }));
+
+      expect(atual()).toBe("Arquivo");
+      expect(screen.getByRole("button", { name: "Escolher PDF" })).toBeDefined();
+    });
   });
 
   it("lê, sugere categoria, desmarca o pagamento e importa só o marcado", async () => {

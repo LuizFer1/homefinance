@@ -36,6 +36,7 @@ import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { humanError } from "../ui/human-error";
 import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
+import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
 import { IconTile } from "../ui/tile";
 import { CompleteSheet, printedDate, printedRest } from "./complete-sheet";
@@ -113,6 +114,9 @@ const DOC_OPTIONS = [
   { value: "card", label: "Fatura de cartão", icon: "credit-card" },
   { value: "account", label: "Extrato", icon: "bank" },
 ] as const;
+
+/** As três fases do sheet, no `Progress`: o arquivo, a revisão linha a linha e o resumo. */
+const IMPORT_STEPS = ["Arquivo", "Revisar", "Resumo"] as const;
 
 function shortDate(date: string): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(2, 4)}`;
@@ -398,8 +402,25 @@ export function ImportSheet({
     }
   }
 
-  const header = (title: string, subtitle?: string) => (
-    <SheetHeader title={title} subtitle={subtitle} onClose={onClose} />
+  // O título é fixo nas três fases (como em todo sheet de etapas); o que muda de uma fase para
+  // outra é o subtítulo e o `Progress`. `maxReachable` = a etapa atual: não dá para pular para
+  // a revisão sem arquivo nem voltar de um resumo que já gravou.
+  const header = (subtitle: string | undefined, current: number) => (
+    <>
+      <SheetHeader title="Importar extrato ou fatura" subtitle={subtitle} onClose={onClose} />
+      <div class="mt-5">
+        <Progress
+          steps={IMPORT_STEPS}
+          current={current}
+          maxReachable={current}
+          onGo={(index) => {
+            // Da revisão, "Arquivo" faz o mesmo que o Voltar do rodapé. No resumo os dados já
+            // foram gravados: as etapas anteriores são só histórico.
+            if (phase.step === "review" && index === 0) setPhase({ step: "choose" });
+          }}
+        />
+      </div>
+    </>
   );
 
   const alert =
@@ -424,7 +445,7 @@ export function ImportSheet({
   if (phase.step === "reading") {
     return (
       <div>
-        {header("Importar extrato ou fatura", "Lendo o arquivo")}
+        {header("Lendo o arquivo", 0)}
         <p class="py-10 text-center text-muted" role="status">
           Lendo o PDF...
         </p>
@@ -443,7 +464,7 @@ export function ImportSheet({
           void read(file, input instanceof HTMLInputElement ? input.value : "");
         }}
       >
-        {header("Senha do PDF", "O arquivo está protegido")}
+        {header("Senha do PDF · o arquivo está protegido", 0)}
         <div>
           <label class={LABEL} for="pdf-password">
             Senha do PDF
@@ -472,7 +493,7 @@ export function ImportSheet({
     const { imported, existing, skipped: unread, uncategorized } = phase.summary;
     return (
       <div>
-        {header("Importar extrato ou fatura", "Resumo da importação")}
+        {header("Resumo da importação", 2)}
         <p class="mt-4 flex items-center gap-2.5 text-sm font-semibold" role="status">
           <Icon name="check" size={18} class="shrink-0 text-income-fg" />
           {transactions === 0 && confirmed === 0
@@ -661,7 +682,7 @@ export function ImportSheet({
       detected !== null && detected !== doc && (detected === "account" || cards.length > 0);
     return (
       <div>
-        {header("Revisar linha a linha", fileName ?? "Confira antes de salvar")}
+        {header(fileName ?? "Revisar linha a linha: confira antes de salvar", 1)}
         <div class="mt-4">
           <RecognizedAs
             kind={doc}
@@ -887,7 +908,7 @@ export function ImportSheet({
   }
   return (
     <div>
-      {header("Importar extrato ou fatura", "Tipo, forma de pagamento e arquivo")}
+      {header("Tipo, forma de pagamento e arquivo", 0)}
       <div class="mt-4 space-y-5">
         <Segmented
           name="import-doc"
@@ -939,15 +960,6 @@ export function ImportSheet({
         </div>
 
         <div>
-          <Button
-            class="w-full"
-            icon="file-pdf"
-            iconSide="left"
-            disabled={needsCard}
-            onClick={() => fileInput.current?.click()}
-          >
-            Escolher PDF
-          </Button>
           <input
             ref={fileInput}
             type="file"
@@ -971,6 +983,23 @@ export function ImportSheet({
 
         {alert}
       </div>
+
+      {/* A ação que avança mora no rodapé, no mesmo lugar dos outros sheets de etapas. */}
+      <SheetFooter>
+        <Button key="cancelar" variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button
+          key="escolher"
+          icon="file-pdf"
+          iconSide="left"
+          class="flex-1"
+          disabled={needsCard}
+          onClick={() => fileInput.current?.click()}
+        >
+          Escolher PDF
+        </Button>
+      </SheetFooter>
     </div>
   );
 }
