@@ -2011,6 +2011,35 @@ describe("App · erro ao desenhar uma tela", () => {
     expect(screen.getByRole("alert").querySelector("p")?.textContent).not.toContain("slice");
   });
 
+  it("o botão Abrir … da Ajuda leva à sub-tela, e Reservas vira a aba", async () => {
+    render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
+    await waitFor(() => expect(naBarra().getByRole("button", { name: "Ajustes" })).toBeDefined());
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Ajuda/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Posso criar e editar categorias/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir Categorias" }));
+
+    // Saiu da Ajuda e está na lista de categorias (a Ajuda não tem o botão de nova).
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Abrir Categorias" })).toBeNull(),
+    );
+    expect(screen.getByRole("heading", { name: "Categorias" })).toBeDefined();
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Ajuda/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Qual a diferença entre reserva de emergência/ }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir Reservas" }));
+
+    await waitFor(() =>
+      expect(naBarra().getByRole("button", { name: "Reservas" }).getAttribute("aria-current")).toBe(
+        "page",
+      ),
+    );
+  });
+
   it("erro fora do limite da tela cai no limite da raiz: sem tentar de novo, só recarregar e exportar", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const stores = buildStores(await cadastrado());
