@@ -25,6 +25,8 @@ describe("humanError", () => {
     ["bloqueio", named("SecurityError", "The operation is insecure."), /bloqueou/],
     ["permissão", named("NotAllowedError", "denied"), /bloqueou/],
     ["rede", new TypeError("Failed to fetch"), /conectar/],
+    ["bloqueio já como texto", "The operation is insecure.", /bloqueou/],
+    ["rede já como texto", "Failed to fetch", /conectar/],
   ])("%s vira texto em português", (_label, cause, expected) => {
     const text = humanError(cause);
 
@@ -37,6 +39,17 @@ describe("humanError", () => {
 
     expect(text).toMatch(/Algo deu errado/);
     expect(text).not.toContain("slice");
+  });
+
+  it.each([
+    ["banco fechando", named("InvalidStateError", "The database connection is closing.")],
+    ["transação inativa", named("InvalidStateError", "The transaction is inactive or finished.")],
+    ["palavra solta na mensagem", new Error("Item blocked by the filter, permission list empty")],
+    ["rede só na mensagem", new Error("A rede de pagamentos está offline neste mês")],
+    ["network num nome qualquer", new Error("network graph has no nodes")],
+  ])("%s não vira bloqueio nem falta de conexão", (_label, cause) => {
+    expect(knownError(cause)).toBeNull();
+    expect(humanError(cause)).toMatch(/Algo deu errado/);
   });
 
   it("usa o texto do contexto no lugar do padrão, só para o desconhecido", () => {

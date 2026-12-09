@@ -9,7 +9,15 @@
 
 interface Known {
   /** Casa por `name` ou por trecho da mensagem, sem diferenciar maiúsculas. */
-  test: RegExp;
+  test?: RegExp;
+  /**
+   * Casa só o `name` da exceção, inteiro. Para os nomes genéricos (`InvalidStateError` é, no
+   * IndexedDB, banco fechando ou transação inativa, não bloqueio), por isso o nome não pode
+   * casar por trecho dentro da mensagem.
+   */
+  name?: RegExp;
+  /** Casa só trechos específicos da mensagem, sem palavras soltas como "network" ou "denied". */
+  message?: RegExp;
   text: string;
 }
 
@@ -32,31 +40,46 @@ const KNOWN: readonly Known[] = [
     text: "Este PDF tem senha. Informe a senha para ler o arquivo.",
   },
   {
-    test: /SecurityError|NotAllowedError|InvalidStateError|permission|not allowed|blocked|denied|did not allow mutations/i,
+    name: /^(SecurityError|NotAllowedError)$/,
+    message: /operation is insecure|did not allow mutations|permission denied|access is denied/i,
     text: "O navegador bloqueou o acesso ao armazenamento do app. Confira se o site pode guardar dados (e se não é uma aba privada) e tente de novo.",
   },
   {
-    test: /NetworkError|Failed to fetch|Load failed|network|offline/i,
+    name: /^NetworkError$/,
+    message: /Failed to fetch|Load failed|NetworkError|network request failed/i,
     text: "Não foi possível conectar. Confira a conexão com a internet e tente de novo.",
   },
 ];
 
 const DEFAULT_TEXT = "Algo deu errado. Tente de novo; se continuar, veja os detalhes do erro.";
 
-/** `name` e `message` de qualquer coisa lançada, numa string só para casar. */
-function haystack(cause: unknown): string {
-  if (cause instanceof Error) return `${cause.name} ${cause.message}`;
+/**
+ * `name` e `message` de qualquer coisa lançada. Texto puro (como `session.error`, que já perdeu
+ * o nome) entra como mensagem.
+ */
+function partsOf(cause: unknown): { name: string; message: string } {
+  if (cause instanceof Error) return { name: cause.name, message: cause.message };
   if (typeof cause === "object" && cause !== null) {
     const { name, message } = cause as { name?: unknown; message?: unknown };
-    return `${typeof name === "string" ? name : ""} ${typeof message === "string" ? message : ""}`;
+    return {
+      name: typeof name === "string" ? name : "",
+      message: typeof message === "string" ? message : "",
+    };
   }
-  return String(cause);
+  return { name: "", message: String(cause) };
 }
 
 /** O texto em português para um erro conhecido, ou `null` para os que não reconhecemos. */
 export function knownError(cause: unknown): string | null {
-  const text = haystack(cause);
-  return KNOWN.find((entry) => entry.test.test(text))?.text ?? null;
+  const { name, message } = partsOf(cause);
+  const all = `${name} ${message}`;
+  const match = KNOWN.find(
+    (entry) =>
+      entry.test?.test(all) === true ||
+      entry.name?.test(name) === true ||
+      entry.message?.test(message) === true,
+  );
+  return match?.text ?? null;
 }
 
 /**
