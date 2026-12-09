@@ -159,7 +159,7 @@ export function CardFields({ value, onChange, idPrefix = "card" }: CardFieldsPro
         />
         <DayRow
           title="Vence no dia"
-          hint="Entra em Próximas contas"
+          hint="Entra em Próximas saídas"
           label="Vencimento"
           id={`${idPrefix}-due`}
           value={value.dueDay}

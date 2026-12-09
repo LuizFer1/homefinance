@@ -50,6 +50,13 @@ describe("cadastro rápido de cartão", () => {
     expect(screen.getByRole("button", { name: "Salvar cartão" })).toBeDefined();
   });
 
+  it("a dica do vencimento usa o nome da seção do Resumo: Próximas saídas", () => {
+    montar();
+
+    expect(screen.getByText("Entra em Próximas saídas")).toBeDefined();
+    expect(screen.queryByText(/Próximas contas/)).toBeNull();
+  });
+
   it("valida banco e dias de 1 a 31 como o cadastro completo", () => {
     const { onCreate } = montar();
 
