@@ -215,19 +215,27 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                       tipo.
                     </p>
                   ) : (
-                    <div class="mt-2 flex flex-wrap gap-2">
-                      {categories.map((category) => (
-                        <CategoryChip
-                          key={category.id}
-                          group="uncategorized-category"
-                          name={category.name}
-                          icon={category.icon}
-                          color={category.color}
-                          checked={value === category.id}
-                          onSelect={() => setChosen(category.id)}
-                        />
-                      ))}
-                    </div>
+                    <>
+                      {/* Sem a dica, a lista curta (só "Ambos") parecia categorias sumidas. */}
+                      {kinds.size > 1 && (
+                        <p data-testid="mixed-kinds-hint" class={HINT}>
+                          Você marcou receita e despesa: só aparecem categorias que servem aos dois.
+                        </p>
+                      )}
+                      <div class="mt-2 flex flex-wrap gap-2">
+                        {categories.map((category) => (
+                          <CategoryChip
+                            key={category.id}
+                            group="uncategorized-category"
+                            name={category.name}
+                            icon={category.icon}
+                            color={category.color}
+                            checked={value === category.id}
+                            onSelect={() => setChosen(category.id)}
+                          />
+                        ))}
+                      </div>
+                    </>
                   )}
                   {common !== null && value === common && chosen === null && (
                     <p class={HINT}>Sugerida pelo seu histórico. Confirme para aplicar.</p>

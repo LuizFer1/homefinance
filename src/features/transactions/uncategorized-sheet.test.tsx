@@ -10,7 +10,7 @@ afterEach(cleanup);
 const FOOD = "cat-alimentacao";
 const SALARY = "cat-salario";
 
-function category(id: string, name: string, kind: "expense" | "income") {
+function category(id: string, name: string, kind: "expense" | "income" | "both") {
   return { ...ALIVE, id, name, icon: "tag", color: "sky" as const, kind };
 }
 
@@ -119,6 +119,36 @@ describe("UncategorizedSheet", () => {
 
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     expect(screen.getByText(/Nenhuma categoria serve/)).toBeDefined();
+  });
+
+  it("com receita e despesa marcadas a etapa 2 explica a lista curta", () => {
+    const comAmbos = {
+      ...state,
+      categories: {
+        ...state.categories,
+        ambos: category("ambos", "Reembolso", "both"),
+      },
+    };
+    render(<UncategorizedSheet state={comAmbos} onApply={vi.fn()} onClose={vi.fn()} />);
+    check("Selecionar Cinema");
+    check("Selecionar Freela");
+    next();
+
+    expect(screen.getByTestId("mixed-kinds-hint").textContent).toBe(
+      "Você marcou receita e despesa: só aparecem categorias que servem aos dois.",
+    );
+    // Só a categoria dos dois lados aparece; Alimentação (despesa) e Salário (receita) não.
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(tile("Reembolso")).toBeDefined();
+  });
+
+  it("com um tipo só a dica não aparece", () => {
+    open();
+    check("Selecionar Cinema");
+    check("Selecionar Padaria do Zé");
+    next();
+
+    expect(screen.queryByTestId("mixed-kinds-hint")).toBeNull();
   });
 
   it("a prévia mostra o que vai mudar e aplica com a categoria confirmada", async () => {
