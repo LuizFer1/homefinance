@@ -8,6 +8,8 @@ import { HomePage } from "./home-page";
 afterEach(cleanup);
 
 const CAT = "cat-alimentacao";
+const SAUDE = "cat-saude";
+const PAGAMENTO = "cat-pagamento";
 
 const state = {
   ...stateOf({
@@ -22,6 +24,22 @@ const state = {
     ],
   }),
   categories: {
+    [SAUDE]: {
+      ...ALIVE,
+      id: SAUDE,
+      name: "Saúde",
+      icon: "heart",
+      color: "rose" as const,
+      kind: "expense" as const,
+    },
+    [PAGAMENTO]: {
+      ...ALIVE,
+      id: PAGAMENTO,
+      name: "Pagamento",
+      icon: "briefcase",
+      color: "emerald" as const,
+      kind: "income" as const,
+    },
     [CAT]: {
       ...ALIVE,
       id: CAT,
@@ -87,20 +105,54 @@ describe("busca na Início", () => {
     expect(screen.queryByRole("region", { name: /Resumo de/ })).toBeNull();
   });
 
-  it("sem resultado mostra 'Nada encontrado', e limpar devolve a lista", () => {
+  it("sem resultado da busca a mensagem culpa a busca, e limpar devolve a lista", () => {
     renderHome();
     search("xyz");
 
-    expect(
-      screen.getByRole("heading", { name: "Nenhum lançamento com esses filtros" }),
-    ).toBeDefined();
+    // Sem nenhum filtro: culpar "esses filtros" confundia quem só digitou.
+    expect(screen.getByRole("heading", { name: "Nada com “xyz”" })).toBeDefined();
+    expect(screen.queryByText(/esses filtros/)).toBeNull();
     expect(screen.queryByText("Nenhum lançamento ainda")).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Limpar busca" }));
     expect(rows()).toHaveLength(4);
-    expect(
-      screen.queryByRole("heading", { name: "Nenhum lançamento com esses filtros" }),
-    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Nada com “xyz”" })).toBeNull();
+  });
+
+  it("sem resultado dos filtros a mensagem culpa os filtros", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Receitas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    // Receita sem lançamento nesta categoria: o recorte esvazia a lista.
+    fireEvent.click(screen.getByRole("radio", { name: "Pagamento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver 0 lançamentos" }));
+
+    expect(screen.getByRole("heading", { name: "Nada com esses filtros" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Limpar filtros" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Limpar busca" })).toBeNull();
+  });
+
+  it("com busca e filtros juntos a mensagem cita os dois", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Receitas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ver 1 lançamento" }));
+    search("xyz");
+
+    expect(screen.getByRole("heading", { name: "Nada com “xyz” e esses filtros" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Limpar busca e filtros" }));
+    expect(rows()).toHaveLength(4);
+  });
+
+  it("o título diz quantos sobraram: '2 de 4 lançamentos', e sem recorte só o total", () => {
+    renderHome();
+    expect(screen.getByText("4 lançamentos")).toBeDefined();
+
+    search("padaria");
+
+    expect(screen.getByText("2 de 4 lançamentos")).toBeDefined();
+    expect(screen.queryByText(/Filtrados de/)).toBeNull();
   });
 
   it("sem lançamento algum não mostra a busca: vale o estado vazio", () => {
@@ -172,6 +224,117 @@ describe("importar na Início", () => {
 });
 
 describe("filtros", () => {
+  const sheetSubtitle = () =>
+    screen.getByText(/^(Tipo( e pessoa)?|Categoria|Forma de pagamento)$/, { selector: "p" });
+
+  it("'Ver N lançamentos' é o primário já na etapa 1: filtrar só por tipo não passa pelas outras", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+
+    fireEvent.click(screen.getByRole("radio", { name: "Despesas" }));
+    // Continuar fica ao lado, como secundário.
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Ver 3 lançamentos" }));
+
+    expect(rows()).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Remover filtro Despesas" })).toBeDefined();
+  });
+
+  it("'Ver N' também vale na etapa do meio", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Sem categoria" }));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Ver \d+ lançamentos?$/ }));
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("o subtítulo diz só 'Tipo' com um perfil, e 'Tipo e pessoa' com mais de um", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(sheetSubtitle().textContent).toBe("Tipo");
+    cleanup();
+
+    const duas = {
+      ...state,
+      users: {
+        u1: { ...ALIVE, id: "u1", name: "Ana", color: "sky" as const, avatar: null },
+        u2: { ...ALIVE, id: "u2", name: "Beto", color: "rose" as const, avatar: null },
+      },
+    };
+    render(
+      <HomePage
+        items={Object.values(state.transactions)}
+        state={duas}
+        profile={null}
+        today="2026-09-20"
+        hour={10}
+        onCompose={vi.fn()}
+        onImport={vi.fn()}
+        onEdit={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenProfile={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(sheetSubtitle().textContent).toBe("Tipo e pessoa");
+  });
+
+  it("as etapas seguintes têm título no singular", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(sheetSubtitle().textContent).toBe("Categoria");
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(sheetSubtitle().textContent).toBe("Forma de pagamento");
+  });
+
+  it("com Despesas a etapa 2 não oferece categoria só de receita, e com Receitas não oferece despesa", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Despesas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(screen.getByRole("radio", { name: "Alimentação" })).toBeDefined();
+    expect(screen.queryByRole("radio", { name: "Pagamento" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Tipo" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Receitas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Categoria" }));
+    expect(screen.getByRole("radio", { name: "Pagamento" })).toBeDefined();
+    expect(screen.queryByRole("radio", { name: "Alimentação" })).toBeNull();
+  });
+
+  it("trocar o tipo solta a categoria que deixou de servir", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Alimentação" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tipo" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Receitas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Categoria" }));
+
+    expect((screen.getByRole("radio", { name: "Todas" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("a categoria que já filtra sobe ao topo da etapa 2 e aparece marcada", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Saúde" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Ver \d+ lançamentos?$/ }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Filtros (1 ativos)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    // Por ordem alfabética "Saúde" ficaria abaixo de "Alimentação" e de "Pagamento".
+    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+    expect(radios[0]?.value).toBe("Saúde");
+    expect(radios[0]?.checked).toBe(true);
+    expect(radios.filter((radio) => radio.checked)).toHaveLength(1);
+  });
+
   it("combina categoria e tipo pela folha, mostra chips e remove um a um", () => {
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
@@ -215,12 +378,14 @@ describe("filtros", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByRole("radio", { name: "Todas" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Voltar" })).toBeDefined();
+    // Nas etapas do meio o Continuar é o secundário; voltar é pela barra, pelas setas e pelo arraste.
+    expect(screen.getByRole("button", { name: "Etapa anterior" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByRole("radio", { name: "Sem forma de pagamento" })).toBeDefined();
-    // Na última, o botão que antes avançava passa a aplicar.
+    // Na última não há mais para onde avançar: sobra o Voltar em seta e o "Ver N".
     expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Tipo" }));
     expect(screen.getByRole("radio", { name: "Receitas" })).toBeDefined();

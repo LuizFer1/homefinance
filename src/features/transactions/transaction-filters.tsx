@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { isCreditCard } from "../../domain/cards/card";
+import { normalizeDescription } from "../../domain/import/suggest-category";
 import type { AppState } from "../../domain/model/app-state";
-import type { Transaction } from "../../domain/model/transaction";
+import type { Transaction, TransactionKind } from "../../domain/model/transaction";
 import {
   filterTransactions,
   hasFilters,
@@ -12,6 +13,7 @@ import {
 import {
   findUser,
   listCategories,
+  listCategoriesFor,
   listPaymentMethods,
   resolveCategoryName,
   resolvePaymentMethodName,
@@ -83,12 +85,15 @@ function activeCount(filters: TransactionFilters): number {
 const STEPS = ["Tipo", "Categoria", "Pagamento"] as const;
 type Step = (typeof STEPS)[number];
 
-/** Subtítulo do sheet: diz o que a etapa decide, como na prancha. */
-const SUBTITLES: Record<Step, string> = {
-  Tipo: "Tipo e pessoa",
-  Categoria: "Categorias",
-  Pagamento: "Formas de pagamento",
-};
+/**
+ * Subtítulo do sheet: diz o que a etapa decide, como na prancha. Singular porque a escolha é
+ * única (rádio), e "Tipo e pessoa" só quando há mais de um perfil: com um só, "pessoa" prometia
+ * um campo que não aparece (`users.length > 1`).
+ */
+function subtitleOf(step: Step, withPeople: boolean): string {
+  if (step === "Tipo") return withPeople ? "Tipo e pessoa" : "Tipo";
+  return step === "Categoria" ? "Categoria" : "Forma de pagamento";
+}
 
 /** Indicador de rádio de 22px, o mesmo do `MethodRow`. */
 function RadioDot({ checked }: { checked: boolean }) {
@@ -187,17 +192,47 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
     handler(event);
   };
 
-  // Sem recorte por tipo aqui: uma categoria já escolhida não pode sumir da lista.
-  const categories = listCategories(state);
+  // Só as categorias que servem ao tipo escolhido: com "Despesas", "Salário" não tem o que
+  // filtrar. "Ambos" serve aos dois lados. Trocar de tipo solta a categoria que deixou de servir
+  // (`pickKind`), então a escolhida nunca some da lista.
+  const categories =
+    draft.kind === null ? listCategories(state) : listCategoriesFor(state, draft.kind);
+  // A categoria que já filtrava ao abrir sobe para o topo: com "Saúde" no meio de 13, a primeira
+  // tela não mostrava o rádio marcado. Vale o recorte de quando o sheet abriu, e não o rascunho,
+  // para a linha não pular sob o dedo a cada toque.
+  const raisedId = filters.categoryId !== NONE ? filters.categoryId : null;
+  const raised = categories.find((category) => category.id === raisedId);
+  const otherCategories = categories.filter((category) => category.id !== raised?.id);
   const methods = listPaymentMethods(state);
   const kind: KindChoice = draft.kind ?? "all";
   const matches = filterTransactions(items, draft, state).length;
   const clear = () => setDraft({ ...NO_FILTERS, query: filters.query });
+  const pickKind = (next: TransactionKind | null) => {
+    const current = draft.categoryId === null ? undefined : state.categories[draft.categoryId];
+    const stillServes =
+      current === undefined || next === null || current.kind === "both" || current.kind === next;
+    setDraft({ ...draft, kind: next, categoryId: stillServes ? draft.categoryId : null });
+  };
+  const apply = () => {
+    onChange(draft);
+    onClose();
+  };
 
   return (
     <div class="flex flex-col">
       <SheetHeader title="Filtros" onClose={onClose} />
-      <p class="-mt-1 text-sm text-muted">{SUBTITLES[step]}</p>
+      <div class="-mt-1 flex items-center justify-between gap-3">
+        <p class="min-w-0 text-sm text-muted">{subtitleOf(step, users.length > 1)}</p>
+        {/* Limpar saiu do rodapé: ali o lugar é do "Ver N lançamentos" e do "Continuar". */}
+        <button
+          type="button"
+          disabled={activeCount(draft) === 0}
+          onClick={clear}
+          class="hf-press -my-2 inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-accent-300 disabled:text-muted/60"
+        >
+          Limpar
+        </button>
+      </div>
 
       <div class="mt-3">
         <Progress
@@ -250,7 +285,7 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
                   class="mt-2"
                   options={KIND_OPTIONS}
                   value={kind}
-                  onChange={(value) => setDraft({ ...draft, kind: value === "all" ? null : value })}
+                  onChange={(value) => pickKind(value === "all" ? null : value)}
                 />
               </fieldset>
 
@@ -298,8 +333,18 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
           {step === "Categoria" && (
             <fieldset>
               <legend class="sr-only">Categoria</legend>
+              {raised !== undefined && (
+                <CategoryRow
+                  first
+                  name={raised.name}
+                  icon={raised.icon}
+                  color={raised.color}
+                  checked={draft.categoryId === raised.id}
+                  onSelect={() => setDraft({ ...draft, categoryId: raised.id })}
+                />
+              )}
               <CategoryRow
-                first
+                first={raised === undefined}
                 name="Todas"
                 icon="tag"
                 color={null}
@@ -313,7 +358,7 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
                 checked={draft.categoryId === NONE}
                 onSelect={() => setDraft({ ...draft, categoryId: NONE })}
               />
-              {categories.map((category) => (
+              {otherCategories.map((category) => (
                 <CategoryRow
                   key={category.id}
                   name={category.name}
@@ -368,34 +413,17 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
         em "Continuar" já cai no handler do botão final.
       */}
       <SheetFooter>
-        {index === 0 ? (
-          <Button
-            key="limpar"
-            variant="secondary"
-            onClick={clear}
-            disabled={activeCount(draft) === 0}
-          >
-            Limpar
-          </Button>
-        ) : (
-          <FooterBack key="voltar" compact={last} onClick={() => goTo(STEPS[index - 1] ?? step)} />
-        )}
         {last ? (
-          <Button
-            key="ver"
-            class="flex-1"
-            onClick={() => {
-              onChange(draft);
-              onClose();
-            }}
-          >
-            {`Ver ${matches} ${matches === 1 ? "lançamento" : "lançamentos"}`}
-          </Button>
+          <FooterBack key="voltar" compact onClick={() => goTo(STEPS[index - 1] ?? step)} />
         ) : (
-          <Button key="avancar" class="flex-1" onClick={() => goTo(STEPS[index + 1] ?? step)}>
+          <Button key="avancar" variant="secondary" onClick={() => goTo(STEPS[index + 1] ?? step)}>
             Continuar
           </Button>
         )}
+        {/* "Ver N" em toda etapa: filtrar só por tipo custava três etapas. */}
+        <Button key="ver" class="flex-1" onClick={apply}>
+          {`Ver ${matches} ${matches === 1 ? "lançamento" : "lançamentos"}`}
+        </Button>
       </SheetFooter>
     </div>
   );
@@ -441,6 +469,8 @@ export function FilterBar({
   const chips = chipsOf(filters, state);
   const count = activeCount(filters);
   const total = items.length;
+  // "Filtrados de 12" não dizia quantos sobraram; "2 de 12 lançamentos" diz.
+  const matches = hasFilters(filters) ? filterTransactions(items, filters, state).length : total;
 
   return (
     <section aria-label="Busca e filtros" class="mt-6">
@@ -449,7 +479,7 @@ export function FilterBar({
           <h2 class="text-xl font-bold tracking-[-0.01em] whitespace-nowrap">Lançamentos</h2>
           <p class="mt-0.5 truncate text-[13px] text-muted">
             {hasFilters(filters)
-              ? `Filtrados de ${total}`
+              ? `${matches} de ${total} ${total === 1 ? "lançamento" : "lançamentos"}`
               : `${total} ${total === 1 ? "lançamento" : "lançamentos"}`}
           </p>
         </div>
@@ -601,8 +631,40 @@ export function FilterSummary({ items }: { items: Transaction[] }) {
   );
 }
 
-/** Recorte sem resultado: não é "nenhum lançamento ainda", e o botão desfaz o recorte. */
-export function NothingFound({ onClear }: { onClear: () => void }) {
+/** O que esvaziou a lista: a busca, os filtros ou os dois. Cada causa tem seu texto e seu botão. */
+function causeOf(filters: TransactionFilters): "search" | "filters" | "both" {
+  const searching = normalizeDescription(filters.query) !== "";
+  const filtering = activeCount(filters) > 0;
+  if (searching && filtering) return "both";
+  return searching ? "search" : "filters";
+}
+
+/**
+ * Recorte sem resultado: não é "nenhum lançamento ainda". A mensagem diz o que esvaziou a lista
+ * (a busca não é um "filtro" para quem só digitou), e o botão desfaz só essa causa.
+ */
+export function NothingFound({
+  filters,
+  onClear,
+}: {
+  filters: TransactionFilters;
+  onClear: () => void;
+}) {
+  const cause = causeOf(filters);
+  const term = filters.query.trim();
+  const title =
+    cause === "search"
+      ? `Nada com “${term}”`
+      : cause === "both"
+        ? `Nada com “${term}” e esses filtros`
+        : "Nada com esses filtros";
+  const action =
+    cause === "search"
+      ? "Limpar busca"
+      : cause === "both"
+        ? "Limpar busca e filtros"
+        : "Limpar filtros";
+
   return (
     <section
       aria-label="Nada encontrado"
@@ -613,12 +675,14 @@ export function NothingFound({ onClear }: { onClear: () => void }) {
         aria-hidden="true"
         class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted"
       >
-        <Icon name="funnel" size={24} />
+        <Icon name={cause === "search" ? "magnifying-glass" : "funnel"} size={24} />
       </span>
-      <h2 class="text-[17px] font-bold">Nenhum lançamento com esses filtros</h2>
-      <p class="text-sm text-muted">Tente outro termo ou tire um dos filtros.</p>
+      <h2 class="max-w-full text-[17px] font-bold break-words">{title}</h2>
+      <p class="text-sm text-muted">
+        {cause === "search" ? "Tente outro termo." : "Tente outro termo ou tire um dos filtros."}
+      </p>
       <Button variant="secondary" class="mt-1" onClick={onClear}>
-        Limpar filtros
+        {action}
       </Button>
     </section>
   );

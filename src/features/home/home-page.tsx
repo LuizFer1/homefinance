@@ -545,7 +545,7 @@ export function HomePage({
       {filtering && shown.length > 0 && <FilterSummary items={shown} />}
 
       {filtering && shown.length === 0 ? (
-        <NothingFound onClear={() => setFilters(NO_FILTERS)} />
+        <NothingFound filters={filters} onClear={() => setFilters(NO_FILTERS)} />
       ) : (
         <TransactionList
           items={shown}
