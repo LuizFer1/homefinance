@@ -75,7 +75,7 @@ export function CardHeader({
         </h3>
       </div>
       {children !== undefined && children !== null && children !== false && (
-        <div data-testid="card-aside" class="shrink-0 whitespace-nowrap">
+        <div data-testid="card-aside" class="ml-auto shrink-0 whitespace-nowrap">
           {children}
         </div>
       )}
