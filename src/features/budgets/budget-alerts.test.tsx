@@ -96,12 +96,18 @@ describe("aviso de meta em risco na Início", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("meta estourada: gravidade 'over' e barra da pior meta", () => {
+  it("meta estourada: gravidade 'over', dita no texto e não só na cor", () => {
     home(withBudgets, vi.fn());
     const alert = screen.getByTestId("budget-alert");
     expect(alert.getAttribute("data-level")).toBe("over");
-    const bar = within(alert).getByRole("progressbar", { name: "Meta de Lazer" });
-    expect(bar.getAttribute("aria-valuetext")).toBe("Meta estourada: 175% usado");
+    expect(alert.textContent).toContain("Lazer estourou");
+  });
+
+  it("é uma etiqueta na linha de pendências, não um bloco de largura inteira", () => {
+    home(withBudgets, vi.fn());
+    const row = screen.getByRole("list", { name: "Pendências" });
+    expect(within(row).getByTestId("budget-alert")).toBeDefined();
+    expect(screen.getByTestId("budget-alert").className).not.toContain("w-full");
   });
 
   it("só atenção: gravidade 'warning', singular e porcentagem", () => {
@@ -116,7 +122,39 @@ describe("aviso de meta em risco na Início", () => {
     expect(alert.textContent).not.toContain("metas em risco");
     expect(alert.textContent).toContain("Alimentação 85%");
     expect(alert.textContent).not.toContain("estourou");
-    expect(within(alert).getByRole("progressbar", { name: "Meta de Alimentação" })).toBeDefined();
+  });
+
+  it("metas em risco e sem categoria dividem a mesma linha, cada uma com o seu destino", () => {
+    const loose = tx("z", "expense", 1_000, "2026-09-05", null);
+    const all = [...items, loose];
+    const onOpenBudgets = vi.fn();
+    const onClassify = vi.fn();
+    render(
+      <HomePage
+        items={all}
+        state={{
+          ...withBudgets,
+          transactions: Object.fromEntries(all.map((t) => [t.id, t])),
+        }}
+        profile={null}
+        today="2026-09-20"
+        hour={10}
+        onCompose={vi.fn()}
+        onImport={vi.fn()}
+        onEdit={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenBudgets={onOpenBudgets}
+        onClassify={onClassify}
+      />,
+    );
+
+    const row = screen.getByRole("list", { name: "Pendências" });
+    expect(within(row).getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(within(row).getByTestId("budget-alert"));
+    fireEvent.click(within(row).getByTestId("uncategorized-counter"));
+    expect(onOpenBudgets).toHaveBeenCalledOnce();
+    expect(onClassify).toHaveBeenCalledOnce();
   });
 
   it("sem metas, nada aparece", () => {

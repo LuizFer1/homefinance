@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { isCreditCard } from "../../domain/cards/card";
 import type { AppState } from "../../domain/model/app-state";
 import type { Transaction } from "../../domain/model/transaction";
@@ -411,9 +411,19 @@ export interface FilterBarProps {
   onChange: (filters: TransactionFilters) => void;
   sheetOpen: boolean;
   onSheetOpen: (open: boolean) => void;
+  /** Abre a importação de PDF. Sem ele, o ícone ao lado de Filtros não aparece. */
+  onImport?: () => void;
 }
 
-/** Título "Lançamentos", botão Filtros, busca e os chips do recorte ativo. */
+/** Botão redondo de 44 px só com ícone, para as ações ao lado de Filtros. */
+const ROUND_BUTTON =
+  "hf-press inline-flex size-11 shrink-0 items-center justify-center rounded-full";
+
+/**
+ * Título "Lançamentos", ícones de importar e de buscar, botão Filtros e os chips do recorte
+ * ativo. A busca fica recolhida na lupa: o campo de largura inteira ocupava uma linha da
+ * primeira dobra e só abre quando a pessoa quer buscar (#161).
+ */
 export function FilterBar({
   state,
   items,
@@ -421,40 +431,79 @@ export function FilterBar({
   onChange,
   sheetOpen,
   onSheetOpen,
+  onImport,
 }: FilterBarProps) {
+  // Aberto à mão ou porque já há texto: um recorte ativo nunca fica escondido atrás da lupa.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchShown = searchOpen || filters.query !== "";
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
   const chips = chipsOf(filters, state);
   const count = activeCount(filters);
   const total = items.length;
 
   return (
     <section aria-label="Busca e filtros" class="mt-6">
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
         <div class="min-w-0 flex-1">
-          <h2 class="text-xl font-bold tracking-[-0.01em]">Lançamentos</h2>
-          <p class="mt-0.5 text-[13px] text-muted">
+          <h2 class="text-xl font-bold tracking-[-0.01em] whitespace-nowrap">Lançamentos</h2>
+          <p class="mt-0.5 truncate text-[13px] text-muted">
             {hasFilters(filters)
               ? `Filtrados de ${total}`
               : `${total} ${total === 1 ? "lançamento" : "lançamentos"}`}
           </p>
         </div>
+        {onImport !== undefined && (
+          <button
+            type="button"
+            aria-label="Importar fatura ou extrato"
+            onClick={onImport}
+            class={`${ROUND_BUTTON} bg-surface text-fg shadow-[var(--hf-card-ring)]`}
+          >
+            <Icon name="file-pdf" size={18} />
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label={searchShown ? "Fechar busca" : "Abrir busca"}
+          aria-expanded={searchShown}
+          onClick={() => {
+            // Fechar com texto limpa a busca: senão o campo reabriria sozinho.
+            if (searchShown) onChange({ ...filters, query: "" });
+            setSearchOpen(!searchShown);
+          }}
+          class={`${ROUND_BUTTON} ${
+            searchShown
+              ? "bg-accent-900 text-accent-300"
+              : "bg-surface text-fg shadow-[var(--hf-card-ring)]"
+          }`}
+        >
+          <Icon name={searchShown ? "x" : "magnifying-glass"} size={18} />
+        </button>
         <button
           type="button"
           aria-label={count > 0 ? `Filtros (${count} ativos)` : "Filtros"}
           onClick={() => onSheetOpen(true)}
-          class={`hf-press inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm
-            font-semibold ${
+          // Abaixo de 400 px o rótulo some e fica o ícone de 44 px: com importar e buscar ao lado,
+          // "Lançamentos" não cabe na linha de 320 px com o botão por extenso (#161). O nome
+          // acessível continua no aria-label, e o número de filtros vira selo no canto.
+          class={`hf-press relative inline-flex h-11 w-11 shrink-0 items-center justify-center
+            rounded-full text-sm font-semibold min-[400px]:w-auto min-[400px]:gap-2
+            min-[400px]:px-4 ${
               count > 0
                 ? "bg-accent-900 text-accent-300"
                 : "bg-surface text-fg shadow-[var(--hf-card-ring)]"
             }`}
         >
           <Icon name="sliders-horizontal" size={18} />
-          Filtros
+          <span class="hidden min-[400px]:inline">Filtros</span>
           {count > 0 && (
             <span
               aria-hidden="true"
-              class="hf-num grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs
-                font-bold text-bg"
+              class="hf-num absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full
+                bg-accent px-1.5 text-xs font-bold text-bg min-[400px]:static min-[400px]:ml-0"
             >
               {count}
             </span>
@@ -462,24 +511,27 @@ export function FilterBar({
         </button>
       </div>
 
-      <div class="relative mt-4">
-        <Icon
-          name="magnifying-glass"
-          size={16}
-          class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted"
-        />
-        <input
-          type="search"
-          aria-label="Buscar lançamentos"
-          placeholder="Buscar lançamentos"
-          autocomplete="off"
-          class="h-11 w-full rounded-full bg-surface pr-4 pl-10 text-[15px] text-fg outline-none
+      {searchShown && (
+        <div class="relative mt-3">
+          <Icon
+            name="magnifying-glass"
+            size={16}
+            class="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted"
+          />
+          <input
+            type="search"
+            aria-label="Buscar lançamentos"
+            placeholder="Buscar lançamentos"
+            autocomplete="off"
+            ref={searchRef}
+            class="h-11 w-full rounded-full bg-surface pr-4 pl-10 text-[15px] text-fg outline-none
             shadow-[var(--hf-card-ring)] placeholder:text-muted
             focus:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-          value={filters.query}
-          onInput={(event) => onChange({ ...filters, query: event.currentTarget.value })}
-        />
-      </div>
+            value={filters.query}
+            onInput={(event) => onChange({ ...filters, query: event.currentTarget.value })}
+          />
+        </div>
+      )}
 
       {chips.length > 0 && (
         <ul class="mt-3 flex flex-wrap items-center gap-2" aria-label="Filtros ativos">

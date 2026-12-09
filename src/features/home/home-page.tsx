@@ -21,13 +21,10 @@ import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
 import { periodLabel } from "../recurrence/adjust-sheet";
 import { ThemeButton } from "../theme/theme-button";
-import { DashedTile } from "../transactions/pick-parts";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
-import { BudgetBar } from "../ui/budget-bar";
 import { greetingFor } from "../ui/greeting";
 import { brl, compactBRL, MINUS, Money, moneyParts } from "../ui/money";
-import { IconTile } from "../ui/tile";
 
 export interface HomePageProps {
   items: Transaction[];
@@ -297,17 +294,32 @@ function PendingEstimates({
 }
 
 /**
- * Aviso de metas em risco. A gravidade não vive só na cor: o ícone muda
- * (círculo de alerta quando estourou) e o texto diz "estourou".
+ * Pendências do Início numa linha de etiquetas tocáveis ("2 metas em risco", "9 sem
+ * categoria"), cada uma levando ao que abria quando eram dois blocos de largura inteira.
+ * Os blocos empurravam o primeiro lançamento para fora da primeira dobra (#161).
  *
- * Só nomes e porcentagem, nunca reais: o aviso não vaza o que "Ocultar valores"
- * esconde. `rows` já vem ordenado por uso, então a pior meta é a primeira.
+ * A gravidade da meta não vive só na cor: o ícone muda (círculo de alerta quando estourou) e
+ * o texto lido pelo leitor de tela cita as metas ("Lazer estourou"). Só nomes e porcentagem,
+ * nunca reais: nada aqui vaza o que "Ocultar valores" esconde. `rows` já vem ordenado por
+ * uso, então a pior meta é a primeira.
  */
-function BudgetAlert({ rows, onOpen }: { rows: BudgetStatus[]; onOpen: () => void }) {
-  const worst = rows[0];
-  if (worst === undefined) return null;
-  const over = rows.some((row) => row.level === "over");
-  const detail = rows
+function AttentionChips({
+  atRisk,
+  uncategorizedCount,
+  onOpenBudgets,
+  onClassify,
+}: {
+  atRisk: BudgetStatus[];
+  uncategorizedCount: number;
+  onOpenBudgets?: () => void;
+  onClassify?: () => void;
+}) {
+  const showBudgets = onOpenBudgets !== undefined && atRisk[0] !== undefined;
+  const showUncategorized = onClassify !== undefined && uncategorizedCount > 0;
+  if (!showBudgets && !showUncategorized) return null;
+
+  const over = atRisk.some((row) => row.level === "over");
+  const detail = atRisk
     .slice(0, 2)
     .map((row) =>
       row.level === "over"
@@ -317,46 +329,54 @@ function BudgetAlert({ rows, onOpen }: { rows: BudgetStatus[]; onOpen: () => voi
     .join(" · ");
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      data-testid="budget-alert"
-      data-level={over ? "over" : "warning"}
-      class={`hf-press mt-3 flex min-h-14 w-full items-center gap-3 rounded-lg border p-3 text-left
-        ${
-          over
-            ? "border-expense/40 bg-expense/10 hover:bg-expense/15"
-            : "border-warning/35 bg-warning/10 hover:bg-warning/15"
-        }`}
-    >
-      {over ? (
-        <IconTile icon="warning-circle" color="red" size={36} />
-      ) : (
-        // Tile a mao, e nao `IconTile color="amber"`: `tag-amber` e quase o dourado do
-        // acento, e atencao tem que ler diferente de "dentro da meta".
-        <span
-          aria-hidden="true"
-          class="grid size-9 shrink-0 place-items-center rounded-lg bg-warning/[0.18] text-warning"
-        >
-          <Icon name="warning" size={18} />
-        </span>
+    <ul aria-label="Pendências" class="mt-2 -mb-1 flex flex-wrap gap-x-2">
+      {showBudgets && (
+        <li>
+          <button
+            type="button"
+            onClick={onOpenBudgets}
+            data-testid="budget-alert"
+            data-level={over ? "over" : "warning"}
+            class="hf-press inline-flex min-h-11 items-center"
+          >
+            <span
+              class={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${
+                over
+                  ? "border-expense/40 bg-expense/10 text-expense-fg"
+                  : "border-warning/35 bg-warning/10 text-warning"
+              }`}
+            >
+              <Icon name={over ? "warning-circle" : "warning"} size={16} />
+              <span>
+                <span class="hf-num">{atRisk.length}</span>{" "}
+                {atRisk.length === 1 ? "meta em risco" : "metas em risco"}
+              </span>
+            </span>
+            <span class="sr-only">{detail}</span>
+          </button>
+        </li>
       )}
-      <span class="min-w-0 flex-1">
-        <span class={`block text-sm font-medium ${over ? "text-expense-fg" : "text-warning"}`}>
-          <span class="hf-num">{rows.length}</span>{" "}
-          {rows.length === 1 ? "meta em risco" : "metas em risco"}
-        </span>
-        <span class="mt-0.5 block truncate text-xs text-fg/65">{detail}</span>
-        <span class="mt-2 block">
-          <BudgetBar
-            ratio={worst.usedRatio}
-            level={worst.level}
-            label={`Meta de ${worst.category.name}`}
-          />
-        </span>
-      </span>
-      <Icon name="caret-right" size={16} class="shrink-0 text-fg/45" />
-    </button>
+      {showUncategorized && (
+        <li>
+          <button
+            type="button"
+            onClick={onClassify}
+            data-testid="uncategorized-counter"
+            class="hf-press inline-flex min-h-11 items-center"
+          >
+            <span
+              class="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3 text-sm
+                font-semibold shadow-[var(--hf-card-ring)]"
+            >
+              <Icon name="tag" size={16} class="text-muted" />
+              <span>
+                <span class="hf-num">{uncategorizedCount}</span> sem categoria
+              </span>
+            </span>
+          </button>
+        </li>
+      )}
+    </ul>
   );
 }
 
@@ -476,40 +496,29 @@ export function HomePage({
       <PendingEstimates state={state} onConfirm={onConfirm} />
 
       {/*
-        Secundária e discreta: importar é mensal, lançar é diário. Com o mesmo
-        peso das duas ações, disputaria o polegar com elas.
+        Sem lançamento algum a primeira dobra é de sobra, então a faixa de importar
+        fica de largura inteira, à vista de quem começa. Com lançamentos ela vira o ícone
+        ao lado de Filtros, para o primeiro lançamento caber sem rolar (#161); o atalho de
+        Ajustes continua.
       */}
-      <button
-        type="button"
-        onClick={onImport}
-        class="hf-press mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border
-          border-divider text-sm text-fg/75 hover:bg-fg/[0.05]"
-      >
-        <Icon name="file-pdf" size={16} />
-        Importar fatura ou extrato
-      </button>
-
-      {onOpenBudgets !== undefined && atRisk[0] !== undefined && (
-        <BudgetAlert rows={atRisk} onOpen={onOpenBudgets} />
-      )}
-
-      {onClassify !== undefined && pendingCategory > 0 && (
+      {items.length === 0 && (
         <button
           type="button"
-          onClick={onClassify}
-          data-testid="uncategorized-counter"
-          class="hf-press mt-3 flex w-full items-center gap-3 rounded-[20px] bg-surface px-4 py-3.5 text-left
-            shadow-[var(--hf-card-ring)]"
+          onClick={onImport}
+          class="hf-press mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border
+            border-divider text-sm text-fg/75 hover:bg-fg/[0.05]"
         >
-          <DashedTile />
-          <span class="min-w-0 flex-1 text-[15px] font-semibold">
-            <span class="hf-num">{pendingCategory}</span> sem categoria
-          </span>
-          <span class="inline-flex h-9 items-center rounded-full bg-accent-900 px-3.5 text-sm font-semibold text-accent-300">
-            Classificar
-          </span>
+          <Icon name="file-pdf" size={16} />
+          Importar fatura ou extrato
         </button>
       )}
+
+      <AttentionChips
+        atRisk={atRisk}
+        uncategorizedCount={pendingCategory}
+        onOpenBudgets={onOpenBudgets}
+        onClassify={onClassify}
+      />
 
       {items.length > 0 && (
         <FilterBar
@@ -519,6 +528,7 @@ export function HomePage({
           onChange={setFilters}
           sheetOpen={filtersOpen}
           onSheetOpen={setFiltersOpen}
+          onImport={onImport}
         />
       )}
 

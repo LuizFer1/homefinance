@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ALIVE } from "../../domain/model/row.fake";
+import type { Transaction } from "../../domain/model/transaction";
 import { stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { HomePage } from "./home-page";
 
@@ -49,8 +50,12 @@ function renderHome(items = Object.values(state.transactions)) {
   );
 }
 
-const search = (value: string) =>
+/** A busca fica recolhida na lupa: abre o campo (se ainda fechado) e digita. */
+const search = (value: string) => {
+  const toggle = screen.queryByRole("button", { name: "Abrir busca" });
+  if (toggle !== null) fireEvent.click(toggle);
   fireEvent.input(screen.getByLabelText("Buscar lançamentos"), { target: { value } });
+};
 
 const rows = () => screen.queryAllByRole("button", { name: /^Editar / }).map((b) => b.textContent);
 
@@ -101,7 +106,68 @@ describe("busca na Início", () => {
   it("sem lançamento algum não mostra a busca: vale o estado vazio", () => {
     renderHome([]);
     expect(screen.queryByLabelText("Buscar lançamentos")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Abrir busca" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Nenhum lançamento ainda" })).toBeDefined();
+  });
+
+  it("a busca começa recolhida na lupa e abre o campo com foco ao tocar", () => {
+    renderHome();
+    expect(screen.queryByLabelText("Buscar lançamentos")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Abrir busca" }));
+
+    const field = screen.getByLabelText("Buscar lançamentos");
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole("button", { name: "Fechar busca" }).getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+  });
+
+  it("fechar a busca com texto limpa o filtro e devolve a lista inteira", () => {
+    renderHome();
+    search("padaria");
+    expect(rows()).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Fechar busca" }));
+
+    expect(screen.queryByLabelText("Buscar lançamentos")).toBeNull();
+    expect(rows()).toHaveLength(4);
+  });
+});
+
+describe("importar na Início", () => {
+  function renderWith(items: Transaction[], onImport = vi.fn()) {
+    render(
+      <HomePage
+        items={items}
+        state={state}
+        profile={null}
+        today="2026-09-20"
+        hour={10}
+        onCompose={vi.fn()}
+        onImport={onImport}
+        onEdit={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenProfile={vi.fn()}
+      />,
+    );
+    return onImport;
+  }
+
+  it("com lançamentos é um ícone ao lado de Filtros, sem a faixa de largura inteira", () => {
+    const onImport = renderWith(Object.values(state.transactions));
+
+    expect(screen.queryByText("Importar fatura ou extrato")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Importar fatura ou extrato" }));
+    expect(onImport).toHaveBeenCalledOnce();
+  });
+
+  it("sem lançamentos a faixa de largura inteira continua, à vista de quem começa", () => {
+    const onImport = renderWith([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Importar fatura ou extrato" }));
+    expect(onImport).toHaveBeenCalledOnce();
+    expect(screen.getByText("Importar fatura ou extrato")).toBeDefined();
   });
 });
 
