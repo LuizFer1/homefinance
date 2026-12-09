@@ -104,6 +104,10 @@ describe("ReserveForm: caixinha", () => {
     const emergencia = screen.getByRole("radio", { name: /Emergência/ }) as HTMLInputElement;
     expect(emergencia.disabled).toBe(true);
     expect(screen.getByText("Você já tem uma")).toBeDefined();
+    // Indisponível não é "apagado com opacidade" (1,9:1 no claro): contorno tracejado e texto cheio.
+    const card = emergencia.closest("label") as HTMLElement;
+    expect(card.className).toContain("border-dashed");
+    expect(card.className).not.toContain("opacity-50");
     expect(etapas()).toEqual(["Nome", "Ícone", "Cor", "Meta"]);
     expect(segmento("Ícone").disabled).toBe(true);
 

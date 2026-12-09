@@ -130,11 +130,19 @@ function KindCard({
 }) {
   return (
     <label
-      class={`hf-press block rounded-2xl p-3.5 has-[:focus-visible]:outline-2
+      // Indisponível: contorno tracejado e texto `muted` cheio. `opacity-50` sobre o cinza
+      // levava o motivo ("Você já tem uma") a 1,9:1 no claro; `muted` dá 5,3:1.
+      class={`hf-press block rounded-2xl border p-3.5 has-[:focus-visible]:outline-2
         has-[:focus-visible]:outline-accent ${
-          disabled ? "pointer-events-none opacity-50" : "cursor-pointer"
+          disabled
+            ? "pointer-events-none border-dashed border-muted bg-transparent"
+            : "cursor-pointer border-transparent"
         } ${
-          selected ? "bg-accent-900 shadow-[inset_0_0_0_1px_var(--color-accent)]" : "bg-surface-2"
+          disabled
+            ? ""
+            : selected
+              ? "bg-accent-900 shadow-[inset_0_0_0_1px_var(--color-accent)]"
+              : "bg-surface-2"
         }`}
     >
       <input
@@ -147,7 +155,11 @@ function KindCard({
         class="sr-only"
       />
       <Icon name={icon} size={20} class={selected ? "text-accent-200" : undefined} />
-      <span class={`mt-2 block text-sm font-medium ${selected ? "text-accent-200" : ""}`}>
+      <span
+        class={`mt-2 block text-sm font-medium ${
+          disabled ? "text-muted" : selected ? "text-accent-200" : ""
+        }`}
+      >
         {title}
       </span>
       <span class={`block text-[13px] ${selected ? "text-accent-300" : "text-muted"}`}>{sub}</span>

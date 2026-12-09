@@ -71,7 +71,9 @@ export function Segmented<T extends string>({
           const on = option.value === value;
           const toneOn =
             option.tone === undefined
-              ? "bg-accent-900 font-semibold text-accent-200"
+              ? // O anel de acento importa no claro: `accent-900` sobre o trilho `surface-2` dá 1,01:1,
+                // e a opção marcada ficava invisível. O anel dá 4,3:1 contra o trilho.
+                "bg-accent-900 font-semibold text-accent-200 shadow-[inset_0_0_0_1.5px_var(--color-accent)]"
               : TONE_ON[option.tone];
 
           return (
