@@ -6,11 +6,11 @@ import { dayLabel } from "../../domain/projections/periods";
 import { MoneyField, TextField } from "../business/fields";
 import { assetKindMeta, isAssetKind } from "../business/kinds";
 import { RowTile } from "../business/row-tile";
-import { type StepProblem, StepSheet } from "../business/step-sheet";
 import { RadioChip } from "../ui/chip";
 import { DateChips } from "../ui/date-field";
 import { HINT, LABEL } from "../ui/field";
 import { brl } from "../ui/money";
+import { type StepProblem, StepSheet } from "../ui/step-sheet";
 import { SummaryChip } from "../ui/summary-chip";
 import type { AssetInput } from "./store";
 

@@ -1,10 +1,10 @@
 import { useMemo, useState } from "preact/hooks";
 import type { LostOccurrence } from "../../domain/recurrence/plan";
 import { groupBySeries } from "../../domain/recurrence/recovery";
-import { StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { HINT } from "../ui/field";
 import { signedBRL } from "../ui/money";
+import { StepSheet } from "../ui/step-sheet";
 import { periodLabel } from "./adjust-sheet";
 
 const STEPS = ["Lançamentos", "Prévia"] as const;

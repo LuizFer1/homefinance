@@ -10,13 +10,13 @@ import { actsAsEmergency, monthBalance, reserveBalance } from "../../domain/rese
 import { hasDeposit } from "../../domain/reserves/deposits";
 import { emergencyTarget } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/reserves/goals";
-import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { AmountField } from "../ui/amount-field";
 import { DateButton } from "../ui/date-field";
 import { IconField } from "../ui/icon-field";
 import { brl } from "../ui/money";
 import { SettingsTile } from "../ui/settings-tile";
+import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
 import { Toggle } from "../ui/toggle";
 import { dayOfDate, deadlineLabel, monthName, movementDateLabel } from "./format";
 import { ReservePicker } from "./sheet-parts";

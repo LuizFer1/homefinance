@@ -1,13 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { describeError } from "../session/session";
-import { Button } from "../ui/button";
-import { HoldToDelete } from "../ui/hold-button";
-import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
-import { Progress } from "../ui/progress";
-import { StepCarets } from "../ui/step-carets";
-import { type FieldProblem, useFieldFocus } from "../ui/use-field-focus";
-import { useSwipeNav } from "../ui/use-swipe-nav";
+import { Button } from "./button";
+import { HoldToDelete } from "./hold-button";
+import { FooterBack, SheetFooter, SheetHeader } from "./modal";
+import { Progress } from "./progress";
+import { StepCarets } from "./step-carets";
+import { type FieldProblem, useFieldFocus } from "./use-field-focus";
+import { useSwipeNav } from "./use-swipe-nav";
 
 /**
  * Por que uma etapa não deixa avançar. `field` é o id do controle culpado: o sheet o foca

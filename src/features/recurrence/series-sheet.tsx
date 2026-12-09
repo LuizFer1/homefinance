@@ -16,7 +16,6 @@ import {
 import { estimateFor } from "../../domain/recurrence/estimate";
 import { isDayStep, occurrenceOn, periodOfKey } from "../../domain/recurrence/schedule";
 import { offersCashback } from "../../domain/transactions/cashback";
-import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { MethodRow } from "../transactions/choice-tiles";
 import { AmountField } from "../ui/amount-field";
@@ -26,6 +25,7 @@ import { HoldToDelete } from "../ui/hold-button";
 import { SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
 import { TenfoldNotice } from "../ui/tenfold-notice";
 import { Toggle } from "../ui/toggle";
 import { keptLabel, updatesLabel } from "./adjust-sheet";

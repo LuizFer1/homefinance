@@ -6,7 +6,6 @@ import { MAX_MINOR, minorOf } from "../../domain/money/mask";
 import { dayMonth } from "../../domain/projections/periods";
 import { findUser } from "../../domain/projections/selectors";
 import { adjustmentDate, availableBalance, listAdjustments } from "../../domain/reserves/balances";
-import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { authorLabel } from "../transactions/transaction-list";
@@ -16,6 +15,7 @@ import { LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
 import { TenfoldNotice } from "../ui/tenfold-notice";
 
 export interface AdjustBalanceSheetProps {
