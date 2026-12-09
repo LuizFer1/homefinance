@@ -50,6 +50,15 @@ describe("AssetSheet", () => {
     next();
     expect(screen.getByRole("alert").textContent).toBe("Informe o nome do bem.");
     expect(stepNow()).toBe("Nome");
+    // O erro mora sob o campo culpado, que fica marcado e com o foco.
+    const name = screen.getByLabelText("Nome do bem");
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(name.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    expect(document.activeElement).toBe(name);
+    // Digitar apaga o erro, sem novo toque.
+    fireEvent.input(name, { target: { value: "Forno" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.input(name, { target: { value: "" } });
     expect((screen.getByRole("button", { name: "Prévia" }) as HTMLButtonElement).disabled).toBe(
       true,
     );

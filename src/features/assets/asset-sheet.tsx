@@ -6,7 +6,7 @@ import { dayLabel } from "../../domain/projections/periods";
 import { MoneyField, TextField } from "../business/fields";
 import { assetKindMeta, isAssetKind } from "../business/kinds";
 import { RowTile } from "../business/row-tile";
-import { StepSheet } from "../business/step-sheet";
+import { type StepProblem, StepSheet } from "../business/step-sheet";
 import { RadioChip } from "../ui/chip";
 import { DateChips } from "../ui/date-field";
 import { HINT, LABEL } from "../ui/field";
@@ -52,9 +52,13 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
   const valueMinor = minorOf(digits);
   const meta = assetKindMeta(kind);
 
-  function validate(index: number): string | null {
-    if (index === 0 && trimmed === "") return "Informe o nome do bem.";
-    if (index === 1 && !isPositiveMinor(valueMinor)) return "Informe o valor do bem.";
+  function validate(index: number): StepProblem | null {
+    if (index === 0 && trimmed === "") {
+      return { field: "asset-name", message: "Informe o nome do bem." };
+    }
+    if (index === 1 && !isPositiveMinor(valueMinor)) {
+      return { field: "asset-value", message: "Informe o valor do bem." };
+    }
     return null;
   }
 
@@ -68,7 +72,7 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
       onDelete={onDelete}
       deleteLabel="Excluir bem"
       onClose={onClose}
-      renderStep={(step) => (
+      renderStep={(step, { error }) => (
         <>
           {step === "Nome" && (
             <>
@@ -78,6 +82,7 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
                 icon="pencil-simple"
                 value={name}
                 onValue={setName}
+                error={error("asset-name")}
                 maxLength={MAX_NAME}
                 placeholder="Forno industrial, Farinha, CDB…"
               />
@@ -111,6 +116,7 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
                 label="Valor atual"
                 digits={digits}
                 onDigits={setDigits}
+                error={error("asset-value")}
               />
             </div>
           )}

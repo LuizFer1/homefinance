@@ -6,7 +6,21 @@ import { HoldToDelete } from "../ui/hold-button";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
+import { type FieldProblem, useFieldFocus } from "../ui/use-field-focus";
 import { useSwipeNav } from "../ui/use-swipe-nav";
+
+/**
+ * Por que uma etapa não deixa avançar. `field` é o id do controle culpado: o sheet o foca
+ * e entrega a mensagem a quem desenha o campo (`StepContext.error`), para ela ficar logo
+ * abaixo dele. Sem `field`, a mensagem cai no pé da etapa.
+ */
+export type StepProblem = FieldProblem;
+
+/** O que `renderStep` recebe além do nome da etapa. */
+export interface StepContext {
+  /** Mensagem do toque bloqueado para o campo `id`, ou nulo; some quando o campo é corrigido. */
+  error: (id: string) => string | null;
+}
 
 export interface StepSheetProps {
   title: string;
@@ -15,10 +29,10 @@ export interface StepSheetProps {
   /** Nomes das etapas, na ordem. A última é a prévia, onde mora o botão que grava. */
   steps: readonly string[];
   /** Por que a etapa `index` não deixa avançar, ou nulo. Só olha os campos dela. */
-  validate: (index: number) => string | null;
+  validate: (index: number) => StepProblem | null;
   /** Aviso ao vivo da etapa atual (ex.: saldo maior que o original); some quando a pessoa corrige. */
   liveProblem?: string | null;
-  renderStep: (step: string) => ComponentChildren;
+  renderStep: (step: string, context: StepContext) => ComponentChildren;
   /** Rótulo do botão da prévia, que nomeia a ação ("Salvar bem"). */
   finishLabel: string;
   /** Grava; rejeitar mantém o sheet aberto com o motivo e as escolhas intactas. */
@@ -58,6 +72,7 @@ export function StepSheet({
   // corrige, em vez de ficar grudado depois do erro já resolvido.
   const [blocked, setBlocked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const requestFocus = useFieldFocus();
 
   const last = steps.length - 1;
   const step = steps[index] ?? "";
@@ -68,6 +83,7 @@ export function StepSheet({
     const target = Math.max(0, Math.min(requested, maxReachable));
     setProblem(null);
     setBlocked(target < requested);
+    if (target < requested) requestFocus(validate(target)?.field);
     if (target === index) return;
     setDir(target < index ? "back" : "next");
     setIndex(target);
@@ -110,7 +126,16 @@ export function StepSheet({
     void run(onFinish, "Não foi salvo.");
   }
 
-  const shown = problem ?? (blocked ? validate(index) : null) ?? liveProblem;
+  // Recalculado a cada render: corrigir o campo apaga o erro sem novo toque.
+  const blockedProblem = blocked ? validate(index) : null;
+  const context: StepContext = {
+    error: (id) => (blockedProblem?.field === id ? blockedProblem.message : null),
+  };
+  // Mensagem sem campo (ou de falha ao gravar) fica no pé; a de campo mora sob ele.
+  const shown =
+    problem ??
+    (blockedProblem !== null && !blockedProblem.field ? blockedProblem.message : null) ??
+    liveProblem;
 
   return (
     <div class="flex flex-col">
@@ -156,7 +181,7 @@ export function StepSheet({
             if (index < last) goTo(index + 1);
           }}
         >
-          {renderStep(step)}
+          {renderStep(step, context)}
           {/* Enter num campo avança: sem botão de envio, o form nativo não dispararia `submit`. */}
           <button type="submit" class="sr-only" tabIndex={-1} aria-hidden="true" />
         </form>

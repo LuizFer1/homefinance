@@ -182,9 +182,11 @@ describe("DepositSheet", () => {
     });
     setup({ state: drained, editing: SAVED });
     fireEvent.input(amount(), { target: { value: "10000" } });
-    expect(amount().getAttribute("aria-describedby")).toBe("deposit-error");
+    // Aviso ao vivo sob o valor, ligado ao campo; tocar "Continuar" não o repete.
+    expect(amount().getAttribute("aria-describedby")).toBe("deposit-amount-error");
+    expect(screen.getAllByText("A reserva ficaria negativa")).toHaveLength(1);
     next();
-    expect(screen.getAllByText("A reserva ficaria negativa").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("A reserva ficaria negativa")).toHaveLength(1);
     expect(screen.queryByLabelText("Descrição")).toBeNull();
   });
 

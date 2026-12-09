@@ -16,11 +16,12 @@ import {
 import { estimateFor } from "../../domain/recurrence/estimate";
 import { isDayStep, occurrenceOn, periodOfKey } from "../../domain/recurrence/schedule";
 import { offersCashback } from "../../domain/transactions/cashback";
-import { StepSheet } from "../business/step-sheet";
+import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { MethodRow } from "../transactions/choice-tiles";
 import { chipDate, DateButton } from "../ui/date-field";
 import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
+import { Field } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
 import { SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
@@ -169,14 +170,17 @@ function SeriesSteps({
   const dateChanged = draft.occurredOn !== record.occurredOn;
   const changed = following ? plan !== null : amountChanged || methodChanged || dateChanged;
 
-  function validate(index: number): string | null {
+  function validate(index: number): StepProblem | null {
     if (index === 0 && showsAmount && (amountMinor <= 0 || amountMinor > MAX_MINOR)) {
-      return amountMinor > MAX_MINOR ? "Valor acima do permitido." : "Informe o valor.";
+      return {
+        field: "series-amount",
+        message: amountMinor > MAX_MINOR ? "Valor acima do permitido." : "Informe o valor.",
+      };
     }
     if (index === 1 && following && !ending && endMode === "date" && endDate === "") {
-      return "Escolha a data final.";
+      return { message: "Escolha a data final." };
     }
-    if (index === 2 && !changed) return "Nada mudou ainda. Ajuste algo para salvar.";
+    if (index === 2 && !changed) return { message: "Nada mudou ainda. Ajuste algo para salvar." };
     return null;
   }
 
@@ -209,7 +213,7 @@ function SeriesSteps({
     );
   }
 
-  function renderStep(step: string) {
+  function renderStep(step: string, { error }: StepContext) {
     if (step === "Valor") {
       return (
         <div class="flex flex-col gap-4">
@@ -248,23 +252,28 @@ function SeriesSteps({
           )}
 
           {showsAmount && (
-            <div>
-              <label class={LABEL} for="series-amount">
-                {following
+            <Field
+              id="series-amount"
+              label={
+                following
                   ? `Valor a partir de ${monthName(period)}`
-                  : `Valor de ${monthName(period)}`}
-              </label>
-              <input
-                id="series-amount"
-                type="text"
-                inputMode="numeric"
-                autocomplete="off"
-                placeholder="0,00"
-                value={maskDigits(amount)}
-                onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-                class={`${FIELD_PAGE} hf-num mt-2`}
-              />
-            </div>
+                  : `Valor de ${monthName(period)}`
+              }
+              error={error("series-amount")}
+            >
+              {(control) => (
+                <input
+                  {...control}
+                  type="text"
+                  inputMode="numeric"
+                  autocomplete="off"
+                  placeholder="0,00"
+                  value={maskDigits(amount)}
+                  onInput={(event) => setAmount(digitsOf(event.currentTarget))}
+                  class={`${FIELD_PAGE} hf-num`}
+                />
+              )}
+            </Field>
           )}
           {series.variable !== true && (
             <button

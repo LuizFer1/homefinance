@@ -1,11 +1,11 @@
 import { useState } from "preact/hooks";
-import { debtAmountsProblem, MAX_NAME } from "../../domain/business/rules";
+import { debtAmountsProblem, isPositiveMinor, MAX_NAME } from "../../domain/business/rules";
 import type { Debt } from "../../domain/model/debt";
 import { minorOf } from "../../domain/money/mask";
 import { dayLabel } from "../../domain/projections/periods";
 import { MoneyField, TextField } from "../business/fields";
 import { RowTile } from "../business/row-tile";
-import { StepSheet } from "../business/step-sheet";
+import { type StepProblem, StepSheet } from "../business/step-sheet";
 import { DateButton } from "../ui/date-field";
 import { HINT } from "../ui/field";
 import { brl } from "../ui/money";
@@ -57,9 +57,15 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
   // Aviso enquanto digita só para o erro de ordem: valor original ainda vazio não é erro ainda.
   const orderProblem = principalMinor > 0 && balanceMinor > principalMinor ? amountsProblem : null;
 
-  function validate(index: number): string | null {
-    if (index === 0 && trimmed === "") return "Informe o nome da dívida.";
-    if (index === 1) return amountsProblem;
+  function validate(index: number): StepProblem | null {
+    if (index === 0 && trimmed === "") {
+      return { field: "debt-name", message: "Informe o nome da dívida." };
+    }
+    if (index === 1 && amountsProblem !== null) {
+      // Valor original inválido é o campo de cima; o resto (saldo) é o de baixo.
+      const field = isPositiveMinor(principalMinor) ? "debt-balance" : "debt-principal";
+      return { field, message: amountsProblem };
+    }
     return null;
   }
 
@@ -76,13 +82,12 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
       title={editing === null ? "Nova dívida" : "Editar dívida"}
       steps={STEPS}
       validate={validate}
-      liveProblem={orderProblem}
       finishLabel="Salvar dívida"
       onFinish={() => onSubmit(input)}
       onDelete={onDelete}
       deleteLabel="Excluir dívida"
       onClose={onClose}
-      renderStep={(step) => (
+      renderStep={(step, { error }) => (
         <>
           {step === "Dívida" && (
             <div class="space-y-5">
@@ -92,6 +97,7 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
                 icon="pencil-simple"
                 value={name}
                 onValue={setName}
+                error={error("debt-name")}
                 maxLength={MAX_NAME}
                 placeholder="Financiamento do forno, Empréstimo…"
               />
@@ -118,13 +124,15 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
                 label="Valor original"
                 digits={principalDigits}
                 onDigits={setPrincipalDigits}
+                error={error("debt-principal")}
               />
               <MoneyField
                 id="debt-balance"
                 label="Saldo atual"
                 digits={balanceDigits}
                 onDigits={setBalanceTyped}
-                invalid={orderProblem !== null}
+                // Saldo maior que o original avisa enquanto digita, sob o próprio campo.
+                error={orderProblem ?? error("debt-balance")}
               />
               <p class={HINT}>
                 O saldo é o que ainda falta pagar e começa igual ao valor original. Deixe vazio se a

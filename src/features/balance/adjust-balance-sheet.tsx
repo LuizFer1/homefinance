@@ -6,7 +6,7 @@ import { MAX_MINOR, minorOf } from "../../domain/money/mask";
 import { dayMonth } from "../../domain/projections/periods";
 import { findUser } from "../../domain/projections/selectors";
 import { adjustmentDate, availableBalance, listAdjustments } from "../../domain/reserves/balances";
-import { StepSheet } from "../business/step-sheet";
+import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { AmountField } from "../reserves/sheet-parts";
 import { describeError } from "../session/session";
@@ -91,15 +91,17 @@ export function AdjustBalanceSheet({
     }
   }
 
-  function validate(index: number): string | null {
+  function validate(index: number): StepProblem | null {
     if (index === 0) {
-      if (digits === "" && !zeroed) return "Digite o saldo que você tem hoje";
-      if (amount > MAX_MINOR) return "Valor acima do limite";
+      if (digits === "" && !zeroed) {
+        return { field: "balance-amount", message: "Digite o saldo que você tem hoje" };
+      }
+      if (amount > MAX_MINOR) return { field: "balance-amount", message: "Valor acima do limite" };
     }
     return null;
   }
 
-  function renderStep(step: string) {
+  function renderStep(step: string, { error }: StepContext) {
     if (step === "Saldo") {
       return (
         <>
@@ -117,7 +119,12 @@ export function AdjustBalanceSheet({
             />
           </div>
           <div class="mt-3">
-            <AmountField id="balance-amount" digits={digits} onDigits={typed} />
+            <AmountField
+              id="balance-amount"
+              digits={digits}
+              onDigits={typed}
+              error={error("balance-amount")}
+            />
           </div>
           <div class="mt-3 flex justify-center">
             <label class={chipClass(zeroed)}>

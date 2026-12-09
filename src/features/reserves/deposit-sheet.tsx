@@ -10,10 +10,9 @@ import { actsAsEmergency, monthBalance, reserveBalance } from "../../domain/rese
 import { hasDeposit } from "../../domain/reserves/deposits";
 import { emergencyTarget } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/reserves/goals";
-import { StepSheet } from "../business/step-sheet";
+import { type StepContext, type StepProblem, StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { DateButton } from "../ui/date-field";
-import { FIELD_ERROR } from "../ui/field";
 import { IconField } from "../ui/icon-field";
 import { brl } from "../ui/money";
 import { SettingsTile } from "../ui/settings-tile";
@@ -57,6 +56,8 @@ export function nextDepositLabel(state: AppState, reserve: Reserve, today: strin
 }
 
 const STEPS = ["Valor", "Detalhes", "Prévia"] as const;
+
+const NEGATIVE_MESSAGE = "A reserva ficaria negativa";
 
 /** 2c: guardar dinheiro do saldo do mês numa reserva (ou editar um guardado), em três etapas. */
 export function DepositSheet({
@@ -111,16 +112,18 @@ export function DepositSheet({
     setDigits(onlyDigits(String(Math.min(amount + minor, MAX_MINOR))));
   }
 
-  function validate(index: number): string | null {
+  function validate(index: number): StepProblem | null {
     if (index === 0) {
-      if (amount <= 0 || amount > MAX_MINOR) return "Digite o valor a guardar";
-      if (negative) return "A reserva ficaria negativa";
+      if (amount <= 0 || amount > MAX_MINOR) {
+        return { field: "deposit-amount", message: "Digite o valor a guardar" };
+      }
+      if (negative) return { field: "deposit-amount", message: NEGATIVE_MESSAGE };
     }
-    if (index === 1 && futureDate) return "A data não pode ser futura";
+    if (index === 1 && futureDate) return { message: "A data não pode ser futura" };
     return null;
   }
 
-  function renderStep(step: string) {
+  function renderStep(step: string, { error }: StepContext) {
     if (step === "Valor") {
       return (
         <>
@@ -128,16 +131,13 @@ export function DepositSheet({
             id="deposit-amount"
             digits={digits}
             onDigits={setDigits}
-            describedBy={negative ? "deposit-error" : over ? "deposit-warning" : undefined}
+            describedBy={over ? "deposit-warning" : undefined}
+            // O aviso ao vivo e o do toque são a mesma frase: um só lugar, sob o valor.
+            error={negative ? NEGATIVE_MESSAGE : error("deposit-amount")}
           />
           {editing !== null && !deletable && (
             <p class="mt-1.5 text-center text-xs text-muted">
               Já foi retirado: exclua a retirada antes
-            </p>
-          )}
-          {negative && (
-            <p id="deposit-error" class={`${FIELD_ERROR} justify-center`}>
-              A reserva ficaria negativa
             </p>
           )}
           {over && (

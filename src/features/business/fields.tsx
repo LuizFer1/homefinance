@@ -1,5 +1,5 @@
 import { digitsOf, maskDigits } from "../../domain/money/mask";
-import { LABEL } from "../ui/field";
+import { Field } from "../ui/form-field";
 import { IconField } from "../ui/icon-field";
 
 /** Campo de texto com rótulo e glifo à esquerda (`IconField`), do mesmo tamanho do de dinheiro. */
@@ -11,6 +11,7 @@ export function TextField({
   onValue,
   placeholder,
   maxLength,
+  error = null,
 }: {
   id: string;
   label: string;
@@ -19,25 +20,25 @@ export function TextField({
   onValue: (value: string) => void;
   placeholder?: string;
   maxLength?: number;
+  /** Erro logo abaixo do campo; nulo = válido. */
+  error?: string | null;
 }) {
   return (
-    <div>
-      <label for={id} class={LABEL}>
-        {label}
-      </label>
-      <IconField
-        id={id}
-        name={id}
-        icon={icon}
-        type="text"
-        autocomplete="off"
-        maxLength={maxLength}
-        placeholder={placeholder}
-        value={value}
-        onInput={(event) => onValue(event.currentTarget.value)}
-        class="mt-2"
-      />
-    </div>
+    <Field id={id} label={label} error={error}>
+      {(control) => (
+        <IconField
+          {...control}
+          name={id}
+          icon={icon}
+          type="text"
+          autocomplete="off"
+          maxLength={maxLength}
+          placeholder={placeholder}
+          value={value}
+          onInput={(event) => onValue(event.currentTarget.value)}
+        />
+      )}
+    </Field>
   );
 }
 
@@ -51,40 +52,38 @@ export function MoneyField({
   label,
   digits,
   onDigits,
-  invalid = false,
+  error = null,
 }: {
   id: string;
   label: string;
   digits: string;
   onDigits: (digits: string) => void;
-  invalid?: boolean;
+  /** Erro logo abaixo do campo; nulo = válido. */
+  error?: string | null;
 }) {
   return (
-    <div>
-      <label for={id} class={LABEL}>
-        {label}
-      </label>
-      <div
-        class={`mt-2 flex h-14 items-center gap-2.5 rounded-2xl bg-surface-2 px-4 transition-shadow
-          duration-150 ${
-            invalid
-              ? "shadow-[inset_0_0_0_2px_var(--color-danger)] focus-within:shadow-[inset_0_0_0_2px_var(--color-danger)]"
-              : "shadow-[inset_0_0_0_1px_var(--color-divider)] focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-          }`}
-      >
-        <span class="text-[13px] font-medium text-muted">R$</span>
-        <input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          autocomplete="off"
-          placeholder="0,00"
-          aria-invalid={invalid ? "true" : undefined}
-          value={maskDigits(digits)}
-          onInput={(event) => onDigits(digitsOf(event.currentTarget))}
-          class="hf-num min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none placeholder:font-medium placeholder:text-muted"
-        />
-      </div>
-    </div>
+    <Field id={id} label={label} error={error}>
+      {(control) => (
+        <div
+          class="flex h-14 items-center gap-2.5 rounded-2xl bg-surface-2 px-4 transition-shadow
+            duration-150 shadow-[inset_0_0_0_1px_var(--color-divider)]
+            focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]
+            has-[[aria-invalid=true]]:shadow-[inset_0_0_0_2px_var(--color-danger)]
+            has-[[aria-invalid=true]]:focus-within:shadow-[inset_0_0_0_2px_var(--color-danger)]"
+        >
+          <span class="text-[13px] font-medium text-muted">R$</span>
+          <input
+            {...control}
+            type="text"
+            inputMode="numeric"
+            autocomplete="off"
+            placeholder="0,00"
+            value={maskDigits(digits)}
+            onInput={(event) => onDigits(digitsOf(event.currentTarget))}
+            class="hf-num min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none placeholder:font-medium placeholder:text-muted"
+          />
+        </div>
+      )}
+    </Field>
   );
 }

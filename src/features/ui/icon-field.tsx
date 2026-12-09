@@ -21,7 +21,10 @@ export function IconField({ icon, class: className = "", ...input }: IconFieldPr
     <div
       class={`flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
         shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
-        focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)] ${className}`.trim()}
+        focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]
+        has-[[aria-invalid=true]]:shadow-[inset_0_0_0_2px_var(--color-danger)]
+        has-[[aria-invalid=true]]:focus-within:shadow-[inset_0_0_0_2px_var(--color-danger)]
+        ${className}`.trim()}
     >
       <Icon name={icon} size={18} class="shrink-0 text-muted" />
       <input

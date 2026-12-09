@@ -5,7 +5,8 @@ import { EMERGENCY_NAME, type Reserve } from "../../domain/model/reserve";
 import { digitsOf, maskDigits } from "../../domain/money/mask";
 import { actsAsEmergency, listReserves, reserveBalance } from "../../domain/reserves/balances";
 import { Icon } from "../icons/icon";
-import { LABEL } from "../ui/field";
+import { FIELD_ERROR, LABEL } from "../ui/field";
+import { fieldErrorId } from "../ui/form-field";
 import { brl, fittedSize } from "../ui/money";
 import { IconTile } from "../ui/tile";
 import { AccentIconBox } from "./accent-icon-box";
@@ -31,12 +32,15 @@ export function AmountField({
   digits,
   onDigits,
   describedBy,
+  error = null,
 }: {
   id: string;
   digits: string;
   onDigits: (digits: string) => void;
   /** Id do aviso/erro abaixo do campo, para o leitor de tela lê-lo junto do valor. */
   describedBy?: string;
+  /** Erro sob o valor (`role="alert"`, ligado ao campo); nulo = válido. */
+  error?: string | null;
 }) {
   const shown = maskDigits(digits);
   const punctuation = shown.replace(/[0-9]/g, "").length;
@@ -60,13 +64,21 @@ export function AmountField({
           inputMode="numeric"
           autocomplete="off"
           placeholder="0,00"
-          aria-describedby={describedBy}
+          aria-invalid={error !== null ? true : undefined}
+          aria-describedby={
+            error !== null ? [fieldErrorId(id), describedBy].filter(Boolean).join(" ") : describedBy
+          }
           value={shown}
           onInput={(event) => onDigits(digitsOf(event.currentTarget))}
           style={{ width: `${Math.max(4, columns) + 0.5}ch` }}
-          class="min-w-0 bg-transparent text-center caret-accent outline-none placeholder:text-muted"
+          class="min-w-0 bg-transparent text-center caret-accent outline-none placeholder:text-muted aria-invalid:text-danger-fg"
         />
       </div>
+      {error !== null && (
+        <p id={fieldErrorId(id)} role="alert" class={`${FIELD_ERROR} justify-center`}>
+          {error}
+        </p>
+      )}
     </>
   );
 }
