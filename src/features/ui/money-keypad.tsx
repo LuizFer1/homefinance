@@ -10,7 +10,7 @@ export interface MoneyKeypadProps {
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0"] as const;
 
 const KEY_CLASS =
-  "hf-press grid h-[54px] place-items-center rounded-2xl bg-surface-2 text-2xl font-medium text-fg";
+  "hf-press grid h-[54px] place-items-center short:h-[48px] shorter:h-[44px] rounded-2xl bg-surface-2 text-2xl font-medium text-fg";
 
 /**
  * Teclado numérico do valor. Cada tecla acrescenta dígitos e passa pelo mesmo
@@ -24,7 +24,10 @@ export function MoneyKeypad({ digits, onDigits }: MoneyKeypadProps) {
   }
 
   return (
-    <fieldset aria-label="Teclado de valor" class="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0">
+    <fieldset
+      aria-label="Teclado de valor"
+      class="m-0 grid min-w-0 grid-cols-3 gap-2 border-0 p-0 shorter:gap-1.5"
+    >
       {KEYS.map((key) => (
         <button
           key={key}

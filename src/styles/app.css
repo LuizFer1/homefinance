@@ -9,6 +9,15 @@
 @source not "../landing";
 
 /*
+ * Variantes de altura da janela. O lancamento (teclado de 4 linhas + rodape fixo)
+ * nao cabe no teto de 92dvh do sheet em telefones de 740 a 800 px de altura, e o
+ * teto do Modal e de todo o app, entao so este passo se aperta. `short` cobre
+ * 360x800 e 375x812; `shorter` cobre 360x740 e menos.
+ */
+@custom-variant short (@media (max-height: 830px));
+@custom-variant shorter (@media (max-height: 760px));
+
+/*
  * Inter servida pelo proprio app, e nao pelo Google Fonts do handoff: o produto
  * nao fala com servico externo nenhum, nem para baixar fonte. So o subset latino
  * (portugues inteiro cabe nele); o arquivo e precacheado pelo service worker e

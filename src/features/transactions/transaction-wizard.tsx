@@ -574,7 +574,7 @@ export function TransactionWizard({
               Valor em grupo e não em <input>: quem digita é o teclado do app, e o
               <output> anuncia o número mascarado. O cursor é só desenho.
             */}
-              <div class="mt-4 py-2.5 text-center">
+              <div class="mt-4 py-2.5 text-center short:mt-3 short:py-1.5 shorter:mt-2 shorter:py-0.5">
                 <span class={LABEL}>Valor</span>
                 {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
                 <div role="group" aria-label="Valor" class="mt-1.5">
@@ -603,7 +603,7 @@ export function TransactionWizard({
                 </div>
               </div>
 
-              <div class="mt-4">
+              <div class="mt-4 shorter:mt-3">
                 <label class={`${LABEL} mb-2`} for="description">
                   Descrição
                 </label>
@@ -631,7 +631,7 @@ export function TransactionWizard({
               {suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
 
               {keypadOpen && (
-                <div class="mt-4">
+                <div class="mt-4 shorter:mt-3">
                   <MoneyKeypad digits={amount} onDigits={setAmount} />
                 </div>
               )}
