@@ -7,6 +7,9 @@ import { humanError } from "../ui/human-error";
 /** Um stack longo estoura o bloco e a mensagem de e-mail de quem o copia. */
 const MAX_DETAILS = 4000;
 
+/** Erro de exportação que não reconhecemos: a mensagem crua é inglês técnico, não vai para a tela. */
+const EXPORT_FALLBACK = "Tente de novo; se continuar, veja os detalhes do erro.";
+
 /**
  * Texto técnico do erro, para a pessoa copiar e mandar. Chrome já põe
  * "Nome: mensagem" na primeira linha do stack; Safari e Firefox não, então a
@@ -64,7 +67,7 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
     } catch (cause) {
       setExporting({
         status: "failed",
-        message: `Não foi possível gerar o arquivo. ${humanError(cause, describeError(cause))}`,
+        message: `Não foi possível gerar o arquivo. ${humanError(cause, EXPORT_FALLBACK)}`,
       });
     }
   }

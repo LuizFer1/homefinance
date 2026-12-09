@@ -2004,7 +2004,11 @@ describe("App · erro ao desenhar uma tela", () => {
     fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
 
     await waitFor(() => expect(screen.queryByText("Não deu para mostrar esta tela")).toBeNull());
-    expect(screen.getByText("e.slice is not a function")).toBeDefined();
+    // Texto em português na faixa; o cru só dentro de "Detalhes do erro".
+    expect(screen.getByRole("alert").textContent).toMatch(/Algo deu errado/);
+    const details = screen.getByText("Detalhes do erro").closest("details");
+    expect(details?.textContent).toContain("e.slice is not a function");
+    expect(screen.getByRole("alert").querySelector("p")?.textContent).not.toContain("slice");
   });
 
   it("erro fora do limite da tela cai no limite da raiz: sem tentar de novo, só recarregar e exportar", async () => {

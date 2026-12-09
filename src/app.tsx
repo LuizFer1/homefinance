@@ -78,7 +78,7 @@ import type { TransactionsStore } from "./features/transactions/store";
 import { TransactionWizard } from "./features/transactions/transaction-wizard";
 import { UncategorizedSheet } from "./features/transactions/uncategorized-sheet";
 import { Fab } from "./features/ui/fab";
-import { knownError } from "./features/ui/human-error";
+import { humanError, knownError, stripUrls } from "./features/ui/human-error";
 import { Modal } from "./features/ui/modal";
 import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
@@ -791,9 +791,18 @@ function AppContent({
 
         {/* Com a tela de erro no ar, a faixa só repetiria o que "Detalhes do erro" já guarda. */}
         {session.error.value !== null && !screenFailed && (
-          <p role="alert" class="mb-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
-            {knownError(session.error.value) ?? session.error.value}
-          </p>
+          <div role="alert" class="mb-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
+            <p>{humanError(session.error.value)}</p>
+            {/* O texto cru (inglês técnico) só aparece aqui dentro, sem endereços. */}
+            {knownError(session.error.value) === null && (
+              <details class="mt-1.5">
+                <summary class="cursor-pointer py-1 font-semibold">Detalhes do erro</summary>
+                <p class="mt-1 break-words whitespace-pre-wrap opacity-80 select-all">
+                  {stripUrls(session.error.value)}
+                </p>
+              </details>
+            )}
+          </div>
         )}
 
         {/*
