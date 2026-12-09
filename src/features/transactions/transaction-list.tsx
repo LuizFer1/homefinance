@@ -195,13 +195,7 @@ function Row({
               reportState !== null ? "text-muted" : income ? "text-income-fg" : "text-fg"
             }`}
           >
-            {/* "~" na estimativa: o número está no saldo, mas ainda é palpite. */}
-            {item.estimated === true && (
-              <>
-                <span class="sr-only">aproximadamente </span>
-                <span aria-hidden="true">~</span>
-              </>
-            )}
+            {/* Sem "~" na estimativa: a etiqueta "Estimado" já diz, e "~−R$" parecia erro. */}
             {signedBRL(income ? item.amountMinor : -item.amountMinor, "always")}
           </span>
           {item.recurrenceId !== null && (

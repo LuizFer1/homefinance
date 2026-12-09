@@ -144,7 +144,7 @@ describe("TransactionList", () => {
     expect(linhas[1]?.textContent).toContain("+R$");
   });
 
-  it("estimativa leva a tag e o ~ no valor", () => {
+  it("estimativa leva a etiqueta e o valor sem ~ (a etiqueta já diz)", () => {
     const estimada = record({ id: "e", description: "Conta de luz", estimated: true });
     render(
       <TransactionList
@@ -158,7 +158,9 @@ describe("TransactionList", () => {
 
     const linhas = screen.getAllByRole("listitem");
     expect(linhas[0]?.textContent).toContain("Estimado");
-    expect(linhas[0]?.textContent).toContain(`~${MINUS}R$`);
+    expect(linhas[0]?.textContent).toContain(`${MINUS}R$`);
+    expect(linhas[0]?.textContent).not.toContain("~");
+    expect(linhas[0]?.textContent).not.toContain("aproximadamente");
     expect(linhas[1]?.textContent).not.toContain("Estimado");
     expect(linhas[1]?.textContent).not.toContain("~");
   });
