@@ -52,8 +52,8 @@ export function SeriesScopeChoice({ summary, onChoose, onBack }: SeriesScopeChoi
   const n = summary.following;
   const followingHint =
     n === 0
-      ? "Muda a série: os próximos nascem com a mudança."
-      : `Muda a série: ${n === 1 ? "1 já lançado depois deste" : `${n} já lançados depois deste`} e os próximos.`;
+      ? "Os próximos nascem com a mudança."
+      : `${n === 1 ? "1 já lançado depois deste também muda" : `${n} já lançados depois deste também mudam`}, e os próximos nascem com a mudança.`;
   return (
     <div class="flex flex-col">
       <SheetHeader title="Mudar a série também?" onClose={onBack} />

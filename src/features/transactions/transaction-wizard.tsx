@@ -678,6 +678,18 @@ export function TransactionWizard({
 
               {suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
 
+              {editing !== null && (
+                <button
+                  type="button"
+                  onClick={() => goTo(1)}
+                  class="hf-press mt-2 inline-flex min-h-11 items-center gap-1 rounded-lg px-2
+                    text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
+                >
+                  Mais campos
+                  <Icon name="caret-right" size={14} />
+                </button>
+              )}
+
               {keypadOpen && (
                 <div class="mt-4 shorter:mt-2">
                   <MoneyKeypad digits={amount} onDigits={changeAmount} />
@@ -1140,16 +1152,9 @@ export function TransactionWizard({
         {step > 0 ? (
           <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
         ) : (
-          editing === null && (
-            <Button key="cancelar" variant="secondary" onClick={onCancel}>
-              Cancelar
-            </Button>
-          )
-        )}
-        {editing !== null && step === 0 && (
-          // Edição costuma ser um campo só: salvar direto, sem percorrer os passos.
-          <Button key="salvar-direto" type="submit" variant="secondary">
-            Salvar
+          // A esquerda sempre sai, também na edição: antes o cinza dali era o "Salvar".
+          <Button key="cancelar" variant="secondary" onClick={onCancel}>
+            Cancelar
           </Button>
         )}
         {isLast ? (
@@ -1167,6 +1172,12 @@ export function TransactionWizard({
                 : kind === "income"
                   ? "Adicionar receita"
                   : "Adicionar despesa"}
+          </Button>
+        ) : editing !== null && step === 0 ? (
+          // Edição costuma ser um campo só: o primário salva direto, sem percorrer as
+          // etapas. Os outros campos ficam no link "Mais campos", logo abaixo da descrição.
+          <Button key="salvar-direto" type="submit" icon="check" iconSide="left" class="flex-1">
+            Salvar
           </Button>
         ) : (
           <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>

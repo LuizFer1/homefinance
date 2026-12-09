@@ -83,7 +83,11 @@ function preencherDados(descricao = "Padaria", valor = "10,00") {
 }
 
 function continuar() {
-  fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+  // Na edição a etapa 1 tem "Salvar" no rodapé e o avanço é o link "Mais campos".
+  const avancar =
+    screen.queryByRole("button", { name: "Continuar" }) ??
+    screen.getByRole("button", { name: "Mais campos" });
+  fireEvent.click(avancar);
 }
 
 /** Escolhe uma opcao da grade pelo nome visivel do chip. */
@@ -817,6 +821,36 @@ describe("edição", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description: "Feira" }), null);
+  });
+
+  it("na etapa 1 da edição a esquerda cancela e nunca grava, e Salvar é o primário", () => {
+    const { onSubmit, onCancel } = montar({ editing: RECORD });
+    const salvar = screen.getByRole("button", { name: "Salvar" });
+    const cancelar = screen.getByRole("button", { name: "Cancelar" });
+    expect(salvar.getAttribute("type")).toBe("submit");
+    expect(salvar.className).toContain("bg-highlight");
+    expect(cancelar.getAttribute("type")).toBe("button");
+
+    fireEvent.click(cancelar);
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("'Mais campos' leva à categoria sem gravar", () => {
+    const { onSubmit } = montar({ editing: RECORD });
+
+    fireEvent.click(screen.getByRole("button", { name: "Mais campos" }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Sem categoria" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeDefined();
+  });
+
+  it("criar não oferece 'Mais campos'", () => {
+    montar();
+    expect(screen.queryByRole("button", { name: "Mais campos" })).toBeNull();
   });
 
   it("exclui só depois de segurar a lixeira", () => {
