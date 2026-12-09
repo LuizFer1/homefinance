@@ -172,7 +172,9 @@ describe("conteúdo da ajuda", () => {
       return plainText([...(text?.answer ?? []), ...steps].join(" "));
     };
     expect(all("recurrence-adjust")).toContain("Ajustar recorrência");
-    expect(all("recurrence-adjust")).toContain("Reajustar por percentual");
+    expect(all("recurrence-adjust")).toContain("Reajustar");
+    expect(all("recurrence-adjust")).toContain("Ajustar parcelas");
+    expect(all("recurrence-adjust")).not.toContain("Reajustar por percentual");
     expect(all("recurrence-adjust")).not.toContain("Reajustar série");
     expect(all("recurrence-installments")).toContain("passo Pagamento");
     expect(all("cards-pay-invoice")).toContain("Pagar fatura");

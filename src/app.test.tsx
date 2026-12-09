@@ -700,8 +700,9 @@ describe("navegacao", () => {
 });
 
 describe("modal de lançamento", () => {
-  it("reajustar série troca o lançamento pelo sheet de reajuste", async () => {
-    const stores = buildStores(await cadastrado());
+  it("reajustar a série é um modo do Ajustar recorrência: mesmo sheet, grava o reajuste", async () => {
+    const db = await cadastrado();
+    const stores = buildStores(db);
     render(<App {...stores} today="2026-08-08" hour={9} />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
     await act(() =>
@@ -734,15 +735,20 @@ describe("modal de lançamento", () => {
     await waitFor(() =>
       expect(screen.getByRole("dialog", { name: "Ajustar recorrência" })).toBeDefined(),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Reajustar por percentual" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Reajustar" }));
+    // Nada de trocar de sheet no meio: o diálogo é o mesmo e o título não muda.
+    expect(screen.getByRole("dialog", { name: "Ajustar recorrência" })).toBeDefined();
+    fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "165000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar reajuste" }));
 
+    await waitFor(async () => {
+      const [reajuste] = await db.recurrenceAdjustments.toArray();
+      expect(reajuste).toMatchObject({ amountMinor: 165_000 });
+    });
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Confirmar reajuste" })).toBeDefined(),
+      expect(screen.queryByRole("dialog", { name: "Ajustar recorrência" })).toBeNull(),
     );
-    // O `close` nativo do primeiro diálogo chega depois e não pode derrubar o segundo.
-    expect(screen.queryByLabelText("Descrição")).toBeNull();
-    const sheet = screen.getByRole("dialog", { name: "Reajustar série" }) as HTMLDialogElement;
-    expect(sheet.open).toBe(true);
   });
 
   it("editar a ocorrência pergunta e 'Este e os próximos' muda a série", async () => {
@@ -833,11 +839,11 @@ describe("modal de lançamento", () => {
     expect(bloco.textContent).toContain("A confirmar (1)");
     expect(screen.getByTestId("month-estimated").textContent).toContain("200,00");
 
-    // Série variável abre o ajuste, mas não tem reajuste por percentual.
+    // Série variável abre o ajuste, mas não tem reajuste.
     await abrirEdicao("Conta de luz");
     fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
     await screen.findByRole("dialog", { name: "Ajustar recorrência" });
-    expect(screen.queryByRole("button", { name: "Reajustar por percentual" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Reajustar" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
 
     fireEvent.click(within(bloco).getByRole("button", { name: "Confirmar Conta de luz" }));

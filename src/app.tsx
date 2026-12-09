@@ -10,7 +10,7 @@ import type { Asset } from "./domain/model/asset";
 import { isAlive } from "./domain/model/base";
 import type { Book } from "./domain/model/book";
 import type { Debt } from "./domain/model/debt";
-import type { RecurrenceRule } from "./domain/model/recurrence";
+import type { Recurrence, RecurrenceRule } from "./domain/model/recurrence";
 import type { ReserveKind, ReserveMovement } from "./domain/model/reserve";
 import type { Transaction, TransactionDraft, TransactionKind } from "./domain/model/transaction";
 import {
@@ -54,7 +54,6 @@ import type { OnboardingStore } from "./features/onboarding/store";
 import { OnboardingWizard } from "./features/onboarding/wizard";
 import { ProfilePage } from "./features/profile/profile-page";
 import type { ProfileStore } from "./features/profile/store";
-import { AdjustSheet } from "./features/recurrence/adjust-sheet";
 import { ConfirmSheet } from "./features/recurrence/confirm-sheet";
 import { RecoveryBanner, RecoverySheet } from "./features/recurrence/recovery-sheet";
 import { SeriesSheet } from "./features/recurrence/series-sheet";
@@ -193,6 +192,11 @@ type ReserveSheet =
 
 const RESERVE_LIST: ReserveView = { kind: "list" };
 
+/** Nome do sheet de ajuste da série: compra parcelada não é "recorrência" para quem a lê. */
+function seriesTitle(series: Recurrence | undefined): string {
+  return series?.installments != null ? "Ajustar parcelas" : "Ajustar recorrência";
+}
+
 function reserveSheetTitle(sheet: ReserveSheet | null): string {
   if (sheet?.kind === "withdraw") return sheet.editing === null ? "Retirar" : "Editar retirada";
   return sheet?.editing ? "Editar guardado" : "Guardar";
@@ -265,7 +269,6 @@ function AppContent({
   // Série em reajuste, ou null. Aberto a partir de uma ocorrência no
   // assistente, que fecha antes: dois <dialog> modais empilhados disputariam
   // o foco e o Esc.
-  const [adjusting, setAdjusting] = useState<Ulid | null>(null);
   // Estimativa em confirmação, ou null. Aberta pelo bloco "A confirmar".
   const [confirming, setConfirming] = useState<Transaction | null>(null);
   // Ocorrência a partir da qual se ajusta a recorrência, ou null. Aberto pelo
@@ -526,7 +529,6 @@ function AppContent({
   const otherSheetOpen =
     modalOpen ||
     importing ||
-    adjusting !== null ||
     confirming !== null ||
     seriesOf !== null ||
     classifying ||
@@ -742,7 +744,6 @@ function AppContent({
   const anySheetOpen =
     modalOpen ||
     importing ||
-    adjusting !== null ||
     similar !== null ||
     (recovering && lost.length > 0) ||
     classifying ||
@@ -1097,30 +1098,6 @@ function AppContent({
         )}
       </Modal>
 
-      {/*
-        Este Modal tem que ficar DEPOIS do de lançamento: os efeitos rodam na
-        ordem do JSX, e o `close()` do lançamento (que devolve o foco) precisa
-        rodar antes do `showModal()` deste.
-      */}
-      <Modal open={adjusting !== null} title="Reajustar série" onClose={() => setAdjusting(null)}>
-        {adjusting !== null && (
-          <AdjustSheet
-            key={adjusting}
-            state={state}
-            recurrenceId={adjusting}
-            today={today}
-            onConfirm={(input) => {
-              setAdjusting(null);
-              void recurrence.adjustSeries(input).catch(ignoreHandled);
-            }}
-            onRemove={(id) => {
-              void recurrence.removeAdjustment(id).catch(ignoreHandled);
-            }}
-            onClose={() => setAdjusting(null)}
-          />
-        )}
-      </Modal>
-
       <Modal
         open={similar !== null}
         title="Aplicar às semelhantes"
@@ -1255,7 +1232,17 @@ function AppContent({
         )}
       </Modal>
 
-      <Modal open={seriesOf !== null} title="Ajustar recorrência" onClose={() => setSeriesOf(null)}>
+      {/*
+        Este Modal tem que ficar DEPOIS do de lançamento: os efeitos rodam na ordem do JSX, e o
+        `close()` do lançamento (que devolve o foco) precisa rodar antes do `showModal()` deste.
+      */}
+      <Modal
+        open={seriesOf !== null}
+        title={seriesTitle(
+          seriesOf === null ? undefined : state.recurrences[seriesOf.recurrenceId ?? ""],
+        )}
+        onClose={() => setSeriesOf(null)}
+      >
         {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
         {seriesOf !== null && (
           <SeriesSheet
@@ -1264,14 +1251,15 @@ function AppContent({
             record={seriesOf}
             today={today}
             paymentMethods={pickableMethods}
-            onSave={(change) =>
-              change.scope === "following"
+            onSave={(change) => {
+              // O reajuste é gravado na série, e não na ocorrência aberta.
+              if (change.readjust !== null) return recurrence.adjustSeries(change.readjust);
+              return change.scope === "following"
                 ? recurrence.editFollowing(seriesOf.id, change.draft, change.extras)
-                : store.edit(seriesOf.id, change.draft)
-            }
-            onReadjust={(recurrenceId) => {
-              setSeriesOf(null);
-              setAdjusting(recurrenceId);
+                : store.edit(seriesOf.id, change.draft);
+            }}
+            onRemoveAdjustment={(id) => {
+              void recurrence.removeAdjustment(id).catch(ignoreHandled);
             }}
             onClose={() => setSeriesOf(null)}
           />

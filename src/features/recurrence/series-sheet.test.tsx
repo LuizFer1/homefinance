@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/preact";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stableEntityIdV1 } from "../../domain/ids/stable-id";
 import { type AppState, EMPTY_APP_STATE } from "../../domain/model/app-state";
@@ -78,7 +78,7 @@ function estado(rows: Transaction[], series: Recurrence = SERIE): AppState {
 function montar(options: { rows?: Transaction[]; series?: Recurrence } = {}) {
   const rows = options.rows ?? [OUT, NOV, DEZ];
   const onSave = vi.fn<(change: SeriesChange) => Promise<void>>(async () => {});
-  const onReadjust = vi.fn();
+  const onRemoveAdjustment = vi.fn();
   const onClose = vi.fn();
   render(
     <SeriesSheet
@@ -87,20 +87,26 @@ function montar(options: { rows?: Transaction[]; series?: Recurrence } = {}) {
       today="2026-11-27"
       paymentMethods={[BOLETO]}
       onSave={onSave}
-      onReadjust={onReadjust}
+      onRemoveAdjustment={onRemoveAdjustment}
       onClose={onClose}
     />,
   );
-  return { onSave, onReadjust, onClose };
+  return { onSave, onRemoveAdjustment, onClose };
 }
 
-function continuar() {
-  fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+function continuar(vezes = 1) {
+  for (let i = 0; i < vezes; i += 1) {
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+  }
 }
 
 describe("SeriesSheet", () => {
-  it("tem quatro etapas, com o título e o subtítulo da prancha", () => {
+  it("tem cinco etapas em 'Este e os próximos', com o título e o subtítulo da prancha", () => {
     montar();
+    const etapas = within(screen.getByRole("list", { name: "Etapas" }))
+      .getAllByRole("button")
+      .map((b) => b.getAttribute("aria-label"));
+    expect(etapas).toEqual(["Valor", "Vencimento", "Pagamento", "Encerrar", "Prévia"]);
 
     expect(screen.getByText("Ajustar recorrência")).toBeDefined();
     expect(screen.getByText("Conta de água · mensal")).toBeDefined();
@@ -110,6 +116,19 @@ describe("SeriesSheet", () => {
     continuar();
     expect(screen.getByText("Forma de pagamento")).toBeDefined();
     continuar();
+    expect(screen.getByText("Encerrar esta recorrência")).toBeDefined();
+  });
+
+  it("'Só este mês' não tem a etapa Encerrar, e reajustar tem só Valor e Prévia", () => {
+    montar();
+    const etapas = () =>
+      within(screen.getByRole("list", { name: "Etapas" }))
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label"));
+    fireEvent.click(screen.getByRole("radio", { name: "Só este mês" }));
+    expect(etapas()).toEqual(["Valor", "Vencimento", "Pagamento", "Prévia"]);
+    fireEvent.click(screen.getByRole("radio", { name: "Reajustar" }));
+    expect(etapas()).toEqual(["Valor", "Prévia"]);
   });
 
   it("o campo de valor é o AmountField, com R$ e a legenda dos centavos", () => {
@@ -130,9 +149,7 @@ describe("SeriesSheet", () => {
     fireEvent.input(screen.getByLabelText(/Valor a partir de novembro/), {
       target: { value: "10235" },
     });
-    continuar();
-    continuar();
-    continuar();
+    continuar(4);
     expect(screen.queryByText(/dez vezes/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
@@ -140,9 +157,7 @@ describe("SeriesSheet", () => {
     fireEvent.input(screen.getByLabelText(/Valor a partir de novembro/), {
       target: { value: "96000" },
     });
-    continuar();
-    continuar();
-    continuar();
+    continuar(4);
     expect(screen.getByText(/dez vezes maior/)).toBeDefined();
   });
 
@@ -154,23 +169,24 @@ describe("SeriesSheet", () => {
     expect(screen.queryByLabelText(/Valor a partir de/)).toBeNull();
     expect(screen.getByText("Valor estimado · média")).toBeDefined();
     expect(screen.getByText("Valor estimado · média")).toBeDefined();
-    // A série segue fixa até salvar: o percentual continua à mão.
-    expect(screen.getByRole("button", { name: "Reajustar por percentual" })).toBeDefined();
+    // A série segue fixa até salvar: o reajuste continua à mão.
+    expect(screen.getByRole("radio", { name: "Reajustar" })).toBeDefined();
   });
 
-  it("'Reajustar por percentual' abre o reajuste da série", () => {
-    const { onReadjust } = montar();
-
-    fireEvent.click(screen.getByRole("button", { name: "Reajustar por percentual" }));
-
-    expect(onReadjust).toHaveBeenCalledWith(SERIE.id);
+  it("série de valor variável não oferece Reajustar", () => {
+    montar({ series: { ...SERIE, variable: true } });
+    expect(screen.queryByRole("radio", { name: "Reajustar" })).toBeNull();
   });
 
-  it("o percentual aparece também em 'Só este mês'", () => {
-    montar();
-    fireEvent.click(screen.getByRole("radio", { name: "Só este mês" }));
+  it("'Reajustar' é um modo da etapa Valor: o mesmo sheet, sem trocar nem fechar nada", () => {
+    const { onClose } = montar();
 
-    expect(screen.getByRole("button", { name: "Reajustar por percentual" })).toBeDefined();
+    fireEvent.click(screen.getByRole("radio", { name: "Reajustar" }));
+
+    expect(screen.getByText("Ajustar recorrência")).toBeDefined();
+    expect(screen.getByLabelText("Valor novo")).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Percentual" })).toBeDefined();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("'Vence no dia' some na série semanal", () => {
@@ -210,7 +226,7 @@ describe("SeriesSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Menos um dia" }));
     continuar();
     fireEvent.click(screen.getByRole("radio", { name: "Boleto" }));
-    continuar();
+    continuar(2);
 
     expect(screen.getByText("De novembro em diante")).toBeDefined();
     expect(screen.getByText("Vence no dia 26")).toBeDefined();
@@ -233,8 +249,7 @@ describe("SeriesSheet", () => {
     montar({ rows: [OUT, NOV, dezMovido, jan] });
     continuar();
     fireEvent.click(screen.getByRole("button", { name: "Menos um dia" }));
-    continuar();
-    continuar();
+    continuar(3);
 
     expect(screen.getByText("Atualiza 1 lançamento já feito")).toBeDefined();
     expect(screen.getByText("Mantém 1 editado à mão")).toBeDefined();
@@ -243,7 +258,8 @@ describe("SeriesSheet", () => {
   it("encerrar exige segurar e grava o fim em hoje", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { onSave } = montar();
-    continuar();
+    // Encerrar mora na própria etapa, depois de Vencimento e Pagamento.
+    continuar(3);
 
     const hold = screen.getByRole("button", { name: /Encerrar esta recorrência/ });
     fireEvent.pointerDown(hold);
@@ -251,7 +267,6 @@ describe("SeriesSheet", () => {
       vi.advanceTimersByTime(HOLD_MS);
     });
     expect(screen.getByText(/encerra hoje/)).toBeDefined();
-    continuar();
     continuar();
 
     expect(
@@ -267,9 +282,7 @@ describe("SeriesSheet", () => {
 
   it("sem nada mudado não chega à prévia", () => {
     montar();
-    continuar();
-    continuar();
-    continuar();
+    continuar(4);
 
     expect(screen.getByRole("alert").textContent).toContain("Nada mudou");
     expect(screen.queryByRole("button", { name: "Salvar ajustes" })).toBeNull();
@@ -279,9 +292,7 @@ describe("SeriesSheet", () => {
     const { onSave, onClose } = montar();
     onSave.mockRejectedValueOnce(new Error("A série mudou em outra aba"));
     fireEvent.input(screen.getByLabelText(/Valor a partir de/), { target: { value: "12000" } });
-    continuar();
-    continuar();
-    continuar();
+    continuar(4);
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Salvar ajustes" }));
@@ -297,5 +308,77 @@ describe("SeriesSheet", () => {
 
     expect(screen.queryByRole("radio", { name: "Este e os próximos" })).toBeNull();
     expect(screen.getByLabelText(/Valor de novembro/)).toBeDefined();
+  });
+});
+
+describe("SeriesSheet: compra parcelada", () => {
+  const PARCELADA: Recurrence = {
+    ...SERIE,
+    description: "Notebook Dell (6x)",
+    installments: 6,
+    startOn: "2026-09-28",
+    endOn: "2027-02-28",
+  };
+
+  function montarParcelada() {
+    const handlers = montar({ series: PARCELADA });
+    return handlers;
+  }
+
+  it("chama-se Ajustar parcelas e diz qual parcela é", () => {
+    montarParcelada();
+
+    expect(screen.getByText("Ajustar parcelas")).toBeDefined();
+    expect(screen.queryByText("Ajustar recorrência")).toBeNull();
+    expect(screen.getByText("Notebook Dell (6x) · parcela 3 de 6")).toBeDefined();
+  });
+
+  it("não oferece percentual: Reajustar existe, mas só por valor", () => {
+    montarParcelada();
+
+    expect(screen.queryByRole("button", { name: "Reajustar por percentual" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Reajustar" }));
+
+    expect(screen.getByLabelText("Valor novo")).toBeDefined();
+    expect(screen.queryByRole("radio", { name: "Percentual" })).toBeNull();
+    expect(screen.queryByLabelText("Percentual (%)")).toBeNull();
+  });
+
+  it("não oferece 'O valor muda todo mês': a parcela é fixa", () => {
+    montarParcelada();
+    expect(screen.queryByRole("checkbox", { name: /O valor muda todo mês/ })).toBeNull();
+  });
+
+  it("Encerrar é uma etapa própria, e a de Vencimento só tem o dia", () => {
+    montarParcelada();
+    continuar();
+
+    expect(screen.getByText("Vence no dia")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Encerrar as parcelas/ })).toBeNull();
+
+    continuar(2);
+    expect(screen.getByRole("button", { name: /Encerrar as parcelas/ })).toBeDefined();
+    expect(screen.getByText(/cancela as parcelas que ainda não foram lançadas/)).toBeDefined();
+  });
+
+  it("encerrar as parcelas exige segurar e a prévia e o botão falam de parcelas", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { onSave } = montarParcelada();
+    continuar(3);
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: /Encerrar as parcelas/ }));
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS);
+    });
+    continuar();
+
+    expect(
+      screen.getByText("As parcelas que faltam deixam de ser lançadas depois de hoje"),
+    ).toBeDefined();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Encerrar parcelas" }));
+    });
+    expect(onSave.mock.calls[0]?.[0].scope).toBe("following");
+    expect(onSave.mock.calls[0]?.[0].extras).toMatchObject({ endOn: "2026-11-27" });
   });
 });

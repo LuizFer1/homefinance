@@ -32,6 +32,11 @@ export interface SegmentedProps<T extends string> {
   /** Texto de 13px para caber cinco opções na largura do celular (Frequência). */
   dense?: boolean;
   /**
+   * Largura pelo conteúdo, e não igual para todas: com rótulos de comprimentos muito diferentes
+   * ("Só este mês", "Este e os próximos", "Reajustar") a divisão igual cortava o mais longo.
+   */
+  fit?: boolean;
+  /**
    * @deprecated Legado (Reservas 2f): o trilho `surface-2` já se destaca de um card `surface`,
    * então a prop não muda mais nada. Fica para não quebrar os chamadores.
    */
@@ -59,6 +64,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   dense = false,
+  fit = false,
   class: className = "",
 }: SegmentedProps<T>) {
   return (
@@ -79,7 +85,7 @@ export function Segmented<T extends string>({
           return (
             <label
               key={option.value}
-              class={`hf-press flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5
+              class={`hf-press flex min-w-0 ${fit ? "flex-auto px-1" : "flex-1"} cursor-pointer items-center justify-center gap-1.5
                 ${dense ? "px-0.5 text-[13px]" : "text-sm"} has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent
                 h-10 rounded-full
                 ${on ? toneOn : "font-semibold text-muted"}

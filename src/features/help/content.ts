@@ -300,7 +300,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "O aluguel subiu. Como reajusto uma série?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Abra uma ocorrência da série e toque em **Ajustar recorrência**. Lá você muda o valor, o vencimento e a forma de pagamento, e vê uma prévia antes de salvar. Para aplicar um percentual, use **Reajustar por percentual**.",
+      "Abra uma ocorrência da série e toque em **Ajustar recorrência**. Lá você muda o valor, o vencimento e a forma de pagamento, e vê uma prévia antes de salvar. Para aplicar um percentual, escolha **Reajustar** na etapa Valor e depois **Percentual**. Compra parcelada abre como **Ajustar parcelas**, sem percentual, e **Encerrar** tem etapa própria.",
       "Os lançamentos já feitos a partir do mês escolhido acompanham o reajuste, menos os que você editou à mão. A prévia mostra quantos são atualizados. Os anteriores não mudam, e excluir um reajuste não altera o que já foi gerado. Série de valor variável não tem reajuste, porque o valor dela é a média.",
       "Também dá para mudar o valor, a categoria, a forma de pagamento ou a descrição direto num lançamento da série: ao salvar, o app pergunta **Só este** ou **Este e os próximos**. Os anteriores nunca mudam.",
     ],
@@ -317,9 +317,9 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
           "**Só este mês** muda apenas a ocorrência. **Este e os próximos** leva a mudança para a série.",
       },
       {
-        title: "Para um percentual, toque em **Reajustar por percentual**",
+        title: "Para um percentual, escolha **Reajustar**",
         detail:
-          "Na etapa **Valor**. Informe a partir de qual mês vale e o percentual, ou o valor novo.",
+          "Na etapa **Valor**, sem sair do sheet. Informe a partir de qual mês vale e o percentual (toque em **Percentual**), ou o valor novo.",
       },
     ],
   },
