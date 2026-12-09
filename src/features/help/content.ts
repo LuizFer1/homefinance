@@ -367,7 +367,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
       "Sim. Ao editar um lançamento e salvar com outra categoria, se houver outros do mesmo tipo e com a mesma descrição em categoria diferente, abre **Aplicar às semelhantes**. A descrição precisa ser inteira igual depois de normalizada: acento, caixa, pontuação e números não contam, então Uber Trip 123 e UBER TRIP 456 são o mesmo lugar. Só a primeira palavra igual não basta.",
-      "Primeiro você vê a contagem e a lista, com todos marcados (dá para desmarcar um a um). Na segunda etapa, a prévia mostra de qual categoria cada um sai e para qual vai. Só o botão **Aplicar** grava, tudo de uma vez: se algo falhar, nada muda. Em **Agora não**, nenhum outro lançamento é alterado.",
+      "Primeiro você vê a contagem e a lista, com todos marcados (dá para desmarcar um a um). Na segunda etapa, a prévia mostra a data e a categoria de destino de cada um. Só o botão **Aplicar categoria** grava, tudo de uma vez: se algo falhar, nada muda. Em **Cancelar**, nenhum outro lançamento é alterado.",
     ],
   },
   "budgets-set": {
@@ -716,7 +716,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como importo um arquivo exportado?",
     link: { label: "Abrir Ajustes", target: "config" },
     answer: [
-      "Em Ajustes, no grupo **Seus dados**, toque em **Importar backup** e escolha o arquivo homefinance-AAAA-MM-DD.json gerado em **Exportar dados**. O app confere o arquivo e, na etapa **Prévia**, mostra por tabela quantas linhas são novas, atualizadas, apagadas ou ignoradas. Nada é gravado até você tocar em **Importar N linhas**. Funciona sem internet.",
+      "Em Ajustes, no grupo **Seus dados**, toque em **Importar backup** e escolha o arquivo homefinance-AAAA-MM-DD.json gerado em **Exportar dados**. O app confere o arquivo e, na etapa **Prévia**, lista só o que muda (o que é novo ou mais recente que o do aparelho) e diz quantos itens já estavam aqui. Nada é gravado até você tocar em **Importar**. Funciona sem internet.",
       "Importar nunca apaga o que já está no aparelho. Uma linha do arquivo só substitui a daqui se for mais recente; se a linha daqui for mais nova, ela fica. Um item que você apagou depois de exportar continua apagado, e importar o mesmo arquivo duas vezes não muda nada na segunda.",
       "Se o arquivo estiver quebrado, não for do HomeFinance ou vier de uma versão mais nova do app, ele é recusado inteiro e nada é gravado. Suas credenciais do hub e o perfil que é seu neste aparelho não mudam. Se você usa o hub, o que entrou é enviado na próxima sincronização.",
     ],

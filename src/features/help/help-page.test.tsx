@@ -126,7 +126,7 @@ describe("HelpPage", () => {
 
     const strong = [...container.querySelectorAll("article strong")].map((el) => el.textContent);
     expect(strong).toContain("Aplicar às semelhantes");
-    expect(strong).toContain("Agora não");
+    expect(strong).toContain("Cancelar");
     expect(container.textContent).not.toContain("**");
   });
 
