@@ -1,8 +1,10 @@
 import { isValidCardDay, MAX_CARD_DAY, MIN_CARD_DAY } from "../../domain/cards/card";
 import { onlyDigits } from "../../domain/money/mask";
 import { Icon } from "../icons/icon";
-import { LABEL } from "../ui/field";
+import { FIELD_ERROR } from "../ui/field";
+import { Field, fieldErrorId } from "../ui/form-field";
 import { IconField } from "../ui/icon-field";
+import type { FieldProblem } from "../ui/use-field-focus";
 
 export interface CardFieldsValue {
   bank: string;
@@ -19,16 +21,36 @@ export function parseCardDay(text: string): number | null {
   return isValidCardDay(day) ? day : null;
 }
 
-/** Nulo se os três campos servem; senão a mensagem do primeiro que não serve. */
-export function cardFieldsProblem(value: CardFieldsValue): string | null {
-  if (value.bank.trim() === "") return "Informe o banco do cartão.";
+/** Ids dos três campos, a partir do prefixo (`CardFields` usa os mesmos). */
+export function cardFieldIds(idPrefix = "card") {
+  return { bank: `${idPrefix}-bank`, closing: `${idPrefix}-closing`, due: `${idPrefix}-due` };
+}
+
+/**
+ * Nulo se os três campos servem; senão o campo e a mensagem do primeiro que não serve,
+ * na ordem da tela (banco, fechamento, vencimento).
+ */
+export function cardFieldsIssue(value: CardFieldsValue, idPrefix = "card"): FieldProblem | null {
+  const ids = cardFieldIds(idPrefix);
+  if (value.bank.trim() === "") return { field: ids.bank, message: "Informe o banco do cartão." };
   if (parseCardDay(value.closingDay) === null) {
-    return `Informe o dia de fechamento, de ${MIN_CARD_DAY} a ${MAX_CARD_DAY}.`;
+    return {
+      field: ids.closing,
+      message: `Informe o dia de fechamento, de ${MIN_CARD_DAY} a ${MAX_CARD_DAY}.`,
+    };
   }
   if (parseCardDay(value.dueDay) === null) {
-    return `Informe o dia de vencimento, de ${MIN_CARD_DAY} a ${MAX_CARD_DAY}.`;
+    return {
+      field: ids.due,
+      message: `Informe o dia de vencimento, de ${MIN_CARD_DAY} a ${MAX_CARD_DAY}.`,
+    };
   }
   return null;
+}
+
+/** Só a mensagem de `cardFieldsIssue`, para quem não aponta o campo. */
+export function cardFieldsProblem(value: CardFieldsValue): string | null {
+  return cardFieldsIssue(value)?.message ?? null;
 }
 
 export function cardFieldsOf(row: {
@@ -48,6 +70,8 @@ export interface CardFieldsProps {
   onChange: (next: CardFieldsValue) => void;
   /** Prefixo dos ids, para duas instâncias na mesma tela não dividirem `for`. */
   idPrefix?: string;
+  /** Erro de um dos três campos (o `field` é um dos `cardFieldIds`); desenhado sob ele. */
+  error?: FieldProblem | null;
 }
 
 const STEP_BUTTON =
@@ -62,6 +86,7 @@ interface DayRowProps {
   id: string;
   value: string;
   onChange: (digits: string) => void;
+  error: string | null;
 }
 
 /**
@@ -71,7 +96,7 @@ interface DayRowProps {
  * digitar "20" é mais rápido que tocar 15 vezes, e o filtro de dígitos cobre colar.
  * Os botões andam de um em um e param em 1 e 31, o intervalo que `parseCardDay` aceita.
  */
-function DayRow({ title, hint, label, id, value, onChange }: DayRowProps) {
+function DayRow({ title, hint, label, id, value, onChange, error }: DayRowProps) {
   const current = parseCardDay(value);
   const step = (delta: number) => {
     const base = current ?? (delta > 0 ? MIN_CARD_DAY - 1 : MAX_CARD_DAY + 1);
@@ -79,49 +104,61 @@ function DayRow({ title, hint, label, id, value, onChange }: DayRowProps) {
   };
 
   return (
-    <div class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-4 py-2.5">
-      <div class="min-w-0 flex-1">
-        <p class="text-[15px] font-semibold">{title}</p>
-        <p class="text-[13px] text-muted">{hint}</p>
-      </div>
-      <div class="flex items-center gap-0.5">
-        <button
-          type="button"
-          aria-label={`Menos ${label.toLocaleLowerCase("pt-BR")}`}
-          disabled={current !== null && current <= MIN_CARD_DAY}
-          onClick={() => step(-1)}
-          class={STEP_BUTTON}
-        >
-          <Icon name="minus" size={16} />
-        </button>
-        <input
-          id={id}
-          type="text"
-          inputmode="numeric"
-          autocomplete="off"
-          aria-label={label}
-          placeholder="Dia"
-          class="hf-num w-12 min-w-0 bg-transparent text-center text-[17px] font-semibold
+    <div>
+      <div
+        class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-4 py-2.5
+        has-[[aria-invalid=true]]:shadow-[inset_0_0_0_2px_var(--color-danger)]"
+      >
+        <div class="min-w-0 flex-1">
+          <p class="text-[15px] font-semibold">{title}</p>
+          <p class="text-[13px] text-muted">{hint}</p>
+        </div>
+        <div class="flex items-center gap-0.5">
+          <button
+            type="button"
+            aria-label={`Menos ${label.toLocaleLowerCase("pt-BR")}`}
+            disabled={current !== null && current <= MIN_CARD_DAY}
+            onClick={() => step(-1)}
+            class={STEP_BUTTON}
+          >
+            <Icon name="minus" size={16} />
+          </button>
+          <input
+            id={id}
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            aria-label={label}
+            aria-invalid={error !== null ? true : undefined}
+            aria-describedby={error !== null ? fieldErrorId(id) : undefined}
+            placeholder="Dia"
+            class="hf-num w-12 min-w-0 bg-transparent text-center text-[17px] font-semibold
             outline-none placeholder:text-muted placeholder:font-normal"
-          value={value}
-          onInput={(event) => {
-            const input = event.currentTarget;
-            const digits = onlyDigits(input.value).slice(0, 2);
-            // Regrava o campo: uma letra não muda o estado, e o Preact não re-renderiza.
-            input.value = digits;
-            onChange(digits);
-          }}
-        />
-        <button
-          type="button"
-          aria-label={`Mais ${label.toLocaleLowerCase("pt-BR")}`}
-          disabled={current !== null && current >= MAX_CARD_DAY}
-          onClick={() => step(1)}
-          class={STEP_BUTTON}
-        >
-          <Icon name="plus" size={16} />
-        </button>
+            value={value}
+            onInput={(event) => {
+              const input = event.currentTarget;
+              const digits = onlyDigits(input.value).slice(0, 2);
+              // Regrava o campo: uma letra não muda o estado, e o Preact não re-renderiza.
+              input.value = digits;
+              onChange(digits);
+            }}
+          />
+          <button
+            type="button"
+            aria-label={`Mais ${label.toLocaleLowerCase("pt-BR")}`}
+            disabled={current !== null && current >= MAX_CARD_DAY}
+            onClick={() => step(1)}
+            class={STEP_BUTTON}
+          >
+            <Icon name="plus" size={16} />
+          </button>
+        </div>
       </div>
+      {error !== null && (
+        <p id={fieldErrorId(id)} role="alert" class={FIELD_ERROR}>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -131,29 +168,32 @@ function DayRow({ title, hint, label, id, value, onChange }: DayRowProps) {
  * aceitam só dígitos (o `inputmode` abre o teclado numérico, e o filtro cobre
  * colar texto); 1–31 é validado por quem usa, na hora de avançar.
  */
-export function CardFields({ value, onChange, idPrefix = "card" }: CardFieldsProps) {
+export function CardFields({ value, onChange, idPrefix = "card", error = null }: CardFieldsProps) {
+  const ids = cardFieldIds(idPrefix);
+  const errorOf = (id: string) => (error?.field === id ? error.message : null);
   return (
     <>
-      <label class={LABEL} for={`${idPrefix}-bank`}>
-        Banco
-      </label>
-      <IconField
-        id={`${idPrefix}-bank`}
-        icon="credit-card"
-        type="text"
-        autocomplete="off"
-        placeholder="Nubank, Itaú, Inter…"
-        class="mt-2"
-        value={value.bank}
-        onInput={(event) => onChange({ ...value, bank: event.currentTarget.value })}
-      />
+      <Field id={ids.bank} label="Banco" error={errorOf(ids.bank)}>
+        {(control) => (
+          <IconField
+            {...control}
+            icon="credit-card"
+            type="text"
+            autocomplete="off"
+            placeholder="Nubank, Itaú, Inter…"
+            value={value.bank}
+            onInput={(event) => onChange({ ...value, bank: event.currentTarget.value })}
+          />
+        )}
+      </Field>
 
       <div class="mt-4 space-y-3">
         <DayRow
           title="Fecha no dia"
           hint="Depois, vai para a próxima"
           label="Fechamento"
-          id={`${idPrefix}-closing`}
+          id={ids.closing}
+          error={errorOf(ids.closing)}
           value={value.closingDay}
           onChange={(closingDay) => onChange({ ...value, closingDay })}
         />
@@ -161,7 +201,8 @@ export function CardFields({ value, onChange, idPrefix = "card" }: CardFieldsPro
           title="Vence no dia"
           hint="Entra em Próximas saídas"
           label="Vencimento"
-          id={`${idPrefix}-due`}
+          id={ids.due}
+          error={errorOf(ids.due)}
           value={value.dueDay}
           onChange={(dueDay) => onChange({ ...value, dueDay })}
         />

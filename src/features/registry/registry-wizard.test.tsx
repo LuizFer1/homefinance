@@ -79,6 +79,23 @@ describe("navegação entre etapas", () => {
     expect(screen.getByRole("alert").textContent).toBe("Informe um nome.");
   });
 
+  it("o erro do nome fica sob o campo, que é marcado, ganha foco e perde o erro ao digitar", () => {
+    montar();
+
+    continuar();
+
+    const campo = screen.getByRole("textbox", { name: "Nome" });
+    const alerta = screen.getByRole("alert");
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
+
+    digitarNome("Mercado");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo.getAttribute("aria-invalid")).toBeNull();
+  });
+
   it("bloqueia avanço com nome duplicado", () => {
     // Validacao de produto, no formulario e nao no dominio: depois do sync duas
     // pessoas podem criar "Mercado" ao mesmo tempo legitimamente, e o banco
@@ -88,7 +105,7 @@ describe("navegação entre etapas", () => {
 
     continuar();
 
-    expect(screen.getByRole("alert").textContent).toBe("Ja existe um item com esse nome.");
+    expect(screen.getByRole("alert").textContent).toBe("Já existe um item com esse nome.");
   });
 
   it("deixa avançar com o próprio nome ao editar", () => {
@@ -459,7 +476,7 @@ describe("cartão de crédito", () => {
 
     continuar();
 
-    expect(screen.getByRole("alert").textContent).toMatch(/ja existe/i);
+    expect(screen.getByRole("alert").textContent).toMatch(/já existe/i);
   });
 
   it("a prévia mostra o ciclo do cartão", () => {

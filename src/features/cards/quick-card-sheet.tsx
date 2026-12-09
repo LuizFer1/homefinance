@@ -6,13 +6,15 @@ import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
+import { Field } from "../ui/form-field";
 import { IconField } from "../ui/icon-field";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
+import { type FieldProblem, useFieldFocus } from "../ui/use-field-focus";
 import { useSwipeNav } from "../ui/use-swipe-nav";
-import { CardFields, type CardFieldsValue, cardFieldsProblem, parseCardDay } from "./card-fields";
+import { CardFields, type CardFieldsValue, cardFieldsIssue, parseCardDay } from "./card-fields";
 import { CardMark } from "./card-mark";
 import { cardDraft } from "./plan";
 
@@ -57,32 +59,50 @@ export function QuickCardSheet({
   const [card, setCard] = useState<CardFieldsValue>({ bank: "", closingDay: "", dueDay: "" });
   const [name, setName] = useState("");
   const [color, setColor] = useState<ColorToken>("violet");
+  // Falha ao gravar (rede/IndexedDB): fica no pé. Erro de campo mora sob o campo.
   const [problem, setProblem] = useState<string | null>(null);
+  // Tocou "Continuar" com a etapa inválida: guarda o campo culpado. O erro acompanha esse
+  // campo e some quando ele é corrigido, sem acusar o seguinte antes de outro toque.
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const requestFocus = useFieldFocus();
   const [saving, setSaving] = useState(false);
 
   const bank = card.bank.trim();
   const effectiveName = name.trim() !== "" ? name.trim() : bank;
   const duplicate =
     effectiveName !== "" && existingNames.some((n) => normalize(n) === normalize(effectiveName));
-  const cardProblem = cardFieldsProblem(card);
-  const nameProblem = duplicate ? "Já existe uma forma de pagamento com esse nome." : null;
-  const maxReachable = cardProblem !== null ? 0 : nameProblem !== null ? 1 : STEPS.length - 1;
+  const cardIssue = cardFieldsIssue(card, "quick-card");
+  const nameIssue: FieldProblem | null = duplicate
+    ? { field: "quick-card-name", message: "Já existe uma forma de pagamento com esse nome." }
+    : null;
+  const maxReachable = cardIssue !== null ? 0 : nameIssue !== null ? 1 : STEPS.length - 1;
   const current = STEPS[step] ?? STEPS[0];
   const isLast = step === STEPS.length - 1;
 
+  /** O problema que impede sair da etapa `index`, ou nulo. */
+  function issueAt(index: number): FieldProblem | null {
+    return index === 0 ? cardIssue : index === 1 ? nameIssue : null;
+  }
+
+  /** Marca a etapa culpada, leva o foco ao campo e devolve `true` se barrou. */
+  function block(upTo: number): boolean {
+    for (let at = 0; at < upTo; at++) {
+      const issue = issueAt(at);
+      if (issue === null) continue;
+      setBlocked(issue.field ?? null);
+      setProblem(null);
+      setStep(at);
+      requestFocus(issue.field);
+      return true;
+    }
+    return false;
+  }
+
   function goTo(index: number) {
     const target = Math.max(0, Math.min(index, STEPS.length - 1));
-    if (target > step) {
-      if (cardProblem !== null) {
-        setProblem(cardProblem);
-        return;
-      }
-      if (target > 1 && nameProblem !== null) {
-        setProblem(nameProblem);
-        return;
-      }
-    }
+    if (target > step && block(target)) return;
     setProblem(null);
+    setBlocked(null);
     setDir(target < step ? "back" : "next");
     setStep(target);
   }
@@ -103,16 +123,7 @@ export function QuickCardSheet({
   async function handleSubmit(event: Event) {
     event.preventDefault();
     if (saving || !isLast) return;
-    if (cardProblem !== null) {
-      setStep(0);
-      setProblem(cardProblem);
-      return;
-    }
-    if (nameProblem !== null) {
-      setStep(1);
-      setProblem(nameProblem);
-      return;
-    }
+    if (block(STEPS.length - 1)) return;
     setSaving(true);
     setProblem(null);
     try {
@@ -164,23 +175,34 @@ export function QuickCardSheet({
         style={swipe.style}
       >
         <div key={step} data-dir={dir} class="hf-step mt-4">
-          {step === 0 && <CardFields idPrefix="quick-card" value={card} onChange={setCard} />}
+          {step === 0 && (
+            <CardFields
+              idPrefix="quick-card"
+              value={card}
+              onChange={setCard}
+              error={blocked !== null && cardIssue?.field === blocked ? cardIssue : null}
+            />
+          )}
 
           {step === 1 && (
             <>
-              <label class={LABEL} for="quick-card-name">
-                Nome
-              </label>
-              <IconField
+              <Field
                 id="quick-card-name"
-                icon="credit-card"
-                type="text"
-                autocomplete="off"
-                placeholder={bank}
-                class="mt-2"
-                value={name}
-                onInput={(event) => setName(event.currentTarget.value)}
-              />
+                label="Nome"
+                error={blocked !== null ? (nameIssue?.message ?? null) : null}
+              >
+                {(control) => (
+                  <IconField
+                    {...control}
+                    icon="credit-card"
+                    type="text"
+                    autocomplete="off"
+                    placeholder={bank}
+                    value={name}
+                    onInput={(event) => setName(event.currentTarget.value)}
+                  />
+                )}
+              </Field>
               <p class={HINT}>Em branco, vale o banco ({bank}).</p>
               <p class={`${LABEL} mt-4`}>Cor do cartão</p>
               <Swatches

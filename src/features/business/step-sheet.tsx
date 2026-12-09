@@ -68,9 +68,10 @@ export function StepSheet({
   const [dir, setDir] = useState<"next" | "back">("next");
   // Falha ao gravar/excluir: fica até a pessoa navegar ou tentar de novo.
   const [problem, setProblem] = useState<string | null>(null);
-  // Tentou avançar com a etapa inválida: o aviso acompanha o campo e some quando ela
-  // corrige, em vez de ficar grudado depois do erro já resolvido.
-  const [blocked, setBlocked] = useState(false);
+  // Tentou avançar com a etapa inválida: guarda o campo culpado ("" se a mensagem não tem
+  // campo). O aviso acompanha esse campo e some quando ele é corrigido, em vez de ficar
+  // grudado depois do erro já resolvido, e sem acusar o campo seguinte antes do toque.
+  const [blocked, setBlocked] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const requestFocus = useFieldFocus();
 
@@ -82,8 +83,9 @@ export function StepSheet({
   function goTo(requested: number) {
     const target = Math.max(0, Math.min(requested, maxReachable));
     setProblem(null);
-    setBlocked(target < requested);
-    if (target < requested) requestFocus(validate(target)?.field);
+    const culprit = target < requested ? validate(target) : null;
+    setBlocked(culprit === null ? null : (culprit.field ?? ""));
+    if (culprit !== null) requestFocus(culprit.field);
     if (target === index) return;
     setDir(target < index ? "back" : "next");
     setIndex(target);
@@ -106,7 +108,7 @@ export function StepSheet({
     if (busy) return;
     setBusy(true);
     setProblem(null);
-    setBlocked(false);
+    setBlocked(null);
     try {
       await work();
       onClose();
@@ -127,7 +129,8 @@ export function StepSheet({
   }
 
   // Recalculado a cada render: corrigir o campo apaga o erro sem novo toque.
-  const blockedProblem = blocked ? validate(index) : null;
+  const current = blocked !== null ? validate(index) : null;
+  const blockedProblem = current !== null && (current.field ?? "") === blocked ? current : null;
   const context: StepContext = {
     error: (id) => (blockedProblem?.field === id ? blockedProblem.message : null),
   };
