@@ -212,8 +212,18 @@ describe("UncategorizedSheet", () => {
         hist: state.transactions.hist as NonNullable<typeof state.transactions.hist>,
       },
     };
-    render(<UncategorizedSheet state={limpo} onApply={vi.fn()} onClose={vi.fn()} />);
+    const onClose = vi.fn();
+    render(<UncategorizedSheet state={limpo} onApply={vi.fn()} onClose={onClose} />);
     expect(screen.getByRole("heading", { name: "Tudo classificado" })).toBeDefined();
+
+    // "Fechar" mora no rodapé fixo do sheet, o mesmo lugar do botão final das outras etapas.
+    // O X do cabeçalho tem o mesmo nome acessível: o do rodapé é o que mostra o texto.
+    const fechar = screen
+      .getAllByRole("button", { name: "Fechar" })
+      .find((botao) => botao.textContent === "Fechar") as HTMLElement;
+    expect(fechar.parentElement?.className).toContain("sticky");
+    fireEvent.click(fechar);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

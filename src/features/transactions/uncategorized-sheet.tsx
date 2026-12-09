@@ -123,9 +123,12 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
         <div class="mt-6">
           <h3 class="text-lg font-medium">Tudo classificado</h3>
           <p class={HINT}>Nenhum lançamento está sem categoria.</p>
-          <div class="mt-5">
-            <Button onClick={onClose}>Fechar</Button>
-          </div>
+          {/* No rodapé, como em toda etapa: um "Fechar" solto no corpo deixava o sheet meio vazio. */}
+          <SheetFooter>
+            <Button class="flex-1" onClick={onClose}>
+              Fechar
+            </Button>
+          </SheetFooter>
         </div>
       ) : (
         <>
