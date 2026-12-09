@@ -225,6 +225,46 @@ describe("App", () => {
     expect(screen.getByText("Saldo total")).toBeDefined();
   });
 
+  it("Nova categoria no meio do lançamento abre o cadastro por cima, volta com ela marcada e grava", async () => {
+    const db = await cadastrado();
+    render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Lançamento" })).toBeDefined());
+    await abrirModal();
+    fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Ração" } });
+    tapAmount("45,00");
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Nova( categoria)?$/ }));
+    // O cadastro ocupa o lugar do formulário (nada de ir parar em Ajustes) e nasce com o tipo
+    // do lançamento: uma despesa em curso quer uma categoria de despesa.
+    const nome = await screen.findByRole("textbox", { name: "Nome" });
+    expect(screen.getByRole("heading", { name: "Nova categoria" })).toBeDefined();
+    expect((screen.getByRole("radio", { name: "Despesas" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    fireEvent.input(nome, { target: { value: "Pets" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar categoria" }));
+
+    // De volta ao lançamento, na etapa da categoria, com "Pets" marcada.
+    const pets = await screen.findByRole("radio", { name: "Pets" });
+    expect((pets as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/Ração/)).toBeDefined();
+    expect(screen.getByText(/45,00/)).toBeDefined();
+
+    concluirWizard();
+    await waitFor(async () => {
+      const [pet] = (await db.categories.toArray()).filter((row) => row.name === "Pets");
+      const lancamento = (await db.transactions.toArray()).find(
+        (row) => row.description === "Ração",
+      );
+      expect(pet).toBeDefined();
+      expect(lancamento?.amountMinor).toBe(4500);
+      expect(lancamento?.categoryId).toBe(pet?.id);
+    });
+  });
+
   it("competência perdida pela colisão do id: avisa, pergunta e só grava ao confirmar", async () => {
     const db = await cadastrado();
     const key = await comCompetenciaPerdida(db);

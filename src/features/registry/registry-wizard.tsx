@@ -55,6 +55,12 @@ export interface RegistryWizardProps {
   onPickCredit?: (name: string) => void;
   /** Nome já digitado, ao voltar do `QuickCardSheet` cancelado. */
   initialName?: string;
+  /**
+   * Só em categoria nova: onde ela aparece de saída. Quem abre o cadastro no meio de um
+   * lançamento passa o tipo dele (uma despesa em curso quer uma categoria de despesa); sem
+   * isto vale "Ambos", o padrão do cadastro avulso.
+   */
+  initialKind?: CategoryKind;
 }
 
 const STEPS = ["Nome", "Ícone", "Cor"] as const;
@@ -153,6 +159,7 @@ export function RegistryWizard({
   onDelete,
   onPickCredit,
   initialName = "",
+  initialKind,
 }: RegistryWizardProps) {
   const isPayment = entity === "paymentMethod";
   const [step, setStep] = useState(0);
@@ -173,7 +180,7 @@ export function RegistryWizard({
   const [categoryKind, setCategoryKind] = useState<CategoryKind>(
     !isPayment && ["expense", "income", "both"].includes(editing?.kind ?? "")
       ? (editing?.kind as CategoryKind)
-      : "both",
+      : (initialKind ?? "both"),
   );
   const [card, setCard] = useState<CardFieldsValue>(() =>
     cardFieldsOf(isPayment && editing !== null ? (editing as PaymentMethod) : {}),

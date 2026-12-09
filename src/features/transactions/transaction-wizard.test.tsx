@@ -1416,3 +1416,103 @@ describe("só este ou este e os próximos", () => {
     expect(screen.queryByRole("radio", { name: /Só este/ })).toBeNull();
   });
 });
+
+describe("Nova categoria por cima do lançamento", () => {
+  const PETS: Category = {
+    ...ALIVE,
+    id: "cat-pets",
+    name: "Pets",
+    icon: "paw-print",
+    color: "amber",
+    kind: "expense",
+  };
+
+  /** Dados preenchidos, na etapa Categoria, tocando em "Nova". */
+  function abrirNova(onCreateCategory = vi.fn().mockResolvedValue(PETS)) {
+    const handlers = montar({ onCreateCategory });
+    preencherDados("Ração", "45,00");
+    continuar();
+    fireEvent.click(screen.getByRole("button", { name: "Nova" }));
+    return { ...handlers, onCreateCategory };
+  }
+
+  it("não oferece 'Gerenciar': a etapa só cria, e gerenciar fica em Ajustes", () => {
+    montar({ onCreateCategory: vi.fn() });
+    preencherDados();
+    continuar();
+    expect(screen.queryByRole("button", { name: "Gerenciar" })).toBeNull();
+  });
+
+  it("sem onCreateCategory a grade não oferece 'Nova'", () => {
+    montar();
+    preencherDados();
+    continuar();
+    expect(screen.queryByRole("button", { name: "Nova" })).toBeNull();
+  });
+
+  it("'Nova' abre o cadastro no lugar do formulário, já com o tipo do lançamento", () => {
+    abrirNova();
+    expect(screen.getByRole("heading", { name: "Nova categoria" })).toBeDefined();
+    expect((screen.getByRole("radio", { name: "Despesas" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(screen.queryByRole("radio", { name: "Sem categoria" })).toBeNull();
+  });
+
+  it("numa receita o cadastro nasce com Receitas", () => {
+    const handlers = montar({ onCreateCategory: vi.fn() });
+    fireEvent.click(screen.getByRole("radio", { name: "Receita" }));
+    preencherDados("Freela", "300,00");
+    continuar();
+    fireEvent.click(screen.getByRole("button", { name: "Nova" }));
+    expect((screen.getByRole("radio", { name: "Receitas" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
+    expect(handlers.onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("cancelar volta ao lançamento na mesma etapa, sem categoria nova e com tudo intacto", () => {
+    const { onCreateCategory } = abrirNova();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(onCreateCategory).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Sem categoria" })).toBeDefined();
+    expect(screen.getByText(/Ração/)).toBeDefined();
+    expect(screen.getByText(/45,00/)).toBeDefined();
+  });
+
+  it("criar volta ao lançamento e marca o id criado (o App então a entrega na grade)", async () => {
+    const { onSubmit, onCreateCategory } = abrirNova();
+    fireEvent.input(screen.getByRole("textbox", { name: "Nome" }), { target: { value: "Pets" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar categoria" }));
+    });
+
+    expect(onCreateCategory).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Pets", kind: "expense" }),
+    );
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "Nova categoria" })).toBeNull();
+    // Aqui a lista de categorias é fixa (no App ela se atualiza com a gravação), então o id novo
+    // aparece como referência sem cadastro: o que prova é que ele foi marcado.
+    expect(
+      (screen.getByRole("radio", { name: "Categoria removida" }) as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(screen.getByText(/Ração/)).toBeDefined();
+  });
+
+  it("se a gravação da categoria falha, o cadastro continua aberto e nada é marcado", async () => {
+    const onCreateCategory = vi.fn().mockRejectedValue(new Error("sem espaço"));
+    abrirNova(onCreateCategory);
+    fireEvent.input(screen.getByRole("textbox", { name: "Nome" }), { target: { value: "Pets" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar categoria" }));
+    });
+
+    expect(screen.getByRole("heading", { name: "Nova categoria" })).toBeDefined();
+  });
+});

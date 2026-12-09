@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import { cardDetail, isCreditCard } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { type CategoryIndex, suggestCategory } from "../../domain/import/suggest-category";
-import type { Category } from "../../domain/model/category";
+import type { Category, CategoryDraft } from "../../domain/model/category";
 import type { PaymentMethod, PaymentMethodDraft } from "../../domain/model/payment-method";
 import {
   FREQUENCY_LABELS,
@@ -38,6 +38,8 @@ import { offersCashback } from "../../domain/transactions/cashback";
 import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
 import { MiniAvatar } from "../profile/avatar-view";
+import { RegistryWizard } from "../registry/registry-wizard";
+import { ignoreHandled } from "../session/session";
 import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
 import { DateButton, DateChips } from "../ui/date-field";
@@ -85,8 +87,12 @@ export interface TransactionWizardProps {
   onDelete?: () => void;
   /** Autor do registro em edição ("Criado por Luiz"). */
   author?: { name: string; color: string } | null;
-  /** "Gerenciar" e "+ Nova" da grade de categorias levam aos cadastros. */
-  onManageCategories?: () => void;
+  /**
+   * Grava uma categoria nova (a escrita do cadastro). Presente, a grade de categorias oferece
+   * "Nova": o cadastro abre no lugar do formulário, já com o tipo do lançamento, e volta com a
+   * categoria criada marcada. Valor e descrição digitados vivem neste componente e não se perdem.
+   */
+  onCreateCategory?: (draft: CategoryDraft) => Promise<Category>;
   /** Só em ocorrência de série: abre o "Ajustar recorrência" (valor, dia, forma, fim). */
   onAdjustRecurrence?: () => void;
   /**
@@ -180,7 +186,7 @@ export function TransactionWizard({
   paymentMethods,
   onDelete,
   author,
-  onManageCategories,
+  onCreateCategory,
   onAdjustRecurrence,
   categoryIndex,
   onCreateCard,
@@ -197,6 +203,8 @@ export function TransactionWizard({
   // Sheet do cartão no lugar do formulário (não por cima): o rascunho do lançamento
   // vive nos estados deste componente e sobrevive a abrir e fechar o cadastro.
   const [creatingCard, setCreatingCard] = useState(false);
+  // Idem para a categoria nova: o cadastro ocupa o lugar do formulário, não o fecha.
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const [dir, setDir] = useState<"next" | "back">("next");
   const [description, setDescription] = useState(editing?.description ?? "");
   // Dígitos, não texto formatado: a máscara é quem decide como o número aparece.
@@ -529,6 +537,28 @@ export function TransactionWizard({
         summary={pending.summary}
         onChoose={(scope) => onSubmit(pending.draft, null, scope)}
         onBack={() => setPending(null)}
+      />
+    );
+  }
+
+  if (creatingCategory && onCreateCategory !== undefined) {
+    return (
+      <RegistryWizard
+        entity="category"
+        editing={null}
+        existingNames={categories.map((category) => category.name)}
+        initialKind={kind}
+        onSubmit={(draft) => {
+          // Só marca e volta quando a escrita deu certo: se falhar, o cadastro continua aberto
+          // (a falha já aparece na faixa de erro do app) e nada é marcado por engano.
+          onCreateCategory(draft as CategoryDraft)
+            .then((created) => {
+              setCategoryId(created.id);
+              setCreatingCategory(false);
+            })
+            .catch(ignoreHandled);
+        }}
+        onCancel={() => setCreatingCategory(false)}
       />
     );
   }
@@ -959,24 +989,29 @@ export function TransactionWizard({
                 class={`${suggestionChip === null ? "" : "mt-4"} flex items-center justify-between`}
               >
                 <legend class={LABEL}>Categoria</legend>
-                {onManageCategories !== undefined && (
-                  <button
-                    type="button"
-                    onClick={onManageCategories}
-                    class="hf-press text-[13px] font-semibold text-accent"
-                  >
-                    Gerenciar
-                  </button>
-                )}
               </div>
 
               {/* Grade de 3 colunas abaixo de 414 px: em 4, "Investimentos" e "Transferência" não
                   cabem numa célula de ~70 px e viravam reticências. Medido em 345 a 413 px: o
                   corte de 380 px, que a #144 sugeria, ainda cortava em 390, 393 e 412. */}
               {categories.length === 0 && !categoryIsDead ? (
-                <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
-                  Nenhuma categoria ainda. Cadastre em Categorias.
-                </p>
+                <div class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
+                  <p>
+                    Nenhuma categoria ainda.
+                    {onCreateCategory === undefined && " Cadastre em Categorias."}
+                  </p>
+                  {onCreateCategory !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() => setCreatingCategory(true)}
+                      class="hf-press mt-2 inline-flex min-h-11 items-center gap-1.5 text-[13px]
+                        font-semibold text-accent"
+                    >
+                      <Icon name="plus" size={16} />
+                      Nova categoria
+                    </button>
+                  )}
+                </div>
               ) : (
                 <div class="mt-2 grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
                   <CategoryTile
@@ -1005,10 +1040,10 @@ export function TransactionWizard({
                       onSelect={() => setCategoryId(category.id)}
                     />
                   ))}
-                  {onManageCategories !== undefined && (
+                  {onCreateCategory !== undefined && (
                     <button
                       type="button"
-                      onClick={onManageCategories}
+                      onClick={() => setCreatingCategory(true)}
                       class="hf-press flex min-w-0 flex-col items-center gap-1.5 px-1 py-3 text-xs
                       font-semibold text-muted"
                     >

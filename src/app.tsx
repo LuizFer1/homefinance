@@ -1084,10 +1084,7 @@ function AppContent({
                 : { name: editingAuthor.name, color: editingAuthor.color }
             }
             onDelete={editing === null ? undefined : () => handleDelete(editing.id)}
-            onManageCategories={() => {
-              closeModal();
-              openSection("category");
-            }}
+            onCreateCategory={registry.addCategory}
             onAdjustRecurrence={
               editing === null || editingSeriesId === null
                 ? undefined
