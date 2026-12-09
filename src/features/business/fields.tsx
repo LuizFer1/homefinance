@@ -1,4 +1,5 @@
-import { digitsOf, maskDigits } from "../../domain/money/mask";
+import { AmountField } from "../ui/amount-field";
+import { LABEL } from "../ui/field";
 import { Field } from "../ui/form-field";
 import { IconField } from "../ui/icon-field";
 
@@ -62,28 +63,11 @@ export function MoneyField({
   error?: string | null;
 }) {
   return (
-    <Field id={id} label={label} error={error}>
-      {(control) => (
-        <div
-          class="flex h-14 items-center gap-2.5 rounded-2xl bg-surface-2 px-4 transition-shadow
-            duration-150 shadow-[inset_0_0_0_1px_var(--color-divider)]
-            focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]
-            has-[[aria-invalid=true]]:shadow-[inset_0_0_0_2px_var(--color-danger)]
-            has-[[aria-invalid=true]]:focus-within:shadow-[inset_0_0_0_2px_var(--color-danger)]"
-        >
-          <span class="text-[13px] font-medium text-muted">R$</span>
-          <input
-            {...control}
-            type="text"
-            inputMode="numeric"
-            autocomplete="off"
-            placeholder="0,00"
-            value={maskDigits(digits)}
-            onInput={(event) => onDigits(digitsOf(event.currentTarget))}
-            class="hf-num min-w-0 flex-1 bg-transparent text-[22px] font-bold outline-none placeholder:font-medium placeholder:text-muted"
-          />
-        </div>
-      )}
-    </Field>
+    <div class="text-center">
+      <p aria-hidden="true" class={LABEL}>
+        {label}
+      </p>
+      <AmountField id={id} label={label} digits={digits} onDigits={onDigits} error={error} />
+    </div>
   );
 }

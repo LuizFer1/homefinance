@@ -10,13 +10,14 @@ import {
   type ReserveKind,
 } from "../../domain/model/reserve";
 import type { ColorToken, IconKey } from "../../domain/model/tokens";
-import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
+import { minorOf } from "../../domain/money/mask";
 import { monthOf } from "../../domain/projections/periods";
 import { emergencyOf, isDuplicateEmergency, reserveBalance } from "../../domain/reserves/balances";
 import { essentialCost, findEssentialCategoryIds } from "../../domain/reserves/essential";
 import { suggestedMonthly } from "../../domain/reserves/goals";
 import { Icon } from "../icons/icon";
 import { PICKABLE_ICONS } from "../icons/icon-set";
+import { AmountField } from "../ui/amount-field";
 import { Button } from "../ui/button";
 import { FIELD_ERROR, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
@@ -84,24 +85,17 @@ function MoneyField({
   hint?: string;
 }) {
   return (
-    <div>
-      <label for={id} class={LABEL}>
+    <div class="text-center">
+      <p aria-hidden="true" class={LABEL}>
         {label}
-      </label>
-      <FieldShell>
-        <span class="text-muted">R$</span>
-        <input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          autocomplete="off"
-          placeholder="0,00"
-          value={maskDigits(digits)}
-          onInput={(event) => onDigits(digitsOf(event.currentTarget))}
-          aria-describedby={hint === undefined ? undefined : `${id}-hint`}
-          class="hf-num min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
-        />
-      </FieldShell>
+      </p>
+      <AmountField
+        id={id}
+        label={label}
+        digits={digits}
+        onDigits={onDigits}
+        describedBy={hint === undefined ? undefined : `${id}-hint`}
+      />
       {hint !== undefined && (
         <p id={`${id}-hint`} class={HINT}>
           {hint}
