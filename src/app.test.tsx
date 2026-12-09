@@ -1223,7 +1223,10 @@ describe("perfil e reset nas configuracoes", () => {
       "button",
       { name: /^resetar conta$/i },
     );
-    expect(botao.hasAttribute("disabled")).toBe(true);
+    // O botão fica ativo, mas sem o texto exato o toque só explica o que falta.
+    fireEvent.click(botao);
+    expect(onReset).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("APAGAR");
 
     fireEvent.input(screen.getByLabelText(/digite apagar/i), { target: { value: "APAGAR" } });
     fireEvent.click(botao);
