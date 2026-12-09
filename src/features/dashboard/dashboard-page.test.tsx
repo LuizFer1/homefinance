@@ -1844,7 +1844,12 @@ describe("DashboardPage: cabeçalho dos cards (#143)", () => {
 });
 
 describe("DashboardPage: Como estou e Para onde vai em dois cards (#167)", () => {
-  /** Tamanhos de texto do corpo do card: fora o cabeçalho e a etiqueta, que são moldura. */
+  /**
+   * Tamanhos de texto do corpo do card. Regra aplicada: o cabeçalho (título e aside) e a
+   * etiqueta "Parcial" são moldura e ficam de fora; o "R$" do valor grande (`0.6em`) é parte
+   * do número, não um tamanho à parte. Conta o corpo em px do `Money` (o saldo, 36) e as
+   * classes `text-*` dos textos soltos.
+   */
   function bodySizes(card: HTMLElement): string[] {
     const sizes = new Set<string>();
     for (const el of Array.from(card.querySelectorAll<HTMLElement>("*"))) {
@@ -1854,11 +1859,14 @@ describe("DashboardPage: Como estou e Para onde vai em dois cards (#167)", () =>
       if (el.closest("[data-testid='card-aside']") || el.classList.contains("sr-only")) continue;
       // Ícone do título e círculo do cabeçalho não têm texto.
       if (el.tagName === "svg" || el.closest("svg")) continue;
+      // O valor grande é um <span> sem texto próprio (o texto está nos filhos): conta pelo px.
+      if (el.style.fontSize.endsWith("px") && (el.textContent ?? "").trim() !== "") {
+        sizes.add(el.style.fontSize);
+      }
       const own = Array.from(el.childNodes).some(
         (node) => node.nodeType === 3 && (node.textContent ?? "").trim() !== "",
       );
       if (!own) continue;
-      if (el.style.fontSize) sizes.add(el.style.fontSize);
       for (const token of Array.from(el.classList)) {
         if (/^text-(xs|sm|base|lg|xl|\dxl|\[\d+px\])$/u.test(token)) sizes.add(token);
       }
@@ -1896,6 +1904,7 @@ describe("DashboardPage: Como estou e Para onde vai em dois cards (#167)", () =>
       expect(bodySizes(card).length, `${name}: ${bodySizes(card).join(", ")}`).toBeLessThanOrEqual(
         2,
       );
+      if (name === "Saldo do mês") expect(bodySizes(card)).toContain("36px");
     }
   });
 

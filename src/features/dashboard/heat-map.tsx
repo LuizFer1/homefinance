@@ -76,7 +76,7 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
               onClick={() => onPickDay(cell.date)}
               class={`hf-press flex h-12 min-w-0 flex-col items-center justify-center rounded-[14px] ${
                 level === 0 ? (future ? FUTURE : "bg-surface-2") : ""
-              } ${level >= 4 ? "text-on-highlight" : ""} ${future ? "text-muted" : ""} ${
+              } ${level >= 4 ? "text-on-highlight" : ""} ${future && level === 0 ? "text-muted" : ""} ${
                 cell.date === today
                   ? "shadow-[0_0_0_2px_var(--color-bg),0_0_0_4px_var(--color-accent)]"
                   : ""
