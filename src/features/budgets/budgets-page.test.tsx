@@ -371,6 +371,41 @@ describe("BudgetsPage", () => {
     expect(store.set).toHaveBeenCalledWith("FOOD", 120_000);
   });
 
+  it("editar a meta com valor dez vezes menor avisa na prévia, sem bloquear", () => {
+    const store = open();
+    fireEvent.click(screen.getByRole("button", { name: "Editar meta de Alimentação" }));
+
+    // Havia R$ 1.000,00; 10000 com a máscara de centavos é R$ 100,00.
+    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "10000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    const aviso = screen.getByRole("status");
+    expect(aviso.textContent).toContain("dez vezes menor");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
+    expect(store.set).toHaveBeenCalledWith("FOOD", 10_000);
+  });
+
+  it("editar a meta com valor próximo do atual não avisa", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Editar meta de Alimentação" }));
+
+    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "120000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+  });
+
+  it("meta nova não tem valor anterior para comparar: sem aviso", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
+
+    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(screen.getByRole("button", { name: "Salvar meta" })).toBeDefined();
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+  });
+
   it("o campo do limite recusa letras", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));

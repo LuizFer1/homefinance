@@ -75,4 +75,44 @@ describe("ConfirmSheet", () => {
     expect(screen.queryByRole("button", { name: "Ajustar" })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeDefined();
   });
+
+  it("avisa quando o valor digitado é dez vezes menor que a estimativa", () => {
+    render(
+      <ConfirmSheet
+        record={{ ...LUZ, amountMinor: 50_000 }}
+        today="2026-10-20"
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+
+    // 5000 com a máscara de centavos é R$ 50,00: o zero que faltou.
+    fireEvent.input(screen.getByLabelText("Valor real"), { target: { value: "5000" } });
+
+    expect(screen.getByRole("status").textContent).toContain("dez vezes menor");
+  });
+
+  it("avisa quando o valor digitado é dez vezes maior que a estimativa", () => {
+    renderSheet();
+
+    fireEvent.input(screen.getByLabelText("Valor real"), { target: { value: "200000" } });
+
+    expect(screen.getByRole("status").textContent).toContain("dez vezes maior");
+  });
+
+  it("não avisa com valor próximo da estimativa", () => {
+    render(
+      <ConfirmSheet
+        record={{ ...LUZ, amountMinor: 50_000 }}
+        today="2026-10-20"
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.input(screen.getByLabelText("Valor real"), { target: { value: "52000" } });
+
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+  });
 });
