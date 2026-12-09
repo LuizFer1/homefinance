@@ -122,6 +122,9 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
   const maxReachable = nameValid ? STEPS.length - 1 : 0;
   const isLast = step === STEPS.length - 1;
   const initial = initialsFor(trimmed).slice(0, 1);
+  // A legenda da etapa Foto diz o que o avatar mostra (as mesmas letras de `initialsFor`); a
+  // bolinha da Prévia, ao lado do lançamento, é uma letra só de propósito.
+  const initials = initialsFor(trimmed);
   const fromGallery = avatar !== null && source === "gallery";
   const fromCamera = avatar !== null && source === "camera";
 
@@ -288,7 +291,9 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="block text-[15px] font-semibold">Usar a inicial</span>
-                    <span class="block text-[13px] text-muted">A letra {initial} na sua cor</span>
+                    <span class="block text-[13px] text-muted">
+                      {initials.length === 1 ? "A letra" : "As letras"} {initials} na sua cor
+                    </span>
                   </span>
                   <Radio on={avatar === null} />
                 </button>

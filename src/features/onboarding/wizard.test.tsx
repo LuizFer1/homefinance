@@ -151,6 +151,21 @@ describe("foto", () => {
     );
   });
 
+  it("a legenda de usar a inicial mostra as mesmas letras do avatar", () => {
+    montar();
+    ateAFoto("Maria Oliveira");
+
+    // O avatar desenha "MO"; a legenda não pode prometer só o "M".
+    expect(screen.getByText("As letras MO na sua cor")).toBeDefined();
+  });
+
+  it("nome de uma palavra só: a legenda fala de uma letra", () => {
+    montar();
+    ateAFoto("Luiz");
+
+    expect(screen.getByText("A letra L na sua cor")).toBeDefined();
+  });
+
   it("usar a inicial ja nasce marcado quando nao ha foto", () => {
     montar();
     ateAFoto();
