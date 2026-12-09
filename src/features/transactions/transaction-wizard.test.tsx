@@ -1216,7 +1216,10 @@ describe("só este ou este e os próximos", () => {
     const { onSubmit } = montar({ editing: OCORRENCIA, askScope: perguntaSeCategoria });
     trocarCategoriaESalvar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Este e os próximos" }));
+    fireEvent.click(screen.getByRole("radio", { name: /Este e os próximos/ }));
+    // Marcar a opção de maior alcance não grava: só o "Salvar" do rodapé.
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: "cat-1" }),
@@ -1225,11 +1228,15 @@ describe("só este ou este e os próximos", () => {
     );
   });
 
-  it("'Só este' grava só a ocorrência", () => {
+  it("'Só este' vem marcado e 'Salvar' grava só a ocorrência", () => {
     const { onSubmit } = montar({ editing: OCORRENCIA, askScope: perguntaSeCategoria });
     trocarCategoriaESalvar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Só este" }));
+    expect((screen.getByRole("radio", { name: /Só este/ }) as HTMLInputElement).checked).toBe(true);
+    expect(
+      (screen.getByRole("radio", { name: /Este e os próximos/ }) as HTMLInputElement).checked,
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: "cat-1" }),
@@ -1249,7 +1256,7 @@ describe("só este ou este e os próximos", () => {
     expect(screen.getByText("Forma de pagamento")).toBeDefined();
     expect(screen.getByText(/Alimentacao/)).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Salvar lançamento" }));
-    fireEvent.click(screen.getByRole("button", { name: "Só este" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ categoryId: "cat-1" }),
       null,
@@ -1264,6 +1271,6 @@ describe("só este ou este e os próximos", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ description: "Feira" }), null);
-    expect(screen.queryByRole("button", { name: "Só este" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Só este/ })).toBeNull();
   });
 });

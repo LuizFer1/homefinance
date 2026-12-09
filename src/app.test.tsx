@@ -738,7 +738,8 @@ describe("modal de lançamento", () => {
     await abrirEdicao("Aluguel");
     fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Aluguel apto" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Este e os próximos" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Este e os próximos/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
     await waitFor(async () => {
       const [series] = await db.recurrences.toArray();
