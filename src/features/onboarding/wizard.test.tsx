@@ -50,6 +50,31 @@ function ateComecar(nome = "Luiz") {
   ateAPrevia();
 }
 
+describe("primeiro uso: Continuar e cabeçalho", () => {
+  it("Continuar com o nome vazio tem a cor cheia, sem opacidade de desligado", () => {
+    montar();
+
+    const botao = screen.getByRole("button", { name: "Continuar" });
+
+    expect(botao.className).not.toMatch(/opacity/);
+    // Continua clicável: o toque é o que mostra o motivo.
+    fireEvent.click(botao);
+    expect(screen.getByRole("alert")).toBeDefined();
+  });
+
+  it("a logo aparece nas quatro etapas, para a barra de progresso não saltar", () => {
+    montar();
+    expect(screen.getByText("Finance")).toBeDefined();
+
+    ateAFoto("Ana");
+    expect(screen.getByText("Finance")).toBeDefined();
+    continuar();
+    expect(screen.getByText("Finance")).toBeDefined();
+    continuar();
+    expect(screen.getByText("Finance")).toBeDefined();
+  });
+});
+
 describe("navegacao entre etapas", () => {
   it("comeca no nome e bloqueia avancar vazio", () => {
     montar();
@@ -327,7 +352,12 @@ describe("previa", () => {
     expect(screen.getAllByText("A")).toHaveLength(2);
     expect(screen.getAllByText("?")).toHaveLength(2);
     expect(screen.getByText(/marca o que/i)).toBeDefined();
-    expect(screen.getByText(/quem divide o hub/i)).toBeDefined();
+    expect(screen.getByText(/quem mora com você chegam com a cor da pessoa/i)).toBeDefined();
+    expect(screen.queryByText(/hub/i)).toBeNull();
+    // O exemplo usa só o que um app recém-criado tem: categoria e forma de pagamento padrão.
+    expect(screen.getByText("Alimentação · Pix")).toBeDefined();
+    expect(screen.getByText("Transporte · Dinheiro")).toBeDefined();
+    expect(screen.queryByText(/Nubank/)).toBeNull();
     expect(screen.getByText(/mostra a categoria/i)).toBeDefined();
   });
 

@@ -44,12 +44,12 @@ const SUPPORT = [
 const SAMPLES = [
   {
     title: "Supermercado",
-    sub: "Mercado · Nubank",
+    sub: "Alimentação · Pix",
     minor: 41238,
     icon: "shopping-cart",
     tag: "sky",
   },
-  { title: "Combustível", sub: "Transporte · Pix", minor: 25000, icon: "car", tag: "fuchsia" },
+  { title: "Combustível", sub: "Transporte · Dinheiro", minor: 25000, icon: "car", tag: "fuchsia" },
 ] as const;
 
 const NOTE =
@@ -220,15 +220,15 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
       class="mx-auto flex min-h-dvh w-full max-w-md flex-col px-6
         pt-[max(4rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]"
     >
-      {step === 0 && (
-        <div class="mb-[22px] flex items-center gap-2.5">
-          <BrandMark size={44} />
-          <span class="text-[22px] tracking-[-0.015em]">
-            <b class="font-bold">Home</b>
-            <span class="font-normal">Finance</span>
-          </span>
-        </div>
-      )}
+      {/* Em todas as etapas: a logo só na primeira fazia a barra de progresso saltar ~66px
+          entre a 1 e a 2, e o conteúdo pulava junto. */}
+      <div class="mb-[22px] flex items-center gap-2.5">
+        <BrandMark size={44} />
+        <span class="text-[22px] tracking-[-0.015em]">
+          <b class="font-bold">Home</b>
+          <span class="font-normal">Finance</span>
+        </span>
+      </div>
 
       {/* Os carets de 36px engordariam a linha de 18px: a margem negativa devolve o recuo da prancha. */}
       <div class="-my-[15px]">
@@ -464,7 +464,10 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                   <Dot color="var(--color-neutral-500)" ink="var(--color-on-neutral)" size={24}>
                     ?
                   </Dot>
-                  <span>Os lançamentos de quem divide o hub chegam com a cor da pessoa.</span>
+                  <span>
+                    Os lançamentos de quem mora com você chegam com a cor da pessoa, se vocês
+                    sincronizarem.
+                  </span>
                 </li>
                 <li class="flex items-center gap-3">
                   <span
@@ -505,10 +508,13 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
         ) : (
           <Button
             key="avancar"
-            // Parece desabilitado sem nome, mas continua clicável: o toque é o
-            // que mostra o motivo, e um botão morto não explica nada.
+            // Sem nome continua clicável, e o toque é o que mostra o motivo (um botão morto não
+            // explica nada). Decisão revista na #179 (ONB-1): ele não imita mais um botão
+            // desligado, porque a 45% de opacidade o rótulo ficava em 2,24:1 no claro e 3,05:1
+            // no escuro e a pessoa nem tentava tocar. Cor cheia sempre; `aria-disabled` segue
+            // dizendo ao leitor de tela que falta o nome.
             aria-disabled={step === 0 && !nameValid}
-            class={`flex-1 ${step === 0 && !nameValid ? "opacity-45" : ""}`}
+            class="flex-1"
             onClick={() => goTo(step + 1)}
           >
             Continuar
