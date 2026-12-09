@@ -83,6 +83,24 @@ describe("ReservesPage", () => {
     expect(screen.getByText(/^70% de R\$\s?6\.000,00$/)).toBeDefined();
   });
 
+  it("quadros de total separado mostram o valor inteiro, sem truncate", () => {
+    // Caixinha de R$ 4.200 + R$ 16.800 = R$ 21.000,00: cortava em "R$ 21.0…" em 360 px.
+    const grande = {
+      ...STATE,
+      reserveMovements: {
+        ...STATE.reserveMovements,
+        m5: movement("m5", GOAL_ID, 1_680_000, "2026-08-20"),
+      },
+    };
+    render(<ReservesPage state={grande} today="2026-09-20" {...noop} />);
+
+    const pots = screen.getByTestId("reserves-pots-total");
+    expect((pots.textContent ?? "").replace(/ /gu, " ")).toBe("R$ 21.000,00");
+    expect(pots.className).not.toContain("truncate");
+    expect(pots.className).toContain("whitespace-nowrap");
+    expect(screen.getByTestId("reserves-emergency-total").className).not.toContain("truncate");
+  });
+
   it("tocar na emergência abre o detalhe; Nova caixinha abre o formulário de caixinha", () => {
     const onOpen = vi.fn();
     const onNew = vi.fn();

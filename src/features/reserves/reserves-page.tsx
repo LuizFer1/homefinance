@@ -17,7 +17,7 @@ import {
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
-import { brl, Money, signedBRL, wholeBRL } from "../ui/money";
+import { brl, FitAmount, Money, signedBRL, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
 import { EmptyState } from "./empty-state";
@@ -323,18 +323,26 @@ export function ReservesPage({
             </div>
             <div class="relative grid grid-cols-2 gap-2.5">
               <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
-                <h3 class="text-[13px] font-normal text-on-highlight-muted">Emergência</h3>
-                <p class="hf-num mt-1.5 truncate text-lg font-semibold tracking-[-0.01em]">
-                  {brl(emergencyBalance)}
-                </p>
+                <h3 class="min-w-0 truncate text-[13px] font-normal text-on-highlight-muted">
+                  Emergência
+                </h3>
+                <FitAmount
+                  minor={emergencyBalance}
+                  size={18}
+                  testId="reserves-emergency-total"
+                  class="mt-1.5 font-semibold tracking-[-0.01em]"
+                />
               </div>
               <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
-                <h3 class="text-[13px] font-normal text-on-highlight-muted">
+                <h3 class="min-w-0 truncate text-[13px] font-normal text-on-highlight-muted">
                   {pots.length} {pots.length === 1 ? "caixinha" : "caixinhas"}
                 </h3>
-                <p class="hf-num mt-1.5 truncate text-lg font-semibold tracking-[-0.01em]">
-                  {brl(potsTotal)}
-                </p>
+                <FitAmount
+                  minor={potsTotal}
+                  size={18}
+                  testId="reserves-pots-total"
+                  class="mt-1.5 font-semibold tracking-[-0.01em]"
+                />
               </div>
             </div>
           </section>
