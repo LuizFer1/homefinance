@@ -179,8 +179,14 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
   const index = STEPS.indexOf(step);
   const last = index === STEPS.length - 1;
 
+  // Categoria que sobe ao topo: a do recorte aplicado ao abrir e, a cada vez que a etapa é
+  // aberta, a que estiver marcada no rascunho. Congelada enquanto a etapa está na tela, para a
+  // linha não pular sob o dedo a cada toque.
+  const [raisedId, setRaisedId] = useState(filters.categoryId);
+
   function goTo(next: Step) {
     setDir(STEPS.indexOf(next) < index ? "back" : "next");
+    if (next === "Categoria") setRaisedId(draft.categoryId);
     setStep(next);
   }
 
@@ -197,10 +203,8 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
   // (`pickKind`), então a escolhida nunca some da lista.
   const categories =
     draft.kind === null ? listCategories(state) : listCategoriesFor(state, draft.kind);
-  // A categoria que já filtrava ao abrir sobe para o topo: com "Saúde" no meio de 13, a primeira
-  // tela não mostrava o rádio marcado. Vale o recorte de quando o sheet abriu, e não o rascunho,
-  // para a linha não pular sob o dedo a cada toque.
-  const raisedId = filters.categoryId !== NONE ? filters.categoryId : null;
+  // A categoria marcada sobe para o topo: com "Saúde" no meio de 13, a primeira tela não
+  // mostrava o rádio marcado (`raisedId` só muda ao entrar na etapa).
   const raised = categories.find((category) => category.id === raisedId);
   const otherCategories = categories.filter((category) => category.id !== raised?.id);
   const methods = listPaymentMethods(state);

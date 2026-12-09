@@ -318,6 +318,22 @@ describe("filtros", () => {
     expect((screen.getByRole("radio", { name: "Todas" }) as HTMLInputElement).checked).toBe(true);
   });
 
+  it("a categoria marcada nesta mesma abertura sobe ao topo ao voltar para a etapa", () => {
+    renderHome();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Saúde" }));
+    // Durante a escolha a linha não pula sob o dedo: segue na ordem alfabética.
+    expect((screen.getAllByRole("radio")[0] as HTMLInputElement).value).not.toBe("Saúde");
+
+    fireEvent.click(screen.getByRole("button", { name: "Pagamento" }));
+    fireEvent.click(screen.getByRole("button", { name: "Categoria" }));
+
+    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+    expect(radios[0]?.value).toBe("Saúde");
+    expect(radios[0]?.checked).toBe(true);
+  });
+
   it("a categoria que já filtra sobe ao topo da etapa 2 e aparece marcada", () => {
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
