@@ -31,6 +31,11 @@ export interface SummaryCardProps {
   previousCurve: number[];
   /** Previsão de fechamento: só no mês corrente e depois do dia 5; `null` fora disso. */
   forecast: Forecast | null;
+  /**
+   * Quanto dos totais do mês corrente tem data depois de hoje (`futureDatedMinor`).
+   * Com valor, o chip avisa em vez de dizer "Parcial · até hoje", que contradiria os totais.
+   */
+  futureMinor?: number;
   /** Líquido guardado nas reservas no mês (`savedInMonth`); negativo = saiu. */
   savedMinor: number;
   cashback: CashbackSummary;
@@ -112,7 +117,20 @@ function percentText(value: number): string {
 }
 
 /**
- * "Vão faltar ~R$ 960 no fim do mês, se continuar no ritmo atual". No lugar da
+ * O que a taxa de poupança projetada quer dizer, em português: o "~−64%" parecia erro de
+ * digitação (til e menos empilhados) e não dizia 64% de quê. Negativa = gastaria a mais
+ * do que ganha; positiva = guardaria uma parte do que ganha.
+ */
+function paceSentence(rate: number): string {
+  if (rate < 0) return `No ritmo atual você gastaria ${Math.abs(rate)}% a mais do que ganha`;
+  if (rate === 0) return "No ritmo atual você gastaria tudo o que ganha";
+  return `No ritmo atual você guardaria ${rate}% do que ganha`;
+}
+
+/**
+ * "Vão faltar ~R$ 960 no fim do mês, se continuar no ritmo atual". Com gasto único
+ * fora da média, a frase diz de onde vem a conta: "(sem contar R$ 3.099 de gastos
+ * únicos)". No lugar da
  * comparação com o normal no mês corrente: parcial contra mês inteiro enganava, a
  * previsão responde a mesma pergunta ("vai fechar bem?") com o mês inteiro. Faltar é
  * atenção (`warning`), não erro: ainda dá tempo de mudar. O sinal sai do valor já
@@ -121,15 +139,19 @@ function percentText(value: number): string {
 function ForecastLine({ forecast }: { forecast: Forecast }) {
   const rounded = roundToTens(forecast.expectedSurplusMinor);
   const tone = rounded < 0 ? "text-warning" : rounded > 0 ? "text-income-fg" : "text-muted";
+  const oneOff =
+    forecast.oneOffMinor > 0
+      ? ` (sem contar ${wholeBRL(forecast.oneOffMinor)} de gastos únicos)`
+      : "";
   return (
     <p data-testid="forecast-line" class={`mt-2 flex items-start gap-2 text-sm ${tone}`}>
       <Icon name={rounded < 0 ? "trend-down" : "trend-up"} size={16} class="mt-0.5 shrink-0" />
       <span class="text-pretty">
         {rounded < 0
-          ? `Vão faltar ~${wholeBRL(-rounded)} no fim do mês, se continuar no ritmo atual`
+          ? `Vão faltar ~${wholeBRL(-rounded)} no fim do mês, se continuar no ritmo atual${oneOff}`
           : rounded > 0
-            ? `Vão sobrar ~${wholeBRL(rounded)} no fim do mês, se continuar no ritmo atual`
-            : "Deve fechar perto do zero, se continuar no ritmo atual"}
+            ? `Vão sobrar ~${wholeBRL(rounded)} no fim do mês, se continuar no ritmo atual${oneOff}`
+            : `Deve fechar perto do zero, se continuar no ritmo atual${oneOff}`}
       </span>
     </p>
   );
@@ -154,7 +176,7 @@ function ZeroBox({ forecast }: { forecast: Forecast }) {
       )}
       <p class={`text-xs text-muted text-pretty ${allowance !== null ? "mt-1" : ""}`}>
         Sua média até aqui: ~{wholeBRL(forecast.casualDailyMinor)} por dia no gasto do dia a dia
-        (avulso)
+        (avulso{forecast.oneOffMinor > 0 ? ", sem os gastos únicos" : ""})
       </p>
     </div>
   );
@@ -176,6 +198,7 @@ export function SummaryCard({
   previous,
   previousCurve,
   forecast,
+  futureMinor = 0,
   savedMinor,
   cashback,
   onOpenCalendar,
@@ -191,21 +214,28 @@ export function SummaryCard({
   const prevName = monthWord(previous.previousMonth);
   const prevTitle = prevName.replace(/^./u, (letter) => letter.toLocaleUpperCase("pt-BR"));
   const change = previous.expenseChangePercent;
+  const hasFuture = isCurrent && futureMinor > 0;
+  // Os totais somam o mês inteiro; com data futura dentro deles "até hoje" mentiria.
+  const partialChip = (
+    <span
+      data-testid="partial-chip"
+      class="inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold
+        whitespace-nowrap text-muted shadow-[inset_0_0_0_1px_var(--color-divider)]"
+    >
+      {hasFuture
+        ? `Inclui ${brl(futureMinor)} com data futura`
+        : `Parcial · até ${pace.cutoff} ${monthLabelShort(month)}`}
+    </span>
+  );
 
   return (
     <>
       <section aria-label="Saldo do mês" class={CARD}>
         <CardHeader icon="chart-pie-slice" title="Resumo do mês">
-          {isCurrent && (
-            <span
-              data-testid="partial-chip"
-              class="inline-flex h-7 items-center rounded-full px-2.5 text-xs font-semibold
-                whitespace-nowrap text-muted shadow-[inset_0_0_0_1px_var(--color-divider)]"
-            >
-              Parcial · até {pace.cutoff} {monthLabelShort(month)}
-            </span>
-          )}
+          {isCurrent && !hasFuture && partialChip}
         </CardHeader>
+        {/* O aviso é mais longo que o título deixa sobrar: vai numa linha própria (345 px). */}
+        {hasFuture && <p class="mt-2">{partialChip}</p>}
         <h3 class="mt-4 text-sm text-muted">Saldo do mês</h3>
         <p class="mt-1">
           <Money
@@ -251,14 +281,13 @@ export function SummaryCard({
         {rate !== null && (
           <p data-testid="savings-rate" class="mt-3 text-sm text-muted text-pretty">
             Taxa de poupança{" "}
-            <strong class="hf-num font-semibold text-fg">{percentText(rate)}</strong>{" "}
-            {isCurrent ? "até agora" : "no mês"}
+            <strong class="hf-num font-semibold text-fg">{percentText(rate)}</strong> no mês
             <span class="text-muted"> · alvo: {SAVINGS_TARGET_PERCENT}% da renda</span>
           </p>
         )}
         {rate !== null && shownForecast?.expectedSavingsRate != null && (
           <p data-testid="savings-pace" class="mt-1 text-xs text-muted">
-            No ritmo atual, ~{percentText(shownForecast.expectedSavingsRate)}
+            {paceSentence(shownForecast.expectedSavingsRate)}
           </p>
         )}
         {/*

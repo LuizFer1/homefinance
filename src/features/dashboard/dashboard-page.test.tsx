@@ -10,7 +10,12 @@ import type { PaymentMethod } from "../../domain/model/payment-method";
 import type { Recurrence } from "../../domain/model/recurrence";
 import { ALIVE } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
-import { GRAFITE_TODAY, grafiteState } from "../../domain/projections/grafite.fake";
+import {
+  GRAFITE_TODAY,
+  grafiteState,
+  ONE_OFF_TODAY,
+  oneOffState,
+} from "../../domain/projections/grafite.fake";
 import { listTransactions } from "../../domain/projections/selectors";
 import { occurrenceKey } from "../../domain/recurrence/schedule";
 import { DashboardPage } from "./dashboard-page";
@@ -319,6 +324,74 @@ describe("DashboardPage", () => {
     expect(screen.getByTestId("total-expense").textContent).toContain("40,00");
   });
 
+  describe("chip Parcial e lançamento com data futura", () => {
+    it("com lançamentos datados para frente, o chip diz quanto deles está nos totais", () => {
+      render(
+        <DashboardPage
+          items={[
+            record({ id: "a", amountMinor: 4000, occurredOn: "2026-08-05" }),
+            record({ id: "b", amountMinor: 4000, occurredOn: "2026-08-12" }),
+            record({ id: "c", kind: "income", amountMinor: 2560, occurredOn: "2026-08-20" }),
+          ]}
+          state={stateWith()}
+          today={TODAY}
+        />,
+      );
+
+      // Soma em módulo de receita e despesa futuras, como o hub: 40,00 + 25,60.
+      expect(screen.getByTestId("partial-chip").textContent).toMatch(
+        /^Inclui R\$\s65,60 com data futura$/u,
+      );
+      // Os totais não mudaram: continuam sendo o mês inteiro.
+      expect(screen.getByTestId("total-expense").textContent).toContain("80,00");
+    });
+
+    it("sem nada à frente continua 'Parcial · até D mmm'", () => {
+      render(
+        <DashboardPage
+          items={[record({ id: "a", amountMinor: 4000, occurredOn: "2026-08-05" })]}
+          state={stateWith()}
+          today={TODAY}
+        />,
+      );
+      expect(screen.getByTestId("partial-chip").textContent).toBe("Parcial · até 10 ago");
+    });
+
+    it("transferência datada para frente não conta nos totais e não vira aviso", () => {
+      render(
+        <DashboardPage
+          items={[
+            record({ id: "a", amountMinor: 4000, occurredOn: "2026-08-05" }),
+            record({
+              id: "t",
+              amountMinor: 9000,
+              occurredOn: "2026-08-20",
+              reportState: "transfer",
+            }),
+          ]}
+          state={stateWith()}
+          today={TODAY}
+        />,
+      );
+      expect(screen.getByTestId("partial-chip").textContent).toBe("Parcial · até 10 ago");
+    });
+
+    it("mês fechado não leva chip, mesmo com lançamento datado depois do mês", () => {
+      render(
+        <DashboardPage
+          items={[
+            record({ id: "a", amountMinor: 4000, occurredOn: "2026-07-05" }),
+            record({ id: "b", amountMinor: 4000, occurredOn: "2026-08-12" }),
+          ]}
+          state={stateWith()}
+          today={TODAY}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
+      expect(screen.queryByTestId("partial-chip")).toBeNull();
+    });
+  });
+
   it("o seletor de mês recalcula os cards e não anda para o futuro", () => {
     render(
       <DashboardPage
@@ -459,12 +532,45 @@ describe("DashboardPage", () => {
       expect(line.className).toContain("text-warning");
     });
 
-    it("taxa de poupança até agora, o alvo e a taxa no ritmo atual", () => {
+    it("sem gasto único a frase não ganha complemento", () => {
+      renderGrafite();
+      expect(screen.getByTestId("forecast-line").textContent).not.toContain("gastos únicos");
+      expect(screen.getByTestId("zero-box").textContent).not.toContain("gastos únicos");
+    });
+
+    it("taxa de poupança do mês (sem prometer corte em hoje), o alvo e a taxa no ritmo atual", () => {
       renderGrafite();
       expect(screen.getByTestId("savings-rate").textContent).toBe(
-        "Taxa de poupança 11% até agora · alvo: 20% da renda",
+        "Taxa de poupança 11% no mês · alvo: 20% da renda",
       );
-      expect(screen.getByTestId("savings-pace").textContent).toBe("No ritmo atual, ~−27%");
+      expect(screen.getByTestId("savings-pace").textContent).toBe(
+        "No ritmo atual você gastaria 27% a mais do que ganha",
+      );
+    });
+
+    it("taxa positiva no ritmo atual: 'guardaria N% do que ganha', sem sinal", () => {
+      const state = oneOffState();
+      render(<DashboardPage items={listTransactions(state)} state={state} today={ONE_OFF_TODAY} />);
+      // Sobra 162311 de 600000: round(27,05) = 27%.
+      expect(screen.getByTestId("savings-pace").textContent).toBe(
+        "No ritmo atual você guardaria 27% do que ganha",
+      );
+    });
+
+    it("aluguel e mensalidade avulsos não geram 'vão faltar': a frase diz o que ficou de fora", () => {
+      const state = oneOffState();
+      render(<DashboardPage items={listTransactions(state)} state={state} today={ONE_OFF_TODAY} />);
+      const line = screen.getByTestId("forecast-line");
+      expect(line.textContent).not.toContain("Vão faltar");
+      expect(line.textContent).toMatch(
+        /^Vão sobrar ~R\$\s1\.620 no fim do mês, se continuar no ritmo atual \(sem contar R\$\s3\.099 de gastos únicos\)$/u,
+      );
+      // A despesa lançada continua com tudo.
+      expect(screen.getByTestId("total-expense").textContent).toMatch(/3\.470,00/u);
+      // O fechar no zero usa a média sem os únicos.
+      expect(screen.getByTestId("zero-box").textContent).toMatch(
+        /~R\$\s41 por dia no gasto do dia a dia \(avulso, sem os gastos únicos\)/u,
+      );
     });
 
     it("o líquido das reservas: R$ 200 saíram neste mês", () => {

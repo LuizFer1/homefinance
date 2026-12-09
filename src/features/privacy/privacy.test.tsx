@@ -2,7 +2,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_APP_STATE } from "../../domain/model/app-state";
 import { ALIVE } from "../../domain/model/row.fake";
-import { GRAFITE_TODAY, grafiteState } from "../../domain/projections/grafite.fake";
+import {
+  GRAFITE_TODAY,
+  grafiteState,
+  ONE_OFF_TODAY,
+  oneOffState,
+} from "../../domain/projections/grafite.fake";
 import { listTransactions } from "../../domain/projections/selectors";
 import { movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { DashboardPage } from "../dashboard/dashboard-page";
@@ -294,6 +299,20 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
     expect(screen.getByTestId("forecast-line").textContent).toContain(MASK);
     expect(screen.getByTestId("savings-rate").textContent).toContain("11%");
     expect(screen.getByTestId("savings-pace").textContent).toContain("27%");
+  });
+
+  it("Resumo com gasto único e lançamento futuro: o complemento da frase e o chip ficam mascarados", () => {
+    setHideValues(true);
+    const state = oneOffState();
+    state.transactions["1220-1-FUTURO"] = tx("1220-1-FUTURO", "expense", 65_060, "2026-12-20");
+    const { container } = render(
+      <DashboardPage items={listTransactions(state)} state={state} today={ONE_OFF_TODAY} />,
+    );
+    expect(leaks(container)).toEqual([]);
+    const line = screen.getByTestId("forecast-line").textContent ?? "";
+    expect(line).toContain("gastos únicos");
+    expect(line.split(MASK)).toHaveLength(3);
+    expect(screen.getByTestId("partial-chip").textContent).toBe(`Inclui ${MASK} com data futura`);
   });
 
   it("estado vazio não quebra", () => {

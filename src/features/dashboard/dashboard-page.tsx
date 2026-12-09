@@ -12,6 +12,7 @@ import { dailyExpenses, expensesOn } from "../../domain/projections/daily-expens
 import { fixedVariable } from "../../domain/projections/fixed-variable";
 import { forecast } from "../../domain/projections/forecast";
 import { nextMonthFreeMoney, recurringMonth } from "../../domain/projections/free-money";
+import { futureDatedMinor } from "../../domain/projections/future-dated";
 import {
   averageSurplus,
   cashbackSummary,
@@ -261,6 +262,7 @@ export function DashboardPage({
             previous={previous}
             previousCurve={previousCurve}
             forecast={isCurrent ? forecast(items, state, today) : null}
+            futureMinor={isCurrent ? futureDatedMinor(items, today) : 0}
             savedMinor={savedInMonth(state, month)}
             cashback={cashbackSummary(monthItems, state)}
             onOpenCalendar={hasExpense ? () => setSheet("calendar") : undefined}
