@@ -43,10 +43,18 @@ export interface ReserveFormProps {
   /** null = criar. Montado com `key` pelo app, então as props só são lidas na montagem. */
   editing: Reserve | null;
   initialKind: ReserveKind;
+  /**
+   * Etapa em que a edição abre (o "Alterar" do plano mensal abre direto na Meta).
+   * Só vale ao editar: ao criar, o formulário sempre começa pela primeira etapa.
+   * Voltar e a barra de progresso funcionam a partir dela, como em qualquer etapa.
+   */
+  initialStep?: ReserveFormStep;
   onSubmit: (input: ReserveInput) => void;
   onDelete: () => void;
   onCancel: () => void;
 }
+
+export type ReserveFormStep = StepId;
 
 type StepId = "Nome" | "Tipo" | "Ícone" | "Cor" | "Meta" | "Prévia" | "Meses" | "Depósito";
 
@@ -193,6 +201,7 @@ export function ReserveForm({
   today,
   editing,
   initialKind,
+  initialStep,
   onSubmit,
   onDelete,
   onCancel,
@@ -208,7 +217,11 @@ export function ReserveForm({
     editing?.kind ?? (pickedKind === "emergency" && emergencyTaken ? "goal" : pickedKind);
   const emergency = kind === "emergency";
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => {
+    if (initialStep === undefined || editing === null) return 0;
+    const own = editing.kind === "emergency" ? EMERGENCY_EDIT_STEPS : GOAL_STEPS;
+    return Math.max(0, own.indexOf(initialStep));
+  });
   const [dir, setDir] = useState<"next" | "back">("next");
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -656,7 +669,7 @@ export function ReserveForm({
                         ? `Todo dia ${editing?.recurring?.day}${
                             suggestion === null
                               ? ""
-                              : ` · sugerido ${wholeBRL(suggestion.monthlyMinor)}`
+                              : `. Para chegar em ${deadlineText} bastam ${wholeBRL(suggestion.monthlyMinor)} por mês`
                           }`
                         : suggestionHint
                     }

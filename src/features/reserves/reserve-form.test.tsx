@@ -328,6 +328,23 @@ describe("ReserveForm: caixinha", () => {
     );
   });
 
+  it("abrir na Meta (o Alterar do plano): cai direto lá, com a dica da conta, e Voltar funciona", () => {
+    const viagem = { ...GOAL, targetMinor: 500_000, deadline: "2027-06" };
+    mount({ editing: viagem, state: stateOf({ reserves: [viagem] }), initialStep: "Meta" });
+    expect(etapaAtual()).toBe("Meta");
+    // R$ 5.000 em 9 depósitos (out/2026 a jun/2027): R$ 556 por mês, para cima.
+    expect(
+      screen.getByText(/Todo dia 6\. Para chegar em jun 2027 bastam R\$\s?556 por mês/),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));
+    expect(etapaAtual()).toBe("Cor");
+  });
+
+  it("initialStep só vale ao editar: criar começa na primeira etapa", () => {
+    mount({ initialStep: "Meta" });
+    expect(etapaAtual()).not.toBe("Meta");
+  });
+
   it("prazo vencido não trava a edição: sem `min` no mês e o form não valida nativo", () => {
     // happy-dom não roda a validação nativa; o que se prova é que ela não tem com o que travar.
     const late = reserve("01J9F3K2M7QX8YB4TVWZ0DCEH2", { name: "Viagem", deadline: "2026-08" });

@@ -62,7 +62,7 @@ import { RegistryPage } from "./features/registry/registry-page";
 import type { RegistryStore } from "./features/registry/store";
 import { DepositSheet } from "./features/reserves/deposit-sheet";
 import { ReserveDetail } from "./features/reserves/reserve-detail";
-import { ReserveForm } from "./features/reserves/reserve-form";
+import { ReserveForm, type ReserveFormStep } from "./features/reserves/reserve-form";
 import { ReservesPage } from "./features/reserves/reserves-page";
 import type { ReservesStore } from "./features/reserves/store";
 import { WithdrawSheet } from "./features/reserves/withdraw-sheet";
@@ -184,6 +184,8 @@ type ReserveView = { kind: "list" } | { kind: "detail"; id: Ulid };
 interface ReserveFormTarget {
   id: Ulid | null;
   initialKind: ReserveKind;
+  /** Etapa em que a edição abre; ausente = a primeira. */
+  initialStep?: ReserveFormStep;
 }
 
 /** Sheet de movimento aberto: o tipo decide o sheet, `editing` nulo é um movimento novo. */
@@ -671,7 +673,9 @@ function AppContent({
           reserveId={id}
           today={today}
           onBack={() => setReserveView(RESERVE_LIST)}
-          onEdit={() => setReserveForm({ id, initialKind: viewedReserve?.kind ?? "goal" })}
+          onEdit={(initialStep) =>
+            setReserveForm({ id, initialKind: viewedReserve?.kind ?? "goal", initialStep })
+          }
           onDeposit={() => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
           onWithdraw={() => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
           onOpenMovement={openMovement}
@@ -1369,6 +1373,7 @@ function AppContent({
             today={today}
             editing={reserveForm.id === null ? null : (reservesById[reserveForm.id] ?? null)}
             initialKind={reserveForm.initialKind}
+            initialStep={reserveForm.initialStep}
             onSubmit={(input) => {
               const id = reserveForm.id;
               setReserveForm(null);
