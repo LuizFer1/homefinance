@@ -184,7 +184,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como lanço minha primeira despesa ou receita?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Nas abas Início e Resumo, toque em **Lançamento**. Escolha **Despesa** ou **Receita** e digite o valor no teclado do app. O lançamento é feito em etapas: dados, categoria, pagamento (com a data) e, na criação, se ele se repete. Categoria e pagamento são opcionais.",
+      "Nas abas Início e Resumo, toque no botão **+** (**Lançamento**) no canto da tela; no Início ainda vazio, o botão do meio é **Primeiro lançamento**. Escolha **Despesa** ou **Receita** e digite o valor no teclado do app. O lançamento é feito em etapas: dados, categoria, pagamento (com a data) e, na criação, se ele se repete. Categoria e pagamento são opcionais.",
       "O lançamento entra na lista do mês e nos totais assim que você salva. Para corrigir, toque nele na lista.",
     ],
   },

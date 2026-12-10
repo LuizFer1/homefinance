@@ -18,7 +18,19 @@ function periodOf(hour: number): string {
  * histórico gravado antes desta fatia.
  */
 export function greetingFor(hour: number, name?: string): string {
-  const base = periodOf(hour);
+  const { period, name: person } = greetingParts(hour, name);
+  return person === null ? period : `${period}, ${person}`;
+}
+
+/**
+ * A saudação em duas partes, para o cabeçalho pôr "Boa tarde," numa linha e o nome na outra.
+ * Em 360px o nome inteiro não cabia ao lado de "Boa tarde," e a saudação virava "Boa tarde,
+ * Lui…" (#180, INI-7): o nome numa linha própria tem a coluna toda. `period` não leva a vírgula.
+ */
+export function greetingParts(
+  hour: number,
+  name?: string,
+): { period: string; name: string | null } {
   const trimmed = name?.trim() ?? "";
-  return trimmed === "" ? base : `${base}, ${trimmed}`;
+  return { period: periodOf(hour), name: trimmed === "" ? null : trimmed };
 }

@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ALIVE } from "../../domain/model/row.fake";
+import type { User } from "../../domain/model/user";
 import { adjustment, movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { hideValues } from "../privacy/privacy";
 import { HomePage } from "./home-page";
@@ -8,7 +10,7 @@ afterEach(cleanup);
 
 function renderHome(
   parts: Parameters<typeof stateOf>[0],
-  extra: { onAdjustBalance?: () => void } = {},
+  extra: { onAdjustBalance?: () => void; profile?: User | null } = {},
 ) {
   const state = stateOf(parts);
   const items = Object.values(state.transactions);
@@ -16,7 +18,7 @@ function renderHome(
     <HomePage
       items={items}
       state={state}
-      profile={null}
+      profile={extra.profile ?? null}
       today="2026-09-20"
       hour={10}
       onCompose={vi.fn()}
@@ -24,7 +26,7 @@ function renderHome(
       onEdit={vi.fn()}
       onConfirm={vi.fn()}
       onOpenProfile={vi.fn()}
-      {...extra}
+      onAdjustBalance={extra.onAdjustBalance}
     />,
   );
 }
@@ -34,6 +36,34 @@ const text = (id: string) => screen.getByTestId(id).textContent?.replace(/ /g, 
 
 const salary = tx("salario", "income", 600_000, "2026-09-05");
 const goal = reserve("viagem");
+
+describe("HomePage · saudação (INI-7)", () => {
+  const luiz: User = {
+    ...ALIVE,
+    id: "01J9F3K2M7QX8YB4TVWZ0DCEHU",
+    name: "Luiz Fernando",
+    color: "teal",
+    avatar: null,
+  };
+
+  it("o periodo e o nome ficam em linhas proprias, e o texto lido segue inteiro", () => {
+    renderHome({}, { profile: luiz });
+
+    const titulo = screen.getByTestId("greeting");
+    const [periodo, nome] = Array.from(titulo.children);
+    expect(periodo?.textContent).toBe("Bom dia, ");
+    expect(periodo?.className).toContain("block");
+    expect(nome?.textContent).toBe("Luiz Fernando");
+    expect(nome?.className).toContain("block");
+    expect(titulo.textContent).toBe("Bom dia, Luiz Fernando");
+  });
+
+  it("sem perfil so o periodo, sem virgula solta", () => {
+    renderHome({});
+
+    expect(screen.getByTestId("greeting").textContent).toBe("Bom dia");
+  });
+});
 
 describe("HomePage com reservas", () => {
   it("desconta o separado do saldo total e mostra a linha do mes", () => {

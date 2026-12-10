@@ -22,7 +22,7 @@ import { Avatar } from "../profile/avatar-view";
 import { ThemeButton } from "../theme/theme-button";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
-import { greetingFor } from "../ui/greeting";
+import { greetingParts } from "../ui/greeting";
 import { brl, compactBRL, Money, moneyParts } from "../ui/money";
 import { SavedText } from "../ui/saved-line";
 
@@ -432,6 +432,8 @@ export function HomePage({
   const shown = filtering ? filterTransactions(items, filters, state) : items;
   // Sem perfil não há a coluna do avatar: a grade perde uma trilha e tudo anda uma para a esquerda.
   const hasAvatar = profile !== null;
+  const greeting = greetingParts(hour, profile?.name);
+  const name = greeting.name;
 
   return (
     <>
@@ -465,8 +467,17 @@ export function HomePage({
             {businessName}
           </h1>
         ) : (
-          <h1 class="col-start-[-3] row-start-1 line-clamp-2 min-w-0 text-xl leading-tight font-bold tracking-[-0.01em] break-words">
-            {greetingFor(hour, profile?.name)}
+          <h1
+            data-testid="greeting"
+            class="col-start-[-3] row-start-1 min-w-0 text-xl leading-tight font-bold tracking-[-0.01em] break-words"
+          >
+            {/*
+              "Boa tarde," numa linha e o nome na outra (INI-7): a coluna tem uns 152px em 360 e
+              "Boa tarde, Luiz Fernando" virava "Boa tarde, Lui…". O nome ainda quebra em duas
+              linhas antes de cortar, e o espaço depois da vírgula mantém o texto lido inteiro.
+            */}
+            <span class="block">{name === null ? greeting.period : `${greeting.period}, `}</span>
+            {name !== null && <span class="line-clamp-2 block">{name}</span>}
           </h1>
         )}
         {onSwitchBook !== undefined && (

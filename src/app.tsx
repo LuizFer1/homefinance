@@ -80,6 +80,7 @@ import { Fab } from "./features/ui/fab";
 import { humanError, knownError, stripUrls } from "./features/ui/human-error";
 import { Modal } from "./features/ui/modal";
 import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
+import { useScrolled } from "./features/ui/use-scrolled";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
 import { UpdateBanner } from "./features/update/update-banner";
@@ -461,6 +462,7 @@ function AppContent({
   // abrir os dois ao mesmo tempo.
   const modalOpen = composing !== null || editing !== null;
   const keyboardOpen = useKeyboardOpen();
+  const scrolled = useScrolled();
 
   function goToScreen(id: ScreenId) {
     setScreen(id);
@@ -1015,15 +1017,27 @@ function AppContent({
         </div>
       </nav>
 
-      {/* FAB: só em Início e Resumo, e nunca sobre um sheet, o teclado ou a tela de erro. */}
+      {/*
+        FAB: só em Início e Resumo, e nunca sobre um sheet, o teclado ou a tela de erro. Sem
+        nenhum lançamento o Início já tem o "Primeiro lançamento" no meio da tela: um segundo
+        botão para a mesma ação, 200px abaixo, só confundia (#180, INI-7). Com lista no Início,
+        ou ao rolar, vira só o "+": a pílula com texto cobria "Limpar filtros", a busca e a
+        coluna dos valores (INI-3).
+      */}
       {(currentScreen === "inicio" || currentScreen === "dashboard") &&
+        !(currentScreen === "inicio" && items.length === 0) &&
         !screenFailed &&
         !keyboardOpen &&
         !anySheetOpen && (
           <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]">
             <div class="mx-auto flex w-full max-w-md justify-end px-5">
               <div class="pointer-events-auto">
-                <Fab onClick={() => setComposing("expense")}>Lançamento</Fab>
+                <Fab
+                  onClick={() => setComposing("expense")}
+                  compact={scrolled || currentScreen === "inicio"}
+                >
+                  Lançamento
+                </Fab>
               </div>
             </div>
           </div>

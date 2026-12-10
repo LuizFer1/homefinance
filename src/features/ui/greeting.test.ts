@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { greetingFor } from "./greeting";
+import { greetingFor, greetingParts } from "./greeting";
 
 describe("greetingFor", () => {
   it("cobre os quatro períodos do dia", () => {
@@ -46,5 +46,14 @@ describe("greetingFor", () => {
 
   it("apara espaços do nome", () => {
     expect(greetingFor(9, "  Luiz  ")).toBe("Bom dia, Luiz");
+  });
+
+  it("separa o periodo do nome para o cabecalho quebrar a linha", () => {
+    expect(greetingParts(15, "  Luiz Fernando ")).toEqual({
+      period: "Boa tarde",
+      name: "Luiz Fernando",
+    });
+    expect(greetingParts(15)).toEqual({ period: "Boa tarde", name: null });
+    expect(greetingParts(15, "   ")).toEqual({ period: "Boa tarde", name: null });
   });
 });

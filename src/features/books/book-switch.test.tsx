@@ -91,7 +91,8 @@ describe("cabeçalho da Home", () => {
     expect(header.className).toContain("grid-cols-[auto_minmax(0,1fr)_auto]");
     expect(chip.parentElement?.className).toContain("row-start-2");
     expect(chip.parentElement?.className).toContain("col-span-2");
-    expect(header.querySelector("h1")?.className).toContain("line-clamp-2");
+    // "Bom dia," numa linha e o nome em até duas: o nome longo quebra antes de cortar (INI-7).
+    expect(header.querySelector("h1 .line-clamp-2")?.textContent).toBe(PROFILE.name);
   });
 
   it("sem perfil a grade perde a trilha do avatar e o chip começa na primeira coluna", () => {
