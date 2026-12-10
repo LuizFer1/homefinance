@@ -192,7 +192,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Para que serve cada aba?",
     answer: [
       "**Início** mostra o **Saldo total**, o que falta confirmar e a lista de lançamentos, com busca e filtros. **Resumo** mostra como o mês está indo, para onde o dinheiro foi e o que vem pela frente. **Reservas** guarda a reserva de emergência e as caixinhas. **Ajustes** reúne cadastros, limites, aparência, sincronização e esta ajuda.",
-      "Na conta comercial aparece também a aba **Negócio**, com os bens, as dívidas e o capital aplicado. Você pode arrastar para o lado para trocar de aba.",
+      "Na conta comercial aparece também a aba **Negócio**, com os bens, as dívidas e o que o negócio tem. Você pode arrastar para o lado para trocar de aba.",
     ],
   },
   "start-categories": {
@@ -540,21 +540,21 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "accounts-debts": {
     question: "Como registro uma dívida do negócio?",
     answer: [
-      "Na aba Negócio, toque em **Nova dívida**. O assistente pede o nome e o credor (opcional), o valor original e o saldo atual, e o vencimento (opcional), e mostra uma prévia antes de salvar.",
-      "O saldo é o que ainda falta pagar: começa igual ao valor original, não pode ser maior que ele, e vazio (zero) marca a dívida como quitada. Não há parcelas nem juros calculados: ao pagar, toque na dívida e atualize o saldo.",
+      "Na aba Negócio, toque em **Nova dívida**. O assistente pede o nome e o credor (opcional), o valor original, o saldo atual e o vencimento (opcional), e mostra uma prévia antes de salvar.",
+      "O saldo é o que ainda falta pagar: começa igual ao valor original e não pode ser maior que ele. Para uma dívida que já acabou, ligue **Já quitada**: o saldo fica em zero e ela continua no cadastro. Não há parcelas nem juros calculados: ao pagar, toque na dívida e atualize o saldo.",
     ],
   },
   "accounts-capital": {
-    question: "O que é o capital total aplicado?",
+    question: "O que são O que o negócio tem, O que deve e Sobra?",
     answer: [
-      "É a soma dos seus bens: investimentos, capital em estoque e capital em equipamento. Mostra quanto o negócio tem aplicado hoje, e não depende do mês escolhido.",
-      "As dívidas aparecem em **dívidas totais** (a soma dos saldos que ainda faltam pagar). Na aba Negócio, o bloco **Livre de dívidas** é o capital aplicado menos as dívidas totais, e fica negativo quando as dívidas passam do capital. É patrimônio, não resultado.",
+      "**O que o negócio tem** é a soma dos seus bens: investimentos, estoque e equipamentos (o que a contabilidade chama de capital aplicado). Mostra quanto o negócio tem hoje, e não depende do mês escolhido.",
+      "**O que deve** é a soma dos saldos que ainda faltam pagar. Na aba Negócio, **Sobra (tem − deve)** é o que o negócio tem menos o que deve, e fica negativa quando as dívidas passam do que ele tem. É patrimônio, não resultado. O painel do hub mostra os mesmos números com os nomes Capital aplicado e Livre de dívidas.",
     ],
   },
   "accounts-panel": {
     question: "O que mostra o bloco Negócio no Resumo?",
     answer: [
-      "Na conta comercial, o **Resumo** ganha o bloco **Negócio** acima dos demais. Ele traz as receitas, as despesas e o resultado do mês escolhido, e também investimentos, capital em estoque, capital em equipamento, capital total aplicado e dívidas totais.",
+      "Na conta comercial, o **Resumo** ganha o bloco **Negócio** acima dos demais. Ele traz as receitas, as despesas e o resultado do mês escolhido, e também investimentos, estoque, equipamentos, o que o negócio tem (o total aplicado) e o que deve.",
       "Com o hub ligado, o painel dele mostra os mesmos números para a conta comercial.",
     ],
   },

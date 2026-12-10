@@ -194,10 +194,11 @@ describe("conteúdo da ajuda", () => {
     expect(text("accounts-assets")).toContain("Investimento, Estoque ou Equipamento");
     expect(text("accounts-debts")).toContain("Nova dívida");
     expect(text("accounts-debts")).toContain("não pode ser maior");
-    expect(text("accounts-capital")).toContain("capital em estoque");
-    expect(text("accounts-capital")).toContain("dívidas totais");
-    expect(text("accounts-capital")).toContain("Livre de dívidas");
-    expect(text("accounts-panel")).toContain("capital total aplicado");
+    expect(text("accounts-capital")).toContain("O que o negócio tem");
+    expect(text("accounts-capital")).toContain("O que deve");
+    expect(text("accounts-capital")).toContain("Sobra (tem − deve)");
+    expect(text("accounts-debts")).toContain("Já quitada");
+    expect(text("accounts-panel")).toContain("o que o negócio tem");
     expect(text("accounts-not-spending")).toContain("nunca entram em receitas, despesas");
   });
 });

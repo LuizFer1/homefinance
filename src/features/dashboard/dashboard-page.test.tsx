@@ -1758,6 +1758,21 @@ describe("DashboardPage: bloco Negócio", () => {
     expect(blockText("business-debt")).toBe("R$ 7.200,00");
   });
 
+  it("o bloco do negócio nomeia os totais em português corrente, sem capital nem estoque contábil", () => {
+    render(<DashboardPage items={[sales, supply]} state={withPatrimony} today={TODAY} business />);
+    const bloco = within(screen.getByRole("region", { name: "Resultado e patrimônio do negócio" }));
+    for (const rotulo of [
+      "O que o negócio tem",
+      "O que deve",
+      "Investimentos",
+      "Estoque",
+      "Equipamentos",
+    ]) {
+      expect(bloco.getByText(rotulo)).toBeDefined();
+    }
+    expect(bloco.queryByText(/Capital (aplicado|em )/)).toBeNull();
+  });
+
   it("o resultado é o mesmo número do card do saldo e bens e dívidas não o mexem", () => {
     render(<DashboardPage items={[sales, supply]} state={withPatrimony} today={TODAY} business />);
     expect(blockText("business-result")).toBe(blockText("dashboard-balance"));

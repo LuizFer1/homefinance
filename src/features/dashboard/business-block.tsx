@@ -101,7 +101,7 @@ export function BusinessBlock({
         </h3>
         <div class="mt-2 grid grid-cols-2 gap-2.5">
           <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
-            <p class="min-w-0 truncate text-xs text-on-highlight-muted">Capital aplicado</p>
+            <p class="min-w-0 text-xs leading-snug text-on-highlight-muted">O que o negócio tem</p>
             <FitAmount
               minor={capital.totalMinor}
               size={18}
@@ -110,7 +110,7 @@ export function BusinessBlock({
             />
           </div>
           <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
-            <p class="min-w-0 truncate text-xs text-on-highlight-muted">Dívidas</p>
+            <p class="min-w-0 text-xs leading-snug text-on-highlight-muted">O que deve</p>
             <FitAmount
               minor={debtMinor}
               size={18}
@@ -143,16 +143,8 @@ export function BusinessBlock({
         <div aria-hidden="true" class="mt-4 h-px bg-on-highlight/15" />
         <dl class="mt-3 space-y-2 text-sm">
           <Row label="Investimentos" minor={capital.investmentMinor} testId="business-investment" />
-          <Row
-            label="Capital em estoque"
-            minor={capital.inventoryMinor}
-            testId="business-inventory"
-          />
-          <Row
-            label="Capital em equipamento"
-            minor={capital.equipmentMinor}
-            testId="business-equipment"
-          />
+          <Row label="Estoque" minor={capital.inventoryMinor} testId="business-inventory" />
+          <Row label="Equipamentos" minor={capital.equipmentMinor} testId="business-equipment" />
         </dl>
         <p class="mt-3 text-xs leading-normal text-on-highlight-muted text-pretty">
           Investimentos, estoque, equipamentos e dívidas não contam como receita nem despesa.

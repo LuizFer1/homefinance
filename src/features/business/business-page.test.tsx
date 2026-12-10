@@ -93,13 +93,16 @@ describe("BusinessPage", () => {
     expect(screen.getByRole("button", { name: /Ateliê · Comercial/ })).toBeDefined();
   });
 
-  it("mostra Livre de dívidas como capital menos dívidas, sem a frase quando positivo", () => {
+  it("mostra Sobra (tem − deve) como o que tem menos o que deve, sem a frase quando positivo", () => {
     renderPage(FULL);
     // 1.800.000 - 720.000 = 1.080.000
     const tile = screen.getByTestId("business-free-of-debt");
     expect(tile.textContent).toContain("10.800,00");
     expect(tile.textContent).not.toContain("−");
-    expect(screen.getByText("Livre de dívidas")).toBeDefined();
+    expect(screen.getByText("Sobra (tem − deve)")).toBeDefined();
+    expect(screen.getByText("O que o negócio tem")).toBeDefined();
+    expect(screen.getByText("O que deve")).toBeDefined();
+    expect(screen.queryByText(/Capital aplicado|Livre de dívidas|Dívidas totais/)).toBeNull();
     expect(screen.queryByText("As dívidas passam do capital")).toBeNull();
   });
 
@@ -143,6 +146,30 @@ describe("BusinessPage", () => {
     const batedeira = rows.find((r) => r.textContent?.includes("Batedeira"));
     expect(batedeira?.textContent).toContain("Equipamento · dez 2025");
     expect(screen.queryByText("Apagado")).toBeNull();
+  });
+
+  it("nome longo quebra em até duas linhas e o valor fica abaixo do nome, em bens e dívidas", () => {
+    renderPage(
+      stateOf(
+        [asset("a1", "equipment", "Notebook Dell Precision 5570 da loja", 450_000, "2026-08-01")],
+        [debt("d1", "Financiamento do equipamento da cozinha industrial", { creditor: "Banco" })],
+      ),
+    );
+    for (const [regiao, nome, valor] of [
+      ["Bens", "Notebook Dell Precision 5570 da loja", /4\.500,00/],
+      ["Dívidas", "Financiamento do equipamento da cozinha industrial", /7\.000,00/],
+    ] as const) {
+      const linha = within(screen.getByRole("region", { name: regiao })).getByRole("listitem");
+      const titulo = within(linha).getByText(nome);
+      expect(titulo.className).toContain("line-clamp-2");
+      expect(titulo.className).not.toContain("truncate");
+      // O valor mora na mesma coluna do nome, depois dele, e não numa coluna à direita.
+      const valorEl = within(linha).getByText(valor);
+      expect(titulo.parentElement?.contains(valorEl)).toBe(true);
+      expect(
+        titulo.compareDocumentPosition(valorEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
   });
 
   it("lista dívidas com credor, saldo, progresso e vencimento; a que vence antes vem primeiro", () => {
