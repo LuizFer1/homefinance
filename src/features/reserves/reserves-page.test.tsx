@@ -358,6 +358,21 @@ describe("ReservesPage — bordas", () => {
     expect(screen.getByText("Emergência coberta")).toBeDefined();
   });
 
+  it("o chip de situação quebra para a linha de baixo em vez de estourar o card (262,5 meses em 360px)", () => {
+    const state = {
+      ...STATE,
+      reserveMovements: {
+        ...STATE.reserveMovements,
+        big: movement("big", EMERGENCY_ID, 2_000_000, "2026-08-20"),
+      },
+    };
+    render(<ReservesPage state={state} today="2026-09-20" {...noop} />);
+    const chip = screen.getByText("Emergência coberta");
+    // O happy-dom não faz layout: vale a regra que a produz (linha que quebra, chip à direita).
+    expect(chip.className).toContain("ml-auto");
+    expect(chip.parentElement?.className).toContain("flex-wrap");
+  });
+
   it("emergência sem custo calculável pede para definir o custo essencial", () => {
     const state = stateOf({
       reserves: [

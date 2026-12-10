@@ -107,19 +107,23 @@ function EmergencyCard({
         </>
       ) : (
         <>
-          <span class="flex items-baseline gap-2">
+          {/*
+            Quebra de linha em vez de estourar: com 262,5 meses o chip "Emergência coberta" passava
+            37px do card e a tela ganhava rolagem horizontal em 360 (item 6 da rodada 2). O chip
+            fica à direita (`ml-auto`), na mesma linha quando cabe e na de baixo quando não.
+          */}
+          <span class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
             <span class="hf-num text-[40px] leading-none font-bold tracking-[-0.03em]">
               {formatMonths(covered)}
             </span>
             <span class="text-base font-semibold">meses</span>
-            <span class="flex-1" />
             {reached ? (
-              <span class="inline-flex h-7 items-center gap-[5px] rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold whitespace-nowrap text-income-fg">
+              <span class="ml-auto inline-flex h-7 items-center gap-[5px] rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold whitespace-nowrap text-income-fg">
                 <Icon name="check" size={13} />
                 Emergência coberta
               </span>
             ) : (
-              <span class="hf-num inline-flex h-7 items-center rounded-full bg-accent-900 px-2.5 text-xs font-semibold whitespace-nowrap text-accent-300">
+              <span class="hf-num ml-auto inline-flex h-7 items-center rounded-full bg-accent-900 px-2.5 text-xs font-semibold whitespace-nowrap text-accent-300">
                 faltam {wholeBRL(goal.targetMinor - balance)}
               </span>
             )}
