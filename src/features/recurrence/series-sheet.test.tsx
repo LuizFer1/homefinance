@@ -207,7 +207,7 @@ describe("SeriesSheet", () => {
     continuar();
 
     expect(screen.getByText("Só novembro")).toBeDefined();
-    expect(screen.getByText("A série e os outros meses ficam como estão.")).toBeDefined();
+    expect(screen.getByText("A repetição e os outros meses ficam como estão.")).toBeDefined();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Salvar ajustes" }));
     });

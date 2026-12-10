@@ -321,7 +321,7 @@ export function MigrationSheet({
                             {countLabel(group.transactions.length)} ·{" "}
                             <span class="hf-num">{brl(group.netMinor)}</span>
                             {group.recurrences.length > 0 &&
-                              ` · ${group.recurrences.length === 1 ? "1 série" : `${group.recurrences.length} séries`} acompanha`}
+                              ` · ${group.recurrences.length === 1 ? "1 repetição acompanha" : `${group.recurrences.length} repetições acompanham`}`}
                           </p>
                         </li>
                       );

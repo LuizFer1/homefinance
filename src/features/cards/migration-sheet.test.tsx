@@ -103,7 +103,7 @@ describe("MigrationSheet", () => {
     const preview = screen.getByRole("list", { name: "Prévia" });
     expect(preview.textContent).toContain("Cartão de crédito → Nubank");
     expect(preview.textContent).toContain("Itaú antigo → Nubank");
-    expect(preview.textContent).toContain("1 série acompanha");
+    expect(preview.textContent).toContain("1 repetição acompanha");
     expect(screen.getByRole("button", { name: "Mover 3 lançamentos" })).toBeDefined();
   });
 

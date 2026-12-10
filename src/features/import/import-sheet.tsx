@@ -539,8 +539,9 @@ export function ImportSheet({
         )}
         {series > 0 && (
           <p class={HINT}>
-            {series} {series === 1 ? "parcelamento virou série" : "parcelamentos viraram séries"}:
-            as próximas parcelas aparecem nos meses seguintes.
+            {series}{" "}
+            {series === 1 ? "parcelamento virou repetição" : "parcelamentos viraram repetições"}: as
+            próximas parcelas aparecem nos meses seguintes.
           </p>
         )}
         {unread.length > 0 && (
@@ -829,7 +830,7 @@ export function ImportSheet({
                       ))}
                   </div>
                   {/*
-                    Só avulsa: parcela vira série própria. A sugestão já vem
+                    Só avulsa: parcela vira repetição própria. A sugestão já vem
                     marcada quando há uma candidata só; o seletor é o caminho
                     manual e o jeito de desfazer.
                   */}
@@ -868,7 +869,7 @@ export function ImportSheet({
 
         {rows.some((row) => row.installment !== null && row.selected) && (
           <p class={HINT}>
-            Parcelas viram uma série mensal: as já vencidas entram agora, as próximas nos meses
+            Parcelas viram uma repetição mensal: as já vencidas entram agora, as próximas nos meses
             seguintes, e a fatura do mês que vem não as duplica.
           </p>
         )}

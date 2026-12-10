@@ -291,8 +291,8 @@ function SeriesSteps({
           {!canFollow && !readjusting && (
             <p class={`${HINT} mt-0`}>
               {series.active === true
-                ? "Esta é a última ocorrência da série: só ela pode ser ajustada."
-                : "A série está pausada: só este mês pode ser ajustado."}
+                ? "Esta é a última ocorrência da repetição: só ela pode ser ajustada."
+                : "A repetição está pausada: só este mês pode ser ajustado."}
             </p>
           )}
 
@@ -384,14 +384,15 @@ function SeriesSteps({
             </div>
           ) : (
             <p class={`${HINT} mt-0`}>
-              Em série semanal ou quinzenal o dia é o da própria ocorrência: mudar o dia mudaria a
-              competência.
+              Em repetição semanal ou quinzenal o dia é o da própria ocorrência: mudar o dia mudaria
+              a competência.
             </p>
           )}
 
           {!following && (
             <p class={`${HINT} mt-0`}>
-              Fim e encerramento valem para a série: escolha “Este e os próximos” na primeira etapa.
+              Fim e encerramento valem para a repetição: escolha “Este e os próximos” na primeira
+              etapa.
             </p>
           )}
         </div>
@@ -526,7 +527,7 @@ function SeriesSteps({
             )}
           </>
         ) : (
-          <p class="mt-3 text-muted">A série e os outros meses ficam como estão.</p>
+          <p class="mt-3 text-muted">A repetição e os outros meses ficam como estão.</p>
         )}
         {!following && dateChanged && (
           <p class="mt-1.5">Data: {chipDate(draft.occurredOn, today)}</p>

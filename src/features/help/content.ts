@@ -28,7 +28,7 @@ export const HELP_TOPIC_LABELS_PT: Record<HelpTopic, string> = {
   start: "Primeiros passos",
   recurrence: "Lançamentos que se repetem",
   states: "Estados de um lançamento",
-  budgets: "Limites por categoria",
+  budgets: "Orçamento por categoria",
   cards: "Cartões e faturas",
   dashboard: "Resumo",
   reserves: "Reservas",
@@ -263,7 +263,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como lanço uma compra parcelada no cartão?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Lance a compra com o valor total. As parcelas ficam no passo **Pagamento**, junto com a data da compra, que é a da primeira parcela. O app cria uma série mensal que termina na última parcela.",
+      "Lance a compra com o valor total. As parcelas ficam no passo **Pagamento**, junto com a data da compra, que é a da primeira parcela. O app cria uma repetição mensal que termina na última parcela.",
       "Quando a divisão não fecha nos centavos, a sobra fica na primeira parcela, como fazem os bancos: R$ 100,00 em 3x vira R$ 33,34 + R$ 33,33 + R$ 33,33.",
     ],
     steps: [
@@ -284,7 +284,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       {
         title: "Confira a data e lance",
         detail:
-          "A data, acima das parcelas, é a da 1ª. Toque em Continuar até **Repetição** (**Repete** fica desativado) e em Lançar Nx.",
+          "A data, acima das parcelas, é a da 1ª. Toque em Continuar até **Repetir** (**Repete** fica desativado) e em Lançar Nx.",
       },
     ],
   },
@@ -301,8 +301,8 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
       "Abra uma ocorrência da repetição e toque em **Ajustar repetição**. Lá você muda o valor, o vencimento e a forma de pagamento, e vê uma prévia antes de salvar. Para aplicar um percentual, escolha **Reajustar** na etapa Valor e depois **Percentual**. Compra parcelada abre como **Ajustar parcelas**, sem percentual, e **Encerrar** tem etapa própria.",
-      "Os lançamentos já feitos a partir do mês escolhido acompanham o reajuste, menos os que você editou à mão. A prévia mostra quantos são atualizados. Os anteriores não mudam, e excluir um reajuste não altera o que já foi gerado. Série de valor variável não tem reajuste, porque o valor dela é a média.",
-      "Também dá para mudar o valor, a categoria, a forma de pagamento ou a descrição direto num lançamento da série: ao salvar, o app pergunta **Só este** ou **Este e os próximos**. Os anteriores nunca mudam.",
+      "Os lançamentos já feitos a partir do mês escolhido acompanham o reajuste, menos os que você editou à mão. A prévia mostra quantos são atualizados. Os anteriores não mudam, e excluir um reajuste não altera o que já foi gerado. Repetição de valor variável não tem reajuste, porque o valor dela é a média.",
+      "Também dá para mudar o valor, a categoria, a forma de pagamento ou a descrição direto num lançamento da repetição: ao salvar, o app pergunta **Só este** ou **Este e os próximos**. Os anteriores nunca mudam.",
     ],
     steps: [
       {
@@ -314,7 +314,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       {
         title: "Escolha o alcance",
         detail:
-          "**Só este mês** muda apenas a ocorrência. **Este e os próximos** leva a mudança para a série.",
+          "**Só este mês** muda apenas a ocorrência. **Este e os próximos** leva a mudança para a repetição.",
       },
       {
         title: "Para um percentual, escolha **Reajustar**",
@@ -327,7 +327,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "O que significa um valor com til (~) ou estimado?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "É a ocorrência de uma série de valor variável que ainda não foi confirmada. Ela entra no saldo do mês com o valor estimado, e a aba Início avisa quanto do total é estimativa.",
+      "É a ocorrência de uma repetição de valor variável que ainda não foi confirmada. Ela entra no saldo do mês com o valor estimado, e a aba Início avisa quanto do total é estimativa.",
       "Confirme com o valor real para trocar a estimativa pelo número verdadeiro.",
     ],
   },
@@ -343,7 +343,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como deixo um lançamento fora dos totais?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Escolha **Não mostrar** em **Entra nos totais** (em **Mais opções**) no lançamento. Ele continua na lista, mas fica fora de saldo, gráficos e relatórios.",
+      "Escolha **Não mostrar** em **Entra nos totais** (em **Mais opções**) no lançamento. Ele passa a aparecer como **Oculto** e continua na lista, mas fica fora de saldo, gráficos e relatórios.",
       "Para voltar a contar, edite o lançamento e escolha **Sim**.",
     ],
   },
@@ -415,7 +415,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     link: { label: "Abrir Faturas dos cartões", target: "invoices" },
     answer: [
       "Antes, o cartão de crédito era um cadastro genérico, sem banco, fechamento e vencimento. Agora cada cartão tem esses dados, e as compras entram na fatura dele. Se você tem lançamentos em um cartão sem os dados, o app abre **Ajustar cartões**: para cada cartão antigo, você escolhe um cartão já cadastrado ou cria um novo, e confere uma prévia.",
-      "Na primeira etapa dá para tocar em **Exportar dados** antes e baixar uma cópia de segurança. O botão final nomeia a ação (por exemplo, Mover 12 lançamentos): os lançamentos e as séries passam para o cartão escolhido, o cartão antigo deixa de existir e nada é apagado.",
+      "Na primeira etapa dá para tocar em **Exportar dados** antes e baixar uma cópia de segurança. O botão final nomeia a ação (por exemplo, Mover 12 lançamentos): os lançamentos e as repetições passam para o cartão escolhido, o cartão antigo deixa de existir e nada é apagado.",
       "Se não quiser agora, toque em **Depois**: o aviso volta na próxima vez que abrir o app. Também dá para abrir **Ajustar cartões** pela tela **Faturas**, enquanto houver cartão por completar. Esse cartão não gera fatura até ser ajustado.",
     ],
   },
@@ -624,7 +624,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "import-installments": {
     question: "O que acontece com compras parceladas?",
     answer: [
-      "Uma parcela como 03/10 vira uma série mensal: as parcelas já vencidas entram agora e as próximas nos meses seguintes. A fatura do mês que vem não as duplica.",
+      "Uma parcela como 03/10 vira uma repetição mensal: as parcelas já vencidas entram agora e as próximas nos meses seguintes. A fatura do mês que vem não as duplica.",
     ],
   },
   "import-password": {
@@ -719,7 +719,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     link: { label: "Abrir Ajustes", target: "config" },
     answer: [
       "Em Ajustes, no grupo **Seus dados**, toque em **Restaurar backup** e escolha o arquivo homefinance-AAAA-MM-DD.json gerado em **Exportar dados**. O app confere o arquivo e, na etapa **Prévia**, lista só o que muda (o que é novo ou mais recente que o do aparelho) e diz quantos itens já estavam aqui. Nada é gravado até você tocar em **Restaurar**. Funciona sem internet.",
-      "Restaurar o backup, ou seja, importar o arquivo exportado, nunca apaga o que já está no aparelho. Uma linha do arquivo só substitui a daqui se for mais recente; se a linha daqui for mais nova, ela fica. Um item que você apagou depois de exportar continua apagado, e restaurar o mesmo arquivo duas vezes não muda nada na segunda.",
+      "Restaurar nunca apaga o que já está no aparelho. Uma linha do arquivo só substitui a daqui se for mais recente; se a linha daqui for mais nova, ela fica. Um item que você apagou depois de exportar continua apagado, e restaurar o mesmo arquivo duas vezes não muda nada na segunda.",
       "Se o arquivo estiver quebrado, não for do HomeFinance ou vier de uma versão mais nova do app, ele é recusado inteiro e nada é gravado. Suas credenciais do hub e o perfil que é seu neste aparelho não mudam. Se você usa o hub, o que entrou é enviado na próxima sincronização.",
     ],
   },
