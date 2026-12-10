@@ -164,10 +164,16 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
                   <Icon name="database" size={20} />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="break-all text-[15px] font-semibold">{fileName}</p>
+                  <p class="[overflow-wrap:anywhere] text-[15px] font-semibold">{fileName}</p>
                   <p class={HINT}>Inclui também o que você apagou, para uma restauração futura.</p>
                 </div>
               </div>
+              {/* Acima da tabela: abaixo dela a confirmação ficava fora da tela, e nada no topo mudava. */}
+              {done && (
+                <p role="status" class="mt-3 text-sm text-income-fg">
+                  Arquivo gerado. Confira a pasta de downloads.
+                </p>
+              )}
               <ul aria-label="Conteúdo" class="mt-3 overflow-hidden rounded-[18px] bg-surface-2">
                 {counts.length === 0 ? (
                   <li class="px-4 py-3 text-sm text-muted">Ainda não há dados neste aparelho.</li>
@@ -186,11 +192,6 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
               {problem !== null && (
                 <p role="alert" class="mt-4 text-sm text-danger-fg">
                   {problem}
-                </p>
-              )}
-              {done && (
-                <p role="status" class="mt-4 text-sm text-income-fg">
-                  Arquivo gerado. Confira a pasta de downloads.
                 </p>
               )}
             </>
@@ -213,13 +214,13 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
         ) : (
           <Button
             key="baixar"
-            icon="download-simple"
+            icon={done ? "check" : "download-simple"}
             iconSide="left"
             class="flex-1"
             disabled={busy}
             onClick={download}
           >
-            Baixar arquivo
+            {done ? "Baixado" : "Baixar arquivo"}
           </Button>
         )}
       </SheetFooter>

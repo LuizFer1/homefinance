@@ -45,6 +45,28 @@ describe("ExportSheet", () => {
     expect(onExport).toHaveBeenCalledOnce();
   });
 
+  it("depois de baixar o botao vira Baixado e a confirmacao fica acima da tabela", async () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: /baixar arquivo/i }));
+
+    const botao = await screen.findByRole("button", { name: "Baixado" });
+    expect(botao.querySelector("svg")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /baixar arquivo/i })).toBeNull();
+    const aviso = screen.getByRole("status");
+    const tabela = screen.getByRole("list", { name: "Conteúdo" });
+    // O aviso vem antes da tabela no documento: aparece sem rolar.
+    expect(aviso.compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("o nome do arquivo quebra por overflow-wrap, e nao no meio da extensao por break-all", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    const nome = screen.getByText("homefinance-2026-10-21.json");
+    expect(nome.className).toContain("[overflow-wrap:anywhere]");
+    expect(nome.className).not.toContain("break-all");
+  });
+
   it("mostra o erro quando a exportacao falha", async () => {
     open(() => Promise.reject(new Error("banco fechado")));
 
