@@ -25,13 +25,18 @@ const MAX_NAME = 40;
 const CHANGES = [
   { icon: "briefcase", text: "Uma aba Negócio com bens e dívidas aparece na barra de baixo." },
   { icon: "arrows-split", text: "Os lançamentos do negócio ficam separados dos da casa." },
-  { icon: "coins", text: "O pró-labore pode ir para a Casa como receita." },
+  { icon: "coins", text: "A retirada do dono (pró-labore) pode ir para a Casa como receita." },
 ] as const;
 
 export interface BusinessWizardProps {
   /** Cria a conta e a ativa; rejeita sem gravar nada se falhar. */
   onCreate: (draft: BusinessDraft) => Promise<void>;
   onClose: () => void;
+  /**
+   * Há um hub pareado neste aparelho. O aviso de atualizar os aparelhos só faz sentido para
+   * quem sincroniza: sem hub, não há outro aparelho para ficar para trás.
+   */
+  hubPaired?: boolean;
 }
 
 /**
@@ -39,7 +44,7 @@ export interface BusinessWizardProps {
  * do que será criado. Só a última grava, e grava tudo junto (a conta e o catálogo
  * de comércio): falhou, nada ficou pela metade e a pessoa tenta de novo.
  */
-export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
+export function BusinessWizard({ onCreate, onClose, hubPaired = false }: BusinessWizardProps) {
   const [step, setStep] = useState<Step>("Negócio");
   const [dir, setDir] = useState<"next" | "back">("next");
   const [name, setName] = useState("");
@@ -141,9 +146,6 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                 handleNext();
               }}
             >
-              <h4 class="mb-5 text-[26px] leading-[1.2] font-bold tracking-[-0.02em]">
-                Como se chama o negócio?
-              </h4>
               <TextField
                 id="business-name"
                 label="Nome do negócio"
@@ -174,11 +176,8 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
 
           {step === "Aparência" && (
             <>
-              <h4 class="text-[26px] leading-[1.2] font-bold tracking-[-0.02em]">
-                Escolha a cor e o ícone
-              </h4>
-              <p class="mt-1.5 mb-5 text-[15px] text-muted">
-                Eles ajudam a saber em qual conta você está.
+              <p class="mb-5 text-[13px] leading-[1.45] text-muted text-pretty">
+                Cor e ícone ajudam a saber em qual conta você está.
               </p>
               <Swatches
                 name="business-color"
@@ -205,14 +204,14 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
             <>
               <div class="rounded-[20px] bg-surface-2 p-4">
                 <h5 class="text-[13px] font-semibold text-muted">Prévia</h5>
-                <span class="mt-3 inline-flex h-9 max-w-full items-center gap-2 rounded-full bg-surface pr-3 pl-1.5 text-[13px] font-semibold">
+                <span class="mt-3 inline-flex min-h-9 max-w-full items-center gap-2 rounded-full bg-surface py-1 pr-3 pl-1.5 text-[13px] font-semibold">
                   <span
                     aria-hidden="true"
                     class="grid size-6 shrink-0 place-items-center rounded-full bg-accent-900 text-accent"
                   >
                     <Icon name={icon} size={14} />
                   </span>
-                  <span class="min-w-0 truncate">
+                  <span class="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
                     <span data-testid="business-preview-name">{trimmed}</span>{" "}
                     <span class="font-normal text-muted">· Comercial</span>
                   </span>
@@ -233,10 +232,12 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
                   Sua conta pessoal não muda
                 </li>
               </ul>
-              <p class={HINT}>
-                Com o hub ligado, atualize todos os aparelhos e o hub antes de criar a conta: uma
-                versão antiga mistura os lançamentos.
-              </p>
+              {hubPaired && (
+                <p data-testid="hub-update-notice" class={HINT}>
+                  Com o hub ligado, atualize todos os aparelhos e o hub antes de criar a conta: uma
+                  versão antiga mistura os lançamentos.
+                </p>
+              )}
             </>
           )}
         </div>
@@ -249,7 +250,11 @@ export function BusinessWizard({ onCreate, onClose }: BusinessWizardProps) {
       )}
 
       <SheetFooter>
-        {index > 0 && (
+        {index === 0 ? (
+          <Button key="cancelar" variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+        ) : (
           <FooterBack
             key="voltar"
             compact={step === "Prévia"}

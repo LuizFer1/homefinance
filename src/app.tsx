@@ -1224,6 +1224,7 @@ function AppContent({
           <BusinessWizard
             onCreate={books.createBusiness}
             onClose={() => setCreatingBusiness(false)}
+            hubPaired={sync.link.value !== null}
           />
         )}
       </Modal>
