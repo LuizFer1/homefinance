@@ -65,6 +65,35 @@ const STEPS = ["Valor", "Detalhes", "Prévia"] as const;
 
 const NEGATIVE_MESSAGE = "A reserva ficaria negativa";
 
+/**
+ * A frase da prévia, corrida. Meses e porcentagem **truncam** (nunca arredondam
+ * para cima): "4,0 meses" ou "100% da meta" quando ainda falta um pouco diria à
+ * família que já chegou, e os dois números têm de seguir a mesma regra.
+ */
+function afterSentence(
+  after: number,
+  goal: { costMinor: number } | null,
+  targetMinor: number | null,
+  reachedAt: string | null,
+  today: string,
+): string {
+  const parts: string[] = [];
+  if (goal !== null) {
+    parts.push(
+      `cobre ${formatMonths(monthsCovered(after, goal.costMinor))} meses do custo essencial`,
+    );
+  }
+  if (targetMinor !== null && targetMinor > 0) {
+    const percent = Math.floor((Math.max(0, after) / targetMinor) * 100);
+    parts.push(`é ${percent}% da meta`);
+  }
+  let text = `Depois: ${brl(after)}`;
+  if (parts.length > 0) text += `, que ${parts.join(" e ")}`;
+  if (reachedAt !== null)
+    text += `; no ritmo atual você chega lá em ${deadlineLabel(reachedAt, today)}`;
+  return `${text}.`;
+}
+
 /** O saldo total negativo não impede guardar, mas a prévia não pode esconder isso. */
 function negativeTotalWarning(before: number, after: number): string {
   if (before >= 0) return "O saldo total ficaria negativo";
@@ -271,23 +300,11 @@ export function DepositSheet({
           <Icon name="info" size={18} class="mt-px shrink-0" />
           <span>
             <span class="hf-num font-medium">
-              Depois: {brl(after)}
-              {goal !== null && (
-                <>
-                  {" · cobre "}
-                  {formatMonths(monthsCovered(after, goal.costMinor))} meses
-                </>
-              )}
+              {afterSentence(after, goal, targetMinor, reachedAt, today)}
             </span>
-            {targetMinor !== null && targetMinor > 0 && (
-              <>
-                <br />
-                {Math.round((after / targetMinor) * 100)}% da meta
-                {reachedAt !== null && <>, e chega lá em {deadlineLabel(reachedAt, today)}</>}.
-              </>
-            )}
-            <br />
-            Não conta como despesa: o dinheiro só muda de lugar. Sai do dinheiro livre do mês.
+            <span class="mt-1.5 block">
+              Não conta como despesa: o dinheiro só muda de lugar. Sai do dinheiro livre do mês.
+            </span>
           </span>
         </p>
       </>

@@ -130,6 +130,30 @@ describe("DepositSheet", () => {
     expect(save().disabled).toBe(false);
   });
 
+  it("a frase do Depois é corrida (sem quebras) e meses e porcentagem truncam do mesmo jeito", () => {
+    // Custo R$ 3.950 e meta de 6 meses (R$ 23.700): 15.420 + 50 = 15.470 -> 3,9 meses, 65%.
+    setup();
+    fireEvent.input(amount(), { target: { value: "5000" } });
+    toPreview();
+    const sentence = screen.getByText(/Depois:/);
+    expect(sentence.querySelector("br")).toBeNull();
+    expect(sentence.textContent).toMatch(
+      /^Depois: R\$\s?15\.470,00, que cobre 3,9 meses do custo essencial e é 65% da meta; no ritmo atual/,
+    );
+  });
+
+  it("porcentagem da meta nunca arredonda para cima: 99,9% não vira 100%", () => {
+    const state = stateOf({
+      transactions: [tx("salario", "income", 5_000_000, "2026-09-05")],
+      reserves: [EMERGENCY],
+      movements: [movement("m1", EMERGENCY_ID, 2_369_000, "2026-05-10")],
+    });
+    setup({ state });
+    fireEvent.input(amount(), { target: { value: "50" } });
+    toPreview();
+    expect(screen.getByText(/Depois:/).textContent).toContain("é 99% da meta");
+  });
+
   it("emergência duplicada: sem prévia de meses, como caixinha", () => {
     const dup: Reserve = { ...EMERGENCY, id: "01J9F3K2M7QX8YB4TVWZ0DCEH9" };
     const state = { ...STATE, reserves: { ...STATE.reserves, [dup.id]: dup } };
