@@ -162,8 +162,8 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                       ) : (
                         <>Outros {count(items.length)}</>
                       )}{" "}
-                      de <b>{query.description}</b> {items.length === 1 ? "não está" : "não estão"} em{" "}
-                      <b>{category.name}</b>.
+                      de <b>{query.description}</b> {items.length === 1 ? "não está" : "não estão"}{" "}
+                      em <b>{category.name}</b>.
                     </span>
                   </p>
                   <div class="mt-3 flex items-center justify-between gap-3">

@@ -273,7 +273,7 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                           <span class="line-clamp-2 text-[15px] font-medium break-words">
                             {item.description}
                           </span>
-                          <span class="mt-0.5 block truncate text-[13px] text-muted">
+                          <span class="mt-0.5 line-clamp-2 text-[13px] text-muted break-words">
                             {dayMonth(item.occurredOn)} · → {chosenCategory.name}
                           </span>
                         </span>

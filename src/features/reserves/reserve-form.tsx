@@ -451,6 +451,7 @@ export function ReserveForm({
   const emergencyCost = overrideMinor > 0 && showCost ? overrideMinor : (computedCost ?? 0);
   const summary = emergency ? (
     <SummaryChip
+      wrap
       leading={<IconTile icon={EMERGENCY_ICON} color={EMERGENCY_COLOR} size={26} iconSize={14} />}
       title="Reserva de emergência"
       context={`${multiple} meses do custo essencial`}
@@ -458,6 +459,7 @@ export function ReserveForm({
     />
   ) : (
     <SummaryChip
+      wrap
       leading={<IconTile icon={icon} color={color} size={26} iconSize={14} />}
       title={trimmed}
       context={goalContext}

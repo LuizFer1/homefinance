@@ -91,11 +91,9 @@ function PurchaseRow({
       <span class="min-w-0 flex-1">
         {/* Duas linhas, como na lista do Início: o valor com sinal e centavos ao lado cortava a
             descrição em 12 a 15 letras (#162). */}
-        <span class="line-clamp-2 text-[15px] font-medium break-words">
-          {item.description}
-        </span>
+        <span class="line-clamp-2 text-[15px] font-medium break-words">{item.description}</span>
         {/* A data vem antes: se a linha cortar, corta o nome da categoria, não o dia da compra. */}
-        <span class="mt-0.5 block truncate text-[13px] text-muted">
+        <span class="mt-0.5 line-clamp-2 text-[13px] text-muted">
           {shortDate(item.occurredOn, today)} · {category?.name ?? "Sem categoria"}
         </span>
       </span>
