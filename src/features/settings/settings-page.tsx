@@ -3,7 +3,9 @@ import { useEffect, useState } from "preact/hooks";
 import type { PrepareResult } from "../../data/import";
 import type { ImportPlan } from "../../domain/export/import-data";
 import type { AppState } from "../../domain/model/app-state";
+import type { Book } from "../../domain/model/book";
 import type { User } from "../../domain/model/user";
+import { BookSwitchButton } from "../books/book-switch";
 import { BrandMark } from "../brand/brand-mark";
 import { colorName, cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
@@ -56,6 +58,14 @@ export interface SettingsPageProps {
   deviceName?: string;
   /** Lançamentos vivos de todas as contas. */
   transactionCount?: number;
+  /**
+   * A conta atual, só quando existe conta comercial. Sem ela (`undefined`) Ajustes não
+   * mostra a etiqueta nem fala em "contas": há uma só e a contagem é a da conta.
+   */
+  book?: Book;
+  businessName?: string | null;
+  businessIcon?: string | null;
+  onSwitchBook?: () => void;
   /** Bytes usados pelo site, ou null quando o navegador não sabe. */
   estimate?: () => Promise<number | null>;
   /** Abre o ImportSheet de PDF (o mesmo do Início). */
@@ -122,6 +132,10 @@ export function SettingsPage({
   sync,
   deviceName,
   transactionCount = 0,
+  book,
+  businessName = null,
+  businessIcon = null,
+  onSwitchBook,
   estimate,
   onImportPdf,
 }: SettingsPageProps) {
@@ -152,6 +166,20 @@ export function SettingsPage({
   return (
     <section aria-label="Configurações">
       <PageHeader title="Ajustes" action={<PrivacyToggle />} />
+
+      {book !== undefined && (
+        <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <BookSwitchButton
+            book={book}
+            onSwitch={onSwitchBook ?? (() => {})}
+            businessName={businessName}
+            icon={businessIcon}
+          />
+          <p class="min-w-0 flex-1 basis-40 text-[13px] leading-snug text-muted">
+            Cadastros e limites são desta conta. A contagem de lançamentos é do aparelho.
+          </p>
+        </div>
+      )}
 
       {profile !== null && (
         <button
@@ -276,6 +304,7 @@ export function SettingsPage({
             <span class={SUB}>
               {transactionCount.toLocaleString("pt-BR")}{" "}
               {transactionCount === 1 ? "lançamento" : "lançamentos"}
+              {book !== undefined && " nas duas contas"}
               {usage !== null && ` · ${formatBytes(usage)}`} · sem nuvem
             </span>
           </span>

@@ -1767,6 +1767,48 @@ describe("conta comercial", () => {
     expect(screen.getByText(/Bom dia/)).toBeDefined();
   });
 
+  it("Ajustes com conta comercial mostra a etiqueta da conta e a contagem das duas contas", async () => {
+    const db = await comContaComercial();
+    const clock = seedClock();
+    const base = {
+      amountMinor: 1_500,
+      occurredOn: "2026-08-05",
+      categoryId: null,
+      paymentMethodId: null,
+      userId: PERFIL_LOCAL,
+      recurrenceId: null,
+    };
+    await db.transactions.bulkPut([
+      buildRow<Transaction>(clock, { ...base, kind: "expense", description: "Padaria" } as never),
+      buildRow<Transaction>(
+        clock,
+        { ...base, kind: "income", description: "Venda do balcão" } as never,
+        undefined,
+        "business",
+      ),
+    ]);
+    render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
+    await esperarHome();
+    await paraComercial();
+    await screen.findByTestId("business-title");
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+    const regiao = screen.getByRole("region", { name: "Configurações" });
+    expect(within(regiao).getByRole("button", { name: /Padaria do Zé · Comercial/ })).toBeDefined();
+    // A conta ativa tem 1 lançamento; o aparelho, 2: o escopo vem dito.
+    expect(within(regiao).getByText(/2 lançamentos nas duas contas/)).toBeDefined();
+  });
+
+  it("Ajustes sem conta comercial não ganha etiqueta nem fala em duas contas", async () => {
+    render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
+    await esperarHome();
+
+    fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+    const regiao = screen.getByRole("region", { name: "Configurações" });
+    expect(within(regiao).queryByRole("button", { name: /trocar de conta/i })).toBeNull();
+    expect(within(regiao).queryByText(/nas duas contas/)).toBeNull();
+  });
+
   it("os lançamentos de cada conta não aparecem na outra", async () => {
     const db = await comContaComercial();
     const clock = seedClock();

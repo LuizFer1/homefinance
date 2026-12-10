@@ -908,6 +908,12 @@ function AppContent({
                     (row) => row.deletedAt === null,
                   ).length
                 }
+                // Só com conta comercial a contagem do aparelho difere da conta atual:
+                // sem ela, nada muda na tela.
+                book={business !== null ? activeBook : undefined}
+                businessName={business?.name ?? null}
+                businessIcon={business?.icon ?? null}
+                onSwitchBook={handleSwitchBook}
                 estimate={estimate}
                 onImportPdf={() => setImporting(true)}
               />

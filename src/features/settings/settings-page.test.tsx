@@ -113,6 +113,28 @@ describe("SettingsPage", () => {
     expect(props.onOpen).toHaveBeenCalledWith("hub");
   });
 
+  it("com conta comercial: etiqueta da conta atual e contagem com o escopo dito", async () => {
+    const onSwitchBook = vi.fn();
+    montar({
+      book: "business",
+      businessName: "Padaria",
+      transactionCount: 30,
+      estimate: async () => null,
+      onSwitchBook,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Padaria · Comercial/ }));
+    expect(onSwitchBook).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.getByText("30 lançamentos nas duas contas · sem nuvem")).toBeTruthy(),
+    );
+  });
+
+  it("sem conta comercial nada muda: sem etiqueta e contagem sem escopo", async () => {
+    montar({ transactionCount: 30, estimate: async () => null });
+    expect(screen.queryByRole("button", { name: /trocar de conta/i })).toBeNull();
+    await waitFor(() => expect(screen.getByText("30 lançamentos · sem nuvem")).toBeTruthy());
+  });
+
   it("a linha de PDF chama onImportPdf", () => {
     const onImportPdf = vi.fn();
     montar({ onImportPdf });
