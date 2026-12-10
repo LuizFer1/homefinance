@@ -122,6 +122,7 @@ function Row({
     item.reportState === "transfer" || item.reportState === "hidden" ? item.reportState : null;
   const authorId = useId();
   const unclassified = item.categoryId === null;
+  const hasTags = unclassified || item.estimated === true || reportState !== null;
   const installment = installmentFor(state, item);
 
   return (
@@ -187,13 +188,18 @@ function Row({
             de estado podia ser a que quebrava e sumia sem aviso. O `gap-y-5` empurra a linha que
             quebrou para fora dos 20px, senão uma faixa dela aparecia sob o aviso. Sozinho na
             linha, o detalhe ainda corta com reticências, como na categoria longa.
+
+            Sem etiqueta nem aviso não há o que proteger: a linha cresce e o detalhe ("Alimentação ·
+            Cartão de débito") ganha até duas linhas em vez de reticências.
           */}
-          {(unclassified || item.estimated === true || reportState !== null || detail !== "") && (
+          {(hasTags || detail !== "") && (
             <span
               data-testid="row-meta"
-              class="mt-0.5 flex h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-5 overflow-hidden text-[13px] text-muted"
+              class={`mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13px] text-muted ${
+                hasTags ? "h-5 gap-y-5 overflow-hidden" : "min-h-5"
+              }`}
             >
-              {(unclassified || item.estimated === true || reportState !== null) && (
+              {hasTags && (
                 <span data-testid="row-tags" class="flex shrink-0 items-center gap-x-1.5">
                   {item.estimated === true && (
                     <span class={`${TAG} bg-surface-3 text-muted`}>Estimado</span>
@@ -211,7 +217,10 @@ function Row({
                 </span>
               )}
               {detail !== "" && (
-                <span data-testid="row-detail" class="max-w-full truncate">
+                <span
+                  data-testid="row-detail"
+                  class={hasTags ? "max-w-full truncate" : "line-clamp-2 max-w-full break-words"}
+                >
                   {unclassified ? "· " : ""}
                   {detail}
                 </span>
