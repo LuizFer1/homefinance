@@ -125,6 +125,20 @@ describe("aviso de limite em risco na Início", () => {
     expect(alert.textContent).not.toContain("passou");
   });
 
+  it("só limites que passaram: plural 'passaram do limite', sem 'perto'", () => {
+    const allOver = {
+      ...withBudgets,
+      budgets: Object.fromEntries(
+        [budget("FOOD", 50_000), budget("FUN", 20_000)].map((b) => [b.id, b]),
+      ),
+    };
+    home(allOver, vi.fn());
+    const alert = screen.getByTestId("budget-alert");
+    expect(alert.getAttribute("data-level")).toBe("over");
+    expect(alert.textContent).toContain("2 passaram do limite");
+    expect(alert.textContent).not.toContain("perto");
+  });
+
   it("limites em risco e sem categoria dividem a mesma linha, cada uma com o seu destino", () => {
     const loose = tx("z", "expense", 1_000, "2026-09-05", null);
     const all = [...items, loose];
@@ -194,7 +208,7 @@ describe("limites nas categorias do Resumo", () => {
     const card = within(screen.getByRole("region", { name: "Para onde foi" }));
     expect(card.getByRole("progressbar", { name: "Limite de Lazer" })).toBeDefined();
     expect(card.getByRole("progressbar", { name: "Limite de Alimentação" })).toBeDefined();
-    expect(card.getByText("175% do limite")).toBeDefined();
+    expect(card.getByText("175% · passou do limite")).toBeDefined();
 
     fireEvent.click(card.getByRole("button", { name: "Ver orçamento" }));
     expect(onOpen).toHaveBeenCalledTimes(1);

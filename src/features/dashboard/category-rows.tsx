@@ -14,8 +14,9 @@ export interface CategoryRow extends CategoryShare {
 }
 
 /**
- * "N% da meta": a estourada ganha ícone e warning; perto da meta (nível `warning`)
- * vira "N% · perto da meta" em `warning-fg`; abaixo disso é só informação. Só a porcentagem, para "Ocultar valores" não ter o que esconder.
+ * "N% do limite": a estourada vira "N% · passou do limite" com ícone e warning (o mesmo
+ * verbo do Início e do Orçamento, para o estado ter um nome só); perto do limite (nível
+ * `warning`) vira "N% · perto do limite" em `warning-fg`; abaixo disso é só informação. Só a porcentagem, para "Ocultar valores" não ter o que esconder.
  */
 function MetaText({ level, used }: { level: BudgetLevel; used: number }) {
   const over = level === "over";
@@ -32,7 +33,11 @@ function MetaText({ level, used }: { level: BudgetLevel; used: number }) {
       }`}
     >
       {over && <Icon name="warning" size={12} />}
-      {near ? `${used}% · perto do limite` : `${used}% do limite`}
+      {over
+        ? `${used}% · passou do limite`
+        : near
+          ? `${used}% · perto do limite`
+          : `${used}% do limite`}
     </span>
   );
 }

@@ -951,7 +951,7 @@ describe("DashboardPage", () => {
       const warning = within(screen.getByTestId("category-row-C"));
       const plain = within(screen.getByTestId("category-row-A"));
 
-      expect(over.getByText("120% do limite").className).toContain("text-warning");
+      expect(over.getByText("120% · passou do limite").className).toContain("text-warning");
       expect(over.getByTestId("category-fill").className).toContain("bg-expense");
       expect(warning.getByText("83% · perto do limite").className).toContain("text-warning-fg");
       expect(warning.getByTestId("category-fill").className).toContain("bg-warning");
