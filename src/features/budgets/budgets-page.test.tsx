@@ -82,7 +82,31 @@ describe("BudgetsPage", () => {
     expect(row?.textContent).toContain("1.000,00");
     expect(row?.textContent).toContain("sobram");
     expect(row?.textContent).toContain("85% · perto do limite");
-    expect(row?.textContent).toContain("1 lançamento");
+    // A contagem de lançamentos só aparece com a linha expandida.
+    expect(row?.textContent).not.toContain("1 lançamento");
+    fireEvent.click(screen.getByRole("button", { name: "Lançamentos de Alimentação" }));
+    expect(row?.textContent).toContain("85% · perto do limite · 1 lançamento");
+  });
+
+  it("'sobram' e 'passou' não quebram em duas linhas, e a que passou diz do limite", () => {
+    open();
+    const food = screen.getByRole("progressbar", { name: "Limite de Alimentação" }).closest("li");
+    const remaining = within(food as HTMLElement).getByText(/^sobram/);
+    expect(remaining.className).toContain("whitespace-nowrap");
+    const fun = screen.getByRole("progressbar", { name: "Limite de Lazer" }).closest("li");
+    const over = within(fun as HTMLElement).getByText(/passou/);
+    expect(over.className).toContain("whitespace-nowrap");
+    expect(over.textContent).toMatch(/passou R\$\s?150,00 do limite/);
+  });
+
+  it("a barra do resumo só muda para a cor de aviso quando a soma passa do limite", () => {
+    open();
+    // 85 + 35 de 100 + 20: exatamente 100%, ainda não passou.
+    expect(screen.getByTestId("summary-fill").className).toContain("bg-accent");
+    cleanup();
+    open({ items: [...items, tx("f", "expense", 20_000, "2026-09-07", "FOOD")] });
+    expect(screen.getByTestId("summary-fill").className).toContain("bg-warning");
+    expect(screen.getByText(/^116% usado/).className).toContain("text-warning-fg");
   });
 
   it("transferência não entra no gasto do limite", () => {
@@ -96,7 +120,7 @@ describe("BudgetsPage", () => {
     open();
     const fun = screen.getByRole("progressbar", { name: "Limite de Lazer" });
     expect(fun.getAttribute("aria-valuenow")).toBe("100");
-    expect(fun.getAttribute("aria-valuetext")).toBe("Limite estourado: 175% usado");
+    expect(fun.getAttribute("aria-valuetext")).toBe("Passou do limite: 175% usado");
     expect(fun.closest("li")?.textContent).toContain("passou");
     expect(fun.closest("li")?.textContent).toContain("150,00");
   });
@@ -348,7 +372,7 @@ describe("BudgetsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     const preview = screen.getByRole("progressbar", { name: "Prévia do limite de Pet" });
-    expect(preview.getAttribute("aria-valuetext")).toBe("Limite estourado: 120% usado");
+    expect(preview.getAttribute("aria-valuetext")).toBe("Passou do limite: 120% usado");
     const text = preview.closest('[data-testid="budget-preview"]')?.textContent ?? "";
     expect(text).toContain("120,00");
     expect(text).toContain("100,00");

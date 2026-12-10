@@ -187,7 +187,7 @@ export function CategoryRows({
                         "aria-valuenow": Math.min(100, used),
                         "aria-valuetext":
                           budget.level === "over"
-                            ? `Limite estourado: ${used}% usado`
+                            ? `Passou do limite: ${used}% usado`
                             : `${used}% do limite usada`,
                       })}
                 >

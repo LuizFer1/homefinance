@@ -379,10 +379,10 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     ],
   },
   "budgets-levels": {
-    question: "Quando um limite fica em atenção ou estourado?",
+    question: "Quando um limite fica em atenção ou passa do limite?",
     link: { label: "Abrir Orçamento por categoria", target: "budget" },
     answer: [
-      "O limite passa a **Atenção** quando o gasto chega a 80% do limite, e a **Estourou** quando o ultrapassa. É só um aviso, na aba Início e no Resumo: o app nunca impede um gasto.",
+      "O limite passa a **Atenção** quando o gasto chega a 80% do limite, e a **Passou do limite** quando o ultrapassa. É só um aviso, na aba Início e no Resumo: o app nunca impede um gasto.",
     ],
   },
   "cards-register": {

@@ -84,9 +84,11 @@ describe("aviso de limite em risco na Início", () => {
     home(withBudgets, onOpen);
 
     const alert = screen.getByTestId("budget-alert");
-    expect(alert.textContent).toContain("2");
-    expect(alert.textContent).toContain("limites em risco");
-    expect(alert.textContent).toContain("Lazer estourou");
+    // Um verbo só para o que ultrapassou e "perto" para o que não: 1 passou · 1 perto.
+    expect(alert.textContent).toContain("1 passou · 1 perto");
+    expect(alert.textContent).not.toContain("estourou");
+    expect(alert.textContent).not.toContain("em risco");
+    expect(alert.textContent).toContain("Lazer passou do limite");
     expect(alert.textContent).toContain("Alimentação 85%");
     expect(alert.textContent?.indexOf("Lazer")).toBeLessThan(
       alert.textContent?.indexOf("Alimentação") ?? 0,
@@ -100,7 +102,7 @@ describe("aviso de limite em risco na Início", () => {
     home(withBudgets, vi.fn());
     const alert = screen.getByTestId("budget-alert");
     expect(alert.getAttribute("data-level")).toBe("over");
-    expect(alert.textContent).toContain("Lazer estourou");
+    expect(alert.textContent).toContain("Lazer passou do limite");
   });
 
   it("é uma etiqueta na linha de pendências, não um bloco de largura inteira", () => {
@@ -118,10 +120,9 @@ describe("aviso de limite em risco na Início", () => {
     home(warn, vi.fn());
     const alert = screen.getByTestId("budget-alert");
     expect(alert.getAttribute("data-level")).toBe("warning");
-    expect(alert.textContent).toContain("limite em risco");
-    expect(alert.textContent).not.toContain("limites em risco");
+    expect(alert.textContent).toContain("1 perto do limite");
     expect(alert.textContent).toContain("Alimentação 85%");
-    expect(alert.textContent).not.toContain("estourou");
+    expect(alert.textContent).not.toContain("passou");
   });
 
   it("limites em risco e sem categoria dividem a mesma linha, cada uma com o seu destino", () => {
@@ -230,7 +231,7 @@ describe("limites nas categorias do Resumo", () => {
     const card = screen.getByRole("region", { name: "Para onde foi" });
     expect(card.textContent).not.toMatch(/R\$\s?\d|\d\d\d,\d\d/);
     for (const bar of within(card).getAllByRole("progressbar")) {
-      expect(bar.getAttribute("aria-valuetext")).toMatch(/^(Limite estourado: )?\d+% /);
+      expect(bar.getAttribute("aria-valuetext")).toMatch(/^(Passou do limite: )?\d+% /);
       expect(bar.getAttribute("aria-label")).not.toMatch(/\d/);
     }
   });

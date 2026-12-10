@@ -1126,7 +1126,7 @@ describe("DashboardPage", () => {
       );
 
       const over = screen.getByRole("progressbar", { name: "Limite de Cat B" });
-      expect(over.getAttribute("aria-valuetext")).toBe("Limite estourado: 120% usado");
+      expect(over.getAttribute("aria-valuetext")).toBe("Passou do limite: 120% usado");
       expect(over.getAttribute("aria-valuenow")).toBe("100");
       expect(
         screen.getByRole("progressbar", { name: "Limite de Cat C" }).getAttribute("aria-valuetext"),

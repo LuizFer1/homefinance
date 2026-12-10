@@ -302,12 +302,41 @@ function PendingEstimates({
 }
 
 /**
- * Pendências do Início numa linha de etiquetas tocáveis ("2 metas em risco", "9 sem
+ * "1 passou · 1 perto": um verbo só para o que já ultrapassou o limite ("passou") e "perto" para
+ * o que ainda não. Quando só há um dos dois, a frase se completa ("2 perto do limite"), já que
+ * a etiqueta sozinha não diz de quê.
+ */
+function budgetChipParts(overCount: number, nearCount: number) {
+  const overText = overCount === 1 ? "passou" : "passaram";
+  if (overCount > 0 && nearCount > 0) {
+    return (
+      <>
+        <span class="hf-num">{overCount}</span> {overText} · <span class="hf-num">{nearCount}</span>{" "}
+        perto
+      </>
+    );
+  }
+  if (overCount > 0) {
+    return (
+      <>
+        <span class="hf-num">{overCount}</span> {overText} do limite
+      </>
+    );
+  }
+  return (
+    <>
+      <span class="hf-num">{nearCount}</span> perto do limite
+    </>
+  );
+}
+
+/**
+ * Pendências do Início numa linha de etiquetas tocáveis ("1 passou · 1 perto", "9 sem
  * categoria"), cada uma levando ao que abria quando eram dois blocos de largura inteira.
  * Os blocos empurravam o primeiro lançamento para fora da primeira dobra (#161).
  *
- * A gravidade da meta não vive só na cor: o ícone muda (círculo de alerta quando estourou) e
- * o texto lido pelo leitor de tela cita as metas ("Lazer estourou"). Só nomes e porcentagem,
+ * A gravidade do limite não vive só na cor: o ícone muda (círculo de alerta quando passou) e
+ * o texto lido pelo leitor de tela cita os limites ("Lazer passou do limite"). Só nomes e porcentagem,
  * nunca reais: nada aqui vaza o que "Ocultar valores" esconde. `rows` já vem ordenado por
  * uso, então a pior meta é a primeira.
  */
@@ -326,12 +355,14 @@ function AttentionChips({
   const showUncategorized = onClassify !== undefined && uncategorizedCount > 0;
   if (!showBudgets && !showUncategorized) return null;
 
-  const over = atRisk.some((row) => row.level === "over");
+  const overCount = atRisk.filter((row) => row.level === "over").length;
+  const nearCount = atRisk.length - overCount;
+  const over = overCount > 0;
   const detail = atRisk
     .slice(0, 2)
     .map((row) =>
       row.level === "over"
-        ? `${row.category.name} estourou`
+        ? `${row.category.name} passou do limite`
         : `${row.category.name} ${Math.floor(row.usedRatio * 100)}%`,
     )
     .join(" · ");
@@ -355,10 +386,7 @@ function AttentionChips({
               }`}
             >
               <Icon name={over ? "warning-circle" : "warning"} size={16} />
-              <span>
-                <span class="hf-num">{atRisk.length}</span>{" "}
-                {atRisk.length === 1 ? "limite em risco" : "limites em risco"}
-              </span>
+              <span>{budgetChipParts(overCount, nearCount)}</span>
             </span>
             <span class="sr-only">{detail}</span>
           </button>

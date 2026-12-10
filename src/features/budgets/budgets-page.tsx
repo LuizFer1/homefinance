@@ -140,21 +140,25 @@ function BudgetRow({
         <BudgetBar ratio={row.usedRatio} level={row.level} label={`Limite de ${category.name}`} />
       </div>
 
-      <p class="hf-num mt-2 flex items-center justify-between text-xs text-muted">
-        <span>
+      {/*
+        A contagem de lançamentos só aparece com a linha expandida: na recolhida ela empurrava
+        "sobram R$ X" para duas linhas em 345 px. O valor da direita nunca quebra.
+      */}
+      <p class="hf-num mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+        <span class="min-w-0">
           {Math.floor(row.usedRatio * 100)}%
           {row.level === "warning" && (
             <span class="font-semibold text-warning-fg"> · perto do limite</span>
           )}
-          <span class="opacity-80"> · {countLabel(row.count)}</span>
+          {expanded && <span class="opacity-80"> · {countLabel(row.count)}</span>}
         </span>
         {over ? (
-          <span class="inline-flex items-center gap-1 font-semibold text-warning-fg">
+          <span class="inline-flex shrink-0 items-center gap-1 font-semibold whitespace-nowrap text-warning-fg">
             <Icon name="warning" size={13} />
-            passou {brl(row.overMinor)}
+            passou {brl(row.overMinor)} do limite
           </span>
         ) : (
-          <span>sobram {brl(row.remainingMinor)}</span>
+          <span class="shrink-0 whitespace-nowrap">sobram {brl(row.remainingMinor)}</span>
         )}
       </p>
 
@@ -625,12 +629,16 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
               aria-label={`${usedPercent}% dos limites`}
               class="h-2.5 overflow-hidden rounded-full bg-surface-2"
             >
+              {/* Acima de 100% a barra cheia muda para a cor de aviso, como a de cada limite. */}
               <div
-                class="h-full rounded-full bg-accent"
+                data-testid="summary-fill"
+                class={`h-full rounded-full ${spent > limit ? "bg-warning" : "bg-accent"}`}
                 style={{ width: `${Math.min(100, usedPercent)}%` }}
               />
             </div>
-            <p class="text-[13px] text-muted">
+            <p
+              class={`text-[13px] ${spent > limit ? "font-semibold text-warning-fg" : "text-muted"}`}
+            >
               {usedPercent}% usado
               {over > 0 &&
                 ` · ${over === 1 ? "1 categoria passou" : `${over} categorias passaram`} do limite`}
