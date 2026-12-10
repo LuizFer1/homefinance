@@ -599,7 +599,7 @@ export function TransactionWizard({
         }
       />
 
-      <div class="mt-5 short:mt-4">
+      <div class="mt-5 short:mt-4 shorter:mt-3">
         <Progress
           steps={steps}
           current={step}
@@ -623,7 +623,7 @@ export function TransactionWizard({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-5 short:mt-4">
+        <div key={step} data-dir={dir} class="hf-step mt-5 short:mt-4 shorter:mt-3">
           {step === 0 && (
             <>
               <Segmented
@@ -717,7 +717,9 @@ export function TransactionWizard({
                 Autor e "Mais campos" dividem uma linha só: em linhas separadas a última fileira do
                 teclado descia 20px para baixo do rodapé em 360x800 (#142, regressão do #156/#159).
                 O autor trunca no que sobra ao lado do link; o contador e as setas ficam de fora
-                dela, como pede a #156 (LAN-9).
+                dela, como pede a #156 (LAN-9). O link tem 44px de toque mas `-my-2` tira 16px da
+                linha: a conta de "cabe acima do rodapé" se mede contra a borda do rodapé fixo, não
+                contra o topo do botão, e com a linha de 44px o teclado ainda descia 31px em 360x776.
               */}
               {editing !== null && (
                 <div class="mt-2 flex min-w-0 items-center gap-3">
@@ -730,7 +732,7 @@ export function TransactionWizard({
                   <button
                     type="button"
                     onClick={() => goTo(1)}
-                    class="hf-press ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2
+                    class="hf-press -my-2 ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2
                       text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
                   >
                     Mais campos
@@ -740,8 +742,8 @@ export function TransactionWizard({
               )}
 
               {keypadOpen && (
-                <div class="mt-4 shorter:mt-2">
-                  <MoneyKeypad digits={amount} onDigits={changeAmount} />
+                <div class={editing === null ? "mt-4 shorter:mt-2" : "mt-2"}>
+                  <MoneyKeypad digits={amount} onDigits={changeAmount} compact={editing !== null} />
                 </div>
               )}
 

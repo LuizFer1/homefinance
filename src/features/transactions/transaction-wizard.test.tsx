@@ -963,6 +963,26 @@ describe("edição", () => {
     expect(autor.className).toContain("truncate");
     expect(screen.getByRole("button", { name: "Próxima etapa" })).toBeDefined();
   });
+
+  it("a linha do autor mantém o toque de 44px mas cede 16px ao teclado (#142)", () => {
+    montar({ editing: RECORD, author: { name: "Luiz", color: "sky" } });
+
+    const maisCampos = screen.getByRole("button", { name: "Mais campos" });
+    expect(maisCampos.className).toContain("min-h-11");
+    // A margem negativa é o que tira a linha do cálculo de altura sem encolher o alvo.
+    expect(maisCampos.className).toContain("-my-2");
+  });
+
+  it("o teclado da edição usa teclas de 44px desde 830px de altura; o da criação não", () => {
+    montar({ editing: RECORD });
+    expect(screen.getByRole("button", { name: "Apagar" }).className).toContain("short:h-[44px]");
+    cleanup();
+
+    montar();
+    expect(screen.getByRole("button", { name: "Apagar" }).className).not.toContain(
+      "short:h-[44px]",
+    );
+  });
 });
 
 describe("TransactionWizard: sugestão de categoria", () => {
