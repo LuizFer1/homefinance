@@ -90,11 +90,15 @@ export function ResetSection({ onReset, onClose }: ResetSectionProps) {
           Não foi possível apagar os dados: {problem}
         </p>
       )}
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 border-t border-divider bg-surface px-5 pt-3">
+      {/*
+        Em coluna, com a ação sobre o Cancelar: lado a lado o botão perigoso sobrava com uns 157px e
+        "Apagar tudo deste aparelho" cortava em 360 (#154), justo o rótulo que nomeia o que se perde.
+      */}
+      <div class="sticky bottom-0 -mx-5 mt-6 flex flex-col-reverse gap-2.5 border-t border-divider bg-surface px-5 pt-3">
         <Button variant="secondary" onClick={onClose}>
           Cancelar
         </Button>
-        <Button variant="danger" onClick={handleReset} class="flex-1">
+        <Button variant="danger" onClick={handleReset}>
           Apagar tudo deste aparelho
         </Button>
       </div>
