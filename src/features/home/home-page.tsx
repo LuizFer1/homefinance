@@ -98,7 +98,10 @@ function MonthCard({
   const comparison = previousMonthComparison(items, month, today);
 
   return (
-    <section aria-label={`Resumo de ${monthName(month)}`} class="mt-6 rounded-lg bg-surface p-4 shorter:mt-4">
+    <section
+      aria-label={`Resumo de ${monthName(month)}`}
+      class="mt-6 rounded-lg bg-surface p-4 shorter:mt-4"
+    >
       {/*
         Cada número diz o que é logo abaixo ("entrou", "saiu"): antes só o leitor de tela sabia, e a
         cor era a única pista (#180, INI-6). Sem sinal com "Ocultar valores": "+" e "−" revelariam

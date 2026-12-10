@@ -250,7 +250,9 @@ describe("filtros", () => {
   it("o titulo e fixo: o nome da etapa nao vira subtitulo, so aria-label do Progress (#179, TRV-5)", () => {
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
-    expect(screen.queryByText(/^(Tipo e pessoa|Forma de pagamento)$/, { selector: "p" })).toBeNull();
+    expect(
+      screen.queryByText(/^(Tipo e pessoa|Forma de pagamento)$/, { selector: "p" }),
+    ).toBeNull();
     expect(screen.queryByText("Tipo", { selector: "p" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.queryByText("Categoria", { selector: "p" })).toBeNull();
