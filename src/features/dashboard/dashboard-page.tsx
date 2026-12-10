@@ -91,7 +91,7 @@ function overBudgetText(rows: { name: string }[]): string {
   const names = rows.map((row) => row.name);
   const list =
     names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
-  return `${list} ${names.length === 1 ? "passou" : "passaram"} da meta do mês.`;
+  return `${list} ${names.length === 1 ? "passou" : "passaram"} do limite do mês.`;
 }
 
 /** Os sheets de consulta. O do dia fica à parte: ele guarda qual dia, não só "aberto". */

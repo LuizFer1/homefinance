@@ -924,7 +924,7 @@ describe("DashboardPage", () => {
       });
     });
 
-    it("categoria fora das cinco entra quando a meta está em atenção ou estourada", () => {
+    it("categoria fora das cinco entra quando a limite está em atenção ou estourada", () => {
       // G gastou 10 de um limite de 11 (90%): atenção. F tem meta folgada e fica de fora.
       render(
         <DashboardPage
@@ -938,7 +938,7 @@ describe("DashboardPage", () => {
       expect(screen.getByRole("button", { name: "Ver todas as 7" })).toBeDefined();
     });
 
-    it("a meta vira traço de limite e legenda na linha da categoria", () => {
+    it("a limite vira traço de limite e legenda na linha da categoria", () => {
       // B: 60 de 50 (estourou). C: 50 de 60 (83%, atenção). D: 40 de 400 (10%).
       render(
         <DashboardPage
@@ -951,9 +951,9 @@ describe("DashboardPage", () => {
       const warning = within(screen.getByTestId("category-row-C"));
       const plain = within(screen.getByTestId("category-row-A"));
 
-      expect(over.getByText("120% da meta").className).toContain("text-warning");
+      expect(over.getByText("120% do limite").className).toContain("text-warning");
       expect(over.getByTestId("category-fill").className).toContain("bg-expense");
-      expect(warning.getByText("83% · perto da meta").className).toContain("text-warning-fg");
+      expect(warning.getByText("83% · perto do limite").className).toContain("text-warning-fg");
       expect(warning.getByTestId("category-fill").className).toContain("bg-warning");
       // Sem meta: barra neutra, sem traço, e a legenda é a fatia do total.
       expect(plain.getByTestId("category-fill").className).toContain("bg-chart-neutral");
@@ -964,7 +964,7 @@ describe("DashboardPage", () => {
       expect(plain.getByText(/R\$\s70,00/u)).toBeDefined();
     });
 
-    it("o traço do limite ganha uma legenda, e só quando alguma categoria tem meta (RES-10)", () => {
+    it("o traço do limite ganha uma legenda, e só quando alguma categoria tem limite (RES-10)", () => {
       const { unmount } = render(
         <DashboardPage items={spend} state={withBudgets(budget("B", 5000))} today={TODAY} />,
       );
@@ -1116,7 +1116,7 @@ describe("DashboardPage", () => {
       expect(widthOf("A")).toBe("100%");
     });
 
-    it("a barra de meta fala só em porcentagem, como a BudgetBar", () => {
+    it("a barra de limite fala só em porcentagem, como a BudgetBar", () => {
       render(
         <DashboardPage
           items={spend}
@@ -1125,15 +1125,15 @@ describe("DashboardPage", () => {
         />,
       );
 
-      const over = screen.getByRole("progressbar", { name: "Meta de Cat B" });
-      expect(over.getAttribute("aria-valuetext")).toBe("Meta estourada: 120% usado");
+      const over = screen.getByRole("progressbar", { name: "Limite de Cat B" });
+      expect(over.getAttribute("aria-valuetext")).toBe("Limite estourado: 120% usado");
       expect(over.getAttribute("aria-valuenow")).toBe("100");
       expect(
-        screen.getByRole("progressbar", { name: "Meta de Cat C" }).getAttribute("aria-valuetext"),
-      ).toBe("83% da meta usada");
+        screen.getByRole("progressbar", { name: "Limite de Cat C" }).getAttribute("aria-valuetext"),
+      ).toBe("83% do limite usada");
     });
 
-    it("leva ao orçamento quando há meta e para onde ir", () => {
+    it("leva ao orçamento quando há limite e para onde ir", () => {
       const onOpen = vi.fn();
       const view = render(
         <DashboardPage

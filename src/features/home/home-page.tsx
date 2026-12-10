@@ -215,7 +215,7 @@ function MonthCard({
       )}
       {saved !== 0 && (
         <p data-testid="month-saved" class="mt-2.5 text-xs text-muted">
-          {saved > 0 ? "Separado: " : "Voltou das reservas: "}
+          {saved > 0 ? "Guardado: " : "Voltou das reservas: "}
           <span class="hf-num">{compactBRL(Math.abs(saved))}</span>
         </p>
       )}
@@ -348,7 +348,7 @@ function AttentionChips({
               <Icon name={over ? "warning-circle" : "warning"} size={16} />
               <span>
                 <span class="hf-num">{atRisk.length}</span>{" "}
-                {atRisk.length === 1 ? "meta em risco" : "metas em risco"}
+                {atRisk.length === 1 ? "limite em risco" : "limites em risco"}
               </span>
             </span>
             <span class="sr-only">{detail}</span>

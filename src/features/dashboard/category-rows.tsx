@@ -32,7 +32,7 @@ function MetaText({ level, used }: { level: BudgetLevel; used: number }) {
       }`}
     >
       {over && <Icon name="warning" size={12} />}
-      {near ? `${used}% · perto da meta` : `${used}% da meta`}
+      {near ? `${used}% · perto do limite` : `${used}% do limite`}
     </span>
   );
 }
@@ -167,7 +167,7 @@ export function CategoryRows({
                 </span>
                 {/*
                 Só o valor à direita. A fatia do mês ("34%") convivia com o uso do limite
-                ("94% · perto da meta") e eram duas porcentagens sem dizer de quê; a fatia
+                ("94% · perto do limite") e eram duas porcentagens sem dizer de quê; a fatia
                 fica no sheet "Todas as categorias" (variante `list`).
               */}
                 <span class="hf-num text-right text-[15px] font-semibold">
@@ -181,14 +181,14 @@ export function CategoryRows({
                     ? { "aria-hidden": true }
                     : {
                         role: "progressbar",
-                        "aria-label": `Meta de ${row.name}`,
+                        "aria-label": `Limite de ${row.name}`,
                         "aria-valuemin": 0,
                         "aria-valuemax": 100,
                         "aria-valuenow": Math.min(100, used),
                         "aria-valuetext":
                           budget.level === "over"
-                            ? `Meta estourada: ${used}% usado`
-                            : `${used}% da meta usada`,
+                            ? `Limite estourado: ${used}% usado`
+                            : `${used}% do limite usada`,
                       })}
                 >
                   <div class="absolute inset-x-0 top-1 h-1 overflow-hidden rounded-full bg-surface-2">

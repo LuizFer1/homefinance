@@ -70,57 +70,57 @@ function open(overrides: Partial<{ state: typeof state; items: typeof items }> =
 }
 
 describe("BudgetsPage", () => {
-  it("mostra gasto, meta, restante e uso de cada categoria", () => {
+  it("mostra gasto, limite, restante e uso de cada categoria", () => {
     open();
-    const metas = within(screen.getByRole("list", { name: "Metas" }));
+    const limites = within(screen.getByRole("list", { name: "Limites" }));
 
-    const food = metas.getByRole("progressbar", { name: "Meta de Alimentação" });
+    const food = limites.getByRole("progressbar", { name: "Limite de Alimentação" });
     expect(food.getAttribute("aria-valuenow")).toBe("85");
-    expect(food.getAttribute("aria-valuetext")).toBe("Perto da meta: 85% usado");
+    expect(food.getAttribute("aria-valuetext")).toBe("Perto do limite: 85% usado");
     const row = food.closest("li");
     expect(row?.textContent).toContain("850,00");
     expect(row?.textContent).toContain("1.000,00");
     expect(row?.textContent).toContain("sobram");
-    expect(row?.textContent).toContain("85% · perto da meta");
+    expect(row?.textContent).toContain("85% · perto do limite");
     expect(row?.textContent).toContain("1 lançamento");
   });
 
-  it("transferência não entra no gasto da meta", () => {
+  it("transferência não entra no gasto do limite", () => {
     open();
-    const food = screen.getByRole("progressbar", { name: "Meta de Alimentação" }).closest("li");
+    const food = screen.getByRole("progressbar", { name: "Limite de Alimentação" }).closest("li");
     // R$ 900 de transferência ficam de fora: 85% e não 175%.
     expect(food?.textContent).toContain("85%");
   });
 
-  it("passar da meta destaca sem bloquear: diz quanto passou", () => {
+  it("passar do limite destaca sem bloquear: diz quanto passou", () => {
     open();
-    const fun = screen.getByRole("progressbar", { name: "Meta de Lazer" });
+    const fun = screen.getByRole("progressbar", { name: "Limite de Lazer" });
     expect(fun.getAttribute("aria-valuenow")).toBe("100");
-    expect(fun.getAttribute("aria-valuetext")).toBe("Meta estourada: 175% usado");
+    expect(fun.getAttribute("aria-valuetext")).toBe("Limite estourado: 175% usado");
     expect(fun.closest("li")?.textContent).toContain("passou");
     expect(fun.closest("li")?.textContent).toContain("150,00");
   });
 
-  it("categoria com gasto e sem meta aparece à parte, com convite", () => {
+  it("categoria com gasto e sem limite aparece à parte, com convite", () => {
     open();
-    const semMeta = within(screen.getByRole("region", { name: "Gastos sem meta" }));
+    const semMeta = within(screen.getByRole("region", { name: "Gastos sem limite" }));
     expect(semMeta.getByText("Pet")).toBeDefined();
-    expect(semMeta.getByRole("button", { name: "Definir meta para Pet" })).toBeDefined();
+    expect(semMeta.getByRole("button", { name: "Definir limite para Pet" })).toBeDefined();
     // "Sem categoria" aparece, mas não oferece meta.
     expect(semMeta.getByText("Sem categoria")).toBeDefined();
     expect(semMeta.queryByRole("button", { name: /Sem categoria/ })).toBeNull();
   });
 
-  it("a linha sem meta inteira é o botão: nome e valor dentro, sem rótulo repetido", () => {
+  it("a linha sem limite inteira é o botão: nome e valor dentro, sem rótulo repetido", () => {
     open();
-    const semMeta = within(screen.getByRole("region", { name: "Gastos sem meta" }));
-    const pet = semMeta.getByRole("button", { name: "Definir meta para Pet" });
+    const semMeta = within(screen.getByRole("region", { name: "Gastos sem limite" }));
+    const pet = semMeta.getByRole("button", { name: "Definir limite para Pet" });
 
     // Nome e gasto moram dentro do botão (toque em qualquer ponto da linha) e o texto
     // "Definir meta" não repete seis vezes ocupando ~135 px da linha.
     expect(pet.textContent).toContain("Pet");
     expect(pet.textContent).toMatch(/R\$/);
-    expect(pet.textContent).not.toContain("Definir meta");
+    expect(pet.textContent).not.toContain("Definir limite");
     // O "+" é o convite visual de 44 px, escondido do leitor de tela (o aria-label já diz).
     const mais = pet.querySelector("[aria-hidden='true'].size-11");
     expect(mais).not.toBeNull();
@@ -128,12 +128,12 @@ describe("BudgetsPage", () => {
     expect(semMeta.getByText("Sem categoria").closest("button")).toBeNull();
   });
 
-  it("o estado da meta vem em texto: sobram dentro, passou fora, sem depender da cor", () => {
+  it("o estado do limite vem em texto: sobram dentro, passou fora, sem depender da cor", () => {
     open();
-    const food = screen.getByRole("progressbar", { name: "Meta de Alimentação" }).closest("li");
+    const food = screen.getByRole("progressbar", { name: "Limite de Alimentação" }).closest("li");
     expect(food?.textContent).toContain("sobram");
     expect(food?.getAttribute("data-level")).toBe("warning");
-    const fun = screen.getByRole("progressbar", { name: "Meta de Lazer" }).closest("li");
+    const fun = screen.getByRole("progressbar", { name: "Limite de Lazer" }).closest("li");
     expect(fun?.textContent).toContain("passou");
     expect(fun?.getAttribute("data-level")).toBe("over");
   });
@@ -199,22 +199,22 @@ describe("BudgetsPage", () => {
   it("expandir não abre o formulário; o lápis edita", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Lançamentos de Alimentação" }));
-    expect(screen.queryByLabelText("Meta por mês")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Editar meta de Alimentação" }));
-    expect(screen.getByLabelText("Meta por mês")).toBeDefined();
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Editar limite de Alimentação" }));
+    expect(screen.getByLabelText("Limite por mês")).toBeDefined();
   });
 
-  it("estado vazio convida a definir a primeira meta", () => {
+  it("estado vazio convida a definir a primeira limite", () => {
     open({ state: { ...state, budgets: {} }, items: [] });
     expect(
       screen.getByRole("heading", { name: "Defina quanto gastar por categoria" }),
     ).toBeDefined();
-    expect(screen.queryByRole("list", { name: "Metas" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Limites" })).toBeNull();
   });
 
-  it("define a meta de uma categoria sem meta pelo convite", () => {
+  it("define a limite de uma categoria sem limite pelo convite", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
 
     // A categoria já veio do convite: abre direto no limite, com a etapa 1 acessível.
     fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));
@@ -223,30 +223,30 @@ describe("BudgetsPage", () => {
     expect(screen.queryByRole("radio", { name: "Alimentação" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
 
-    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "15000" } });
+    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "15000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
 
     expect(store.set).toHaveBeenCalledWith("PET", 15_000);
   });
 
-  it("cria uma meta nova passando pelas três etapas", () => {
+  it("cria um limite nova passando pelas três etapas", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Nova meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Novo limite" }));
 
     // O botão não trava: sem categoria o toque explica o que falta e salvar só existe na prévia.
     const continuar = screen.getByRole("button", { name: "Continuar" }) as HTMLButtonElement;
     expect(continuar.disabled).toBe(false);
     fireEvent.click(continuar);
     expect(screen.getByRole("alert").textContent).toBe("Escolha uma categoria.");
-    expect(screen.queryByRole("button", { name: "Salvar meta" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Salvar limite" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Pet" }));
     expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     // Sem limite também não avança, e o erro fica sob o campo, que ganha o foco.
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    const campo = screen.getByLabelText("Meta por mês");
+    const campo = screen.getByLabelText("Limite por mês");
     const alerta = screen.getByRole("alert");
     expect(alerta.textContent).toBe("Informe o limite do mês.");
     expect(campo.getAttribute("aria-invalid")).toBe("true");
@@ -256,9 +256,9 @@ describe("BudgetsPage", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    expect(screen.queryByLabelText("Meta por mês")).toBeNull();
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
     expect(store.set).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
 
     expect(store.set).toHaveBeenCalledWith("PET", 20_000);
   });
@@ -266,7 +266,7 @@ describe("BudgetsPage", () => {
   it("a grade de categorias tem três colunas em telas estreitas e quatro a partir de 414 px", () => {
     // Em quatro colunas "Transporte" e "Alimentação" viravam reticências (#172, igual à #144).
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Nova meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Novo limite" }));
 
     const grade = screen.getAllByRole("radio")[0]?.closest("div.grid");
     expect(grade?.className).toContain("grid-cols-3");
@@ -274,7 +274,7 @@ describe("BudgetsPage", () => {
     expect(grade?.className).not.toMatch(/(^|\s)grid-cols-4/);
   });
 
-  it("Transferência e Investimentos não são oferecidas como categoria de meta", () => {
+  it("Transferência e Investimentos não são oferecidas como categoria de limite", () => {
     const extra = [
       { ...category(defaultId("categories", "transfer"), "Transferência"), kind: "both" as const },
       {
@@ -291,14 +291,14 @@ describe("BudgetsPage", () => {
         },
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Nova meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Novo limite" }));
 
     expect(screen.getByRole("radio", { name: "Pet" })).toBeDefined();
     expect(screen.queryByRole("radio", { name: "Transferência" })).toBeNull();
     expect(screen.queryByRole("radio", { name: "Investimentos" })).toBeNull();
   });
 
-  it("gasto em Transferência sem meta não oferece Definir meta", () => {
+  it("gasto em Transferência sem limite não oferece Definir limite", () => {
     const transfer = defaultId("categories", "transfer");
     open({
       state: {
@@ -311,13 +311,13 @@ describe("BudgetsPage", () => {
       items: [...items, tx("t", "expense", 5_000, "2026-09-07", transfer)],
     });
 
-    const semMeta = within(screen.getByRole("region", { name: "Gastos sem meta" }));
+    const semMeta = within(screen.getByRole("region", { name: "Gastos sem limite" }));
     expect(semMeta.getByText("Transferência")).toBeDefined();
-    expect(semMeta.queryByRole("button", { name: "Definir meta para Transferência" })).toBeNull();
-    expect(semMeta.getByRole("button", { name: "Definir meta para Pet" })).toBeDefined();
+    expect(semMeta.queryByRole("button", { name: "Definir limite para Transferência" })).toBeNull();
+    expect(semMeta.getByRole("button", { name: "Definir limite para Pet" })).toBeDefined();
   });
 
-  it("meta já gravada para Transferência continua na lista de metas", () => {
+  it("limite já gravada para Transferência continua na lista de limites", () => {
     const transfer = defaultId("categories", "transfer");
     open({
       state: {
@@ -334,21 +334,21 @@ describe("BudgetsPage", () => {
     });
 
     expect(
-      within(screen.getByRole("list", { name: "Metas" })).getByRole("progressbar", {
-        name: "Meta de Transferência",
+      within(screen.getByRole("list", { name: "Limites" })).getByRole("progressbar", {
+        name: "Limite de Transferência",
       }),
     ).toBeDefined();
   });
 
   it("a prévia compara o gasto do mês com o novo limite", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
     // Pet gastou R$ 120,00 em setembro: com limite de R$ 100,00 estoura.
-    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "10000" } });
+    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "10000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    const preview = screen.getByRole("progressbar", { name: "Prévia da meta de Pet" });
-    expect(preview.getAttribute("aria-valuetext")).toBe("Meta estourada: 120% usado");
+    const preview = screen.getByRole("progressbar", { name: "Prévia do limite de Pet" });
+    expect(preview.getAttribute("aria-valuetext")).toBe("Limite estourado: 120% usado");
     const text = preview.closest('[data-testid="budget-preview"]')?.textContent ?? "";
     expect(text).toContain("120,00");
     expect(text).toContain("100,00");
@@ -359,21 +359,21 @@ describe("BudgetsPage", () => {
   it("a prévia respeita ocultar valores", () => {
     hideValues.value = true;
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
-    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "10000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
+    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "10000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    const preview = screen.getByRole("progressbar", { name: "Prévia da meta de Pet" });
+    const preview = screen.getByRole("progressbar", { name: "Prévia do limite de Pet" });
     const text = preview.closest('[data-testid="budget-preview"]')?.textContent ?? "";
     expect(text).not.toContain("120,00");
     expect(text).not.toContain("100,00");
   });
 
-  it("edita a meta existente já com o valor atual e a categoria travada", () => {
+  it("edita a limite existente já com o valor atual e a categoria travada", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Editar meta de Alimentação" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar limite de Alimentação" }));
 
-    const field = screen.getByLabelText("Meta por mês") as HTMLInputElement;
+    const field = screen.getByLabelText("Limite por mês") as HTMLInputElement;
     expect(field.value).toBe("1.000,00");
 
     // A categoria aparece, mas só ela: não dá para trocar.
@@ -381,52 +381,52 @@ describe("BudgetsPage", () => {
     expect(screen.getAllByRole("radio")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
 
-    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "120000" } });
+    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "120000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
 
     expect(store.set).toHaveBeenCalledWith("FOOD", 120_000);
   });
 
-  it("editar a meta com valor dez vezes menor avisa na prévia, sem bloquear", () => {
+  it("editar a limite com valor dez vezes menor avisa na prévia, sem bloquear", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Editar meta de Alimentação" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar limite de Alimentação" }));
 
     // Havia R$ 1.000,00; 10000 com a máscara de centavos é R$ 100,00.
-    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "10000" } });
+    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "10000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     const aviso = screen.getByRole("status");
     expect(aviso.textContent).toContain("dez vezes menor");
-    fireEvent.click(screen.getByRole("button", { name: "Salvar meta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
     expect(store.set).toHaveBeenCalledWith("FOOD", 10_000);
   });
 
-  it("editar a meta com valor próximo do atual não avisa", () => {
+  it("editar a limite com valor próximo do atual não avisa", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Editar meta de Alimentação" }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar limite de Alimentação" }));
 
-    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "120000" } });
+    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "120000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(screen.queryByText(/dez vezes/)).toBeNull();
   });
 
-  it("meta nova não tem valor anterior para comparar: sem aviso", () => {
+  it("limite nova não tem valor anterior para comparar: sem aviso", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
 
-    fireEvent.input(screen.getByLabelText("Meta por mês"), { target: { value: "5" } });
+    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
-    expect(screen.getByRole("button", { name: "Salvar meta" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Salvar limite" })).toBeDefined();
     expect(screen.queryByText(/dez vezes/)).toBeNull();
   });
 
   it("o campo do limite recusa letras", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir meta para Pet" }));
-    const field = screen.getByLabelText("Meta por mês") as HTMLInputElement;
+    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
+    const field = screen.getByLabelText("Limite por mês") as HTMLInputElement;
     fireEvent.input(field, { target: { value: "12ab" } });
     expect(field.value).toBe("0,12");
   });
@@ -434,21 +434,21 @@ describe("BudgetsPage", () => {
   it("ocultar valores esconde os números, e a barra não lê reais", () => {
     hideValues.value = true;
     open();
-    const row = screen.getByRole("progressbar", { name: "Meta de Alimentação" }).closest("li");
+    const row = screen.getByRole("progressbar", { name: "Limite de Alimentação" }).closest("li");
     expect(row?.textContent).not.toContain("850");
     expect(row?.textContent).not.toContain("1.000");
     expect(
       screen
-        .getByRole("progressbar", { name: "Meta de Alimentação" })
+        .getByRole("progressbar", { name: "Limite de Alimentação" })
         .getAttribute("aria-valuetext"),
-    ).toBe("Perto da meta: 85% usado");
+    ).toBe("Perto do limite: 85% usado");
   });
 
   it("o seletor de mês recalcula: agosto não tem gasto", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
-    const food = screen.getByRole("progressbar", { name: "Meta de Alimentação" });
+    const food = screen.getByRole("progressbar", { name: "Limite de Alimentação" });
     expect(food.getAttribute("aria-valuenow")).toBe("0");
-    expect(screen.queryByRole("region", { name: "Gastos sem meta" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Gastos sem limite" })).toBeNull();
   });
 });

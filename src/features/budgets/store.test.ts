@@ -42,7 +42,7 @@ afterEach(async () => {
 });
 
 describe("BudgetsStore", () => {
-  it("cria a meta com o id derivado da categoria e persiste no banco", async () => {
+  it("cria a limite com o id derivado da categoria e persiste no banco", async () => {
     await store.set(FOOD, 60_000);
 
     const row = await db.budgets.get(budgetIdFor(FOOD));
@@ -50,7 +50,7 @@ describe("BudgetsStore", () => {
     expect(listBudgets(session.state.value)).toHaveLength(1);
   });
 
-  it("editar a meta reaproveita a mesma linha", async () => {
+  it("editar a limite reaproveita a mesma linha", async () => {
     await store.set(FOOD, 60_000);
     await store.set(FOOD, 80_000);
 
@@ -88,14 +88,14 @@ describe("BudgetsStore", () => {
     ]);
   });
 
-  it("apagar sem meta não faz nada", async () => {
+  it("apagar sem limite não faz nada", async () => {
     await store.remove(FOOD);
     expect(await db.budgets.count()).toBe(0);
   });
 
   it.each([0, -5, 12.5, MAX_MINOR + 1, Number.NaN])("recusa o valor %s", async (value) => {
-    await expect(store.set(FOOD, value)).rejects.toThrow("Valor da meta inválido");
-    expect(session.error.value).toBe("Valor da meta inválido");
+    await expect(store.set(FOOD, value)).rejects.toThrow("Valor do limite inválido");
+    expect(session.error.value).toBe("Valor do limite inválido");
     expect(await db.budgets.count()).toBe(0);
   });
 
@@ -103,7 +103,7 @@ describe("BudgetsStore", () => {
     await expect(store.set("NAO-EXISTE", 1_000)).rejects.toThrow("Categoria não existe");
   });
 
-  it("apagar a categoria esconde a meta e não a apaga", async () => {
+  it("apagar a categoria esconde a limite e não a apaga", async () => {
     await store.set(FOOD, 60_000);
     const food = session.state.value.categories[FOOD];
     if (food === undefined) throw new Error("categoria sumiu");
@@ -115,7 +115,7 @@ describe("BudgetsStore", () => {
     expect((await db.budgets.get(budgetIdFor(FOOD)))?.deletedAt).toBeNull();
   });
 
-  it("outra aba mudou a meta depois do boot: a escrita é recusada", async () => {
+  it("outra aba mudou a limite depois do boot: a escrita é recusada", async () => {
     await store.set(FOOD, 60_000);
     const other = createSession(testSessionDeps(db));
     await other.init();
@@ -149,7 +149,7 @@ describe("BudgetsStore com colisão do id estável", () => {
     expect(await db.budgets.count()).toBe(1);
   });
 
-  it("(a) meta de A, depois de B: as duas existem, A com o valor dela", async () => {
+  it("(a) limite de A, depois de B: as duas existem, A com o valor dela", async () => {
     await store.set(CAT_A, 20_000);
     const deA = await db.budgets.get(SLOT);
 
@@ -166,7 +166,7 @@ describe("BudgetsStore com colisão do id estável", () => {
     expect(budgetOf(session.state.value, CAT_B)?.limitMinor).toBe(30_000);
   });
 
-  it("(b) meta de A apagada no lugar: B vai para o v2 e o tombstone fica", async () => {
+  it("(b) limite de A apagada no lugar: B vai para o v2 e o tombstone fica", async () => {
     await store.set(CAT_A, 20_000);
     await store.remove(CAT_A);
     const tombstone = await db.budgets.get(SLOT);
@@ -178,7 +178,7 @@ describe("BudgetsStore com colisão do id estável", () => {
     expect(await db.budgets.get(V2_B)).toMatchObject({ categoryId: CAT_B, limitMinor: 30_000 });
   });
 
-  it("(c) editar a meta de B atualiza a linha v2", async () => {
+  it("(c) editar a limite de B atualiza a linha v2", async () => {
     await store.set(CAT_A, 20_000);
     await store.set(CAT_B, 30_000);
     const createdAt = (await db.budgets.get(V2_B))?.createdAt;
@@ -190,7 +190,7 @@ describe("BudgetsStore com colisão do id estável", () => {
     expect((await db.budgets.get(SLOT))?.limitMinor).toBe(20_000);
   });
 
-  it("(d) refazer a meta apagada de B revive a mesma linha", async () => {
+  it("(d) refazer a limite apagada de B revive a mesma linha", async () => {
     await store.set(CAT_A, 20_000);
     await store.set(CAT_B, 30_000);
     await store.remove(CAT_B);
@@ -201,7 +201,7 @@ describe("BudgetsStore com colisão do id estável", () => {
     expect(await db.budgets.get(V2_B)).toMatchObject({ limitMinor: 40_000, deletedAt: null });
   });
 
-  it("lugar com meta da outra conta, que a visão esconde: B vai para o v2", async () => {
+  it("lugar com limite da outra conta, que a visão esconde: B vai para o v2", async () => {
     const CAT_C = collidingId("01JZ0000000000000000001", CAT_B, budgetSeed);
     await session.putRows({ categories: [{ ...category(CAT_C), book: "business" }] });
     const deC = buildRow<Budget>(

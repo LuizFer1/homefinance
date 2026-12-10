@@ -43,7 +43,7 @@ describe("HomePage com reservas", () => {
       movements: [movement("m1", "viagem", 110_000, "2026-09-10")],
     });
     expect(screen.getByTestId("total-balance").textContent).toContain("4.900");
-    expect(text("month-saved")).toContain("Separado: R$ 1.100");
+    expect(text("month-saved")).toContain("Guardado: R$ 1.100");
   });
 
   it("mostra o que voltou quando o liquido do mes e retirada", () => {
@@ -64,7 +64,7 @@ describe("HomePage com reservas", () => {
       reserves: [goal],
       movements: [movement("m1", "viagem", 33_333, "2026-09-10")],
     });
-    expect(text("month-saved")).toContain("Separado: R$ 333,33");
+    expect(text("month-saved")).toContain("Guardado: R$ 333,33");
   });
 
   it("nao mostra a linha quando nada foi separado no mes", () => {
@@ -77,7 +77,7 @@ describe("HomePage com reservas", () => {
       reserves: [goal],
       movements: [movement("m1", "viagem", 50_000, "2026-09-10")],
     });
-    expect(text("month-saved")).toContain("Separado: R$ 500");
+    expect(text("month-saved")).toContain("Guardado: R$ 500");
   });
 });
 

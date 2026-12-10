@@ -129,7 +129,7 @@ function BudgetRow({
         <button
           type="button"
           onClick={onEdit}
-          aria-label={`Editar meta de ${category.name}`}
+          aria-label={`Editar limite de ${category.name}`}
           class="hf-press -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted"
         >
           <Icon name="pencil-simple" size={16} />
@@ -137,14 +137,14 @@ function BudgetRow({
       </div>
 
       <div class="mt-2">
-        <BudgetBar ratio={row.usedRatio} level={row.level} label={`Meta de ${category.name}`} />
+        <BudgetBar ratio={row.usedRatio} level={row.level} label={`Limite de ${category.name}`} />
       </div>
 
       <p class="hf-num mt-2 flex items-center justify-between text-xs text-muted">
         <span>
           {Math.floor(row.usedRatio * 100)}%
           {row.level === "warning" && (
-            <span class="font-semibold text-warning-fg"> · perto da meta</span>
+            <span class="font-semibold text-warning-fg"> · perto do limite</span>
           )}
           <span class="opacity-80"> · {countLabel(row.count)}</span>
         </span>
@@ -245,7 +245,7 @@ function UnbudgetedRow({
       <button
         type="button"
         onClick={onDefine}
-        aria-label={`Definir meta para ${name}`}
+        aria-label={`Definir limite para ${name}`}
         class="hf-press flex min-h-16 w-full items-center gap-3 px-4 text-left"
       >
         {content}
@@ -344,12 +344,12 @@ function BudgetSheet({
   return (
     <div class="flex flex-col">
       <SheetHeader
-        title={editing ? `Meta de ${name ?? "categoria"}` : "Definir meta"}
+        title={editing ? `Limite de ${name ?? "categoria"}` : "Definir limite"}
         onClose={onClose}
         actions={
           editing && categoryId !== null ? (
             <HoldToDelete
-              label={`Excluir meta de ${name ?? "categoria"}`}
+              label={`Excluir limite de ${name ?? "categoria"}`}
               onConfirm={() => onRemove(categoryId)}
             />
           ) : undefined
@@ -398,7 +398,7 @@ function BudgetSheet({
                   />
                 </div>
                 <p class={HINT}>
-                  A categoria de uma meta não muda. Exclua e crie outra, se preciso.
+                  A categoria de um limite não muda. Exclua e crie outro, se preciso.
                 </p>
               </fieldset>
             ) : (
@@ -415,7 +415,7 @@ function BudgetSheet({
                 )}
                 {choices.length === 0 ? (
                   <p class="rounded-[18px] bg-surface-2 px-4 py-3 text-sm text-muted">
-                    Toda categoria de despesa já tem meta.
+                    Toda categoria de despesa já tem limite.
                   </p>
                 ) : (
                   <div class="grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
@@ -451,11 +451,11 @@ function BudgetSheet({
               )}
               <div class="py-4 text-center">
                 <p aria-hidden="true" class={LABEL}>
-                  Meta por mês
+                  Limite por mês
                 </p>
                 <AmountField
                   id="budget-limit"
-                  label="Meta por mês"
+                  label="Limite por mês"
                   digits={digits}
                   onDigits={setDigits}
                   error={
@@ -499,12 +499,12 @@ function BudgetSheet({
                   <BudgetBar
                     ratio={ratio}
                     level={level}
-                    label={`Prévia da meta de ${category.name}`}
+                    label={`Prévia do limite de ${category.name}`}
                   />
                 </div>
                 <p class="hf-num mt-2 text-[13px] text-muted">
                   {level === "over"
-                    ? `Passaria ${brl(spentMinor - limitMinor)} da meta`
+                    ? `Passaria ${brl(spentMinor - limitMinor)} do limite`
                     : `Restariam ${brl(limitMinor - spentMinor)}`}
                 </p>
               </div>
@@ -538,7 +538,7 @@ function BudgetSheet({
               else goTo("Prévia");
             }}
           >
-            Salvar meta
+            Salvar limite
           </Button>
         )}
       </SheetFooter>
@@ -574,12 +574,12 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
     <section aria-label="Orçamento">
       <PageHeader
         title="Orçamento"
-        subtitle="Meta por categoria · vale todo mês"
+        subtitle="Limite por categoria · vale todo mês"
         onBack={onBack}
         action={
           <button
             type="button"
-            aria-label="Nova meta"
+            aria-label="Novo limite"
             onClick={() => setTarget({ categoryId: null })}
             class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
               text-fg shadow-[var(--hf-card-ring)]"
@@ -595,15 +595,15 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
         </div>
 
         {empty && (
-          <section aria-label="Sem metas" class="mt-4">
+          <section aria-label="Sem limites" class="mt-4">
             <h2 class="text-xl font-bold tracking-[-0.01em]">Defina quanto gastar por categoria</h2>
             <p class="mt-2 max-w-[20rem] text-sm leading-normal text-muted text-pretty">
-              A meta é um teto mensal: o app mostra quanto já foi, quanto resta e avisa quando chega
-              perto. Nada é bloqueado.
+              O limite é um teto mensal: o app mostra quanto já foi, quanto resta e avisa quando
+              chega perto. Nada é bloqueado.
             </p>
             <div class="mt-4">
               <Button icon="plus" iconSide="left" onClick={() => setTarget({ categoryId: null })}>
-                Definir meta
+                Definir limite
               </Button>
             </div>
           </section>
@@ -612,17 +612,17 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
         {/* Resumo: o gasto de todas as metas juntas contra a soma dos limites. */}
         {rows.length > 0 && (
           <section
-            aria-label="Resumo das metas"
+            aria-label="Resumo dos limites"
             class="flex flex-col gap-2.5 rounded-3xl bg-surface p-5 shadow-[var(--hf-card-ring)]"
           >
-            <p class="text-sm text-muted">Gasto nas categorias com meta</p>
+            <p class="text-sm text-muted">Gasto nas categorias com limite</p>
             <p class="flex flex-wrap items-baseline gap-2">
               <Money minor={spent} size={30} />
               <span class="hf-num text-sm text-muted">de {brl(limit)}</span>
             </p>
             <div
               role="img"
-              aria-label={`${usedPercent}% das metas`}
+              aria-label={`${usedPercent}% dos limites`}
               class="h-2.5 overflow-hidden rounded-full bg-surface-2"
             >
               <div
@@ -633,7 +633,7 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
             <p class="text-[13px] text-muted">
               {usedPercent}% usado
               {over > 0 &&
-                ` · ${over === 1 ? "1 categoria passou" : `${over} categorias passaram`} da meta`}
+                ` · ${over === 1 ? "1 categoria passou" : `${over} categorias passaram`} do limite`}
             </p>
           </section>
         )}
@@ -641,10 +641,10 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
         {rows.length > 0 && (
           <>
             <h2 class="mx-1 mt-3 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
-              Com meta
+              Com limite
             </h2>
             <ul
-              aria-label="Metas"
+              aria-label="Limites"
               class="divide-y divide-divider overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]"
             >
               {rows.map((row) => (
@@ -660,10 +660,10 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
         )}
 
         {unbudgeted.length > 0 && (
-          <section aria-label="Gastos sem meta" class="flex flex-col gap-3">
+          <section aria-label="Gastos sem limite" class="flex flex-col gap-3">
             <div class="mx-1 mt-3 flex items-baseline justify-between">
               <h2 class="text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
-                Gastos sem meta
+                Gastos sem limite
               </h2>
               <span class="hf-num text-[13px] font-semibold text-muted">
                 {brl(unbudgetedTotal)}
@@ -683,7 +683,7 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
         )}
       </div>
 
-      <Modal open={target !== null} title="Meta" onClose={closeSheet}>
+      <Modal open={target !== null} title="Limite" onClose={closeSheet}>
         {target !== null && (
           <BudgetSheet
             // A `key` remonta o formulário ao trocar de categoria: o campo parte do valor dela.

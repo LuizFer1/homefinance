@@ -31,10 +31,10 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
   const percent = Math.floor(ratio * 100);
   const text =
     level === "over"
-      ? `Meta estourada: ${percent}% usado`
+      ? `Limite estourado: ${percent}% usado`
       : level === "warning"
-        ? `Perto da meta: ${percent}% usado`
-        : `${percent}% da meta usada`;
+        ? `Perto do limite: ${percent}% usado`
+        : `${percent}% do limite usada`;
 
   const bar = (
     <div
