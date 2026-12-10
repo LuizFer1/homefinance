@@ -181,13 +181,14 @@ function Row({
 
             A linha quebra e esconde o que sobra (`h-5` + `overflow-hidden`): o detalhe é um
             item só, então ou cabe inteiro ao lado do aviso ou some inteiro. Antes ele
-            encolhia com reticências até sobrar "· …" solto (INI-4). Sozinho na linha, o
+            encolhia com reticências até sobrar "· …" solto (INI-4). O `gap-y-5` empurra a linha que
+            quebrou para fora dos 20px, senão uma faixa dela aparecia sob o aviso. Sozinho na linha, o
             detalhe ainda corta com reticências, como na categoria longa.
           */}
           {(unclassified || item.estimated === true || reportState !== null || detail !== "") && (
             <span
               data-testid="row-meta"
-              class="mt-0.5 flex h-5 min-w-0 flex-wrap items-center gap-x-1.5 overflow-hidden text-[13px] text-muted"
+              class="mt-0.5 flex h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-5 overflow-hidden text-[13px] text-muted"
             >
               {item.estimated === true && (
                 <span class={`${TAG} bg-surface-3 text-muted`}>Estimado</span>
