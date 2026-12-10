@@ -146,7 +146,7 @@ describe("shortBRL", () => {
 
   it("oculta o valor com a privacidade ligada", () => {
     hideValues.value = true;
-    expect(shortBRL(130_000)).toBe("•••");
+    expect(shortBRL(130_000)).toBe("••••");
     hideValues.value = false;
   });
 });

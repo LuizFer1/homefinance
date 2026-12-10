@@ -43,7 +43,7 @@ describe("HomePage com reservas", () => {
       movements: [movement("m1", "viagem", 110_000, "2026-09-10")],
     });
     expect(screen.getByTestId("total-balance").textContent).toContain("4.900");
-    expect(text("month-saved")).toContain("Guardado: R$ 1.100");
+    expect(text("month-saved")).toContain("Guardado nas reservas: R$ 1.100,00");
   });
 
   it("mostra o que voltou quando o liquido do mes e retirada", () => {
@@ -55,7 +55,7 @@ describe("HomePage com reservas", () => {
         movement("m2", "viagem", -38_000, "2026-09-12"),
       ],
     });
-    expect(text("month-saved")).toContain("Voltou das reservas: R$ 380");
+    expect(text("month-saved")).toContain("Voltou das reservas: R$ 380,00");
   });
 
   it("separado com centavos mostra os centavos", () => {
@@ -64,7 +64,7 @@ describe("HomePage com reservas", () => {
       reserves: [goal],
       movements: [movement("m1", "viagem", 33_333, "2026-09-10")],
     });
-    expect(text("month-saved")).toContain("Guardado: R$ 333,33");
+    expect(text("month-saved")).toContain("Guardado nas reservas: R$ 333,33");
   });
 
   it("nao mostra a linha quando nada foi separado no mes", () => {
@@ -77,7 +77,48 @@ describe("HomePage com reservas", () => {
       reserves: [goal],
       movements: [movement("m1", "viagem", 50_000, "2026-09-10")],
     });
-    expect(text("month-saved")).toContain("Guardado: R$ 500");
+    expect(text("month-saved")).toContain("Guardado nas reservas: R$ 500,00");
+  });
+});
+
+describe("HomePage · card do mês (INI-6)", () => {
+  const expense = tx("mercado", "expense", 522_695, "2026-09-08");
+
+  it("cada número diz o que e: entrou e saiu, sob o valor", () => {
+    renderHome({ transactions: [tx("salario", "income", 815_000, "2026-09-05"), expense] });
+
+    const entrou = screen.getByTestId("month-income");
+    const saiu = screen.getByTestId("month-expense");
+    expect(entrou.textContent).toMatch(/^\+8\.150,00$/);
+    expect(saiu.textContent).toMatch(/^−5\.226,95$/);
+    expect(entrou.nextElementSibling?.textContent).toBe("entrou");
+    expect(saiu.nextElementSibling?.textContent).toBe("saiu");
+  });
+
+  it("com Ocultar valores os dois números têm a mesma máscara, sem sinal", () => {
+    hideValues.value = true;
+    try {
+      renderHome({ transactions: [tx("salario", "income", 815_000, "2026-09-05"), expense] });
+
+      expect(screen.getByTestId("month-income").textContent).toBe("••••");
+      expect(screen.getByTestId("month-expense").textContent).toBe("••••");
+    } finally {
+      hideValues.value = false;
+    }
+  });
+
+  it("o guardado usa o mesmo texto e formato do Resumo, mascarado se oculto", () => {
+    hideValues.value = true;
+    try {
+      renderHome({
+        transactions: [salary],
+        reserves: [goal],
+        movements: [movement("m1", "viagem", 170_000, "2026-09-10")],
+      });
+      expect(text("month-saved")).toBe("Guardado nas reservas: R$ ••••");
+    } finally {
+      hideValues.value = false;
+    }
   });
 });
 

@@ -15,7 +15,8 @@ import type {
 import { daysInMonth } from "../../domain/projections/insights";
 import { monthLabelShort } from "../../domain/projections/periods";
 import { Icon } from "../icons/icon";
-import { brl, compactBRL, MINUS, Money, wholeBRL } from "../ui/money";
+import { brl, MINUS, Money, wholeBRL } from "../ui/money";
+import { SavedText } from "../ui/saved-line";
 import { PaceChart } from "./pace-chart";
 import { monthWord } from "./parts";
 
@@ -309,9 +310,7 @@ export function SummaryCard({
         */}
         {savedMinor !== 0 && (
           <p data-testid="reserves-line" class="hf-num mt-1 text-sm text-muted text-pretty">
-            {compactBRL(Math.abs(savedMinor))}{" "}
-            {savedMinor < 0 ? "saíram das reservas" : "foram para reservas"}{" "}
-            {isCurrent ? "neste mês" : "no mês"}
+            <SavedText minor={savedMinor} />
           </p>
         )}
 

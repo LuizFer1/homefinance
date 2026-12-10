@@ -195,12 +195,12 @@ export function Money({
       <span aria-hidden="true" class="inline-flex items-baseline">
         {sign}
         <span
-          class={`${unit} font-medium tracking-normal ${hidden ? "mr-[0.3em]" : "mr-[0.4em]"}`}
-          style={{ fontSize: hidden ? "0.62em" : "0.6em" }}
+          class={`${unit} mr-[0.4em] font-medium tracking-normal`}
+          style={{ fontSize: "0.6em" }}
         >
           R$
         </span>
-        {hidden ? <span class="tracking-[0.1em]">{whole}</span> : whole}
+        {whole}
         {cents}
       </span>
     </span>
@@ -214,7 +214,7 @@ const SHORT = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
  * "1,3 mil", "2 mi". Arredonda: serve para ler a escala, não para somar.
  */
 export function shortBRL(minor: number): string {
-  if (hideValues.value) return "•••";
+  if (hideValues.value) return MASK_DOTS;
   const reais = Math.round(Math.abs(minor) / 100);
   if (reais < 1000) return String(reais);
   if (reais < 1_000_000) return `${SHORT.format(reais / 1000)} mil`;

@@ -23,7 +23,8 @@ import { ThemeButton } from "../theme/theme-button";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
 import { greetingFor } from "../ui/greeting";
-import { brl, compactBRL, MINUS, Money, moneyParts } from "../ui/money";
+import { brl, compactBRL, Money, moneyParts } from "../ui/money";
+import { SavedText } from "../ui/saved-line";
 
 export interface HomePageProps {
   items: Transaction[];
@@ -98,20 +99,29 @@ function MonthCard({
 
   return (
     <section aria-label={`Resumo de ${monthName(month)}`} class="mt-6 rounded-lg bg-surface p-4">
-      <div class="flex items-baseline justify-between gap-3">
+      {/*
+        Cada número diz o que é logo abaixo ("entrou", "saiu"): antes só o leitor de tela sabia, e a
+        cor era a única pista (#180, INI-6). Sem sinal com "Ocultar valores": "+" e "−" revelariam
+        qual é receita e qual é despesa (INI-8), por isso o sinal vem de `moneyParts`, que o apaga.
+      */}
+      <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <h2 class="text-[15px]">{monthName(month)}</h2>
-        <p class="hf-num flex gap-3 text-[13px] font-medium">
-          <span class="text-income-fg">
-            <span class="sr-only">Receitas </span>
-            {moneyParts(summary.incomeMinor, "always").sign}
-            {moneyParts(summary.incomeMinor).whole}
-            {moneyParts(summary.incomeMinor).cents}
+        <p class="hf-num flex gap-4 text-[13px] font-medium">
+          <span class="flex flex-col items-end text-income-fg">
+            <span data-testid="month-income">
+              {moneyParts(summary.incomeMinor, "always").sign}
+              {moneyParts(summary.incomeMinor).whole}
+              {moneyParts(summary.incomeMinor).cents}
+            </span>
+            <span class="text-[11px] font-normal text-muted">entrou</span>
           </span>
-          <span class="text-expense-fg">
-            <span class="sr-only">Despesas </span>
-            {MINUS}
-            {moneyParts(summary.expenseMinor).whole}
-            {moneyParts(summary.expenseMinor).cents}
+          <span class="flex flex-col items-end text-expense-fg">
+            <span data-testid="month-expense">
+              {moneyParts(-summary.expenseMinor).sign}
+              {moneyParts(summary.expenseMinor).whole}
+              {moneyParts(summary.expenseMinor).cents}
+            </span>
+            <span class="text-[11px] font-normal text-muted">saiu</span>
           </span>
         </p>
       </div>
@@ -215,8 +225,7 @@ function MonthCard({
       )}
       {saved !== 0 && (
         <p data-testid="month-saved" class="mt-2.5 text-xs text-muted">
-          {saved > 0 ? "Guardado: " : "Voltou das reservas: "}
-          <span class="hf-num">{compactBRL(Math.abs(saved))}</span>
+          <SavedText minor={saved} />
         </p>
       )}
     </section>

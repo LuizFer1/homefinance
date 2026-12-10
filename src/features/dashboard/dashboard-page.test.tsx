@@ -632,10 +632,10 @@ describe("DashboardPage", () => {
       );
     });
 
-    it("o líquido das reservas: R$ 200 saíram neste mês", () => {
+    it("o líquido das reservas: Voltou das reservas, com centavos como no Início", () => {
       renderGrafite();
       expect(screen.getByTestId("reserves-line").textContent).toMatch(
-        /^R\$\s200 saíram das reservas neste mês$/u,
+        /^Voltou das reservas: R\$\s200,00$/u,
       );
     });
 

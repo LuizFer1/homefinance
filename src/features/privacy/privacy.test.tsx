@@ -14,8 +14,8 @@ import { DashboardPage } from "../dashboard/dashboard-page";
 import { HomePage } from "../home/home-page";
 import { ReservesPage } from "../reserves/reserves-page";
 import { TransactionList } from "../transactions/transaction-list";
-import { Money, signedBRL } from "../ui/money";
-import { hideValues, initPrivacy, MASK, PRIVACY_KEY, setHideValues } from "./privacy";
+import { Money, shortBRL, signedBRL } from "../ui/money";
+import { hideValues, initPrivacy, MASK, MASK_DOTS, PRIVACY_KEY, setHideValues } from "./privacy";
 import { PrivacyToggle } from "./privacy-toggle";
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -89,6 +89,54 @@ describe("formatadores", () => {
     expect(container.textContent).not.toMatch(/\d/);
     expect(container.textContent).toContain("valor oculto");
     expect(signedBRL(-5_000, "always")).toBe(MASK);
+  });
+});
+
+describe("uma máscara só, sem sinal (INI-8)", () => {
+  it("Money, texto corrido e número curto usam os mesmos pontos", () => {
+    setHideValues(true);
+    const { container } = render(<Money minor={-123_456} size={44} />);
+    // Parte visível: "R$" e os pontos, sem espaçamento entre letras nem sinal.
+    const visivel = container.querySelector("[aria-hidden='true']");
+    expect(visivel?.textContent).toBe("R$••••");
+    expect(container.innerHTML).not.toContain("tracking-[0.1em]");
+    expect(signedBRL(-5_000, "always")).toBe(`R$ ${MASK_DOTS}`);
+    expect(signedBRL(5_000, "always")).toBe(signedBRL(-5_000, "always"));
+    expect(shortBRL(5_000_000)).toBe(MASK_DOTS);
+  });
+
+  it("o Início não deixa sinal ao lado dos pontos: receita e despesa ficam indistintas", () => {
+    setHideValues(true);
+    const { container } = render(
+      <HomePage
+        items={Object.values(
+          stateOf({
+            transactions: [
+              tx("a", "income", 10_000, "2026-09-02"),
+              tx("b", "expense", 5_000, "2026-09-03"),
+            ],
+          }).transactions,
+        )}
+        state={stateOf({
+          transactions: [
+            tx("a", "income", 10_000, "2026-09-02"),
+            tx("b", "expense", 5_000, "2026-09-03"),
+          ],
+        })}
+        profile={null}
+        today="2026-09-20"
+        hour={10}
+        onCompose={vi.fn()}
+        onImport={vi.fn()}
+        onEdit={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenProfile={vi.fn()}
+      />,
+    );
+    const texto = container.textContent ?? "";
+    expect(texto).toContain(MASK_DOTS);
+    expect(texto).not.toMatch(/[+−-]\s?(R\$\s?)?•/u);
+    expect(texto).not.toMatch(/•\s+•/u);
   });
 });
 
