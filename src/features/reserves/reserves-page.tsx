@@ -13,15 +13,16 @@ import {
   emergencyTarget,
   essentialCost,
   findEssentialCategoryIds,
+  hasClosedMonth,
 } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
-import { brl, Money, signedBRL, wholeBRL } from "../ui/money";
+import { brl, FitAmount, Money, signedBRL, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
 import { EmptyState } from "./empty-state";
-import { deadlineLabel, monthName } from "./format";
+import { deadlineLabel, monthName, reserveLabel } from "./format";
 import { goalAriaLabel, MeterGoal, MonthsMeter } from "./months-meter";
 
 export interface ReservesPageProps {
@@ -35,6 +36,8 @@ export interface ReservesPageProps {
   onEdit: (id: Ulid) => void;
   /** Estado vazio: cria a emergência direto com o múltiplo escolhido (e o custo manual, se houver). */
   onCreateEmergency: (multiple: EmergencyMultiple, essentialOverrideMinor: number | null) => void;
+  /** Conta comercial ativa: o estado vazio fala do negócio, não da casa. */
+  business?: boolean;
 }
 
 interface RowProps {
@@ -82,7 +85,9 @@ function EmergencyCard({
           >
             <Icon name="lifebuoy" size={16} />
           </span>
-          <span class="min-w-0 flex-1 truncate text-base font-semibold">{reserve.name}</span>
+          <span class="min-w-0 flex-1 truncate text-base font-semibold">
+            {reserveLabel(reserve, true)}
+          </span>
           <Icon name="caret-right" size={18} class="shrink-0 text-muted" />
         </button>
         <button
@@ -102,19 +107,23 @@ function EmergencyCard({
         </>
       ) : (
         <>
-          <span class="flex items-baseline gap-2">
+          {/*
+            Quebra de linha em vez de estourar: com 262,5 meses o chip "Emergência coberta" passava
+            37px do card e a tela ganhava rolagem horizontal em 360 (item 6 da rodada 2). O chip
+            fica à direita (`ml-auto`), na mesma linha quando cabe e na de baixo quando não.
+          */}
+          <span class="flex flex-wrap items-baseline gap-x-2 gap-y-1.5">
             <span class="hf-num text-[40px] leading-none font-bold tracking-[-0.03em]">
               {formatMonths(covered)}
             </span>
             <span class="text-base font-semibold">meses</span>
-            <span class="flex-1" />
             {reached ? (
-              <span class="inline-flex h-7 items-center gap-[5px] rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold whitespace-nowrap text-income-fg">
+              <span class="ml-auto inline-flex h-7 items-center gap-[5px] rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold whitespace-nowrap text-income-fg">
                 <Icon name="check" size={13} />
                 Emergência coberta
               </span>
             ) : (
-              <span class="hf-num inline-flex h-7 items-center rounded-full bg-accent-900 px-2.5 text-xs font-semibold whitespace-nowrap text-accent-300">
+              <span class="hf-num ml-auto inline-flex h-7 items-center rounded-full bg-accent-900 px-2.5 text-xs font-semibold whitespace-nowrap text-accent-300">
                 faltam {wholeBRL(goal.targetMinor - balance)}
               </span>
             )}
@@ -255,6 +264,7 @@ export function ReservesPage({
   onWithdraw,
   onEdit,
   onCreateEmergency,
+  business = false,
 }: ReservesPageProps) {
   const emergency = emergencyOf(state);
   // `listReserves` traz a emergência na frente; as caixinhas são o resto.
@@ -268,7 +278,8 @@ export function ReservesPage({
   const emergencyBalance = emergency === null ? 0 : reserveBalance(state, emergency.id);
   const potsTotal = total - emergencyBalance;
   // Custo 0 (histórico só fora das categorias essenciais) não serve de meta: cai no campo manual.
-  const cost = essentialCost(state, findEssentialCategoryIds(state), today);
+  const essentialIds = findEssentialCategoryIds(state);
+  const cost = essentialCost(state, essentialIds, today);
   const usableCost = cost !== null && cost > 0 ? cost : null;
 
   return (
@@ -281,11 +292,14 @@ export function ReservesPage({
           costMinor={usableCost}
           onCreateEmergency={onCreateEmergency}
           onCreateGoal={() => onNew("goal")}
+          business={business}
+          hasClosedMonth={hasClosedMonth(state, today)}
+          essentialNames={essentialIds.flatMap((id) => state.categories[id]?.name ?? [])}
         />
       ) : (
         <div class="mt-5 flex flex-col gap-4">
           <section
-            aria-label="Total separado"
+            aria-label="Guardado nas reservas"
             class="relative flex flex-col gap-4 overflow-hidden rounded-[24px] bg-highlight p-5 text-on-highlight"
           >
             <svg
@@ -301,7 +315,7 @@ export function ReservesPage({
               />
             </svg>
             <div class="relative">
-              <h2 class="text-sm font-medium text-on-highlight-muted">Total separado</h2>
+              <h2 class="text-sm font-medium text-on-highlight-muted">Guardado nas reservas</h2>
               <p class="mt-1.5">
                 <Money
                   minor={total}
@@ -323,18 +337,26 @@ export function ReservesPage({
             </div>
             <div class="relative grid grid-cols-2 gap-2.5">
               <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
-                <h3 class="text-[13px] font-normal text-on-highlight-muted">Emergência</h3>
-                <p class="hf-num mt-1.5 truncate text-lg font-semibold tracking-[-0.01em]">
-                  {brl(emergencyBalance)}
-                </p>
+                <h3 class="min-w-0 truncate text-[13px] font-normal text-on-highlight-muted">
+                  Emergência
+                </h3>
+                <FitAmount
+                  minor={emergencyBalance}
+                  size={18}
+                  testId="reserves-emergency-total"
+                  class="mt-1.5 font-semibold tracking-[-0.01em]"
+                />
               </div>
               <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
-                <h3 class="text-[13px] font-normal text-on-highlight-muted">
+                <h3 class="min-w-0 truncate text-[13px] font-normal text-on-highlight-muted">
                   {pots.length} {pots.length === 1 ? "caixinha" : "caixinhas"}
                 </h3>
-                <p class="hf-num mt-1.5 truncate text-lg font-semibold tracking-[-0.01em]">
-                  {brl(potsTotal)}
-                </p>
+                <FitAmount
+                  minor={potsTotal}
+                  size={18}
+                  testId="reserves-pots-total"
+                  class="mt-1.5 font-semibold tracking-[-0.01em]"
+                />
               </div>
             </div>
           </section>

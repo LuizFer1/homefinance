@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
+import { Button, InSheetFooter, SECONDARY } from "./button";
 
 export interface ModalProps {
   open: boolean;
@@ -82,6 +83,8 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
         sm:mx-auto sm:max-w-md"
     >
       <div
+        // Quem rola é este contêiner: as fases de um sheet o acham por aqui para abrir no topo.
+        data-sheet-body=""
         class="max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-surface px-5
           shadow-[inset_0_0_0_1px_var(--color-divider),var(--hf-shadow)]"
       >
@@ -122,7 +125,8 @@ export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderPr
         <h2 class="truncate text-xl font-bold tracking-[-0.01em]">{title}</h2>
         {subtitle !== undefined && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
-      {actions}
+      {/* `mr-2`: a lixeira da edição fica longe do "Fechar", onde um dedo apressado a alcançaria. */}
+      {actions !== undefined && <div class="mr-2 flex shrink-0">{actions}</div>}
       <button
         type="button"
         onClick={onClose}
@@ -148,7 +152,39 @@ export function SheetFooter({ children }: { children: ComponentChildren }) {
       class="sticky bottom-0 z-10 -mx-5 mt-4 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex gap-2.5
         border-t border-divider bg-surface px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
     >
-      {children}
+      <InSheetFooter.Provider value={true}>{children}</InSheetFooter.Provider>
     </div>
+  );
+}
+
+/**
+ * "Voltar" do rodape. Na ultima etapa (`compact`) vira so a seta, com o mesmo nome acessivel:
+ * o espaco da linha e do primario, que ali nomeia a acao e nao pode cortar.
+ */
+export function FooterBack({
+  onClick,
+  compact = false,
+  label = "Voltar",
+}: {
+  onClick: () => void;
+  compact?: boolean;
+  label?: string;
+}) {
+  if (!compact) {
+    return (
+      <Button variant="secondary" onClick={onClick}>
+        {label}
+      </Button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      class={`${SECONDARY} w-[52px] shrink-0 px-0`}
+    >
+      <Icon name="caret-left" size={20} />
+    </button>
   );
 }

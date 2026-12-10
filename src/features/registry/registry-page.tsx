@@ -12,7 +12,6 @@ import {
   listCategoriesFor,
   listPaymentMethods,
 } from "../../domain/projections/selectors";
-import { offersCashback } from "../../domain/transactions/cashback";
 import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
 import { ignoreHandled } from "../session/session";
@@ -110,8 +109,6 @@ export function RegistryPage({
       ? `${base} · fecha ${card.closingDay} · vence ${card.dueDay}`
       : base;
   };
-  const tagOf = (item: RegistryRecord) =>
-    isPayment && offersCashback(item.kind, "expense") ? "cashback" : null;
   const pendingCards = pendingCardGroups(state).reduce(
     (sum, group) => sum + group.transactions.length,
     0,
@@ -126,7 +123,7 @@ export function RegistryPage({
         action={
           <button
             type="button"
-            aria-label={`+ ${copy.create}`}
+            aria-label={copy.create}
             onClick={() => setComposing(true)}
             class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
               text-fg shadow-[var(--hf-card-ring)]"
@@ -193,7 +190,6 @@ export function RegistryPage({
               emptyHint={copy.empty}
               onEdit={setEditing}
               meta={metaOf}
-              tag={tagOf}
               footer={<NewCardButton variant="row" onClick={() => setQuickCard(true)} />}
             />
             {others.length > 0 && (
@@ -206,7 +202,6 @@ export function RegistryPage({
                   emptyHint={emptyHint}
                   onEdit={setEditing}
                   meta={metaOf}
-                  tag={tagOf}
                 />
               </>
             )}
@@ -216,13 +211,7 @@ export function RegistryPage({
             )}
           </>
         ) : (
-          <RegistryList
-            items={list}
-            emptyHint={emptyHint}
-            onEdit={setEditing}
-            meta={metaOf}
-            tag={tagOf}
-          />
+          <RegistryList items={list} emptyHint={emptyHint} onEdit={setEditing} meta={metaOf} />
         )}
       </div>
 

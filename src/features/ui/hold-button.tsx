@@ -4,6 +4,9 @@ import { Icon } from "../icons/icon";
 /** Quanto o dedo fica no botão antes de a exclusão disparar. Exportado para o teste. */
 export const HOLD_MS = 2000;
 
+/** Quanto tempo o aviso "Segure para excluir" fica na tela depois de um toque curto. */
+export const HINT_MS = 2500;
+
 /**
  * Toque captura o ponteiro no alvo por padrão, e com captura o `pointerleave`
  * nunca dispara: arrastar o dedo para fora deixaria de cancelar — justamente o
@@ -32,17 +35,39 @@ export interface HoldToDeleteProps {
  * O preenchimento que sobe é a leitura de quanto falta, e é o que permite
  * desistir no meio. Por isso ele tem recorte próprio no bloco de movimento
  * reduzido do `app.css`.
+ *
+ * A regra por risco, para as três confirmações do app não parecerem acaso: apagar um registro
+ * (uma linha, desfazível só refazendo) pede segurar 2 s, aqui; desconectar o hub (reversível:
+ * basta parear de novo) pede confirmação em linha, Cancelar/Desconectar; apagar tudo do
+ * aparelho (sem volta) pede digitar APAGAR.
+ *
+ * Um toque curto não faz nada, e só o `title` e o nome acessível diziam "segure": quem usa
+ * o dedo não vê nenhum dos dois e achava o botão quebrado. Soltar antes da hora mostra, ao
+ * lado, o aviso "Segure para excluir". Arrastar o dedo para fora é desistir de propósito e
+ * não mostra nada.
  */
 export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
   const [holding, setHolding] = useState(false);
+  const [hint, setHint] = useState(false);
   const timer = useRef<number | null>(null);
+  const hintTimer = useRef<number | null>(null);
 
-  function cancel() {
+  function cancel(early = false) {
     if (timer.current !== null) {
       clearTimeout(timer.current);
       timer.current = null;
+      if (early) showHint();
     }
     setHolding(false);
+  }
+
+  function showHint() {
+    setHint(true);
+    if (hintTimer.current !== null) clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => {
+      hintTimer.current = null;
+      setHint(false);
+    }, HINT_MS);
   }
 
   function start() {
@@ -50,6 +75,7 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
     // repetição reiniciaria o cronômetro e segurar nunca chegaria ao fim.
     if (timer.current !== null) return;
     setHolding(true);
+    setHint(false);
     timer.current = window.setTimeout(() => {
       timer.current = null;
       setHolding(false);
@@ -62,37 +88,51 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
   useEffect(() => {
     return () => {
       if (timer.current !== null) clearTimeout(timer.current);
+      if (hintTimer.current !== null) clearTimeout(hintTimer.current);
     };
   }, []);
 
   return (
-    <button
-      type="button"
-      // A instrução entra no nome acessível porque ela **é** a interação: um
-      // botão que só diz "Excluir" e não responde ao clique lê como quebrado.
-      aria-label={`${label} (segure para confirmar)`}
-      title="Segure para excluir"
-      data-holding={holding ? "true" : undefined}
-      onPointerDown={(event) => {
-        releaseCapture(event.currentTarget, event.pointerId);
-        start();
-      }}
-      onPointerUp={cancel}
-      onPointerLeave={cancel}
-      onPointerCancel={cancel}
-      onBlur={cancel}
-      onKeyDown={(event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        // Sem isto o Espaço rola a página enquanto o usuário segura o botão.
-        event.preventDefault();
-        start();
-      }}
-      onKeyUp={cancel}
-      class="hf-hold hf-press grid size-9 shrink-0 select-none place-items-center rounded-lg
+    <span class="relative shrink-0">
+      <button
+        type="button"
+        // A instrução entra no nome acessível porque ela **é** a interação: um
+        // botão que só diz "Excluir" e não responde ao clique lê como quebrado.
+        aria-label={`${label} (segure para confirmar)`}
+        title="Segure para excluir"
+        data-holding={holding ? "true" : undefined}
+        onPointerDown={(event) => {
+          releaseCapture(event.currentTarget, event.pointerId);
+          start();
+        }}
+        onPointerUp={() => cancel(true)}
+        onPointerLeave={() => cancel()}
+        onPointerCancel={() => cancel()}
+        onBlur={() => cancel()}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") return;
+          // Sem isto o Espaço rola a página enquanto o usuário segura o botão.
+          event.preventDefault();
+          start();
+        }}
+        onKeyUp={() => cancel(true)}
+        class="hf-hold hf-press grid size-10 shrink-0 select-none place-items-center rounded-lg
         bg-danger/[0.12] text-danger-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-danger)_35%,transparent)]"
-    >
-      {/* `relative` para o ícone pintar acima do preenchimento, e não sob ele. */}
-      <Icon name="trash" size={18} class="relative" />
-    </button>
+      >
+        {/* `relative` para o ícone pintar acima do preenchimento, e não sob ele. */}
+        <Icon name="trash" size={18} class="relative" />
+      </button>
+      {hint && (
+        // Ao lado da lixeira, e não embaixo: embaixo ele cobria as setas de etapa do Progress, que
+        // moram na linha seguinte do cabeçalho, enquanto o aviso aparecia.
+        <span
+          role="status"
+          class="absolute top-1/2 right-full z-20 mr-2 -translate-y-1/2 rounded-lg bg-surface-3 px-2.5
+          py-1.5 text-xs font-medium whitespace-nowrap text-fg shadow-lg"
+        >
+          Segure para excluir
+        </span>
+      )}
+    </span>
   );
 }

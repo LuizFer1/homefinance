@@ -24,6 +24,7 @@ import type { AppState } from "../../domain/model/app-state";
 import type { Book } from "../../domain/model/book";
 import type { PaymentMethod, PaymentMethodDraft } from "../../domain/model/payment-method";
 import { pendingEstimates } from "../../domain/projections/estimates";
+import { dayMonth } from "../../domain/projections/periods";
 import { listCategoriesFor, listPaymentMethods } from "../../domain/projections/selectors";
 import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
@@ -33,8 +34,10 @@ import { DashedTile } from "../transactions/pick-parts";
 import { Button } from "../ui/button";
 import { RadioChip, StatusChip } from "../ui/chip";
 import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { humanError } from "../ui/human-error";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
+import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
 import { IconTile } from "../ui/tile";
 import { CompleteSheet, printedDate, printedRest } from "./complete-sheet";
@@ -81,14 +84,30 @@ type Step =
   | { step: "review" }
   | { step: "done"; result: ImportResult; summary: ImportSummary };
 
-/** As três contagens do resumo final; o que o usuário desmarcou não entra em nenhuma. */
+/**
+ * As quatro contagens do resumo final, todas em linhas do arquivo: somam `rows + skipped`,
+ * para a conta fechar à vista. `imported` não é `result.transactions`: uma parcela vira uma
+ * série e várias transações, e uma estimativa confirmada nem vira transação nova.
+ */
 interface ImportSummary {
   imported: number;
   /** Linhas cujo id já estava no banco (reimportação, ou apagada depois). */
   existing: number;
   skipped: SkippedLine[];
+  /** Linhas novas que a pessoa desmarcou na revisão: ficaram de fora de propósito. */
+  deselected: number;
   /** Importadas agora sem categoria: o Classificar do resumo trabalha só nelas. */
   uncategorized: Ulid[];
+  /**
+   * Parcelamentos importados sem categoria. Não entram em `uncategorized`: o Classificar
+   * trabalha com transações, e a série ainda não é uma (a categoria dela se muda na repetição).
+   */
+  uncategorizedSeries: number;
+}
+
+/** "1 importada" / "2 importadas": o rótulo do quadro concorda com o número. */
+function agree(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
 }
 
 /** Filtro de exibição da revisão: não mexe na seleção nem no que é gravado. */
@@ -113,9 +132,8 @@ const DOC_OPTIONS = [
   { value: "account", label: "Extrato", icon: "bank" },
 ] as const;
 
-function shortDate(date: string): string {
-  return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(2, 4)}`;
-}
+/** As três fases do sheet, no `Progress`: o arquivo, a revisão linha a linha e o resumo. */
+const IMPORT_STEPS = ["Arquivo", "Revisar", "Resumo"] as const;
 
 /** Contagem do resumo: ícone, número 24/700 e rótulo, no tom do que ela diz. */
 function SummaryCount({
@@ -152,7 +170,10 @@ function readError(cause: unknown): string {
       ? "O leitor de PDF ainda não foi baixado. Conecte-se à internet uma vez e tente de novo."
       : "O app foi atualizado e esta tela ainda é da versão anterior. Toque em “Atualizar” no aviso do início, ou feche e abra o app.";
   }
-  return `Não foi possível ler o PDF: ${describeError(cause)}`;
+  return humanError(
+    cause,
+    "Não foi possível ler este PDF. Tente de novo ou baixe a fatura outra vez.",
+  );
 }
 
 /**
@@ -192,24 +213,26 @@ export function ImportSheet({
   // Nome do arquivo para o subtítulo da revisão; só existe quando o seletor entrega um File.
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Marca o topo do corpo do sheet: quem rola é o contêiner do Modal, e não esta árvore.
+  const topMark = useRef<HTMLDivElement>(null);
+  // Cada fase abre no topo. Sem isto, rolar a revisão até o fim e tocar em "Importar" abria o
+  // resumo rolado até o rodapé, com título e contagem cortados pelo topo do sheet (#186).
+  useEffect(() => {
+    const body = topMark.current?.closest<HTMLElement>("[data-sheet-body]");
+    if (body) body.scrollTop = 0;
+  }, [phase.step]);
   const [pages, setPages] = useState(0);
   const [filter, setFilter] = useState<Filter>("all");
   // Linhas completadas à mão: sobrevivem a "Mês da fatura" e a "Ler como", que refazem as linhas.
   const [filled, setFilled] = useState<Filled[]>([]);
   const [completing, setCompleting] = useState<SkippedLine | null>(null);
-  // "Trocar" volta à escolha e abre o seletor assim que o input existir de novo.
-  const pickAfterChoose = useRef(false);
+  // Linha da revisão em edição (índice em `rows`), ou nenhuma. Uma por vez.
+  const [editing, setEditing] = useState<number | null>(null);
 
   const categoryIndex = useMemo(() => buildCategoryIndex(state), [state]);
   const estimates = pendingEstimates(state);
   const needsCard = doc === "card" && methodId === null;
   const detected = useMemo(() => detectDocumentKind(lines), [lines]);
-
-  useEffect(() => {
-    if (phase.step !== "choose" || !pickAfterChoose.current) return;
-    pickAfterChoose.current = false;
-    fileInput.current?.click();
-  }, [phase.step]);
 
   function buildRows(
     source: string[],
@@ -381,10 +404,12 @@ export function ImportSheet({
         result,
         // `existing` vem da revisão (o estado em memória já mudou com a gravação).
         summary: {
-          imported: result.transactions + result.confirmed,
+          imported: rows.filter((row) => row.selected && !row.existing).length,
           existing: rows.filter((row) => row.existing).length,
           skipped,
+          deselected: rows.filter((row) => !row.selected && !row.existing).length,
           uncategorized,
+          uncategorizedSeries: plan.series.filter((item) => item.draft.categoryId == null).length,
         },
       });
     } catch (cause) {
@@ -394,8 +419,27 @@ export function ImportSheet({
     }
   }
 
-  const header = (title: string, subtitle?: string) => (
-    <SheetHeader title={title} subtitle={subtitle} onClose={onClose} />
+  // O título é fixo nas três fases (como em todo sheet de etapas), sem o nome da etapa como
+  // subtítulo: ele mora só no aria-label do `Progress` (#179, TRV-5). O que muda de uma fase para
+  // outra é o `Progress`. `maxReachable` = a etapa atual: não dá para pular para a revisão sem
+  // arquivo nem voltar de um resumo que já gravou.
+  const header = (current: number) => (
+    <>
+      <div ref={topMark} aria-hidden="true" />
+      <SheetHeader title="Importar fatura ou extrato" onClose={onClose} />
+      <div class="mt-5">
+        <Progress
+          steps={IMPORT_STEPS}
+          current={current}
+          maxReachable={current}
+          onGo={(index) => {
+            // Da revisão, "Arquivo" faz o mesmo que o Voltar do rodapé. No resumo os dados já
+            // foram gravados: as etapas anteriores são só histórico.
+            if (phase.step === "review" && index === 0) setPhase({ step: "choose" });
+          }}
+        />
+      </div>
+    </>
   );
 
   const alert =
@@ -420,7 +464,7 @@ export function ImportSheet({
   if (phase.step === "reading") {
     return (
       <div>
-        {header("Importar extrato ou fatura", "Lendo o arquivo")}
+        {header(0)}
         <p class="py-10 text-center text-muted" role="status">
           Lendo o PDF...
         </p>
@@ -439,7 +483,7 @@ export function ImportSheet({
           void read(file, input instanceof HTMLInputElement ? input.value : "");
         }}
       >
-        {header("Senha do PDF", "O arquivo está protegido")}
+        {header(0)}
         <div>
           <label class={LABEL} for="pdf-password">
             Senha do PDF
@@ -455,7 +499,7 @@ export function ImportSheet({
           <Button variant="secondary" onClick={() => setPhase({ step: "choose" })}>
             Voltar
           </Button>
-          <Button type="submit" icon="lock-simple" class="flex-1">
+          <Button type="submit" icon="lock-simple" iconSide="left" class="flex-1">
             Abrir
           </Button>
         </SheetFooter>
@@ -465,10 +509,17 @@ export function ImportSheet({
 
   if (phase.step === "done") {
     const { transactions, series, confirmed } = phase.result;
-    const { imported, existing, skipped: unread, uncategorized } = phase.summary;
+    const {
+      imported,
+      existing,
+      skipped: unread,
+      deselected,
+      uncategorized,
+      uncategorizedSeries,
+    } = phase.summary;
     return (
       <div>
-        {header("Importar extrato ou fatura", "Resumo da importação")}
+        {header(2)}
         <p class="mt-4 flex items-center gap-2.5 text-sm font-semibold" role="status">
           <Icon name="check" size={18} class="shrink-0 text-income-fg" />
           {transactions === 0 && confirmed === 0
@@ -478,32 +529,39 @@ export function ImportSheet({
               : `${transactions} ${transactions === 1 ? "lançamento importado" : "lançamentos importados"}`}
         </p>
         <div class="mt-4">
-          <FileCard
-            name={fileName}
-            pages={pages}
-            onChange={() => {
-              pickAfterChoose.current = true;
-              setPhase({ step: "choose" });
-            }}
-          />
+          {/* Já gravado: trocar o arquivo agora seria recomeçar, e o que entrou já entrou. */}
+          <FileCard name={fileName} pages={pages} />
         </div>
         <div class="mt-4">
           {/* Já gravado: a discordância da detecção só importa antes de salvar. */}
           <RecognizedAs kind={doc} detected={null} period={entriesPeriod(rows)} />
         </div>
-        <dl class="mt-4 grid grid-cols-3 gap-2" aria-label="Resumo da importação">
-          <SummaryCount label="importadas" value={imported} icon="check" tone="text-income-fg" />
+        {/* As linhas do arquivo, uma só vez cada: os quatro quadros somam o que a revisão listou. */}
+        <p class={`${LABEL} mt-4`}>Linhas do arquivo</p>
+        <dl class="mt-2 grid grid-cols-2 gap-2" aria-label="Resumo da importação">
           <SummaryCount
-            label="já existiam, puladas"
+            label={agree(imported, "importada", "importadas")}
+            value={imported}
+            icon="check"
+            tone="text-income-fg"
+          />
+          <SummaryCount
+            label={agree(existing, "já existia, pulada", "já existiam, puladas")}
             value={existing}
             icon="repeat"
             tone="text-fg"
           />
           <SummaryCount
-            label="não interpretadas"
+            label={agree(unread.length, "não interpretada", "não interpretadas")}
             value={unread.length}
             icon="warning"
             tone="text-warning-fg"
+          />
+          <SummaryCount
+            label={agree(deselected, "desmarcada", "desmarcadas")}
+            value={deselected}
+            icon="circle-dashed"
+            tone="text-muted"
           />
         </dl>
         {transactions > 0 && confirmed > 0 && (
@@ -514,8 +572,18 @@ export function ImportSheet({
         )}
         {series > 0 && (
           <p class={HINT}>
-            {series} {series === 1 ? "parcelamento virou série" : "parcelamentos viraram séries"}:
-            as próximas parcelas aparecem nos meses seguintes.
+            {series}{" "}
+            {series === 1 ? "parcelamento virou repetição" : "parcelamentos viraram repetições"}: as
+            próximas parcelas aparecem nos meses seguintes.
+          </p>
+        )}
+        {uncategorizedSeries > 0 && (
+          <p class={HINT}>
+            {uncategorizedSeries}{" "}
+            {uncategorizedSeries === 1
+              ? "parcelamento também está sem categoria"
+              : "parcelamentos também estão sem categoria"}
+            : o Classificar não os alcança, ajuste na repetição.
           </p>
         )}
         {unread.length > 0 && (
@@ -532,10 +600,12 @@ export function ImportSheet({
             <div class="min-w-0 flex-1">
               <p class="text-sm font-semibold">
                 {uncategorized.length}{" "}
-                {uncategorized.length === 1 ? "ficou sem categoria" : "ficaram sem categoria"}
+                {uncategorized.length === 1
+                  ? "lançamento ficou sem categoria"
+                  : "lançamentos ficaram sem categoria"}
               </p>
               <p class="mt-0.5 text-[13px] leading-[1.3] text-muted">
-                Os parecidos também estavam sem categoria
+                Ao escolher a categoria de um, dá para aplicá-la aos parecidos.
               </p>
             </div>
             <button
@@ -633,8 +703,8 @@ export function ImportSheet({
           />
           <div class="flex min-w-0 flex-1 flex-col gap-2">
             <div class="flex items-baseline justify-between gap-2">
-              <span class="min-w-0 break-words font-mono text-sm font-semibold tracking-[-0.02em]">
-                {date === null ? "" : `${date.slice(8, 10)}/${date.slice(5, 7)} `}
+              <span class="min-w-0 break-words text-sm font-semibold">
+                {date === null ? "" : `${dayMonth(date)} · `}
                 {date === null ? line.text : printedRest(line.text)}
               </span>
               <span class="shrink-0 text-[13px] text-muted">sem valor</span>
@@ -657,7 +727,7 @@ export function ImportSheet({
       detected !== null && detected !== doc && (detected === "account" || cards.length > 0);
     return (
       <div>
-        {header("Revisar linha a linha", fileName ?? "Confira antes de salvar")}
+        {header(1)}
         <div class="mt-4">
           <RecognizedAs
             kind={doc}
@@ -705,11 +775,15 @@ export function ImportSheet({
             const linkable = estimates.filter((estimate) => estimate.kind === row.kind);
             const linked = linkable.find((estimate) => estimate.id === row.linkTo) ?? null;
             const minor = row.kind === "income" ? row.amountMinor : -row.amountMinor;
-            const category = categories.find((item) => item.id === row.categoryId) ?? null;
+            // Vinculada, a linha herda a categoria da série e o ícone mostra essa, e não a que a
+            // leitura do PDF adivinhou: com a adivinhada, "Posto Ipiranga" vinculado a uma conta de
+            // luz seguia com o carro (#178).
+            const shownCategoryId = linked !== null ? linked.categoryId : row.categoryId;
+            const category = categories.find((item) => item.id === shownCategoryId) ?? null;
             return (
               <li
                 key={`${index}-${row.rawDescription}`}
-                class={`flex gap-3 border-b border-divider py-3 ${row.selected ? "" : "opacity-55"}`}
+                class={`flex gap-3 border-b border-divider py-1.5 ${row.selected ? "" : "opacity-55"}`}
               >
                 <input
                   type="checkbox"
@@ -717,63 +791,174 @@ export function ImportSheet({
                   checked={row.selected}
                   disabled={row.existing}
                   onChange={(event) => patch(index, { selected: event.currentTarget.checked })}
-                  class="mt-0.5 size-[22px] shrink-0 accent-[var(--color-accent)]"
+                  class="mt-1.5 size-[22px] shrink-0 accent-[var(--color-accent)]"
                 />
-                <div class="flex min-w-0 flex-1 flex-col gap-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="hf-num w-[3.75rem] shrink-0 text-[13px] text-muted">
-                      {shortDate(row.date)}
-                    </span>
-                    <input
-                      type="text"
-                      aria-label="Descrição"
-                      value={row.description}
-                      disabled={row.existing}
-                      onInput={(event) => patch(index, { description: event.currentTarget.value })}
-                      class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1
-                        py-0.5 font-mono text-sm font-semibold tracking-[-0.02em] text-fg
-                        outline-none focus:border-accent"
-                    />
+                <div class="flex min-w-0 flex-1 flex-col gap-1">
+                  <div class="flex items-start justify-between gap-2">
+                    {/*
+                      A descrição se lê inteira (até duas linhas, em Inter) e o lápis diz que
+                      dá para corrigir: tocar abre o campo. `editing` é o estado de edição da
+                      linha, e não só da descrição: editar valor, data e tipo (#131) entra aqui.
+                    */}
+                    {editing === index && !row.existing ? (
+                      <input
+                        type="text"
+                        aria-label="Descrição"
+                        // biome-ignore lint/a11y/noAutofocus: o campo nasce do toque no lápis
+                        autoFocus
+                        value={row.description}
+                        onInput={(event) =>
+                          patch(index, { description: event.currentTarget.value })
+                        }
+                        onBlur={() => setEditing(null)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === "Escape") {
+                            event.preventDefault();
+                            setEditing(null);
+                          }
+                        }}
+                        class="min-h-8 min-w-0 flex-1 rounded-lg border border-accent bg-transparent px-2
+                          text-sm font-semibold text-fg outline-none"
+                      />
+                    ) : row.existing ? (
+                      <span class="line-clamp-2 min-h-8 min-w-0 flex-1 break-words py-1 text-sm leading-[1.25] font-semibold">
+                        {row.description}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Editar descrição de ${row.description}`}
+                        onClick={() => setEditing(index)}
+                        class="hf-press flex min-h-8 min-w-0 flex-1 items-start gap-1.5 py-1 text-left"
+                      >
+                        <span class="line-clamp-2 min-w-0 break-words text-sm leading-[1.25] font-semibold">
+                          {row.description}
+                        </span>
+                        <Icon name="pencil-simple" size={12} class="mt-[3px] shrink-0 text-muted" />
+                      </button>
+                    )}
                     <span
-                      class={`hf-num shrink-0 text-sm font-semibold ${
+                      class={`hf-num shrink-0 py-1 text-sm font-semibold ${
                         row.kind === "income" ? "text-income-fg" : "text-fg"
                       }`}
                     >
                       {signedBRL(minor, "always")}
                     </span>
                   </div>
-                  <div class="flex flex-wrap items-center gap-2">
-                    {!row.existing && !row.maybe && (
-                      <span class="inline-flex h-[22px] items-center rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold text-income-fg">
-                        Nova
+                  {/*
+                    Linha de meta: data, selo(s) e categoria. Em 360px (286 de conteúdo) parcela e
+                    estimativa vinculada quebravam a categoria para uma terceira linha e a linha
+                    passava de 100px (#178): a parcela troca o "Nova" pelo próprio selo, e a vinculada
+                    herda a categoria da série, então a categoria vira só o ícone e o selo encolhe
+                    com reticências em vez de empurrá-la para baixo.
+                  */}
+                  <div
+                    class={`flex items-center gap-x-1.5 gap-y-1 ${
+                      row.linkTo != null ? "flex-nowrap" : "flex-wrap"
+                    }`}
+                  >
+                    <span class="hf-num shrink-0 text-xs text-muted">{dayMonth(row.date)}</span>
+                    {/*
+                      Com estimativa candidata, o selo "Nova" é o próprio seletor (o texto é desenho
+                      e o <select> transparente por cima recebe o toque): o seletor em linha própria
+                      acrescentava uns 36px a cada linha e a revisão passava de 110px (#178). Sem
+                      candidata ou sendo parcela, segue o selo de sempre. Só avulsa vincula (parcela vira repetição
+                      própria); a sugestão já vem marcada quando há uma candidata só, e o seletor é o
+                      caminho manual e o jeito de desfazer.
+                    */}
+                    {row.installment === null && !row.existing && linkable.length > 0 ? (
+                      <span
+                        class={`relative inline-flex h-[22px] max-w-full min-w-0 items-center gap-1 rounded-full px-2.5 text-xs font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                          linked !== null
+                            ? "bg-accent-900 text-accent-200"
+                            : "bg-income/[0.16] text-income-fg"
+                        }`}
+                      >
+                        {linked !== null && <Icon name="check" size={12} class="shrink-0" />}
+                        <span class="min-w-0 truncate">
+                          {linked !== null
+                            ? `confirma ${linked.description} · ${
+                                // Sem o ano quando é o mesmo da linha: no selo de 360px era o
+                                // que cortava ("Nov 20…"), e o mês já diz qual ocorrência é.
+                                linked.occurredOn.slice(0, 4) === row.date.slice(0, 4)
+                                  ? periodLabel(linked.occurredOn.slice(0, 7)).replace(
+                                      / \d{4}$/,
+                                      "",
+                                    )
+                                  : periodLabel(linked.occurredOn.slice(0, 7))
+                              }`
+                            : row.maybe
+                              ? "Vincular estimativa"
+                              : "Nova"}
+                        </span>
+                        <Icon name="caret-down" size={10} class="shrink-0" />
+                        <select
+                          aria-label={`Estimativa que ${row.description} confirma`}
+                          value={row.linkTo ?? ""}
+                          onChange={(event) => link(index, event.currentTarget.value || null)}
+                          class="absolute inset-0 size-full cursor-pointer opacity-0"
+                        >
+                          <option value="">Lançamento novo</option>
+                          {linkable.map((estimate) => (
+                            <option key={estimate.id} value={estimate.id}>
+                              Confirma {estimate.description} ·{" "}
+                              {periodLabel(estimate.occurredOn.slice(0, 7))} · ~
+                              {brl(estimate.amountMinor)}
+                            </option>
+                          ))}
+                        </select>
+                      </span>
+                    ) : (
+                      !row.existing &&
+                      !row.maybe &&
+                      row.installment === null && (
+                        <span class="inline-flex h-[22px] items-center rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold text-income-fg">
+                          Nova
+                        </span>
+                      )
+                    )}
+                    {/* Antes da categoria: o selo é curto e a categoria, que é a larga, quebra por último.
+                        Parcela é sempre nova (só linha nova vira série), então o selo toma o lugar do
+                        "Nova" e o leitor de tela ainda ouve as duas coisas. */}
+                    {row.installment !== null && (
+                      <span class="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full bg-accent-900 px-2.5 text-xs font-semibold text-accent-200">
+                        <Icon name="repeat" size={12} />
+                        {!row.existing && !row.maybe && <span class="sr-only">Nova, parcela </span>}
+                        {row.installment.k}/{row.installment.n}
                       </span>
                     )}
                     <label
-                      class="relative inline-flex h-8 max-w-[13rem] items-center gap-1.5 rounded-full
-                        bg-surface-2 pr-2.5 pl-1 text-[13px] font-semibold has-[:focus-visible]:outline-2
-                        has-[:focus-visible]:outline-accent"
+                      class={`relative inline-flex h-7 items-center rounded-full bg-surface-2 text-[13px]
+                        font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                          row.linkTo != null
+                            ? "w-7 shrink-0 justify-center"
+                            : "max-w-[13rem] gap-1.5 pr-2.5 pl-1"
+                        }`}
                     >
                       {category === null ? (
-                        <DashedTile size={24} iconSize={13} />
+                        <DashedTile size={20} iconSize={12} />
                       ) : (
                         <IconTile
                           icon={category.icon}
                           color={category.color}
-                          size={24}
-                          iconSize={13}
+                          size={20}
+                          iconSize={12}
                           shape="circle"
                         />
                       )}
                       <select
                         aria-label={`Categoria de ${row.description}`}
-                        value={row.categoryId ?? ""}
+                        value={shownCategoryId ?? ""}
                         // Vinculada, a linha herda a categoria da série.
                         disabled={row.existing || row.linkTo != null}
                         onChange={(event) =>
                           patch(index, { categoryId: event.currentTarget.value || null })
                         }
-                        class="min-w-0 appearance-none bg-transparent pr-5 text-[13px] font-semibold
-                          text-fg outline-none"
+                        class={
+                          row.linkTo != null
+                            ? "absolute inset-0 size-full appearance-none opacity-0"
+                            : "min-w-0 appearance-none bg-transparent pr-5 text-[13px] font-semibold text-fg outline-none"
+                        }
                       >
                         <option value="">Sem categoria</option>
                         {categories.map((item) => (
@@ -782,18 +967,14 @@ export function ImportSheet({
                           </option>
                         ))}
                       </select>
-                      <Icon
-                        name="caret-down"
-                        size={14}
-                        class="pointer-events-none absolute right-2.5 text-muted"
-                      />
+                      {row.linkTo == null && (
+                        <Icon
+                          name="caret-down"
+                          size={14}
+                          class="pointer-events-none absolute right-2.5 text-muted"
+                        />
+                      )}
                     </label>
-                    {row.installment !== null && (
-                      <span class="inline-flex h-[22px] items-center gap-1 rounded-full bg-accent-900 px-2.5 text-xs font-semibold text-accent-200">
-                        <Icon name="repeat" size={12} />
-                        {row.installment.k}/{row.installment.n}
-                      </span>
-                    )}
                     {row.note !== null &&
                       (row.existing || row.maybe ? (
                         <span class="inline-flex h-[22px] items-center rounded-full bg-surface-2 px-2.5 text-xs font-semibold">
@@ -803,38 +984,6 @@ export function ImportSheet({
                         <span class="text-xs text-muted">{row.note}</span>
                       ))}
                   </div>
-                  {/*
-                    Só avulsa: parcela vira série própria. A sugestão já vem
-                    marcada quando há uma candidata só; o seletor é o caminho
-                    manual e o jeito de desfazer.
-                  */}
-                  {row.installment === null && !row.existing && linkable.length > 0 && (
-                    <div class="flex flex-wrap items-center gap-2">
-                      <select
-                        aria-label={`Estimativa que ${row.description} confirma`}
-                        value={row.linkTo ?? ""}
-                        onChange={(event) => link(index, event.currentTarget.value || null)}
-                        class="h-8 max-w-[15rem] rounded-full bg-surface-2 px-3 text-[13px]
-                          font-semibold text-fg"
-                      >
-                        <option value="">Lançamento novo</option>
-                        {linkable.map((estimate) => (
-                          <option key={estimate.id} value={estimate.id}>
-                            Confirma {estimate.description} ·{" "}
-                            {periodLabel(estimate.occurredOn.slice(0, 7))} · ~
-                            {brl(estimate.amountMinor)}
-                          </option>
-                        ))}
-                      </select>
-                      {linked !== null && (
-                        <span class="inline-flex items-center gap-1 text-xs text-accent-300">
-                          <Icon name="check" size={12} />
-                          confirma {linked.description} ·{" "}
-                          {periodLabel(linked.occurredOn.slice(0, 7))}
-                        </span>
-                      )}
-                    </div>
-                  )}
                 </div>
               </li>
             );
@@ -843,7 +992,7 @@ export function ImportSheet({
 
         {rows.some((row) => row.installment !== null && row.selected) && (
           <p class={HINT}>
-            Parcelas viram uma série mensal: as já vencidas entram agora, as próximas nos meses
+            Parcelas viram uma repetição mensal: as já vencidas entram agora, as próximas nos meses
             seguintes, e a fatura do mês que vem não as duplica.
           </p>
         )}
@@ -851,11 +1000,10 @@ export function ImportSheet({
         {alert}
 
         <SheetFooter>
-          <Button variant="secondary" onClick={() => setPhase({ step: "choose" })}>
-            Voltar
-          </Button>
+          <FooterBack compact onClick={() => setPhase({ step: "choose" })} />
           <Button
             icon="check"
+            iconSide="left"
             class="flex-1"
             disabled={(selected === 0 && !onlyExisting) || saving}
             onClick={() => void confirm()}
@@ -884,7 +1032,7 @@ export function ImportSheet({
   }
   return (
     <div>
-      {header("Importar extrato ou fatura", "Tipo, forma de pagamento e arquivo")}
+      {header(0)}
       <div class="mt-4 space-y-5">
         <Segmented
           name="import-doc"
@@ -936,15 +1084,6 @@ export function ImportSheet({
         </div>
 
         <div>
-          <Button
-            class="w-full"
-            icon="file-pdf"
-            iconSide="left"
-            disabled={needsCard}
-            onClick={() => fileInput.current?.click()}
-          >
-            Escolher PDF
-          </Button>
           <input
             ref={fileInput}
             type="file"
@@ -968,6 +1107,23 @@ export function ImportSheet({
 
         {alert}
       </div>
+
+      {/* A ação que avança mora no rodapé, no mesmo lugar dos outros sheets de etapas. */}
+      <SheetFooter>
+        <Button key="cancelar" variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button
+          key="escolher"
+          icon="file-pdf"
+          iconSide="left"
+          class="flex-1"
+          disabled={needsCard}
+          onClick={() => fileInput.current?.click()}
+        >
+          Escolher PDF
+        </Button>
+      </SheetFooter>
     </div>
   );
 }

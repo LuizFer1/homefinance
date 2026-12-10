@@ -5,6 +5,7 @@ import { DELETED_AT } from "../model/row.fake";
 import {
   installmentDescription,
   installmentOf,
+  installmentPlan,
   installmentRule,
   maxInstallmentsFor,
   planInstallmentRepair,
@@ -188,5 +189,38 @@ describe("planInstallmentRepair", () => {
   it("olha as duas contas", () => {
     const state = world({ recurrences: [legada("a", { book: "business" }), legada("b")] });
     expect(planInstallmentRepair(state).map((i) => i.row.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("installmentPlan", () => {
+  it("uma parcela por mês no dia da compra, com a sobra na 1ª e a soma igual ao total", () => {
+    const plan = installmentPlan("2026-08-08", 10_000, 3);
+    expect(plan).toEqual([
+      { k: 1, on: "2026-08-08", amountMinor: 3_334 },
+      { k: 2, on: "2026-09-08", amountMinor: 3_333 },
+      { k: 3, on: "2026-10-08", amountMinor: 3_333 },
+    ]);
+    expect(plan.reduce((sum, item) => sum + item.amountMinor, 0)).toBe(10_000);
+  });
+
+  it("compra no dia 31 cai no último dia do mês curto e volta ao 31 depois", () => {
+    const plan = installmentPlan("2026-01-31", 9_000, 4);
+    expect(plan.map((item) => item.on)).toEqual([
+      "2026-01-31",
+      "2026-02-28",
+      "2026-03-31",
+      "2026-04-30",
+    ]);
+  });
+
+  it("vira o ano e a última parcela é a data final da regra da série", () => {
+    const plan = installmentPlan("2026-11-15", 12_000, 6);
+    expect(plan[1]?.on).toBe("2026-12-15");
+    expect(plan[2]?.on).toBe("2027-01-15");
+    expect(plan[5]?.on).toBe(installmentRule("2026-11-15", 6).endOn);
+  });
+
+  it("recusa o que splitInstallments recusa", () => {
+    expect(() => installmentPlan("2026-08-08", 1, 3)).toThrow();
   });
 });

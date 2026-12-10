@@ -64,27 +64,32 @@ export default defineConfig({
         // com quadrado grafite arredondado; maskable = fundo cheio ate a borda,
         // desenho dentro do circulo central de 80%.
         // Caminho relativo: resolve contra a URL do manifest, que ja mora no BASE.
+        // O nome leva a versao (`.v2`): a WebAPK do Chrome so troca o icone quando percebe que o
+        // manifest mudou, e com a URL igual a logo nova (28/11) nao era detectada; o mesmo vale
+        // para o cache HTTP e o precache antigo. Trocar o desenho de novo = subir para `.v3` em
+        // todos os arquivos de public/img/icons, nos dois index.html e aqui (pwa-icons.test.ts
+        // confere que nao sobrou nome sem versao).
         icons: [
           {
-            src: "img/icons/icon-192.png",
+            src: "img/icons/icon-192.v2.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "any",
           },
           {
-            src: "img/icons/icon-512.png",
+            src: "img/icons/icon-512.v2.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "any",
           },
           {
-            src: "img/icons/icon-maskable-192.png",
+            src: "img/icons/icon-maskable-192.v2.png",
             sizes: "192x192",
             type: "image/png",
             purpose: "maskable",
           },
           {
-            src: "img/icons/icon-maskable-512.png",
+            src: "img/icons/icon-maskable-512.v2.png",
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",

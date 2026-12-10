@@ -29,9 +29,11 @@ describe("InvoicesPage", () => {
     const aberta = screen.getByTestId("invoice");
     expect(aberta.getAttribute("data-status")).toBe("open");
     expect(screen.getByTestId("invoice-estimate")).toBeDefined();
-    expect(screen.getByTestId("card-invoices").textContent).toContain(
-      "Nubank · fatura de novembro",
-    );
+    // Título só com o cartão; o mês vai para o selo (o título cortava no mês com "Paga" ao lado).
+    const card = within(screen.getByTestId("card-invoices"));
+    expect(card.getByRole("heading", { name: "Nubank" })).toBeDefined();
+    expect(card.getByText("Novembro")).toBeDefined();
+    expect(card.queryByText(/fatura de/)).toBeNull();
     expect(screen.getByText("Fecha").nextElementSibling?.textContent).toContain("5 nov");
     expect(screen.getByText("Vence").nextElementSibling?.textContent).toContain("12 nov");
 
@@ -157,6 +159,24 @@ describe("InvoicesPage: pagamento", () => {
     expect(screen.getByRole("radio", { name: "Ago · vencida" })).toBeDefined();
   });
 
+  it("Pagar fatura é o botão primário e a nota da estimativa não é laranja (FAT-2)", () => {
+    comStore();
+    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
+    const pagar = screen.getByRole("button", { name: "Pagar fatura" });
+    expect(pagar.className).toContain("bg-highlight");
+    expect(pagar.className).not.toMatch(/(^| )bg-surface-2/);
+    fireEvent.click(screen.getByRole("radio", { name: "Nov · aberta" }));
+    const nota = screen.getByTestId("invoice-estimate");
+    expect(nota.className).toContain("text-muted");
+    expect(nota.className).not.toContain("warning");
+  });
+
+  it("a compra mostra a data antes da categoria, que é o que a linha corta primeiro (FAT-2)", () => {
+    comStore();
+    const linha = screen.getByText(/Sem categoria/);
+    expect(linha.textContent).toMatch(/^.+, \d{1,2} \S+ · Sem categoria$/);
+  });
+
   it("registra o pagamento em três etapas, com o total preenchido e a prévia", async () => {
     const store = comStore();
     fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
@@ -195,13 +215,16 @@ describe("InvoicesPage: pagamento", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("disco cheio");
   });
 
-  it("valor zerado trava a etapa de valor", () => {
+  it("valor zerado não passa da etapa de valor e o toque explica o motivo", () => {
     comStore();
     fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
     fireEvent.click(screen.getByRole("button", { name: "Pagar fatura" }));
     fireEvent.input(screen.getByRole("textbox"), { target: { value: "" } });
 
-    expect(screen.getByRole("button", { name: "Continuar" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(screen.getByRole("alert").textContent).toBe("Informe o valor pago");
+    expect(screen.queryByRole("button", { name: "Outra data" })).toBeNull();
   });
 
   it("a fatura paga mostra 'Paga em' e desfaz segurando, sem botão de registrar", () => {

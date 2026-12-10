@@ -10,7 +10,7 @@ import { cardSpend } from "../../domain/projections/card-bar";
 import { estimatedTotals, pendingEstimates } from "../../domain/projections/estimates";
 import { filterTransactions, hasFilters, NO_FILTERS } from "../../domain/projections/filter";
 import { previousMonthComparison } from "../../domain/projections/insights";
-import { monthLabelLong, monthOf } from "../../domain/projections/periods";
+import { monthLabelLong, monthOf, monthYearLabel } from "../../domain/projections/periods";
 import { totals } from "../../domain/projections/selectors";
 import { uncategorized } from "../../domain/projections/uncategorized";
 import { availableBalance, savedInMonth } from "../../domain/reserves/balances";
@@ -19,15 +19,12 @@ import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
-import { periodLabel } from "../recurrence/adjust-sheet";
 import { ThemeButton } from "../theme/theme-button";
-import { DashedTile } from "../transactions/pick-parts";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
-import { BudgetBar } from "../ui/budget-bar";
-import { greetingFor } from "../ui/greeting";
-import { brl, compactBRL, MINUS, Money, moneyParts } from "../ui/money";
-import { IconTile } from "../ui/tile";
+import { greetingParts } from "../ui/greeting";
+import { brl, compactBRL, Money, moneyParts } from "../ui/money";
+import { SavedText } from "../ui/saved-line";
 
 export interface HomePageProps {
   items: Transaction[];
@@ -101,21 +98,33 @@ function MonthCard({
   const comparison = previousMonthComparison(items, month, today);
 
   return (
-    <section aria-label={`Resumo de ${monthName(month)}`} class="mt-6 rounded-lg bg-surface p-4">
-      <div class="flex items-baseline justify-between gap-3">
+    <section
+      aria-label={`Resumo de ${monthName(month)}`}
+      class="mt-6 rounded-lg bg-surface p-4 snug:mt-4 shorter:py-3"
+    >
+      {/*
+        Cada número diz o que é logo abaixo ("entrou", "saiu"): antes só o leitor de tela sabia, e a
+        cor era a única pista (#180, INI-6). Sem sinal com "Ocultar valores": "+" e "−" revelariam
+        qual é receita e qual é despesa (INI-8), por isso o sinal vem de `moneyParts`, que o apaga.
+      */}
+      <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <h2 class="text-[15px]">{monthName(month)}</h2>
-        <p class="hf-num flex gap-3 text-[13px] font-medium">
-          <span class="text-income-fg">
-            <span class="sr-only">Receitas </span>
-            {moneyParts(summary.incomeMinor, "always").sign}
-            {moneyParts(summary.incomeMinor).whole}
-            {moneyParts(summary.incomeMinor).cents}
+        <p class="hf-num flex gap-4 text-[13px] font-medium">
+          <span class="flex flex-col items-end text-income-fg">
+            <span data-testid="month-income">
+              {moneyParts(summary.incomeMinor, "always").sign}
+              {moneyParts(summary.incomeMinor).whole}
+              {moneyParts(summary.incomeMinor).cents}
+            </span>
+            <span class="text-[11px] font-normal text-muted">entrou</span>
           </span>
-          <span class="text-expense-fg">
-            <span class="sr-only">Despesas </span>
-            {MINUS}
-            {moneyParts(summary.expenseMinor).whole}
-            {moneyParts(summary.expenseMinor).cents}
+          <span class="flex flex-col items-end text-expense-fg">
+            <span data-testid="month-expense">
+              {moneyParts(-summary.expenseMinor).sign}
+              {moneyParts(summary.expenseMinor).whole}
+              {moneyParts(summary.expenseMinor).cents}
+            </span>
+            <span class="text-[11px] font-normal text-muted">saiu</span>
           </span>
         </p>
       </div>
@@ -169,7 +178,7 @@ function MonthCard({
         `compactBRL`, que respeita "Ocultar valores".
       */}
       {spend.segments.length > 0 && (
-        <div class="mt-2.5 flex items-end justify-between gap-3">
+        <div class="mt-2.5 flex items-end justify-between gap-3 shorter:mt-1.5">
           <ul
             aria-label="Despesa por cartão"
             data-testid="card-legend"
@@ -186,7 +195,7 @@ function MonthCard({
                   style={{ backgroundColor: cssVarForToken(segment.color) }}
                 />
                 <span class="max-w-[7.5rem] truncate">{segment.name}</span>
-                <span class="hf-num shrink-0 text-fg/55">{compactBRL(segment.minor)}</span>
+                <span class="hf-num shrink-0 text-muted">{compactBRL(segment.minor)}</span>
               </li>
             ))}
           </ul>
@@ -194,7 +203,8 @@ function MonthCard({
             <button
               type="button"
               onClick={onOpenInvoices}
-              class="hf-press shrink-0 text-xs font-medium text-accent-300"
+              class="hf-press -my-3.5 inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-medium
+                text-accent-300"
             >
               Faturas
             </button>
@@ -212,14 +222,13 @@ function MonthCard({
         linha só diz quanto disso ainda é palpite.
       */}
       {estimatedMinor > 0 && (
-        <p data-testid="month-estimated" class="mt-2.5 text-xs text-fg/55">
+        <p data-testid="month-estimated" class="mt-2.5 text-xs text-muted shorter:mt-1.5">
           Inclui <span class="hf-num">~{brl(estimatedMinor)}</span> estimado
         </p>
       )}
       {saved !== 0 && (
-        <p data-testid="month-saved" class="mt-2.5 text-xs text-fg/55">
-          {saved > 0 ? "Separado: " : "Voltou das reservas: "}
-          <span class="hf-num">{compactBRL(Math.abs(saved))}</span>
+        <p data-testid="month-saved" class="mt-2.5 text-xs text-muted shorter:mt-1.5">
+          <SavedText minor={saved} />
         </p>
       )}
     </section>
@@ -235,7 +244,10 @@ function ExpenseComparison({ percent, previousMonth }: { percent: number; previo
   const name = monthName(previousMonth).toLocaleLowerCase("pt-BR");
   const tone = percent > 0 ? "text-warning-fg" : percent < 0 ? "text-income-fg" : "text-fg/65";
   return (
-    <p data-testid="month-comparison" class={`mt-2.5 flex items-center gap-1.5 text-xs ${tone}`}>
+    <p
+      data-testid="month-comparison"
+      class={`mt-2.5 flex items-center gap-1.5 text-xs shorter:mt-1.5 ${tone}`}
+    >
       {percent !== 0 && <Icon name={percent > 0 ? "trend-up" : "trend-down"} size={14} />}
       <span>
         {percent === 0 ? (
@@ -267,15 +279,18 @@ function PendingEstimates({
   if (pending.length === 0) return null;
 
   return (
-    <section aria-label="A confirmar" class="mt-3.5 rounded-lg bg-surface p-4">
+    <section
+      aria-label="A confirmar"
+      class="mt-3.5 rounded-lg bg-surface p-4 snug:mt-2.5 snug:py-3"
+    >
       <h2 class="hf-label">A confirmar ({pending.length})</h2>
       <ul class="mt-1">
         {pending.map((record) => (
-          <li key={record.id} class="flex items-center gap-3 py-2">
+          <li key={record.id} class="flex items-center gap-3">
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium">{record.description}</span>
-              <span class="mt-0.5 block text-xs text-fg/55">
-                {periodLabel(record.occurredOn.slice(0, 7))} ·{" "}
+              <span class="mt-0.5 block text-xs text-muted">
+                {monthYearLabel(record.occurredOn.slice(0, 7))} ·{" "}
                 <span class="hf-num">~{brl(record.amountMinor)}</span>
               </span>
             </span>
@@ -283,8 +298,8 @@ function PendingEstimates({
               type="button"
               aria-label={`Confirmar ${record.description}`}
               onClick={() => onConfirm(record)}
-              class="hf-press shrink-0 rounded-lg px-2.5 py-1.5 text-[13px] font-medium
-                text-accent-300 hover:bg-fg/[0.06]"
+              class="hf-press inline-flex min-h-11 shrink-0 items-center rounded-lg px-2.5 text-[13px]
+                font-medium text-accent-300 hover:bg-fg/[0.06]"
             >
               Confirmar
             </button>
@@ -296,66 +311,120 @@ function PendingEstimates({
 }
 
 /**
- * Aviso de metas em risco. A gravidade não vive só na cor: o ícone muda
- * (círculo de alerta quando estourou) e o texto diz "estourou".
- *
- * Só nomes e porcentagem, nunca reais: o aviso não vaza o que "Ocultar valores"
- * esconde. `rows` já vem ordenado por uso, então a pior meta é a primeira.
+ * "1 passou · 1 perto": um verbo só para o que já ultrapassou o limite ("passou") e "perto" para
+ * o que ainda não. Quando só há um dos dois, a frase se completa ("2 perto do limite"), já que
+ * a etiqueta sozinha não diz de quê.
  */
-function BudgetAlert({ rows, onOpen }: { rows: BudgetStatus[]; onOpen: () => void }) {
-  const worst = rows[0];
-  if (worst === undefined) return null;
-  const over = rows.some((row) => row.level === "over");
-  const detail = rows
+function budgetChipParts(overCount: number, nearCount: number) {
+  const overText = overCount === 1 ? "passou" : "passaram";
+  if (overCount > 0 && nearCount > 0) {
+    return (
+      <>
+        <span class="hf-num">{overCount}</span> {overText} · <span class="hf-num">{nearCount}</span>{" "}
+        perto
+      </>
+    );
+  }
+  if (overCount > 0) {
+    return (
+      <>
+        <span class="hf-num">{overCount}</span> {overText} do limite
+      </>
+    );
+  }
+  return (
+    <>
+      <span class="hf-num">{nearCount}</span> perto do limite
+    </>
+  );
+}
+
+/**
+ * Pendências do Início numa linha de etiquetas tocáveis ("1 passou · 1 perto", "9 sem
+ * categoria"), cada uma levando ao que abria quando eram dois blocos de largura inteira.
+ * Os blocos empurravam o primeiro lançamento para fora da primeira dobra (#161). Margem e fonte
+ * enxutas para os dois chips caberem na mesma linha em 360px: empilhados eram 88px de pendência.
+ *
+ * A gravidade do limite não vive só na cor: o ícone muda (círculo de alerta quando passou) e
+ * o texto lido pelo leitor de tela cita os limites ("Lazer passou do limite"). Só nomes e porcentagem,
+ * nunca reais: nada aqui vaza o que "Ocultar valores" esconde. O texto usa os pares `-fg` (os que
+ * passam de 4,5:1 sobre o tom de 10% do próprio chip no tema claro: com `expense-fg` e `warning`
+ * eram 4,34:1 e abaixo disso, #147). `rows` já vem ordenado por
+ * uso, então a pior meta é a primeira.
+ */
+function AttentionChips({
+  atRisk,
+  uncategorizedCount,
+  onOpenBudgets,
+  onClassify,
+}: {
+  atRisk: BudgetStatus[];
+  uncategorizedCount: number;
+  onOpenBudgets?: () => void;
+  onClassify?: () => void;
+}) {
+  const showBudgets = onOpenBudgets !== undefined && atRisk[0] !== undefined;
+  const showUncategorized = onClassify !== undefined && uncategorizedCount > 0;
+  if (!showBudgets && !showUncategorized) return null;
+
+  const overCount = atRisk.filter((row) => row.level === "over").length;
+  const nearCount = atRisk.length - overCount;
+  const over = overCount > 0;
+  const detail = atRisk
     .slice(0, 2)
     .map((row) =>
       row.level === "over"
-        ? `${row.category.name} estourou`
+        ? `${row.category.name} passou do limite`
         : `${row.category.name} ${Math.floor(row.usedRatio * 100)}%`,
     )
     .join(" · ");
 
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      data-testid="budget-alert"
-      data-level={over ? "over" : "warning"}
-      class={`hf-press mt-3 flex min-h-14 w-full items-center gap-3 rounded-lg border p-3 text-left
-        ${
-          over
-            ? "border-expense/40 bg-expense/10 hover:bg-expense/15"
-            : "border-warning/35 bg-warning/10 hover:bg-warning/15"
-        }`}
-    >
-      {over ? (
-        <IconTile icon="warning-circle" color="red" size={36} />
-      ) : (
-        // Tile a mao, e nao `IconTile color="amber"`: `tag-amber` e quase o dourado do
-        // acento, e atencao tem que ler diferente de "dentro da meta".
-        <span
-          aria-hidden="true"
-          class="grid size-9 shrink-0 place-items-center rounded-lg bg-warning/[0.18] text-warning"
-        >
-          <Icon name="warning" size={18} />
-        </span>
+    <ul aria-label="Pendências" class="mt-2 -mb-1 flex flex-wrap gap-x-1.5 shorter:mt-1">
+      {showBudgets && (
+        <li>
+          <button
+            type="button"
+            onClick={onOpenBudgets}
+            data-testid="budget-alert"
+            data-level={over ? "over" : "warning"}
+            class="hf-press inline-flex min-h-11 items-center"
+          >
+            <span
+              class={`inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-semibold ${
+                over
+                  ? "border-expense/40 bg-expense/10 text-danger-fg"
+                  : "border-warning/35 bg-warning/10 text-warning-fg"
+              }`}
+            >
+              <Icon name={over ? "warning-circle" : "warning"} size={16} />
+              <span>{budgetChipParts(overCount, nearCount)}</span>
+            </span>
+            <span class="sr-only">{detail}</span>
+          </button>
+        </li>
       )}
-      <span class="min-w-0 flex-1">
-        <span class={`block text-sm font-medium ${over ? "text-expense-fg" : "text-warning"}`}>
-          <span class="hf-num">{rows.length}</span>{" "}
-          {rows.length === 1 ? "meta em risco" : "metas em risco"}
-        </span>
-        <span class="mt-0.5 block truncate text-xs text-fg/65">{detail}</span>
-        <span class="mt-2 block">
-          <BudgetBar
-            ratio={worst.usedRatio}
-            level={worst.level}
-            label={`Meta de ${worst.category.name}`}
-          />
-        </span>
-      </span>
-      <Icon name="caret-right" size={16} class="shrink-0 text-fg/45" />
-    </button>
+      {showUncategorized && (
+        <li>
+          <button
+            type="button"
+            onClick={onClassify}
+            data-testid="uncategorized-counter"
+            class="hf-press inline-flex min-h-11 items-center"
+          >
+            <span
+              class="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-2.5 text-[13px]
+                font-semibold shadow-[var(--hf-card-ring)]"
+            >
+              <Icon name="tag" size={16} class="text-muted" />
+              <span>
+                <span class="hf-num">{uncategorizedCount}</span> sem categoria
+              </span>
+            </span>
+          </button>
+        </li>
+      )}
+    </ul>
   );
 }
 
@@ -401,48 +470,69 @@ export function HomePage({
   const atRisk = budgetAlerts(budgetReport(items, state, monthOf(today)).rows);
   const filtering = hasFilters(filters);
   const shown = filtering ? filterTransactions(items, filters, state) : items;
+  // Sem perfil não há a coluna do avatar: a grade perde uma trilha e tudo anda uma para a esquerda.
+  const hasAvatar = profile !== null;
+  const greeting = greetingParts(hour, profile?.name);
+  const name = greeting.name;
 
   return (
     <>
       {/*
-        Avatar de 48px, saudação e chip de conta empilhados, olho de 44px e o tema na ponta
-        direita (o lançamento fica no FAB da casca). A troca de conta não depende do perfil:
-        sem ele a pessoa ainda precisa voltar.
+        Avatar de 48px, saudação e olho de 44px e o tema na ponta direita (o lançamento fica no
+        FAB da casca); o chip de conta desce para uma segunda linha que ocupa também o espaço sob
+        o olho e o tema. Dentro da coluna da saudação (cerca de 152 px em 360) o chip cortava até
+        "Casa · Pessoal"; a saudação, por sua vez, passa a quebrar em duas linhas em vez de
+        reticências. A troca de conta não depende do perfil: sem ele a pessoa ainda precisa voltar.
       */}
-      <header class="flex items-center gap-3">
+      <header
+        class={`grid items-center gap-x-3 gap-y-1.5 ${
+          hasAvatar ? "grid-cols-[auto_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]"
+        }`}
+      >
         {profile !== null && (
           <button
             type="button"
             aria-label="Editar perfil"
             onClick={onOpenProfile}
-            class="hf-press shrink-0 rounded-full"
+            class="hf-press col-start-1 row-start-1 shrink-0 self-start rounded-full"
           >
             <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={48} />
           </button>
         )}
-        <div class="flex min-w-0 flex-1 flex-col gap-1.5">
-          {book === "business" && businessName !== null ? (
-            <h1
-              data-testid="business-title"
-              class="min-w-0 truncate text-xl leading-tight font-bold tracking-[-0.01em]"
-            >
-              {businessName}
-            </h1>
-          ) : (
-            <h1 class="min-w-0 truncate text-xl leading-tight font-bold tracking-[-0.01em]">
-              {greetingFor(hour, profile?.name)}
-            </h1>
-          )}
-          {onSwitchBook !== undefined && (
+        {book === "business" && businessName !== null ? (
+          <h1
+            data-testid="business-title"
+            class="col-start-[-3] row-start-1 line-clamp-2 min-w-0 text-xl leading-tight font-bold tracking-[-0.01em] break-words"
+          >
+            {businessName}
+          </h1>
+        ) : (
+          <h1
+            data-testid="greeting"
+            class="col-start-[-3] row-start-1 min-w-0 text-xl leading-tight font-bold tracking-[-0.01em] break-words"
+          >
+            {/*
+              "Boa tarde," numa linha e o nome na outra (INI-7): a coluna tem uns 152px em 360 e
+              "Boa tarde, Luiz Fernando" virava "Boa tarde, Lui…". O nome ainda quebra em duas
+              linhas antes de cortar, e o espaço depois da vírgula mantém o texto lido inteiro.
+            */}
+            <span class="block">{name === null ? greeting.period : `${greeting.period}, `}</span>
+            {name !== null && <span class="line-clamp-2">{name}</span>}
+          </h1>
+        )}
+        {onSwitchBook !== undefined && (
+          <div
+            class={`row-start-2 flex min-w-0 ${hasAvatar ? "col-span-2 col-start-2" : "col-span-2 col-start-1"}`}
+          >
             <BookSwitchButton
               book={book}
               onSwitch={onSwitchBook}
               businessName={businessName}
               icon={businessIcon}
             />
-          )}
-        </div>
-        <div class="flex shrink-0 items-center gap-2">
+          </div>
+        )}
+        <div class="col-start-[-2] row-start-1 flex shrink-0 items-center gap-2">
           <PrivacyToggle />
           <ThemeButton />
         </div>
@@ -450,7 +540,7 @@ export function HomePage({
 
       {banner !== undefined && banner !== false && <div class="mt-4">{banner}</div>}
 
-      <div class="mt-5 flex items-center justify-between gap-3">
+      <div class="mt-5 flex items-center justify-between gap-3 snug:mt-4">
         <p class="hf-label">Saldo total</p>
         {onAdjustBalance !== undefined && (
           <button
@@ -465,7 +555,7 @@ export function HomePage({
         )}
       </div>
       <p class="mt-1.5">
-        <Money minor={available} size={44} testId="total-balance" />
+        <Money minor={available} size={44} fit testId="total-balance" />
       </p>
 
       {!filtering && (items.length > 0 || savedThisMonth) && (
@@ -475,40 +565,29 @@ export function HomePage({
       <PendingEstimates state={state} onConfirm={onConfirm} />
 
       {/*
-        Secundária e discreta: importar é mensal, lançar é diário. Com o mesmo
-        peso das duas ações, disputaria o polegar com elas.
+        Sem lançamento algum a primeira dobra é de sobra, então a faixa de importar
+        fica de largura inteira, à vista de quem começa. Com lançamentos ela vira o ícone
+        ao lado de Filtros, para o primeiro lançamento caber sem rolar (#161); o atalho de
+        Ajustes continua.
       */}
-      <button
-        type="button"
-        onClick={onImport}
-        class="hf-press mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border
-          border-divider text-sm text-fg/75 hover:bg-fg/[0.05]"
-      >
-        <Icon name="file-pdf" size={16} />
-        Importar fatura ou extrato
-      </button>
-
-      {onOpenBudgets !== undefined && atRisk[0] !== undefined && (
-        <BudgetAlert rows={atRisk} onOpen={onOpenBudgets} />
-      )}
-
-      {onClassify !== undefined && pendingCategory > 0 && (
+      {items.length === 0 && (
         <button
           type="button"
-          onClick={onClassify}
-          data-testid="uncategorized-counter"
-          class="hf-press mt-3 flex w-full items-center gap-3 rounded-[20px] bg-surface px-4 py-3.5 text-left
-            shadow-[var(--hf-card-ring)]"
+          onClick={onImport}
+          class="hf-press mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border
+            border-divider text-sm text-fg/75 hover:bg-fg/[0.05]"
         >
-          <DashedTile />
-          <span class="min-w-0 flex-1 text-[15px] font-semibold">
-            <span class="hf-num">{pendingCategory}</span> sem categoria
-          </span>
-          <span class="inline-flex h-9 items-center rounded-full bg-accent-900 px-3.5 text-sm font-semibold text-accent-300">
-            Classificar
-          </span>
+          <Icon name="file-pdf" size={16} />
+          Importar fatura ou extrato
         </button>
       )}
+
+      <AttentionChips
+        atRisk={atRisk}
+        uncategorizedCount={pendingCategory}
+        onOpenBudgets={onOpenBudgets}
+        onClassify={onClassify}
+      />
 
       {items.length > 0 && (
         <FilterBar
@@ -518,13 +597,15 @@ export function HomePage({
           onChange={setFilters}
           sheetOpen={filtersOpen}
           onSheetOpen={setFiltersOpen}
+          onImport={onImport}
+          onCompose={() => onCompose("expense")}
         />
       )}
 
       {filtering && shown.length > 0 && <FilterSummary items={shown} />}
 
       {filtering && shown.length === 0 ? (
-        <NothingFound onClear={() => setFilters(NO_FILTERS)} />
+        <NothingFound filters={filters} onClear={() => setFilters(NO_FILTERS)} />
       ) : (
         <TransactionList
           items={shown}

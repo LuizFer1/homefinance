@@ -10,8 +10,8 @@ import {
 import {
   CardFields,
   type CardFieldsValue,
+  cardFieldsIssue,
   cardFieldsOf,
-  cardFieldsProblem,
   parseCardDay,
 } from "../cards/card-fields";
 import { CardMark } from "../cards/card-mark";
@@ -20,15 +20,18 @@ import { PICKABLE_ICONS } from "../icons/icon-set";
 import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
 import { HINT, LABEL } from "../ui/field";
+import { Field } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
 import { IconField } from "../ui/icon-field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { IconPicker } from "../ui/icon-picker";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { MINUS } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
 import { StepCarets } from "../ui/step-carets";
 import { Swatches } from "../ui/swatches";
 import { IconTile } from "../ui/tile";
+import { type FieldProblem, useFieldFocus } from "../ui/use-field-focus";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 
 export type RegistryEntity = "category" | "paymentMethod";
@@ -43,6 +46,21 @@ export interface RegistryWizardProps {
   onCancel: () => void;
   /** Só na edição: segurar a lixeira do cabeçalho exclui o registro. */
   onDelete?: () => void;
+  /**
+   * Escolher "Crédito" numa forma NOVA entrega o que já foi digitado a quem abre o
+   * `QuickCardSheet`: criar cartão tem um caminho só (Cartão → Nome e cor → Prévia, "Salvar
+   * cartão"), venha do Cadastros, do lançamento ou da importação. Sem isto, ou na edição de
+   * uma forma que já existe, "Crédito" segue pelas etapas Nome → Cartão → Cor deste wizard.
+   */
+  onPickCredit?: (name: string) => void;
+  /** Nome já digitado, ao voltar do `QuickCardSheet` cancelado. */
+  initialName?: string;
+  /**
+   * Só em categoria nova: onde ela aparece de saída. Quem abre o cadastro no meio de um
+   * lançamento passa o tipo dele (uma despesa em curso quer uma categoria de despesa); sem
+   * isto vale "Ambos", o padrão do cadastro avulso.
+   */
+  initialKind?: CategoryKind;
 }
 
 const STEPS = ["Nome", "Ícone", "Cor"] as const;
@@ -88,17 +106,11 @@ const WHERE_CONTEXT: Record<CategoryKind, string> = {
 };
 
 /** Comparação de duplicata: o usuário não distingue "Mercado" de " mercado ". */
+const DUPLICATE_MESSAGE = "Já existe um item com esse nome.";
+
 function normalize(name: string): string {
   return name.trim().toLocaleLowerCase("pt-BR");
 }
-
-/** Nome da etapa sob o título do sheet, como "Nome e tipo" na prancha. */
-const STEP_SUBTITLES: Record<string, string> = {
-  Nome: "Nome e tipo",
-  Ícone: "Ícone",
-  Cartão: "Dados do cartão",
-  Cor: "Cor",
-};
 
 /**
  * Faixa-resumo do que já foi preenchido (tile, nome e contexto), no alto das etapas
@@ -145,11 +157,14 @@ export function RegistryWizard({
   onSubmit,
   onCancel,
   onDelete,
+  onPickCredit,
+  initialName = "",
+  initialKind,
 }: RegistryWizardProps) {
   const isPayment = entity === "paymentMethod";
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<"next" | "back">("next");
-  const [name, setName] = useState(editing?.name ?? "");
+  const [name, setName] = useState(editing?.name ?? initialName);
   const [icon, setIcon] = useState(editing?.icon ?? (isPayment ? "wallet" : "tag"));
   const [color, setColor] = useState(editing?.color ?? "slate");
   // 'other' é o único default que não afirma nada errado sobre a forma. Nascer
@@ -165,12 +180,15 @@ export function RegistryWizard({
   const [categoryKind, setCategoryKind] = useState<CategoryKind>(
     !isPayment && ["expense", "income", "both"].includes(editing?.kind ?? "")
       ? (editing?.kind as CategoryKind)
-      : "both",
+      : (initialKind ?? "both"),
   );
   const [card, setCard] = useState<CardFieldsValue>(() =>
     cardFieldsOf(isPayment && editing !== null ? (editing as PaymentMethod) : {}),
   );
-  const [problem, setProblem] = useState<string | null>(null);
+  // Tocou "Continuar" com a etapa inválida: guarda o campo culpado. O erro acompanha esse
+  // campo e some quando ele é corrigido, sem acusar o seguinte antes de outro toque.
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const requestFocus = useFieldFocus();
 
   const isCredit = isPayment && kind === "credit";
   const steps: readonly string[] = isCredit ? CREDIT_STEPS : STEPS;
@@ -183,51 +201,66 @@ export function RegistryWizard({
   const duplicate = trimmed !== "" && conflicts && !isOwnName;
   // Crédito pode seguir sem nome: o banco, pedido na etapa seguinte, o supre.
   const nameValid = isCredit ? !duplicate : trimmed !== "" && !duplicate;
-  const cardProblem = isCredit ? cardFieldsProblem(card) : null;
+  const cardProblem = isCredit ? cardFieldsIssue(card) : null;
   // Ícone e cor já nascem com um padrão, então nunca bloqueiam.
   const maxReachable = !nameValid ? 0 : cardProblem !== null ? 1 : steps.length - 1;
 
-  function validateName(): boolean {
-    if (trimmed === "" && !isCredit) {
-      setProblem("Informe um nome.");
-      return false;
+  /** Por que a etapa `label` não deixa avançar: o campo culpado e a frase, ou nulo. */
+  function issueOf(label: string): FieldProblem | null {
+    if (label === "Nome") {
+      if (trimmed === "" && !isCredit)
+        return { field: "registry-name", message: "Informe um nome." };
+      // Duplicata é decisão de produto, validada aqui e não no domínio: depois do
+      // sync duas pessoas podem criar "Mercado" ao mesmo tempo legitimamente, e o
+      // banco aceita as duas. A tela avisa; o repositório não rejeita.
+      if (duplicate) return { field: "registry-name", message: DUPLICATE_MESSAGE };
     }
-    // Duplicata é decisão de produto, validada aqui e não no domínio: depois do
-    // sync duas pessoas podem criar "Mercado" ao mesmo tempo legitimamente, e o
-    // banco aceita as duas. A tela avisa; o repositório não rejeita.
-    if (duplicate) {
-      setProblem("Ja existe um item com esse nome.");
-      return false;
+    if (label === "Cartão") {
+      if (cardProblem !== null) return cardProblem;
+      // O nome efetivo só fecha aqui: sem nome digitado, é o banco que pode duplicar.
+      if (duplicate) return { field: "card-bank", message: DUPLICATE_MESSAGE };
     }
-    setProblem(null);
+    return null;
+  }
+
+  /** Marca o campo culpado da etapa `at`, leva o foco a ele e devolve `true`. */
+  function block(at: number, issue: FieldProblem): true {
+    setBlocked(issue.field ?? null);
+    setStep(at);
+    requestFocus(issue.field);
     return true;
   }
 
-  function validateCard(): boolean {
-    if (cardProblem !== null) {
-      setProblem(cardProblem);
-      return false;
-    }
-    // O nome efetivo só fecha aqui: sem nome digitado, é o banco que pode duplicar.
-    return validateName();
+  /** Erro da etapa atual para o campo `id`: só o que o toque barrou, e só enquanto vale. */
+  function errorOf(id: string): string | null {
+    if (blocked !== id) return null;
+    const issue = issueOf(stepName);
+    return issue?.field === id ? issue.message : null;
   }
 
   function goTo(index: number) {
-    if (stepName === "Nome" && index > step && !validateName()) return;
-    if (stepName === "Cartão" && index > step && !validateCard()) return;
-    setProblem(null);
+    if (index > step) {
+      const issue = issueOf(stepName);
+      if (issue !== null) {
+        block(step, issue);
+        return;
+      }
+    }
+    setBlocked(null);
     setDir(index < step ? "back" : "next");
     setStep(index);
   }
 
   function handleSubmit(event: Event) {
     event.preventDefault();
-    if (!validateName()) {
-      setStep(0);
+    const nameIssue = issueOf("Nome");
+    if (nameIssue !== null) {
+      block(0, nameIssue);
       return;
     }
-    if (isCredit && !validateCard()) {
-      setStep(1);
+    const cardIssue = isCredit ? issueOf("Cartão") : null;
+    if (cardIssue !== null) {
+      block(1, cardIssue);
       return;
     }
 
@@ -295,7 +328,6 @@ export function RegistryWizard({
     <form onSubmit={handleSubmit} class="flex flex-col">
       <SheetHeader
         title={title}
-        subtitle={STEP_SUBTITLES[stepName]}
         onClose={onCancel}
         actions={
           editing !== null && onDelete !== undefined ? (
@@ -326,26 +358,26 @@ export function RegistryWizard({
         <div key={step} data-dir={dir} class="hf-step mt-4">
           {stepName === "Nome" && (
             <>
-              <label class={LABEL} for="registry-name">
-                Nome
-              </label>
-              <IconField
-                id="registry-name"
-                name="name"
-                icon={isCredit ? "credit-card" : "pencil-simple"}
-                type="text"
-                autocomplete="off"
-                placeholder={
-                  isCredit
-                    ? "Opcional: sem nome, vale o banco"
-                    : isPayment
-                      ? "Nubank, vale refeição…"
-                      : "Mercado, transporte…"
-                }
-                class="mt-2"
-                value={name}
-                onInput={(event) => setName(event.currentTarget.value)}
-              />
+              <Field id="registry-name" label="Nome" error={errorOf("registry-name")}>
+                {(control) => (
+                  <IconField
+                    {...control}
+                    name="name"
+                    icon={isCredit ? "credit-card" : "pencil-simple"}
+                    type="text"
+                    autocomplete="off"
+                    placeholder={
+                      isCredit
+                        ? "Opcional: sem nome, vale o banco"
+                        : isPayment
+                          ? "Nubank, vale refeição…"
+                          : "Mercado, transporte…"
+                    }
+                    value={name}
+                    onInput={(event) => setName(event.currentTarget.value)}
+                  />
+                )}
+              </Field>
 
               {isPayment ? (
                 <div class="mt-4">
@@ -359,7 +391,11 @@ export function RegistryWizard({
                           value={value}
                           icon={PAYMENT_KIND_ICONS[value]}
                           checked={kind === value}
-                          onSelect={() => setKind(value)}
+                          onSelect={() =>
+                            value === "credit" && editing === null && onPickCredit !== undefined
+                              ? onPickCredit(name.trim())
+                              : setKind(value)
+                          }
                         >
                           {PAYMENT_KIND_LABELS[value]}
                         </RadioChip>
@@ -397,40 +433,28 @@ export function RegistryWizard({
             </>
           )}
 
-          {stepName === "Cartão" && <CardFields value={card} onChange={setCard} />}
+          {stepName === "Cartão" && (
+            <CardFields
+              value={card}
+              onChange={setCard}
+              error={
+                blocked !== null && issueOf("Cartão")?.field === blocked ? issueOf("Cartão") : null
+              }
+            />
+          )}
 
           {stepName === "Ícone" && (
-            <fieldset>
+            <div>
               <SummaryCard icon={icon} color={color} title={trimmed} context={context} />
-              <legend class="sr-only">Ícone</legend>
-              <div class="mt-4 grid grid-cols-6 gap-2">
-                {PICKABLE_ICONS.map((key) => {
-                  const on = icon === key;
-                  return (
-                    <label
-                      key={key}
-                      class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-[14px]
-                      has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                        on
-                          ? "bg-accent-900 text-accent shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                          : "bg-surface-2 text-fg"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="icon"
-                        value={key}
-                        aria-label={key}
-                        checked={on}
-                        onChange={() => setIcon(key)}
-                        class="sr-only"
-                      />
-                      <Icon name={key} size={22} />
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+              <IconPicker
+                name="icon"
+                legend="Ícone"
+                keys={PICKABLE_ICONS}
+                value={icon}
+                onChange={setIcon}
+                class="mt-4"
+              />
+            </div>
           )}
 
           {stepName === "Cor" && (
@@ -478,12 +502,6 @@ export function RegistryWizard({
         </div>
       </div>
 
-      {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-danger-fg">
-          {problem}
-        </p>
-      )}
-
       {/*
         As `key` distintas não são decoração: sem elas os dois botões ocupam a
         mesma posição no JSX, o Preact reaproveita o nó e só troca o atributo
@@ -497,13 +515,12 @@ export function RegistryWizard({
             Cancelar
           </Button>
         ) : (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
-            Voltar
-          </Button>
+          <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
         )}
         {isLast ? (
           <Button key="enviar" type="submit" class="flex-1">
-            {editing === null ? "Adicionar" : "Salvar"}
+            {editing === null ? "Adicionar" : "Salvar"}{" "}
+            {isCredit ? "cartão" : isPayment ? "forma" : "categoria"}
           </Button>
         ) : (
           <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>

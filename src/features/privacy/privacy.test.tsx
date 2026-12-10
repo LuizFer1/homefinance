@@ -2,15 +2,22 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_APP_STATE } from "../../domain/model/app-state";
 import { ALIVE } from "../../domain/model/row.fake";
-import { GRAFITE_TODAY, grafiteState } from "../../domain/projections/grafite.fake";
+import {
+  GRAFITE_TODAY,
+  grafiteState,
+  ONE_OFF_TODAY,
+  oneOffState,
+} from "../../domain/projections/grafite.fake";
 import { listTransactions } from "../../domain/projections/selectors";
 import { movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { DashboardPage } from "../dashboard/dashboard-page";
+import { HistorySheet } from "../dashboard/history-sheet";
 import { HomePage } from "../home/home-page";
 import { ReservesPage } from "../reserves/reserves-page";
+import { FilterSummary } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
-import { Money, signedBRL } from "../ui/money";
-import { hideValues, initPrivacy, MASK, PRIVACY_KEY, setHideValues } from "./privacy";
+import { Money, shortBRL, signedBRL } from "../ui/money";
+import { hideValues, initPrivacy, MASK, MASK_DOTS, PRIVACY_KEY, setHideValues } from "./privacy";
 import { PrivacyToggle } from "./privacy-toggle";
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -84,6 +91,86 @@ describe("formatadores", () => {
     expect(container.textContent).not.toMatch(/\d/);
     expect(container.textContent).toContain("valor oculto");
     expect(signedBRL(-5_000, "always")).toBe(MASK);
+  });
+});
+
+describe("uma máscara só, sem sinal (INI-8)", () => {
+  it("Money, texto corrido e número curto usam os mesmos pontos", () => {
+    setHideValues(true);
+    const { container } = render(<Money minor={-123_456} size={44} />);
+    // Parte visível: "R$" e os pontos, sem espaçamento entre letras nem sinal.
+    const visivel = container.querySelector("[aria-hidden='true']");
+    expect(visivel?.textContent).toBe("R$••••");
+    expect(container.innerHTML).not.toContain("tracking-[0.1em]");
+    expect(signedBRL(-5_000, "always")).toBe(`R$ ${MASK_DOTS}`);
+    expect(signedBRL(5_000, "always")).toBe(signedBRL(-5_000, "always"));
+    expect(shortBRL(5_000_000)).toBe(MASK_DOTS);
+  });
+
+  it("o Início não deixa sinal ao lado dos pontos: receita e despesa ficam indistintas", () => {
+    setHideValues(true);
+    const { container } = render(
+      <HomePage
+        items={Object.values(
+          stateOf({
+            transactions: [
+              tx("a", "income", 10_000, "2026-09-02"),
+              tx("b", "expense", 5_000, "2026-09-03"),
+            ],
+          }).transactions,
+        )}
+        state={stateOf({
+          transactions: [
+            tx("a", "income", 10_000, "2026-09-02"),
+            tx("b", "expense", 5_000, "2026-09-03"),
+          ],
+        })}
+        profile={null}
+        today="2026-09-20"
+        hour={10}
+        onCompose={vi.fn()}
+        onImport={vi.fn()}
+        onEdit={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenProfile={vi.fn()}
+      />,
+    );
+    const texto = container.textContent ?? "";
+    expect(texto).toContain(MASK_DOTS);
+    expect(texto).not.toMatch(/[+−-]\s?(R\$\s?)?•/u);
+    expect(texto).not.toMatch(/•\s+•/u);
+  });
+
+  it("o saldo do filtro negativo sai so com os pontos, sem o menos (INI-8)", () => {
+    setHideValues(true);
+    const items = Object.values(
+      stateOf({ transactions: [tx("d", "expense", 5_000, "2026-09-03")] }).transactions,
+    );
+    render(<FilterSummary items={items} />);
+
+    expect(screen.getByTestId("filter-balance").textContent).toBe(MASK);
+
+    cleanup();
+    setHideValues(false);
+    render(<FilterSummary items={items} />);
+    // Com os valores à mostra o sinal continua: a máscara é que não pode revelá-lo.
+    expect(screen.getByTestId("filter-balance").textContent).toMatch(/^−R\$\s?50,00$/u);
+  });
+
+  it("a sobra media negativa do Resumo sai so com os pontos, sem o menos (INI-8)", () => {
+    setHideValues(true);
+    const { container } = render(
+      <HistorySheet
+        open
+        bars={[{ month: "2026-08", incomeMinor: 100_000, expenseMinor: 300_000 }]}
+        average={{ averageMinor: -200_000, months: 1 }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(container.textContent).toContain(MASK);
+    expect(container.textContent).not.toMatch(/[−-]\s?R\$/u);
+    expect(leaks(container)).toEqual([]);
   });
 });
 
@@ -272,6 +359,17 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
       expect(leaks(container)).toEqual([]);
     });
 
+    it("o valor mostrado ao tocar na barra do histórico também sai mascarado", () => {
+      setHideValues(true);
+      const { container } = render(<DashboardPage items={all} state={full} today="2026-09-20" />);
+
+      fireEvent.click(screen.getByRole("button", { name: "Últimos 6 meses" }));
+      fireEvent.click(screen.getByTestId("bar-pick-2026-08"));
+
+      expect(screen.getByTestId("bar-detail-2026-08").textContent).toContain(MASK);
+      expect(leaks(container)).toEqual([]);
+    });
+
     it("o dia aberto pelo calendário também não mostra valor", () => {
       setHideValues(true);
       const { container } = render(<DashboardPage items={all} state={full} today="2026-09-20" />);
@@ -294,6 +392,20 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
     expect(screen.getByTestId("forecast-line").textContent).toContain(MASK);
     expect(screen.getByTestId("savings-rate").textContent).toContain("11%");
     expect(screen.getByTestId("savings-pace").textContent).toContain("27%");
+  });
+
+  it("Resumo com gasto único e lançamento futuro: o complemento da frase e o chip ficam mascarados", () => {
+    setHideValues(true);
+    const state = oneOffState();
+    state.transactions["1220-1-FUTURO"] = tx("1220-1-FUTURO", "expense", 65_060, "2026-12-20");
+    const { container } = render(
+      <DashboardPage items={listTransactions(state)} state={state} today={ONE_OFF_TODAY} />,
+    );
+    expect(leaks(container)).toEqual([]);
+    const line = screen.getByTestId("forecast-line").textContent ?? "";
+    expect(line).toContain("gastos únicos");
+    expect(line.split(MASK)).toHaveLength(3);
+    expect(screen.getByTestId("partial-chip").textContent).toBe(`Inclui ${MASK} com data futura`);
   });
 
   it("estado vazio não quebra", () => {

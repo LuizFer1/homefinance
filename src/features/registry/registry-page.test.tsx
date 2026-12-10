@@ -68,7 +68,7 @@ const stateWith = (over: Partial<AppState>): AppState => ({
 
 /** O formulario agora vive num modal: e preciso abri-lo primeiro. */
 function abrirCadastro() {
-  fireEvent.click(screen.getByRole("button", { name: /\+ nova (categoria|forma)/i }));
+  fireEvent.click(screen.getByRole("button", { name: /^nova (categoria|forma)/i }));
 }
 
 function abrirEdicao() {
@@ -117,6 +117,16 @@ describe("RegistryPage", () => {
     expect(screen.getByRole("region", { name: "Formas de pagamento" })).toBeDefined();
     abrirCadastro();
     expect(screen.getByLabelText(/tipo de pagamento/i)).toBeDefined();
+  });
+
+  it("o botão de criar tem nome acessível sem o + literal (leitor de tela lia mais Nova categoria)", () => {
+    const props = { state: EMPTY_APP_STATE, items: [], today: "2026-09-24", onBack: vi.fn() };
+    const { unmount } = render(<RegistryPage entity="category" store={fakeStore()} {...props} />);
+    expect(screen.getByRole("button", { name: "Nova categoria" })).toBeDefined();
+    unmount();
+
+    render(<RegistryPage entity="paymentMethod" store={fakeStore()} {...props} />);
+    expect(screen.getByRole("button", { name: "Nova forma de pagamento" })).toBeDefined();
   });
 
   it("criar categoria chama a store da entidade certa", () => {
@@ -401,7 +411,7 @@ describe("RegistryPage", () => {
     expect(screen.getByText("Sem lançamentos no mês")).toBeDefined();
   });
 
-  it("pagamentos mostram o tipo e marcam o que libera cashback", () => {
+  it("pagamentos mostram o tipo e nenhum selo de cashback na lista", () => {
     render(
       <RegistryPage
         entity="paymentMethod"
@@ -419,7 +429,8 @@ describe("RegistryPage", () => {
     );
 
     expect(screen.getByText("Crédito")).toBeDefined();
-    expect(screen.getAllByText("cashback")).toHaveLength(1);
+    // O selo parecia promessa ("este cartão dá cashback"); a opção mora só na edição da forma.
+    expect(screen.queryByText("cashback")).toBeNull();
   });
 });
 
@@ -471,6 +482,52 @@ describe("RegistryPage: cadastro rápido de cartão", () => {
     expect(store.addPaymentMethod).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "credit", name: "Inter", bank: "Inter", closingDay: 10 }),
     );
+  });
+
+  it("Crédito em 'Nova forma de pagamento' abre o mesmo cadastro rápido, com o nome digitado", async () => {
+    const store = abrirPagamentos();
+    fireEvent.click(screen.getByRole("button", { name: /^nova forma/i }));
+    preencherNome("Meu roxo");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Crédito" }));
+
+    // Mesmas etapas e mesmo botão final do atalho "Novo cartão de crédito".
+    expect(screen.getByRole("heading", { name: "Novo cartão de crédito" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Cartão" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Nome e cor" })).toBeDefined();
+    fireEvent.input(screen.getByLabelText("Banco"), { target: { value: "Inter" } });
+    fireEvent.input(screen.getByLabelText("Fechamento"), { target: { value: "10" } });
+    fireEvent.input(screen.getByLabelText("Vencimento"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Meu roxo");
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar cartão" }));
+
+    await vi.waitFor(() => expect(store.addPaymentMethod).toHaveBeenCalledTimes(1));
+    expect(store.addPaymentMethod).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "credit", name: "Meu roxo", bank: "Inter" }),
+    );
+  });
+
+  it("cancelar o cadastro rápido volta ao wizard com o nome digitado e nada gravado", () => {
+    const store = abrirPagamentos();
+    fireEvent.click(screen.getByRole("button", { name: /^nova forma/i }));
+    preencherNome("Meu roxo");
+    fireEvent.click(screen.getByRole("radio", { name: "Crédito" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect((screen.getByRole("textbox", { name: "Nome" }) as HTMLInputElement).value).toBe(
+      "Meu roxo",
+    );
+    expect(screen.getByRole("radio", { name: "Pix" })).toBeDefined();
+    expect(store.addPaymentMethod).not.toHaveBeenCalled();
+  });
+
+  it("editar um cartão existente continua nas etapas do wizard", () => {
+    abrirPagamentos();
+    // Sem itens na lista de teste; a edição de cartão segue coberta no registry-wizard.test.
+    expect(screen.queryByRole("heading", { name: "Novo cartão de crédito" })).toBeNull();
   });
 
   it("cancelar não grava nada", () => {

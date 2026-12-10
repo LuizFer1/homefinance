@@ -49,7 +49,7 @@ const toPreview = () => {
   next();
   next();
 };
-const save = () => screen.getByRole("button", { name: /Guardar R\$/ }) as HTMLButtonElement;
+const save = () => screen.getByRole("button", { name: "Guardar" }) as HTMLButtonElement;
 const dateButton = () => screen.getByRole("button", { name: /^Data/ });
 
 describe("DepositSheet", () => {
@@ -59,11 +59,11 @@ describe("DepositSheet", () => {
     fireEvent.input(amount(), { target: { value: "50000" } });
     next();
     expect(screen.getByRole("button", { name: "Etapa anterior" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: /Guardar R\$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
     next();
-    expect(screen.getByText(/fica R\$\s?2\.517,60/)).toBeDefined();
+    expect(screen.getByText(/Saldo do mês: de R\$\s?3\.017,60 para R\$\s?2\.517,60/)).toBeDefined();
     expect(screen.getByText(/cobre/).textContent).toContain("4,0 meses");
-    fireEvent.click(screen.getByRole("button", { name: /Guardar R\$\s?500,00/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(onSubmit).toHaveBeenCalledWith(
       {
         amountMinor: 50_000,
@@ -73,6 +73,46 @@ describe("DepositSheet", () => {
       },
       undefined,
     );
+  });
+
+  it("prévia com saldo total negativo: mostra os dois saldos e avisa, mas deixa guardar", () => {
+    // Total do Início: 3.017,60 de setembro menos os 15.420,00 já guardados.
+    const { onSubmit } = setup();
+    fireEvent.input(amount(), { target: { value: "50000" } });
+    toPreview();
+    expect(
+      screen.getByText(/Saldo total: de −R\$\s?12\.402,40 para −R\$\s?12\.902,40/),
+    ).toBeDefined();
+    expect(screen.getByRole("status").textContent).toContain("já está negativo");
+    expect(save().disabled).toBe(false);
+    fireEvent.click(save());
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  it("saldo total que passa de positivo para negativo avisa que ficaria negativo", () => {
+    const state = stateOf({
+      transactions: [tx("salario", "income", 100_000, "2026-09-05")],
+      reserves: [EMERGENCY],
+      movements: [],
+    });
+    setup({ state });
+    fireEvent.input(amount(), { target: { value: "150000" } });
+    toPreview();
+    expect(screen.getByText(/Saldo total: de R\$\s?1\.000,00 para −R\$\s?500,00/)).toBeDefined();
+    expect(screen.getByRole("status").textContent).toBe("O saldo total ficaria negativo");
+  });
+
+  it("saldo total que continua positivo: sem aviso", () => {
+    const state = stateOf({
+      transactions: [tx("salario", "income", 500_000, "2026-09-05")],
+      reserves: [EMERGENCY],
+      movements: [],
+    });
+    setup({ state });
+    fireEvent.input(amount(), { target: { value: "50000" } });
+    toPreview();
+    expect(screen.getByText(/Saldo total: de R\$\s?5\.000,00 para R\$\s?4\.500,00/)).toBeDefined();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("valor zero não avança da primeira etapa", () => {
@@ -88,6 +128,30 @@ describe("DepositSheet", () => {
     expect(screen.getByText("Maior que o saldo de setembro")).toBeDefined();
     toPreview();
     expect(save().disabled).toBe(false);
+  });
+
+  it("a frase do Depois é corrida (sem quebras) e meses e porcentagem truncam do mesmo jeito", () => {
+    // Custo R$ 3.950 e meta de 6 meses (R$ 23.700): 15.420 + 50 = 15.470 -> 3,9 meses, 65%.
+    setup();
+    fireEvent.input(amount(), { target: { value: "5000" } });
+    toPreview();
+    const sentence = screen.getByText(/Depois:/);
+    expect(sentence.querySelector("br")).toBeNull();
+    expect(sentence.textContent).toMatch(
+      /^Depois: R\$\s?15\.470,00, que cobre 3,9 meses do custo essencial e é 65% da meta; no ritmo atual/,
+    );
+  });
+
+  it("porcentagem da meta nunca arredonda para cima: 99,9% não vira 100%", () => {
+    const state = stateOf({
+      transactions: [tx("salario", "income", 5_000_000, "2026-09-05")],
+      reserves: [EMERGENCY],
+      movements: [movement("m1", EMERGENCY_ID, 2_369_000, "2026-05-10")],
+    });
+    setup({ state });
+    fireEvent.input(amount(), { target: { value: "50" } });
+    toPreview();
+    expect(screen.getByText(/Depois:/).textContent).toContain("é 99% da meta");
   });
 
   it("emergência duplicada: sem prévia de meses, como caixinha", () => {
@@ -182,9 +246,11 @@ describe("DepositSheet", () => {
     });
     setup({ state: drained, editing: SAVED });
     fireEvent.input(amount(), { target: { value: "10000" } });
-    expect(amount().getAttribute("aria-describedby")).toBe("deposit-error");
+    // Aviso ao vivo sob o valor, ligado ao campo; tocar "Continuar" não o repete.
+    expect(amount().getAttribute("aria-describedby")).toBe("deposit-amount-error");
+    expect(screen.getAllByText("A reserva ficaria negativa")).toHaveLength(1);
     next();
-    expect(screen.getAllByText("A reserva ficaria negativa").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("A reserva ficaria negativa")).toHaveLength(1);
     expect(screen.queryByLabelText("Descrição")).toBeNull();
   });
 
@@ -247,7 +313,7 @@ describe("DepositSheet", () => {
       const { onSubmit } = setup({ state: TWO });
       fireEvent.input(amount(), { target: { value: "30000" } });
       next();
-      fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Emergência/ }));
       const trip = screen.getByRole("button", { name: /Viagem de férias/ });
       expect(trip.textContent).toContain("6.480,00");
       fireEvent.click(trip);
@@ -263,7 +329,7 @@ describe("DepositSheet", () => {
       setup({ state: TWO });
       fireEvent.input(amount(), { target: { value: "30000" } });
       next();
-      fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Emergência/ }));
       fireEvent.click(screen.getByRole("button", { name: /Viagem de férias/ }));
       next();
       // 6.480,00 + 300,00 e sem meses de cobertura (não é a emergência).
@@ -276,7 +342,7 @@ describe("DepositSheet", () => {
       setup({ state: TWO, editing: auto });
       next();
       expect(screen.getByText("Depósito automático de Reserva de emergência")).toBeDefined();
-      const picker = screen.getByRole("button", { name: /Reserva de emergência/ });
+      const picker = screen.getByRole("button", { name: /Emergência/ });
       expect((picker as HTMLButtonElement).disabled).toBe(true);
     });
 

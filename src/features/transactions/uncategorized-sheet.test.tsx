@@ -10,7 +10,7 @@ afterEach(cleanup);
 const FOOD = "cat-alimentacao";
 const SALARY = "cat-salario";
 
-function category(id: string, name: string, kind: "expense" | "income") {
+function category(id: string, name: string, kind: "expense" | "income" | "both") {
   return { ...ALIVE, id, name, icon: "tag", color: "sky" as const, kind };
 }
 
@@ -72,6 +72,38 @@ describe("UncategorizedSheet", () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
+  it("a sugestão aparece como etiqueta '→ Alimentação' na linha, e a descrição ocupa até duas linhas", () => {
+    open();
+
+    const etiquetas = screen.getAllByTestId("suggestion-chip");
+    // Só "Padaria do Zé" tem histórico: Cinema e Freela não têm etiqueta.
+    expect(etiquetas).toHaveLength(1);
+    expect(etiquetas[0]?.textContent).toBe("→ Alimentação");
+    // A linha de meta quebra: sem espaço ao lado da data a etiqueta desce inteira, nunca corta o nome.
+    expect(etiquetas[0]?.parentElement?.className).toContain("flex-wrap");
+    expect(etiquetas[0]?.className).not.toContain("min-w-0");
+    const descricao = screen.getByText("Padaria do Zé");
+    expect(descricao.className).toContain("line-clamp-2");
+    expect(descricao.className).not.toContain("truncate");
+    // A data não encolhe: o que corta é a etiqueta, nunca o dia.
+    expect(screen.getAllByText(/^\d{1,2} \p{L}{3}$/u)[0]?.className).toContain("shrink-0");
+  });
+
+  it("chip de categoria com nome longo fica dentro da largura e o rótulo corta", () => {
+    const longo = "Assinaturas de streaming e serviços digitais";
+    const comLonga = {
+      ...state,
+      categories: { ...state.categories, longa: category("longa", longo, "expense") },
+    };
+    render(<UncategorizedSheet state={comLonga} onApply={vi.fn()} onClose={vi.fn()} />);
+    check("Selecionar Cinema");
+    next();
+
+    const chip = tile(longo).closest("label") as HTMLElement;
+    expect(chip.className).toContain("max-w-full");
+    expect(chip.querySelector("span.truncate")?.textContent).toBe(longo);
+  });
+
   it("sugestões que divergem não pré-selecionam nada", () => {
     open();
     check("Selecionar Padaria do Zé");
@@ -92,6 +124,36 @@ describe("UncategorizedSheet", () => {
     expect(screen.getByText(/Nenhuma categoria serve/)).toBeDefined();
   });
 
+  it("com receita e despesa marcadas a etapa 2 explica a lista curta", () => {
+    const comAmbos = {
+      ...state,
+      categories: {
+        ...state.categories,
+        ambos: category("ambos", "Reembolso", "both"),
+      },
+    };
+    render(<UncategorizedSheet state={comAmbos} onApply={vi.fn()} onClose={vi.fn()} />);
+    check("Selecionar Cinema");
+    check("Selecionar Freela");
+    next();
+
+    expect(screen.getByTestId("mixed-kinds-hint").textContent).toBe(
+      "Você marcou receita e despesa: só aparecem categorias que servem aos dois.",
+    );
+    // Só a categoria dos dois lados aparece; Alimentação (despesa) e Salário (receita) não.
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
+    expect(tile("Reembolso")).toBeDefined();
+  });
+
+  it("com um tipo só a dica não aparece", () => {
+    open();
+    check("Selecionar Cinema");
+    check("Selecionar Padaria do Zé");
+    next();
+
+    expect(screen.queryByTestId("mixed-kinds-hint")).toBeNull();
+  });
+
   it("a prévia mostra o que vai mudar e aplica com a categoria confirmada", async () => {
     const onApply = open();
     check("Selecionar Padaria do Zé");
@@ -102,10 +164,11 @@ describe("UncategorizedSheet", () => {
 
     const preview = screen.getByRole("list", { name: "Prévia" });
     expect(preview.textContent).toContain("Cinema");
-    expect(preview.textContent).toContain("Sem categoria → Alimentação");
+    expect(preview.textContent).toContain("→ Alimentação");
+    expect(preview.textContent).not.toContain("Sem categoria");
     expect(onApply).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar categoria (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar categoria" }));
 
     await waitFor(() => expect(onApply).toHaveBeenCalledWith(["b", "a"], FOOD));
   });
@@ -152,8 +215,18 @@ describe("UncategorizedSheet", () => {
         hist: state.transactions.hist as NonNullable<typeof state.transactions.hist>,
       },
     };
-    render(<UncategorizedSheet state={limpo} onApply={vi.fn()} onClose={vi.fn()} />);
+    const onClose = vi.fn();
+    render(<UncategorizedSheet state={limpo} onApply={vi.fn()} onClose={onClose} />);
     expect(screen.getByRole("heading", { name: "Tudo classificado" })).toBeDefined();
+
+    // "Fechar" mora no rodapé fixo do sheet, o mesmo lugar do botão final das outras etapas.
+    // O X do cabeçalho tem o mesmo nome acessível: o do rodapé é o que mostra o texto.
+    const fechar = screen
+      .getAllByRole("button", { name: "Fechar" })
+      .find((botao) => botao.textContent === "Fechar") as HTMLElement;
+    expect(fechar.parentElement?.className).toContain("sticky");
+    fireEvent.click(fechar);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 

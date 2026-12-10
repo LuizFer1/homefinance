@@ -27,6 +27,17 @@ export function findEssentialCategoryIds(state: AppState): Ulid[] {
 }
 
 /**
+ * Já existe ao menos um mês civil fechado com lançamento? É a condição para o
+ * custo essencial sair dos lançamentos (`essentialCost` devolve null sem ela):
+ * a tela só a usa para dizer a quem digita o valor à mão por que ele foi pedido.
+ */
+export function hasClosedMonth(state: AppState, today: string): boolean {
+  const current = monthOf(today);
+  for (const t of listTransactions(state)) if (monthOf(t.occurredOn) < current) return true;
+  return false;
+}
+
+/**
  * Média mensal das despesas nas categorias `ids`, nos 6 meses civis antes do
  * atual. O mês corrente fica de fora: incompleto, puxaria a média para baixo
  * todo começo de mês. Com histórico curto, divide pelos meses que existem

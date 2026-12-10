@@ -4,9 +4,10 @@ import { type AppState, TABLE_NAMES, type TableName } from "../../domain/model/a
 import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
-import { HINT, LABEL } from "../ui/field";
-import { SheetHeader } from "../ui/modal";
+import { HINT } from "../ui/field";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 
 const STEPS = ["Aviso", "Arquivo"] as const;
@@ -18,11 +19,11 @@ export const TABLE_LABELS: Record<TableName, string> = {
   categories: "Categorias",
   paymentMethods: "Formas de pagamento",
   transactions: "Lançamentos",
-  recurrences: "Recorrências",
-  recurrenceAdjustments: "Reajustes de recorrência",
+  recurrences: "Repetições",
+  recurrenceAdjustments: "Reajustes de repetição",
   reserves: "Reservas",
   reserveMovements: "Movimentos de reserva",
-  budgets: "Metas por categoria",
+  budgets: "Limites por categoria",
   books: "Contas",
   assets: "Bens do negócio",
   debts: "Dívidas do negócio",
@@ -100,31 +101,14 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
           current={index}
           maxReachable={STEPS.length - 1}
           onGo={(i) => goTo(STEPS[i] ?? step)}
+          aside={
+            <StepCarets
+              current={index}
+              maxReachable={STEPS.length - 1}
+              onGo={(i) => goTo(STEPS[i] ?? step)}
+            />
+          }
         />
-      </div>
-
-      <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{step === "Aviso" ? "Antes de baixar" : "Prévia do arquivo"}</h3>
-        <div class="flex gap-1">
-          <button
-            type="button"
-            aria-label="Etapa anterior"
-            disabled={index === 0}
-            onClick={() => goTo(STEPS[index - 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-left" size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Próxima etapa"
-            disabled={index === STEPS.length - 1}
-            onClick={() => goTo(STEPS[index + 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-right" size={18} />
-          </button>
-        </div>
       </div>
 
       <div
@@ -136,7 +120,7 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-2">
+        <div key={step} data-dir={dir} class="hf-step mt-5">
           {step === "Aviso" && (
             <div class="rounded-2xl bg-surface-2 px-4 py-3.5">
               <p class="flex items-center gap-2 text-[15px] font-medium">
@@ -164,10 +148,16 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
                   <Icon name="database" size={20} />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="break-all text-[15px] font-semibold">{fileName}</p>
+                  <p class="[overflow-wrap:anywhere] text-[15px] font-semibold">{fileName}</p>
                   <p class={HINT}>Inclui também o que você apagou, para uma restauração futura.</p>
                 </div>
               </div>
+              {/* Acima da tabela: abaixo dela a confirmação ficava fora da tela, e nada no topo mudava. */}
+              {done && (
+                <p role="status" class="mt-3 text-sm text-income-fg">
+                  Arquivo gerado. Confira a pasta de downloads.
+                </p>
+              )}
               <ul aria-label="Conteúdo" class="mt-3 overflow-hidden rounded-[18px] bg-surface-2">
                 {counts.length === 0 ? (
                   <li class="px-4 py-3 text-sm text-muted">Ainda não há dados neste aparelho.</li>
@@ -188,40 +178,36 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
                   {problem}
                 </p>
               )}
-              {done && (
-                <p role="status" class="mt-4 text-sm text-income-fg">
-                  Arquivo gerado. Confira a pasta de downloads.
-                </p>
-              )}
             </>
           )}
         </div>
       </div>
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 border-t border-divider bg-surface px-5 pt-3">
-        <Button
-          variant="secondary"
-          onClick={() => (index === 0 ? onClose() : goTo(STEPS[index - 1] ?? step))}
-        >
-          {index === 0 ? "Fechar" : "Voltar"}
-        </Button>
+      <SheetFooter>
         {index === 0 ? (
-          <Button key="avancar" icon="arrow-right" class="flex-1" onClick={() => goTo("Arquivo")}>
-            Entendi, continuar
+          <Button variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+        ) : (
+          <FooterBack compact onClick={() => goTo(STEPS[index - 1] ?? step)} />
+        )}
+        {index === 0 ? (
+          <Button key="avancar" class="flex-1" onClick={() => goTo("Arquivo")}>
+            Continuar
           </Button>
         ) : (
           <Button
             key="baixar"
-            icon="download-simple"
+            icon={done ? "check" : "download-simple"}
             iconSide="left"
             class="flex-1"
             disabled={busy}
             onClick={download}
           >
-            Baixar arquivo
+            {done ? "Baixado" : "Baixar arquivo"}
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </div>
   );
 }

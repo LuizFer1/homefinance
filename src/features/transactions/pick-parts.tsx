@@ -1,4 +1,4 @@
-import { cssVarForToken } from "../colors/color-token";
+import { cssVarForToken, onTokenColor } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { initialsFor, isDisplayableAvatar } from "../profile/avatar-view";
 import { IconTile } from "../ui/tile";
@@ -77,8 +77,8 @@ export function AuthorBadge({
     <span
       aria-hidden="true"
       data-testid="author-avatar"
-      style={{ backgroundColor: cssVarForToken(color) }}
-      class={`${place} grid place-items-center text-[10px] leading-none font-bold text-bg ${ring}`}
+      style={{ backgroundColor: cssVarForToken(color), color: onTokenColor(color) }}
+      class={`${place} grid place-items-center text-[10px] leading-none font-bold ${ring}`}
     >
       {initialsFor(name).slice(0, 1)}
     </span>
@@ -102,7 +102,11 @@ export function CheckMark({ checked }: { checked: boolean }) {
   );
 }
 
-/** Chip de categoria: tile de 32px e nome, em cápsula de 44px. */
+/**
+ * Chip de categoria: tile de 32px e nome, em cápsula de 44px. `max-w-full` + `truncate`:
+ * numa linha `flex-wrap` o chip nunca passa da largura do sheet, mesmo com "Assinaturas de
+ * streaming e serviços digitais" (sem isso ele criava rolagem horizontal).
+ */
 export function CategoryChip({
   name,
   icon,
@@ -120,7 +124,8 @@ export function CategoryChip({
 }) {
   return (
     <label
-      class={`hf-press inline-flex h-11 cursor-pointer items-center gap-2 rounded-full pr-3.5 pl-1.5
+      title={name}
+      class={`hf-press inline-flex h-11 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-full pr-3.5 pl-1.5
         text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
           checked ? "bg-accent-900 shadow-[inset_0_0_0_2px_var(--color-accent)]" : "bg-surface-2"
         }`}
@@ -134,7 +139,7 @@ export function CategoryChip({
         class="sr-only"
       />
       <CircleTile icon={icon} color={color} size={32} />
-      <span class="truncate">{name}</span>
+      <span class="min-w-0 truncate">{name}</span>
     </label>
   );
 }

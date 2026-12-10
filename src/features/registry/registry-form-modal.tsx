@@ -1,8 +1,10 @@
+import { useEffect, useState } from "preact/hooks";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import type { Category, CategoryDraft } from "../../domain/model/category";
 import type { PaymentMethod, PaymentMethodDraft } from "../../domain/model/payment-method";
 import { listCategories, listPaymentMethods } from "../../domain/projections/selectors";
+import { QuickCardSheet } from "../cards/quick-card-sheet";
 import { ignoreHandled } from "../session/session";
 import { Modal } from "../ui/modal";
 import { type RegistryEntity, RegistryWizard } from "./registry-wizard";
@@ -57,6 +59,16 @@ export function RegistryFormModal({
   const isPayment = entity === "paymentMethod";
   const items: RegistryRecord[] = isPayment ? listPaymentMethods(state) : listCategories(state);
   const copy = REGISTRY_COPY[entity];
+  // Crédito numa forma nova abre o cadastro rápido de cartão no lugar do wizard (um caminho só
+  // para criar cartão). `keptName` devolve o nome digitado se a pessoa cancelar e voltar.
+  const [cardName, setCardName] = useState<string | null>(null);
+  const [keptName, setKeptName] = useState("");
+  useEffect(() => {
+    if (!open) {
+      setCardName(null);
+      setKeptName("");
+    }
+  }, [open]);
 
   /**
    * O draft vai inteiro, também na edição: com LWW por linha não existe patch,
@@ -79,14 +91,32 @@ export function RegistryFormModal({
   }
 
   return (
-    <Modal open={open} title={editing === null ? copy.create : copy.edit} onClose={onClose}>
+    <Modal
+      open={open}
+      title={
+        cardName !== null ? "Novo cartão de crédito" : editing === null ? copy.create : copy.edit
+      }
+      onClose={onClose}
+    >
       {/*
         Montada só enquanto aberta, com `key` derivada do registro: trocar de
         registro remonta a wizard e os inicializadores de `useState` releem as
         props. Um `useEffect` de reset rodaria depois do DOM ficar consultável e
         sobrescreveria o que o usuário já digitou.
       */}
-      {open && (
+      {open && cardName !== null && (
+        <QuickCardSheet
+          existingNames={items.map((item) => item.name)}
+          initialName={cardName}
+          onCreate={store.addPaymentMethod}
+          onCreated={onClose}
+          onCancel={() => {
+            setKeptName(cardName);
+            setCardName(null);
+          }}
+        />
+      )}
+      {open && cardName === null && (
         <RegistryWizard
           key={editing?.id ?? "novo"}
           entity={entity}
@@ -95,6 +125,8 @@ export function RegistryFormModal({
           onSubmit={handleSubmit}
           onCancel={onClose}
           onDelete={editing === null ? undefined : () => onDelete(editing.id)}
+          onPickCredit={isPayment ? setCardName : undefined}
+          initialName={keptName}
         />
       )}
     </Modal>

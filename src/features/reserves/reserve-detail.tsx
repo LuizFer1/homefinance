@@ -23,13 +23,15 @@ import { BackLink } from "./back-link";
 import { nextDepositLabel } from "./deposit-sheet";
 import { dayOfDate, deadlineLabel, monthName, movementDateLabel } from "./format";
 import { MonthsMeter } from "./months-meter";
+import type { ReserveFormStep } from "./reserve-form";
 
 export interface ReserveDetailProps {
   state: AppState;
   reserveId: Ulid;
   today: string;
   onBack: () => void;
-  onEdit: () => void;
+  /** Sem etapa abre o formulário no começo; "Meta" é o atalho do plano mensal. */
+  onEdit: (step?: ReserveFormStep) => void;
   onDeposit: () => void;
   onWithdraw: () => void;
   onOpenMovement: (movement: ReserveMovement) => void;
@@ -301,7 +303,7 @@ export function ReserveDetail({
         </div>
         <button
           type="button"
-          onClick={onEdit}
+          onClick={() => onEdit()}
           aria-label="Editar reserva"
           class="hf-press grid size-11 shrink-0 place-items-center rounded-full text-fg"
         >
@@ -388,23 +390,27 @@ export function ReserveDetail({
       </div>
 
       {!isEmergency && reserve.recurring !== null && (
-        <section class="mt-4 flex items-center gap-3.5 rounded-[20px] bg-surface p-4 shadow-[var(--hf-card-ring)]">
-          <span
-            aria-hidden="true"
-            class="grid size-10 shrink-0 place-items-center rounded-full bg-accent-900 text-accent"
-          >
-            <Icon name="repeat" size={18} />
-          </span>
-          <div class="min-w-0 flex-1">
-            <div class="text-[13px] text-muted">Guardando todo mês</div>
-            <div class="hf-num text-base font-semibold">
-              {brl(reserve.recurring.amountMinor)} no dia {reserve.recurring.day}
-            </div>
-            <div class="text-[13px] text-muted">
-              Próxima: {nextDepositLabel(state, reserve, today)}
+        <section class="mt-4 rounded-[20px] bg-surface p-4 shadow-[var(--hf-card-ring)]">
+          <div class="flex items-center gap-3.5">
+            <span
+              aria-hidden="true"
+              class="grid size-10 shrink-0 place-items-center rounded-full bg-accent-900 text-accent"
+            >
+              <Icon name="repeat" size={18} />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[13px] text-muted">Guardando todo mês</div>
+              {/* Valor e dia numa linha só: sem o botão ao lado, sobra largura para ela não quebrar. */}
+              <div class="hf-num text-base font-semibold">
+                {brl(reserve.recurring.amountMinor)} · todo dia {reserve.recurring.day}
+              </div>
+              <div class="text-[13px] text-muted">
+                Próxima: {nextDepositLabel(state, reserve, today)}
+              </div>
             </div>
           </div>
-          <Button variant="small" onClick={onEdit}>
+          {/* Abre o formulário já na Meta: é lá que o valor e o dia do plano moram. */}
+          <Button variant="small" class="mt-3" onClick={() => onEdit("Meta")}>
             Alterar
           </Button>
         </section>

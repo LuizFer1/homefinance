@@ -79,6 +79,23 @@ describe("navegação entre etapas", () => {
     expect(screen.getByRole("alert").textContent).toBe("Informe um nome.");
   });
 
+  it("o erro do nome fica sob o campo, que é marcado, ganha foco e perde o erro ao digitar", () => {
+    montar();
+
+    continuar();
+
+    const campo = screen.getByRole("textbox", { name: "Nome" });
+    const alerta = screen.getByRole("alert");
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
+
+    digitarNome("Mercado");
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo.getAttribute("aria-invalid")).toBeNull();
+  });
+
   it("bloqueia avanço com nome duplicado", () => {
     // Validacao de produto, no formulario e nao no dominio: depois do sync duas
     // pessoas podem criar "Mercado" ao mesmo tempo legitimamente, e o banco
@@ -88,7 +105,7 @@ describe("navegação entre etapas", () => {
 
     continuar();
 
-    expect(screen.getByRole("alert").textContent).toBe("Ja existe um item com esse nome.");
+    expect(screen.getByRole("alert").textContent).toBe("Já existe um item com esse nome.");
   });
 
   it("deixa avançar com o próprio nome ao editar", () => {
@@ -97,18 +114,18 @@ describe("navegação entre etapas", () => {
 
     continuar();
 
-    expect(screen.getByRole("radio", { name: "tag" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Etiqueta" })).toBeDefined();
   });
 
   it("avança e volta preservando o que foi escolhido", () => {
     montar();
     digitarNome("Farmacia");
     continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "pill" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Remédio" }));
     continuar();
 
     fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
-    expect((screen.getByRole("radio", { name: "pill" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: "Remédio" }) as HTMLInputElement).checked).toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: /Nome/ }));
     expect((screen.getByRole("textbox", { name: "Nome" }) as HTMLInputElement).value).toBe(
@@ -136,6 +153,16 @@ describe("navegação entre etapas", () => {
 
     continuar();
     expect(screen.getByRole("button", { name: /^Adicionar/ })).toBeDefined();
+  });
+
+  it("o botão final nomeia verbo e objeto, e o Voltar vira só a seta", () => {
+    montar();
+    digitarNome("Mercado");
+    continuar();
+    continuar();
+
+    expect(screen.getByRole("button", { name: /^Adicionar (forma|categoria)$/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Voltar" }).textContent).toBe("");
   });
 
   it("fechar não emite nada", () => {
@@ -175,7 +202,7 @@ describe("categoria", () => {
 
     digitarNome("Mercado");
     continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "utensils" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Talheres" }));
     continuar();
     fireEvent.click(screen.getByRole("radio", { name: "Verde" }));
     salvar();
@@ -238,7 +265,7 @@ describe("categoria", () => {
       "Mercado",
     );
     fireEvent.click(screen.getByRole("button", { name: /Ícone/ }));
-    expect((screen.getByRole("radio", { name: "pill" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: "Remédio" }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /Cor/ }));
     expect((screen.getByRole("radio", { name: "Rosa" }) as HTMLInputElement).checked).toBe(true);
   });
@@ -297,7 +324,7 @@ describe("prévia na etapa de cor", () => {
     montar();
     digitarNome("Farmacia");
     continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "pill" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Remédio" }));
     continuar();
 
     // A previa e um lancamento de exemplo com a categoria escolhida.
@@ -315,6 +342,48 @@ function preencherCartao(banco: string, fechamento: string, vencimento: string) 
 function escolherCredito() {
   fireEvent.click(screen.getByRole("radio", { name: "Crédito" }));
 }
+
+describe("crédito leva ao cadastro rápido de cartão", () => {
+  it("numa forma nova, escolher Crédito entrega o nome digitado e não abre a etapa Cartão", () => {
+    const onPickCredit = vi.fn();
+    montar({ entity: "paymentMethod", onPickCredit });
+    digitarNome("  Meu roxo ");
+
+    escolherCredito();
+
+    expect(onPickCredit).toHaveBeenCalledExactlyOnceWith("Meu roxo");
+    expect(screen.queryByRole("button", { name: "Cartão" })).toBeNull();
+  });
+
+  it("os outros tipos seguem no wizard, sem chamar o atalho", () => {
+    const onPickCredit = vi.fn();
+    montar({ entity: "paymentMethod", onPickCredit });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Pix" }));
+
+    expect(onPickCredit).not.toHaveBeenCalled();
+    expect((screen.getByRole("radio", { name: "Pix" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("na edição de uma forma existente, Crédito segue pelas etapas do wizard (Nome, Cartão, Cor)", () => {
+    const onPickCredit = vi.fn();
+    const pix: PaymentMethod = { ...METODO, kind: "pix", name: "Pix" };
+    montar({ entity: "paymentMethod", editing: pix, onPickCredit });
+
+    escolherCredito();
+
+    expect(onPickCredit).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Cartão" })).toBeDefined();
+  });
+
+  it("devolve o nome ao voltar do cadastro rápido", () => {
+    montar({ entity: "paymentMethod", initialName: "Meu roxo" });
+
+    expect((screen.getByRole("textbox", { name: "Nome" }) as HTMLInputElement).value).toBe(
+      "Meu roxo",
+    );
+  });
+});
 
 describe("cartão de crédito", () => {
   it("só crédito ganha a etapa de dados do cartão", () => {
@@ -346,7 +415,7 @@ describe("cartão de crédito", () => {
     expect(screen.getByRole("button", { name: /Ícone/ })).toBeDefined();
     digitarNome("Pix");
     continuar();
-    expect(screen.getByRole("radio", { name: "pill" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Remédio" })).toBeDefined();
   });
 
   it("cartão novo grava o ícone padrão sem pedir escolha", () => {
@@ -459,7 +528,7 @@ describe("cartão de crédito", () => {
 
     continuar();
 
-    expect(screen.getByRole("alert").textContent).toMatch(/ja existe/i);
+    expect(screen.getByRole("alert").textContent).toMatch(/já existe/i);
   });
 
   it("a prévia mostra o ciclo do cartão", () => {

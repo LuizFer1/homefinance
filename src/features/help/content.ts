@@ -28,12 +28,12 @@ export const HELP_TOPIC_LABELS_PT: Record<HelpTopic, string> = {
   start: "Primeiros passos",
   recurrence: "Lançamentos que se repetem",
   states: "Estados de um lançamento",
-  budgets: "Metas por categoria",
+  budgets: "Orçamento por categoria",
   cards: "Cartões e faturas",
   dashboard: "Resumo",
   reserves: "Reservas",
   accounts: "Conta comercial",
-  import: "Importar PDF",
+  import: "Importar fatura ou extrato",
   sync: "Sincronizar com o hub",
   privacy: "Privacidade",
 };
@@ -49,6 +49,7 @@ export const HELP_STRUCTURE: readonly HelpEntryShape[] = [
   { id: "start-categories", topic: "start" },
   { id: "start-category-suggestion", topic: "start" },
   { id: "start-apply-similar", topic: "start" },
+  { id: "start-app-icon", topic: "start" },
   { id: "recurrence-create", topic: "recurrence" },
   { id: "recurrence-installments", topic: "recurrence" },
   { id: "recurrence-variable", topic: "recurrence" },
@@ -104,10 +105,54 @@ export interface HelpStep {
 
 export type HelpPlatform = "android" | "iphone";
 
+/**
+ * Para onde o botão "Abrir …" do fim do artigo leva. Os valores são as telas do app (as abas
+ * e as sub-telas de Ajustes); quem monta o app traduz para a navegação de verdade. O conteúdo
+ * é estático e vai no mesmo bundle do app, então não existe artigo novo com app velho: a
+ * garantia de que todo alvo é tratado vem do tipo (o `switch` de `openHelpTarget`) e do teste
+ * de `content.test.ts` que confere cada `link.target` contra esta lista.
+ */
+export type HelpTarget =
+  | "inicio"
+  | "dashboard"
+  | "reserves"
+  | "config"
+  | "category"
+  | "paymentMethod"
+  | "budget"
+  | "invoices"
+  | "hub";
+
+/** Todos os alvos possíveis; `Record` obriga a lista a acompanhar o tipo. */
+export const HELP_TARGETS: Record<HelpTarget, true> = {
+  inicio: true,
+  dashboard: true,
+  reserves: true,
+  config: true,
+  category: true,
+  paymentMethod: true,
+  budget: true,
+  invoices: true,
+  hub: true,
+};
+
+export interface HelpLink {
+  /** O texto do botão, já com o nome da tela: "Abrir Categorias". */
+  label: string;
+  target: HelpTarget;
+}
+
+/**
+ * Textos corridos (`answer`, `title` e `detail` dos passos) aceitam `**negrito**` para o nome
+ * de um botão, aba ou tela da interface. Só isso: sem links, listas nem outros marcadores. Quem
+ * precisa do texto puro (busca, prévia da lista, tempo de leitura) usa `plainText`.
+ */
 export interface HelpText {
   question: string;
   /** Um item por parágrafo. */
   answer: readonly string[];
+  /** Botão "Abrir …" no fim do artigo, para a tela de que ele fala. */
+  link?: HelpLink;
   /** Passo a passo numerado, só nos artigos que descrevem um procedimento. */
   steps?: readonly HelpStep[];
   /** Passos por plataforma; quando existe, o artigo mostra "Android | iPhone" no lugar de `steps`. */
@@ -115,26 +160,21 @@ export interface HelpText {
 }
 
 /**
- * Chips do topo da Ajuda, na ordem da prancha. O rótulo não é o do tema
- * ("Recorrências" x "Lançamentos que se repetem"), e "Backup" não é tema:
- * aponta para as perguntas de exportar e importar (`ids`), que moram em
- * Privacidade. O toque leva à seção do tema, ou à primeira pergunta de `ids`.
+ * Etiquetas do topo da Ajuda: um por seção, com o mesmo nome dela. O toque leva à seção.
+ * (Antes eram quatro com rótulos próprios, e sete temas ficavam sem atalho.)
  */
 export interface HelpChip {
   label: string;
   topic: HelpTopic;
-  ids?: readonly string[];
 }
 
-export const HELP_CHIPS: readonly HelpChip[] = [
-  { label: "Reservas", topic: "reserves" },
-  { label: "Recorrências", topic: "recurrence" },
-  { label: "Backup", topic: "privacy", ids: ["privacy-export", "privacy-import"] },
-  { label: "Conta comercial", topic: "accounts" },
-];
+export const HELP_CHIPS: readonly HelpChip[] = HELP_TOPICS.map((topic) => ({
+  label: HELP_TOPIC_LABELS_PT[topic],
+  topic,
+}));
 
 /** Termos sugeridos na busca vazia; cada um precisa achar ao menos um artigo (há teste). */
-export const HELP_EMPTY_HINTS = ["recorrência", "reserva"] as const;
+export const HELP_EMPTY_HINTS = ["repetição", "reserva"] as const;
 
 /** Artigos de "Talvez ajude" na busca sem resultado: ids fixos que existem em `HELP_STRUCTURE`. */
 export const HELP_SUGGESTIONS: readonly string[] = ["recurrence-create", "start-first-entry"];
@@ -142,36 +182,88 @@ export const HELP_SUGGESTIONS: readonly string[] = ["recurrence-create", "start-
 export const HELP_TEXT_PT: Record<string, HelpText> = {
   "start-first-entry": {
     question: "Como lanço minha primeira despesa ou receita?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Nas abas Início e Resumo, toque em Lançamento. Escolha Despesa ou Receita e digite o valor no teclado do app. O lançamento é feito em etapas: dados, categoria, pagamento (com a data) e, na criação, se ele se repete. Categoria e pagamento são opcionais.",
+      "Nas abas Início e Resumo, toque no botão **+** (**Lançamento**) no canto da tela; no Início ainda vazio, o botão do meio é **Primeiro lançamento**. Escolha **Despesa** ou **Receita** e digite o valor no teclado do app. O lançamento é feito em etapas: dados, categoria, pagamento (com a data) e, na criação, se ele se repete. Categoria e pagamento são opcionais.",
       "O lançamento entra na lista do mês e nos totais assim que você salva. Para corrigir, toque nele na lista.",
     ],
   },
   "start-tabs": {
     question: "Para que serve cada aba?",
     answer: [
-      "Início mostra o saldo do mês, o que falta confirmar e a lista de lançamentos, com busca e filtros. Resumo mostra como o mês está indo, para onde o dinheiro foi e o que vem pela frente. Reservas guarda a reserva de emergência e as caixinhas. Ajustes reúne cadastros, metas, aparência, sincronização e esta ajuda.",
-      "Você também pode arrastar para o lado para trocar de aba.",
+      "**Início** mostra o **Saldo total**, o que falta confirmar e a lista de lançamentos, com busca e filtros. **Resumo** mostra como o mês está indo, para onde o dinheiro foi e o que vem pela frente. **Reservas** guarda a reserva de emergência e as caixinhas. **Ajustes** reúne cadastros, limites, aparência, sincronização e esta ajuda.",
+      "Na conta comercial aparece também a aba **Negócio**, com os bens, as dívidas e o que o negócio tem. Você pode arrastar para o lado para trocar de aba.",
     ],
   },
   "start-categories": {
     question: "Posso criar e editar categorias e formas de pagamento?",
+    link: { label: "Abrir Categorias", target: "category" },
     answer: [
-      "Sim. Em Ajustes, abra Categorias ou Formas de pagamento. O app já vem com alguns padrões, e você pode renomear, trocar cor e ícone ou criar os seus.",
-      "Apagar uma categoria não apaga os lançamentos dela: eles passam a aparecer como Sem categoria.",
+      "Sim. Em **Ajustes**, abra **Categorias** ou **Formas de pagamento**. O app já vem com alguns padrões, e você pode renomear, trocar cor e ícone ou criar os seus.",
+      "Apagar uma categoria não apaga os lançamentos dela: eles passam a aparecer como **Sem categoria**.",
     ],
+  },
+  "start-app-icon": {
+    question: "O ícone do app continua o antigo?",
+    link: { label: "Abrir Ajustes", target: "config" },
+    answer: [
+      "A logo do app mudou, mas o ícone da tela inicial é gravado quando o app é instalado, e só o sistema do celular o troca. No Android o Chrome faz isso sozinho depois de algum tempo; no iPhone só reinstalando.",
+      "Cuidado: **remover o atalho pode apagar os dados do app** neste aparelho. Antes de qualquer remoção, faça uma cópia em **Exportar dados** e guarde o arquivo. Sem a cópia, não remova.",
+    ],
+    variants: {
+      android: [
+        {
+          title: "Abra o app algumas vezes",
+          detail:
+            "O Chrome confere o ícone de tempos em tempos, ao abrir o app, e troca sozinho. Ele pode pedir uma confirmação: aceite.",
+        },
+        {
+          title: "Se continuar o antigo, exporte seus dados",
+          detail:
+            "Em **Ajustes**, toque em **Exportar dados** e guarde o arquivo onde só você acessa. Sem esta cópia, não siga adiante.",
+        },
+        {
+          title: "Remova o atalho e instale de novo pela página",
+          detail:
+            "Com a página do app aberta no Chrome, use o menu e **Instalar app**. Depois, em **Ajustes**, toque em **Restaurar backup** e escolha o arquivo.",
+        },
+      ],
+      iphone: [
+        {
+          title: "Entenda: o ícone só troca reinstalando",
+          detail:
+            "O iPhone grava o ícone na hora em que o app é adicionado à tela de início e nunca o atualiza sozinho.",
+        },
+        {
+          title: "Exporte seus dados antes",
+          detail:
+            "No iPhone, remover o atalho apaga os dados do app. Em **Ajustes**, toque em **Exportar dados** e guarde o arquivo em um lugar seguro, como o app Arquivos.",
+        },
+        {
+          title: "Remova o atalho e adicione de novo",
+          detail:
+            "No Safari, abra a página do app e use Compartilhar, depois **Adicionar à Tela de Início**.",
+        },
+        {
+          title: "Restaure a cópia",
+          detail: "Em **Ajustes**, toque em **Restaurar backup** e escolha o arquivo guardado.",
+        },
+      ],
+    },
   },
   "recurrence-create": {
     question: "Como faço um lançamento se repetir todo mês?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Ao lançar, no último passo (Repetir), escolha Repete. Escolha a frequência (semanal, quinzenal, mensal ou anual). Em mensal e anual, escolha o dia: um dia fixo do mês ou o enésimo dia útil. Dia útil considera segunda a sexta, sem feriados. Dá para definir uma data final.",
+      "Ao lançar, no último passo (**Repetir**), escolha **Repete**. Escolha a frequência (semanal, quinzenal, mensal ou anual). Em mensal e anual, escolha o dia: um dia fixo do mês ou o enésimo dia útil. Dia útil considera segunda a sexta, sem feriados. Dá para definir uma data final.",
       "O app gera as ocorrências sozinho a cada mês, inclusive as que ficaram para trás se você passou um tempo sem abrir.",
     ],
   },
   "recurrence-installments": {
     question: "Como lanço uma compra parcelada no cartão?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Lance a compra com o valor total. As parcelas ficam no passo Pagamento, junto com a data da compra, que é a da primeira parcela. O app cria uma série mensal que termina na última parcela.",
+      "Lance a compra com o valor total. As parcelas ficam no passo **Pagamento**, junto com a data da compra, que é a da primeira parcela. O app cria uma repetição mensal que termina na última parcela.",
       "Quando a divisão não fecha nos centavos, a sobra fica na primeira parcela, como fazem os bancos: R$ 100,00 em 3x vira R$ 33,34 + R$ 33,33 + R$ 33,33.",
     ],
     steps: [
@@ -182,124 +274,137 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       {
         title: "Escolha a forma de pagamento",
         detail:
-          "Dinheiro, Pix e débito não parcelam: o controle Parcelas aparece no cartão de crédito, nas formas do tipo Outro e em Sem forma de pagamento.",
+          "Dinheiro, Pix e débito não parcelam: o controle **Parcelas** aparece no cartão de crédito, nas formas do tipo Outro e em Sem forma de pagamento.",
       },
       {
         title: "Ajuste as parcelas",
         detail:
-          "Ainda no passo Pagamento, use o − e o + de Parcelas, de à vista até 48 vezes. O app mostra o valor de cada uma.",
+          "Ainda no passo **Pagamento**, use o − e o + de **Parcelas**, de à vista até 48 vezes. O app mostra o valor de cada uma.",
       },
       {
         title: "Confira a data e lance",
         detail:
-          "A data, acima das parcelas, é a da 1ª. Toque em Continuar até Repetição (Repete fica desativado) e em Lançar N×.",
+          "A data, acima das parcelas, é a da 1ª. Toque em Continuar até **Repetir** (**Repete** fica desativado) e em Lançar Nx.",
       },
     ],
   },
   "recurrence-variable": {
-    question: "E contas que mudam de valor, como luz e água?",
+    question: "E despesas que mudam de valor, como luz e água?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Marque Valor varia todo mês. Cada mês nasce uma ocorrência estimada, com a média das que você já confirmou (no primeiro mês, o valor que você digitou).",
-      "A estimativa aparece em A confirmar, na aba Início, e leva um til (~) na lista. Quando a conta chegar, toque nela e informe o valor real e a data. O mês passa a contar com o valor confirmado, que também entra na média das próximas estimativas.",
+      "Marque **Valor varia todo mês**. Cada mês nasce uma ocorrência estimada, com a média das que você já confirmou (no primeiro mês, o valor que você digitou).",
+      "A estimativa aparece em **A confirmar**, na aba **Início**, e leva um til (~) na lista. Quando a cobrança chegar, toque nela e informe o valor real e a data. O mês passa a contar com o valor confirmado, que também entra na média das próximas estimativas.",
     ],
   },
   "recurrence-adjust": {
-    question: "O aluguel subiu. Como reajusto uma série?",
+    question: "O aluguel subiu. Como reajusto uma repetição?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Abra uma ocorrência da série e toque em Ajustar recorrência. Lá você muda o valor, o vencimento e a forma de pagamento, e vê uma prévia antes de salvar. Para aplicar um percentual, use Reajustar por percentual.",
-      "Os lançamentos já feitos a partir do mês escolhido acompanham o reajuste, menos os que você editou à mão. A prévia mostra quantos são atualizados. Os anteriores não mudam, e excluir um reajuste não altera o que já foi gerado. Série de valor variável não tem reajuste, porque o valor dela é a média.",
-      "Também dá para mudar o valor, a categoria, a forma de pagamento ou a descrição direto num lançamento da série: ao salvar, o app pergunta Só este ou Este e os próximos. Os anteriores nunca mudam.",
+      "Abra uma ocorrência da repetição e toque em **Ajustar repetição**. Lá você muda o valor, o vencimento e a forma de pagamento, e vê uma prévia antes de salvar. Para aplicar um percentual, escolha **Reajustar** na etapa Valor e depois **Percentual**. Compra parcelada abre como **Ajustar parcelas**, sem percentual, e **Encerrar** tem etapa própria.",
+      "Os lançamentos já feitos a partir do mês escolhido acompanham o reajuste, menos os que você editou à mão. A prévia mostra quantos são atualizados. Os anteriores não mudam, e excluir um reajuste não altera o que já foi gerado. Repetição de valor variável não tem reajuste, porque o valor dela é a média.",
+      "Também dá para mudar o valor, a categoria, a forma de pagamento ou a descrição direto num lançamento da repetição: ao salvar, o app pergunta **Só este** ou **Este e os próximos**. Os anteriores nunca mudam.",
     ],
     steps: [
       {
-        title: "Abra uma ocorrência da série",
+        title: "Abra uma ocorrência da repetição",
         detail:
-          "Toque nela em Início e, no lançamento, toque em Ajustar recorrência. Pelo A confirmar, o Ajustar de Confirmar valor abre o mesmo sheet direto.",
+          "Toque nela em Início e, no lançamento, toque em **Ajustar repetição**. Pelo A confirmar, o **Ajustar** de **Confirmar valor** abre a mesma janela direto.",
       },
-      { title: "Abra o Ajustar recorrência", detail: "Ele abre em etapas, com prévia no fim." },
+      { title: "Abra o Ajustar repetição", detail: "Ele abre em etapas, com prévia no fim." },
       {
         title: "Escolha o alcance",
         detail:
-          "Só este mês muda apenas a ocorrência. Este e os próximos leva a mudança para a série.",
+          "**Só este mês** muda apenas a ocorrência. **Este e os próximos** leva a mudança para a repetição.",
       },
       {
-        title: "Para um percentual, toque em Reajustar por percentual",
+        title: "Para um percentual, escolha **Reajustar**",
         detail:
-          "Na etapa Valor. Informe a partir de qual mês vale e o percentual, ou o valor novo.",
+          "Na etapa **Valor**, sem sair da janela. Informe a partir de qual mês vale e o percentual (toque em **Percentual**), ou o valor novo.",
       },
     ],
   },
   "states-estimated": {
     question: "O que significa um valor com til (~) ou estimado?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "É a ocorrência de uma série de valor variável que ainda não foi confirmada. Ela entra no saldo do mês com o valor estimado, e a aba Início avisa quanto do total é estimativa.",
+      "É a ocorrência de uma repetição de valor variável que ainda não foi confirmada. Ela entra no saldo do mês com o valor estimado, e a aba Início avisa quanto do total é estimativa.",
       "Confirme com o valor real para trocar a estimativa pelo número verdadeiro.",
     ],
   },
   "states-transfer": {
     question: "O que é uma transferência?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "É um movimento entre contas suas, como passar dinheiro da conta para a carteira. Ao lançar, escolha Transferência em vez de Conta.",
-      "A transferência continua na lista, mas não é receita nem despesa: fica fora do saldo, dos gráficos, das metas e das faturas dos cartões. Sem isso, o mesmo dinheiro contaria duas vezes.",
+      "É um movimento entre contas suas, como passar dinheiro da conta para a carteira. Ao lançar, escolha **Transferência** em **Entra nos totais** (em **Mais opções**), em vez de **Sim**.",
+      "A transferência continua na lista, mas não é receita nem despesa: fica fora do saldo, dos gráficos, dos limites e das faturas dos cartões. Sem isso, o mesmo dinheiro contaria duas vezes.",
     ],
   },
   "states-hidden": {
-    question: "Como deixo um lançamento fora das contas?",
+    question: "Como deixo um lançamento fora dos totais?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Escolha Oculto no lançamento. Ele continua na lista, mas fica fora de saldo, gráficos e relatórios.",
-      "Para voltar a contar, edite o lançamento e escolha Conta.",
+      "Escolha **Não mostrar** em **Entra nos totais** (em **Mais opções**) no lançamento. Ele passa a aparecer como **Oculto** e continua na lista, mas fica fora de saldo, gráficos e relatórios.",
+      "Para voltar a contar, edite o lançamento e escolha **Sim**.",
     ],
   },
   "states-uncategorized": {
     question: "Como classifico vários lançamentos sem categoria de uma vez?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
       "Na aba Início, quando há lançamentos sem categoria, o contador leva à lista deles. Marque os que quiser, escolha a categoria e confira a prévia antes de aplicar.",
     ],
   },
   "start-category-suggestion": {
     question: "O app sugere a categoria quando eu lanço algo?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
       "Sim, enquanto você não escolheu categoria. Ao digitar a descrição, o app procura no seu histórico um lançamento do mesmo tipo (despesa ou receita) com a mesma descrição, sem contar acento, caixa, pontuação e números. Se não achar, tenta pela primeira palavra, desde que tenha ao menos três letras. A sugestão aparece como Sugestão: e o nome da categoria.",
-      "Toque em Usar para escolher essa categoria, ou no X (Dispensar sugestão) para ignorá-la. O app nunca grava a categoria sozinho: sem o seu toque, o lançamento fica sem categoria. Ao editar um lançamento que já tem categoria, nada é sugerido.",
+      "Toque em **Usar** para escolher essa categoria, ou no X (**Dispensar sugestão**) para ignorá-la. O app nunca grava a categoria sozinho: sem o seu toque, o lançamento fica sem categoria. Ao editar um lançamento que já tem categoria, nada é sugerido.",
     ],
   },
   "start-apply-similar": {
     question: "Troquei a categoria de um lançamento. Dá para trocar nos outros iguais?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Sim. Ao editar um lançamento e salvar com outra categoria, se houver outros do mesmo tipo e com a mesma descrição em categoria diferente, abre Aplicar às semelhantes. A descrição precisa ser inteira igual depois de normalizada: acento, caixa, pontuação e números não contam, então Uber Trip 123 e UBER TRIP 456 são o mesmo lugar. Só a primeira palavra igual não basta.",
-      "Primeiro você vê a contagem e a lista, com todos marcados (dá para desmarcar um a um). Na segunda etapa, a prévia mostra de qual categoria cada um sai e para qual vai. Só o botão Aplicar grava, tudo de uma vez: se algo falhar, nada muda. Em Agora não, nenhum outro lançamento é alterado.",
+      "Sim. Ao editar um lançamento e salvar com outra categoria, se houver outros do mesmo tipo, em categoria diferente, e com as duas primeiras palavras da descrição iguais, abre **Aplicar às semelhantes**. Acento, caixa, pontuação e números não contam: Uber Trip 123 e UBER TRIP 456 são o mesmo lugar, e Uber viagem centro e Uber viagem casa também. Só a primeira palavra igual não basta: Uber Eats não é Uber viagem. Descrição de uma palavra só casa com outra igual.",
+      "Primeiro você vê a contagem e a lista, com todos marcados (dá para desmarcar um a um). Na segunda etapa, a prévia mostra a data e a categoria de destino de cada um. Só o botão **Aplicar categoria** grava, tudo de uma vez: se algo falhar, nada muda. Em **Cancelar**, nenhum outro lançamento é alterado.",
     ],
   },
   "budgets-set": {
     question: "Como defino quanto posso gastar por categoria?",
+    link: { label: "Abrir Orçamento por categoria", target: "budget" },
     answer: [
-      "Em Ajustes, abra Orçamento por categoria e crie uma meta: escolha a categoria e o limite mensal. A tela mostra o gasto, a meta e o que ainda resta em cada categoria, no mês que você escolher.",
-      "Transferências e lançamentos ocultos não contam no gasto da meta.",
+      "Em **Ajustes**, abra **Orçamento por categoria** e crie um limite: escolha a categoria e o valor mensal. A tela mostra o gasto, o limite e o que ainda resta em cada categoria, no mês que você escolher.",
+      "Transferências e lançamentos ocultos não contam no gasto do limite.",
     ],
   },
   "budgets-levels": {
-    question: "Quando uma meta fica em atenção ou estourada?",
+    question: "Quando um limite fica em atenção ou passa do limite?",
+    link: { label: "Abrir Orçamento por categoria", target: "budget" },
     answer: [
-      "A meta passa a Atenção quando o gasto chega a 80% do limite, e a Estourou quando o ultrapassa. É só um aviso, na aba Início e no Resumo: o app nunca impede um gasto.",
+      "O limite passa a **Atenção** quando o gasto chega a 80% do limite, e a **Passou do limite** quando o ultrapassa. É só um aviso, na aba Início e no Resumo: o app nunca impede um gasto.",
     ],
   },
   "cards-register": {
     question: "Como cadastro um cartão de crédito?",
+    link: { label: "Abrir Formas de pagamento", target: "paymentMethod" },
     answer: [
-      "O caminho mais rápido é o botão Novo cartão de crédito. Ele aparece em Ajustes, em Formas de pagamento, e também onde você escolhe a forma de pagamento de um lançamento e ao importar uma fatura em PDF. Um sheet curto pede Banco, Fechamento e Vencimento, depois o nome (em branco, vale o banco) e a cor, e mostra uma prévia antes de Salvar cartão. Se você veio de um lançamento ou da importação, o cartão novo já fica selecionado.",
-      "Também dá para criar em Ajustes, Formas de pagamento, Nova, com o tipo Crédito: depois do nome, há uma etapa Cartão com os mesmos campos. Fechamento e vencimento são dias do mês, de 1 a 31, e banco, fechamento e vencimento são obrigatórios para cartão de crédito.",
+      "O caminho mais rápido é o botão **Novo cartão de crédito**. Ele aparece em Ajustes, em **Formas de pagamento**, e também onde você escolhe a forma de pagamento de um lançamento e ao importar uma fatura em PDF. Uma janela curta pede **Banco**, **Fechamento** e **Vencimento**, depois o nome (em branco, vale o banco) e a cor, e mostra uma prévia antes de **Salvar cartão**. Se você veio de um lançamento ou da importação, o cartão novo já fica selecionado.",
+      "Também dá para começar em Ajustes, **Formas de pagamento**, **Nova**: ao escolher o tipo **Crédito**, abre o mesmo cadastro rápido **Novo cartão de crédito**, já com o nome que você digitou. Só ao editar uma forma de pagamento que já existe você passa pela etapa **Cartão** do assistente. **Fechamento** e vencimento são dias do mês, de 1 a 31, e banco, fechamento e vencimento são obrigatórios para cartão de crédito.",
       "Esses dados definem a fatura: compra feita até o dia do fechamento (inclusive) entra na fatura que fecha naquele mês, e depois dele, na do mês seguinte. Em mês curto, vale o último dia. Cartão de crédito não tem ícone: ele é reconhecido só pela cor, que você escolhe no cadastro e que aparece nas listas, nas faturas e na barra da aba Início.",
     ],
   },
   "cards-invoices": {
     question: "Onde vejo a fatura do cartão?",
+    link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
-      "Em Ajustes, em Cadastros, abra Faturas dos cartões (ou toque em Faturas na barra do mês, na aba Início, quando há gasto no cartão). Cada cartão completo lista a fatura aberta e as anteriores, com as datas de fechamento e vencimento. Toque numa fatura para ver as compras dela.",
-      "A fatura aberta, que ainda não fechou, é só uma estimativa: leva um til (~) e o aviso Estimativa, pode mudar até o fechamento, porque cada compra nova a altera e ela ainda não é o valor que o banco fecha. Faturas anteriores só aparecem se tiveram compra. A fatura é calculada dos seus lançamentos; transferências e lançamentos ocultos ficam fora.",
+      "Em Ajustes, em Cadastros, abra **Faturas** (ou toque no mesmo nome na barra do mês, na aba Início, quando há gasto no cartão). Cada cartão completo lista a fatura aberta e as anteriores, com as datas de fechamento e vencimento. Toque numa fatura para ver as compras dela.",
+      "A fatura aberta, que ainda não fechou, é só uma estimativa: leva um til (~) e o aviso **Estimativa, pode mudar até o fechamento**, porque cada compra nova a altera e ela ainda não é o valor que o banco fecha. Faturas anteriores só aparecem se tiveram compra. A fatura é calculada dos seus lançamentos; transferências e lançamentos ocultos ficam fora.",
     ],
   },
   "cards-home-bar": {
     question: "O que é a barra colorida do mês na aba Início?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
       "Quando o mês tem despesa no cartão de crédito, a barra do mês passa a ter um segmento por cartão, na cor escolhida para ele. O que não foi no cartão segue na cor de despesa. Abaixo da barra, uma legenda traz o nome e o valor de cada cartão, porque a cor sozinha pode confundir.",
       "A barra mostra até cinco segmentos: se houver mais cartões com gasto, os menores se juntam em Outros cartões. O valor é o gasto no mês pela data da compra, não pelo vencimento da fatura, e já está dentro do total de despesas: não é uma soma a mais.",
@@ -307,23 +412,25 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   },
   "cards-migration": {
     question: "O app pediu para Ajustar cartões. O que é isso?",
+    link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
-      "Antes, o cartão de crédito era um cadastro genérico, sem banco, fechamento e vencimento. Agora cada cartão tem esses dados, e as compras entram na fatura dele. Se você tem lançamentos em um cartão sem os dados, o app abre Ajustar cartões: para cada cartão antigo, você escolhe um cartão já cadastrado ou cria um novo, e confere uma prévia.",
-      "Na primeira etapa dá para tocar em Exportar dados antes e baixar uma cópia de segurança. O botão final nomeia a ação (por exemplo, Mover 12 lançamentos): os lançamentos e as séries passam para o cartão escolhido, o cartão antigo deixa de existir e nada é apagado.",
-      "Se não quiser agora, toque em Depois: o aviso volta na próxima vez que abrir o app. Também dá para abrir Ajustar cartões pela tela Faturas, enquanto houver cartão por completar. Esse cartão não gera fatura até ser ajustado.",
+      "Antes, o cartão de crédito era um cadastro genérico, sem banco, fechamento e vencimento. Agora cada cartão tem esses dados, e as compras entram na fatura dele. Se você tem lançamentos em um cartão sem os dados, o app abre **Ajustar cartões**: para cada cartão antigo, você escolhe um cartão já cadastrado ou cria um novo, e confere uma prévia.",
+      "Na primeira etapa dá para tocar em **Exportar dados** antes e baixar uma cópia de segurança. O botão final nomeia a ação (por exemplo, Mover 12 lançamentos): os lançamentos e as repetições passam para o cartão escolhido, o cartão antigo deixa de existir e nada é apagado.",
+      "Se não quiser agora, toque em **Depois**: o aviso volta na próxima vez que abrir o app. Também dá para abrir **Ajustar cartões** pela tela **Faturas**, enquanto houver cartão por completar. Esse cartão não gera fatura até ser ajustado.",
     ],
   },
   "cards-pay-invoice": {
     question: "Como registro o pagamento da fatura sem contar a despesa duas vezes?",
+    link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
-      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em Faturas dos cartões, abra a fatura e toque em Pagar fatura. O app só marca a fatura como paga, e o saldo e os gráficos não mudam.",
-      "A fatura paga mostra Paga em, com a data e o valor, e sai de Próximas saídas. Para desfazer o pagamento, segure a lixeira ao lado de Paga em.",
+      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas**, abra a fatura e toque em **Pagar fatura**. O app só marca a fatura como paga, e o saldo e os gráficos não mudam.",
+      "A fatura paga mostra **Paga em**, com a data e o valor, e sai de **Próximas saídas**. Para desfazer o pagamento, segure a lixeira ao lado de Paga em.",
     ],
     steps: [
       {
         title: "Abra a fatura",
         detail:
-          "Em Ajustes, Faturas dos cartões, escolha o cartão e a fatura. O botão aparece quando a fatura tem valor a pagar e ainda não foi paga.",
+          "Em Ajustes, **Faturas**, escolha o cartão e a fatura. O botão aparece quando a fatura tem valor a pagar e ainda não foi paga.",
       },
       { title: "Toque em Pagar fatura", detail: "Abre em três etapas: Valor, Data e Prévia." },
       {
@@ -332,29 +439,32 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
           "O valor começa no total calculado. Se você pagou outra quantia, mude: o app avisa quanto ficou a mais ou a menos.",
       },
       {
-        title: "Toque em Registrar pagamento",
+        title: "Toque em **Registrar pagamento**",
         detail:
-          "A fatura passa a mostrar Paga em. Para desfazer o pagamento, segure a lixeira ao lado dela.",
+          "A fatura passa a mostrar **Paga em**. Para desfazer o pagamento, segure a lixeira ao lado dela.",
       },
     ],
   },
   "dashboard-heatmap": {
     question: "Como leio o mapa de calor Saídas por dia?",
+    link: { label: "Abrir o Resumo", target: "dashboard" },
     answer: [
-      "No Resumo, toque em Saídas por dia, no fim do cartão Saldo do mês, para abrir o calendário do mês, com um quadrado por dia. Quanto mais forte a cor, maior a saída daquele dia, em quatro degraus relativos ao maior dia do mês: um mês barato também mostra onde foi o pico. Dia sem saída fica sem cor. A opção só aparece se o mês tem despesa.",
-      "Acima do calendário ficam Média por dia, Maior dia (com o número do dia) e Dias sem saída. No mês em curso, a média e os dias sem saída contam só até hoje: os dias que ainda não chegaram não entram na média nem viram dia sem saída. Em meses passados, vale o mês inteiro.",
+      "No Resumo, toque em **Saídas por dia**, no fim do bloco **Resumo do mês**, para abrir o calendário do mês, com um quadrado por dia. Quanto mais forte a cor, maior a saída daquele dia, em quatro degraus relativos ao maior dia do mês: um mês barato também mostra onde foi o pico. Dia sem saída fica sem cor. A opção só aparece se o mês tem despesa.",
+      "Acima do calendário ficam **Média por dia**, **Maior dia** (com o número do dia) e **Dias sem saída**. No mês em curso, a média e os dias sem saída contam só até hoje: os dias que ainda não chegaram não entram na média nem viram dia sem saída. Em meses passados, vale o mês inteiro.",
       "Toque num dia para ver os lançamentos dele e o total, e toque num lançamento para editá-lo. Fechar a lista do dia volta ao calendário. Transferências e lançamentos ocultos não entram, como no saldo. Com os valores escondidos (o olho), o mapa mostra a distribuição sem os números.",
     ],
   },
   "dashboard-pace": {
-    question: "O que mostra o card Ritmo de gastos?",
+    question: "O que mostra o bloco Ritmo de gastos?",
+    link: { label: "Abrir o Resumo", target: "dashboard" },
     answer: [
-      "No Resumo, o card Ritmo de gastos compara quanto já saiu neste mês com o que tinha saído no mês anterior até o mesmo dia. No mês em curso, o corte é hoje. Num mês passado, vale o mês inteiro.",
-      "O chip diz quantos por cento acima ou abaixo você está, e a linha tracejada cinza é o mês anterior, dia a dia. No mês em curso, a tracejada na cor do app é a previsão até o fim do mês. Se o mês anterior for antes do seu primeiro lançamento, não há comparação e a linha some.",
+      "No Resumo, o bloco **Ritmo de gastos** compara quanto já saiu neste mês com o que tinha saído no mês anterior até o mesmo dia. No mês em curso, o corte é hoje. Num mês passado, vale o mês inteiro.",
+      "A etiqueta diz quantos por cento acima ou abaixo você está, e a linha tracejada cinza é o mês anterior, dia a dia. No mês em curso, a tracejada na cor do app é a previsão até o fim do mês. Se o mês anterior for antes do seu primeiro lançamento, não há comparação e a linha some.",
     ],
   },
   "reserves-kinds": {
     question: "Qual a diferença entre reserva de emergência e caixinha?",
+    link: { label: "Abrir Reservas", target: "reserves" },
     answer: [
       "A reserva de emergência tem a meta calculada: 3, 6 ou 12 meses do seu custo essencial (moradia, alimentação, transporte, contas e saúde), pela média do seu histórico. Se ainda não há histórico, você digita o custo essencial.",
       "A caixinha é um objetivo seu, com nome, ícone, cor, valor-alvo e, se quiser, um mês-limite.",
@@ -362,10 +472,11 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   },
   "reserves-move": {
     question: "Como guardo e retiro dinheiro de uma reserva?",
+    link: { label: "Abrir Reservas", target: "reserves" },
     answer: [
-      "Abra a reserva e toque em Guardar ou Retirar. Os dois abrem em etapas: Valor, Detalhes e Prévia. Guardar sai do saldo do mês. Se passar dele, o app avisa (Maior que o saldo de <mês>), mas deixa guardar. Retirar não pode passar do que há na reserva e pede um motivo (saúde, casa, carro, trabalho ou outro).",
-      "Em Detalhes dá para trocar a reserva (Guardar em, Retirar de) e informar a Data, que não pode ser futura. Guardar não é despesa: esses movimentos ficam à parte e não entram nos gastos do mês.",
-      "Na retirada, a opção Lançar também como despesa cria, junto, um lançamento de despesa com a mesma data e o mesmo valor, na categoria que você escolher. Na lista, o movimento ganha o chip Virou despesa, que abre o lançamento. Apagar a retirada não apaga o lançamento: se quiser, apague no Início.",
+      "Abra a reserva e toque em **Guardar** ou **Retirar**. Os dois abrem em etapas: **Valor**, **Detalhes** e **Prévia**. Guardar sai do saldo do mês. Se passar dele, o app avisa, por exemplo, “Maior que o saldo de dezembro”, mas deixa guardar. Retirar não pode passar do que há na reserva e pede um motivo (saúde, casa, carro, trabalho ou outro).",
+      "Em **Detalhes** dá para trocar a reserva (**Guardar em**, **Retirar de**) e informar a **Data**, que não pode ser futura. **Guardar** não é despesa: esses movimentos ficam à parte e não entram nos gastos do mês.",
+      "Na retirada, a opção **Lançar também como despesa** cria, junto, um lançamento de despesa com a mesma data e o mesmo valor, na categoria que você escolher. Na lista, o movimento ganha a etiqueta **Virou despesa**, que abre o lançamento. Apagar a retirada não apaga o lançamento: se quiser, apague no Início.",
     ],
     steps: [
       { title: "Abra a reserva", detail: "Na aba Reservas, toque nela." },
@@ -373,73 +484,77 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       {
         title: "Preencha os detalhes",
         detail:
-          "Troque a reserva se precisar, escolha o motivo (na retirada) e a Data. Na retirada, ligue Lançar também como despesa se quiser.",
+          "Troque a reserva se precisar, escolha o motivo (na retirada) e a **Data**. Na retirada, ligue **Lançar também como despesa** se quiser.",
       },
       {
         title: "Confira a prévia e confirme",
-        detail: "O botão final nomeia a ação, como Retirar R$ 100,00.",
+        detail:
+          "O botão final nomeia a ação, como **Guardar** ou **Retirar**; o valor aparece na prévia.",
       },
     ],
   },
   "reserves-monthly": {
     question: "Dá para guardar um valor fixo todo mês?",
+    link: { label: "Abrir Reservas", target: "reserves" },
     answer: [
-      "Sim. Na caixinha, defina um depósito mensal com valor e dia. O app registra o guardado sozinho a cada mês, a partir do saldo do mês, depois de gerar as receitas recorrentes, como o salário.",
+      "Sim. Na caixinha, defina um **depósito mensal** com valor e dia. O app registra o guardado sozinho a cada mês, a partir do saldo do mês, depois de gerar as receitas recorrentes, como o salário.",
     ],
   },
   "accounts-what": {
     question: "O que é a conta comercial?",
     answer: [
-      "É uma segunda conta, no mesmo aparelho, para o seu negócio. Ela tem lançamentos, categorias, formas de pagamento, metas e reservas próprios. Só o seu perfil (nome e foto) vale nas duas.",
+      "É uma segunda conta, no mesmo aparelho, para o seu negócio. Ela tem lançamentos, categorias, formas de pagamento, limites e reservas próprios. Só o seu perfil (nome e foto) vale nas duas.",
       "A conta pessoal continua como estava, e a comercial começa vazia. Há uma conta comercial por aparelho.",
     ],
   },
   "accounts-create": {
     question: "Como crio a conta comercial?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Na aba Início, toque no chip da conta (Casa · Pessoal), ao lado da sua foto, e escolha Criar conta comercial. O assistente pede o nome do negócio, a cor e o ícone, e mostra uma prévia antes de criar.",
+      "Na aba Início, toque na etiqueta da conta (**Casa · Pessoal**), ao lado da sua foto, e escolha **Criar conta comercial**. O assistente pede o nome do negócio, a cor e o ícone, e mostra uma prévia antes de criar.",
       "Ao criar, o app já traz categorias de comércio (Vendas, Fornecedores, Aluguel e outras) e formas de pagamento (Pix, Dinheiro, cartões e Boleto). Você pode renomear, trocar cor e ícone ou apagar, como em qualquer cadastro.",
     ],
   },
   "accounts-switch": {
     question: "Como troco entre a conta pessoal e a comercial?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "No mesmo chip, ao lado da sua foto na aba Início. Ele mostra a conta atual, e o toque abre Trocar de conta, com Casa (pessoal) e o nome do negócio. A conta ativa leva o check: escolha a outra para voltar à pessoal ou ir à comercial.",
+      "Na mesma etiqueta, ao lado da sua foto na aba Início. Ele mostra a conta atual, e o toque abre **Trocar de conta**, com **Casa** (pessoal) e o nome do negócio. A conta ativa leva o check: escolha a outra para voltar à pessoal ou ir à comercial.",
       "Na conta comercial, o nome do negócio aparece no topo e um fio fino na cor do negócio marca a tela. O app abre na conta em que você parou.",
     ],
   },
   "accounts-separate": {
     question: "Os dados das duas contas se misturam?",
     answer: [
-      "Não. Lançamentos, categorias, formas de pagamento, metas, reservas e faturas de cada conta aparecem só nela, e o saldo e os totais de uma nunca somam os da outra. Apagar uma categoria de uma conta não mexe na outra.",
-      "Ao exportar, o arquivo leva as duas contas, e ao importar cada linha volta para a conta de onde saiu.",
+      "Não. Lançamentos, categorias, formas de pagamento, limites, reservas e faturas de cada conta aparecem só nela, e o saldo e os totais de uma nunca somam os da outra. Apagar uma categoria de uma conta não mexe na outra.",
+      "Ao exportar, o arquivo leva as duas contas, e ao restaurar cada linha volta para a conta de onde saiu.",
     ],
   },
   "accounts-assets": {
     question: "Como cadastro os bens do negócio?",
     answer: [
-      "Na conta comercial, abra a aba Negócio e toque em Novo bem. O assistente pede o nome, o tipo (Investimento, Estoque ou Equipamento), o valor atual e a data, e mostra uma prévia antes de salvar.",
+      "Na conta comercial, abra a aba Negócio e toque em **Novo bem**. O assistente pede o nome, o tipo (Investimento, Estoque ou Equipamento), o valor atual e a data, e mostra uma prévia antes de salvar.",
       'Cada bem é um valor total, sem itens nem quantidades: "Farinha" em Estoque com o valor parado hoje, por exemplo. Para corrigir o valor, toque no bem e salve de novo. Para excluir, segure a lixeira na edição.',
     ],
   },
   "accounts-debts": {
     question: "Como registro uma dívida do negócio?",
     answer: [
-      "Na aba Negócio, toque em Nova dívida. O assistente pede o nome e o credor (opcional), o valor original e o saldo atual, e o vencimento (opcional), e mostra uma prévia antes de salvar.",
-      "O saldo é o que ainda falta pagar: começa igual ao valor original, não pode ser maior que ele, e vazio (zero) marca a dívida como quitada. Não há parcelas nem juros calculados: ao pagar, toque na dívida e atualize o saldo.",
+      "Na aba Negócio, toque em **Nova dívida**. O assistente pede o nome e o credor (opcional), o valor original, o saldo atual e o vencimento (opcional), e mostra uma prévia antes de salvar.",
+      "O saldo é o que ainda falta pagar: começa igual ao valor original e não pode ser maior que ele. Para uma dívida que já acabou, ligue **Já quitada**: o saldo fica em zero e ela continua no cadastro. Não há parcelas nem juros calculados: ao pagar, toque na dívida e atualize o saldo.",
     ],
   },
   "accounts-capital": {
-    question: "O que é o capital total aplicado?",
+    question: "O que são O que o negócio tem, O que deve e Sobra?",
     answer: [
-      "É a soma dos seus bens: investimentos, capital em estoque e capital em equipamento. Mostra quanto o negócio tem aplicado hoje, e não depende do mês escolhido.",
-      "As dívidas aparecem em dívidas totais (a soma dos saldos que ainda faltam pagar). Na aba Negócio, o bloco Livre de dívidas é o capital aplicado menos as dívidas totais, e fica negativo quando as dívidas passam do capital. É patrimônio, não resultado.",
+      "**O que o negócio tem** é a soma dos seus bens: investimentos, estoque e equipamentos (o que a contabilidade chama de capital aplicado). Mostra quanto o negócio tem hoje, e não depende do mês escolhido.",
+      "**O que deve** é a soma dos saldos que ainda faltam pagar. Na aba Negócio, **Sobra (tem − deve)** é o que o negócio tem menos o que deve, e fica negativa quando as dívidas passam do que ele tem. É patrimônio, não resultado. O painel do hub mostra o mesmo número com o nome Sobra (tem − deve).",
     ],
   },
   "accounts-panel": {
     question: "O que mostra o bloco Negócio no Resumo?",
     answer: [
-      "Na conta comercial, o Resumo ganha o bloco Negócio acima dos demais. Ele traz as receitas, as despesas e o resultado do mês escolhido, e também investimentos, capital em estoque, capital em equipamento, capital total aplicado e dívidas totais.",
+      "Na conta comercial, o **Resumo** ganha o bloco **Negócio** acima dos demais. Ele traz as receitas, as despesas e o resultado do mês escolhido, e também investimentos, estoque, equipamentos, o que o negócio tem (o total aplicado) e o que deve.",
       "Com o hub ligado, o painel dele mostra os mesmos números para a conta comercial.",
     ],
   },
@@ -470,7 +585,8 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
       },
       {
         title: "Troque para a Casa",
-        detail: "Toque no chip da conta, ao lado da sua foto, e escolha Casa em Trocar de conta.",
+        detail:
+          "Toque na etiqueta da conta, ao lado da sua foto, e escolha Casa em Trocar de conta.",
       },
       {
         title: "Na Casa, lance a receita",
@@ -480,18 +596,20 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   },
   "import-how": {
     question: "Como importo uma fatura de cartão ou um extrato em PDF?",
+    link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Você importa o PDF baixado do app ou do site do banco. O caminho é o mesmo na aba Início e em Ajustes, no grupo Seus dados, na linha Importar extrato ou fatura. Reimportar o mesmo PDF não duplica lançamentos.",
+      "Você importa o PDF baixado do app ou do site do banco. Dois caminhos abrem a mesma janela: **Importar fatura ou extrato**, na aba Início, e a linha **Importar PDF**, em **Ajustes**, no grupo **Seus dados**. Reimportar o mesmo PDF não duplica lançamentos.",
     ],
     steps: [
       {
-        title: "Toque em Importar fatura ou extrato",
-        detail: "Na aba Início, ou em Ajustes, em Seus dados.",
+        title: "Abra a importação",
+        detail:
+          "Na aba Início, toque em **Importar fatura ou extrato**; em **Ajustes**, em **Seus dados**, toque em **Importar PDF**.",
       },
       {
         title: "Escolha o tipo, a forma de pagamento e o PDF",
         detail:
-          "A fatura exige um cartão de crédito; se não houver, toque em Novo cartão de crédito.",
+          "A fatura exige um cartão de crédito; se não houver, toque em **Novo cartão de crédito**.",
       },
       {
         title: "Revise o que o app reconheceu",
@@ -507,7 +625,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "import-installments": {
     question: "O que acontece com compras parceladas?",
     answer: [
-      "Uma parcela como 03/10 vira uma série mensal: as parcelas já vencidas entram agora e as próximas nos meses seguintes. A fatura do mês que vem não as duplica.",
+      "Uma parcela como 03/10 vira uma repetição mensal: as parcelas já vencidas entram agora e as próximas nos meses seguintes. A fatura do mês que vem não as duplica.",
     ],
   },
   "import-password": {
@@ -520,9 +638,9 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "import-summary": {
     question: "O que o resumo depois de importar quer dizer?",
     answer: [
-      "Ao terminar, o app mostra três contagens: Importadas (viraram lançamento agora), Já existiam (linhas que já estavam no app, por uma importação anterior, e por isso não entram de novo) e Não interpretadas.",
-      "Não interpretadas são linhas que começam com uma data, mas que o leitor não conseguiu transformar em lançamento. Cada uma aparece com o texto original e o motivo: Data inválida, Sem valor ou Formato desconhecido. Cabeçalhos, totais e rodapés não são listados. Lance à mão o que faltar; o texto fica só no aparelho.",
-      "Reimportar o mesmo PDF não duplica nada. Se todas as linhas já existirem, o botão passa a ser Ver resumo, para você conferir que estava tudo lá.",
+      "Ao terminar, o app mostra três contagens: **Importadas** (viraram lançamento agora), **Já existiam** (linhas que já estavam no app, por uma importação anterior, e por isso não entram de novo) e **Não interpretadas**.",
+      "**Não interpretadas** são linhas que começam com uma data, mas que o leitor não conseguiu transformar em lançamento. Cada uma aparece com o texto original e o motivo: Data inválida, Sem valor ou Formato desconhecido. Cabeçalhos, totais e rodapés não são listados. Lance à mão o que faltar; o texto fica só no aparelho.",
+      "Reimportar o mesmo PDF não duplica nada. Se todas as linhas já existirem, o botão passa a ser **Ver resumo**, para você conferir que estava tudo lá.",
     ],
   },
   "import-offline": {
@@ -533,6 +651,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   },
   "sync-what": {
     question: "O que é o hub e preciso dele?",
+    link: { label: "Abrir Sincronizar com o hub", target: "hub" },
     answer: [
       "O hub é um programa opcional que roda no seu computador. Ele junta os dados dos seus celulares, para que cada um veja o que o outro lançou, e mostra um painel de leitura no computador.",
       "Não precisa dele: o app funciona completo sem hub, e com o hub desligado cada celular segue normal. Não existe servidor de terceiros nessa história.",
@@ -540,8 +659,9 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   },
   "sync-pair": {
     question: "Como pareio o celular com o hub?",
+    link: { label: "Abrir Sincronizar com o hub", target: "hub" },
     answer: [
-      "O celular lê o QR code que o hub mostra no computador, ou você digita o código à mão. Depois de pareado, o app sincroniza sozinho ao voltar para ele, e o botão Sincronizar agora faz isso na hora.",
+      "O celular lê o QR code que o hub mostra no computador, ou você digita o código à mão. Depois de pareado, o app sincroniza sozinho ao voltar para ele, e o botão **Sincronizar agora** faz isso na hora.",
     ],
     steps: [
       {
@@ -550,24 +670,25 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
           "O HubFinance fica aberto no computador, e o celular na mesma rede. O navegador pode pedir permissão para acessar a rede local: aceite.",
       },
       {
-        title: "Abra Sincronizar com o hub",
+        title: "Abra **Sincronizar com o hub**",
         detail:
-          "Em Ajustes. A primeira etapa, Antes de parear, também explica o certificado do hub.",
+          "Em Ajustes. A primeira etapa, **Antes de parear**, também explica o certificado do hub.",
       },
       {
         title: "No computador, gere o código",
         detail:
-          "Abra Conexão no hub e clique em Gerar código. Ele mostra um QR code e vale cinco minutos.",
+          "Abra **Conexão** no hub e clique em **Gerar código**. Ele mostra um QR code e vale cinco minutos.",
       },
       {
         title: "No celular, leia o QR code",
         detail:
-          "Aponte a câmera. O endereço e o código vêm preenchidos: confira e toque em Parear. Sem câmera, toque em Digitar o código e informe o endereço (algo como 192.168.0.5:7777) e o código de 6 caracteres.",
+          "Aponte a câmera. O endereço e o código vêm preenchidos: confira e toque em **Parear**. Sem câmera, toque em **Digitar o código** e informe o endereço (algo como 192.168.0.5:7777) e o código de 6 caracteres.",
       },
     ],
   },
   "sync-hub-off": {
     question: "O que acontece se o hub estiver desligado ou eu estiver fora de casa?",
+    link: { label: "Abrir Sincronizar com o hub", target: "hub" },
     answer: [
       "Nada de grave. O app continua funcionando e guardando tudo no aparelho. Na próxima vez que o hub estiver acessível, o que mudou é trocado. Se o mesmo lançamento foi editado em dois aparelhos, vale a edição mais recente.",
     ],
@@ -575,36 +696,39 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   "privacy-local": {
     question: "Onde ficam meus dados?",
     answer: [
-      "Seus dados ficam no aparelho, no armazenamento do navegador. Não há conta, login, rastreamento nem servidor do app, e ele abre e funciona sem internet.",
+      "Seus dados ficam no aparelho, no armazenamento do navegador. Não há cadastro, login, rastreamento nem servidor do app, e ele abre e funciona sem internet.",
       "Só saem do aparelho se você ligar a sincronização, e então vão apenas para o hub no seu próprio computador, dentro da sua rede, ou se você mesmo exportar um arquivo.",
     ],
   },
   "privacy-hide": {
     question: "Como escondo os valores da tela?",
     answer: [
-      "Toque no olho no topo de qualquer tela. Os valores viram pontos até você tocar de novo. É útil para usar o app perto de outras pessoas.",
+      "Toque no olho no topo das abas. Os valores viram pontos até você tocar de novo. É útil para usar o app perto de outras pessoas.",
     ],
   },
   "privacy-export": {
     question: "Como exporto meus dados?",
+    link: { label: "Abrir Ajustes", target: "config" },
     answer: [
-      "Em Ajustes, no grupo Seus dados, toque em Exportar dados. O app avisa sobre o arquivo e, na etapa seguinte, mostra uma prévia do que entra, antes de Baixar arquivo. O arquivo se chama homefinance-AAAA-MM-DD.json e vai para a pasta de downloads.",
-      "Ele traz todas as tabelas (perfis, categorias, formas de pagamento, lançamentos, recorrências e reajustes, reservas e movimentos, metas, contas, bens e dívidas do negócio e pagamentos de fatura), incluindo o que você apagou, para que uma restauração não traga de volta o que já saiu. As credenciais do hub não entram. Funciona sem internet: o arquivo é montado no aparelho.",
-      "Atenção: o arquivo é texto simples, sem senha nem proteção, com todos os seus valores e descrições. Quem abrir lê tudo, então guarde-o onde só você acessa. Para restaurar um arquivo, veja Como importo um arquivo exportado.",
+      "Em Ajustes, no grupo **Seus dados**, toque em **Exportar dados**. O app avisa sobre o arquivo e, na etapa seguinte, mostra uma prévia do que entra, antes de **Baixar arquivo**. O arquivo se chama homefinance-AAAA-MM-DD.json e vai para a pasta de downloads.",
+      "Ele traz todas as tabelas (perfis, categorias, formas de pagamento, lançamentos, repetições e reajustes, reservas e movimentos, limites, contas, bens e dívidas do negócio e pagamentos de fatura), incluindo o que você apagou, para que uma restauração não traga de volta o que já saiu. As credenciais do hub não entram. Funciona sem internet: o arquivo é montado no aparelho.",
+      "Atenção: o arquivo é texto simples, sem senha nem proteção, com todos os seus valores e descrições. Quem abrir lê tudo, então guarde-o onde só você acessa. Para restaurar um arquivo, veja Como restauro um backup.",
     ],
   },
   "privacy-import": {
-    question: "Como importo um arquivo exportado?",
+    question: "Como restauro um backup?",
+    link: { label: "Abrir Ajustes", target: "config" },
     answer: [
-      "Em Ajustes, no grupo Seus dados, toque em Importar backup e escolha o arquivo homefinance-AAAA-MM-DD.json gerado em Exportar dados. O app confere o arquivo e, na etapa Prévia, mostra por tabela quantas linhas são novas, atualizadas, apagadas ou ignoradas. Nada é gravado até você tocar em Importar N linhas. Funciona sem internet.",
-      "Importar nunca apaga o que já está no aparelho. Uma linha do arquivo só substitui a daqui se for mais recente; se a linha daqui for mais nova, ela fica. Um item que você apagou depois de exportar continua apagado, e importar o mesmo arquivo duas vezes não muda nada na segunda.",
+      "Em Ajustes, no grupo **Seus dados**, toque em **Restaurar backup** e escolha o arquivo homefinance-AAAA-MM-DD.json gerado em **Exportar dados**. O app confere o arquivo e, na etapa **Prévia**, lista só o que muda (o que é novo ou mais recente que o do aparelho) e diz quantos itens já estavam aqui. Nada é gravado até você tocar em **Restaurar**. Funciona sem internet.",
+      "Restaurar nunca apaga o que já está no aparelho. Uma linha do arquivo só substitui a daqui se for mais recente; se a linha daqui for mais nova, ela fica. Um item que você apagou depois de exportar continua apagado, e restaurar o mesmo arquivo duas vezes não muda nada na segunda.",
       "Se o arquivo estiver quebrado, não for do HomeFinance ou vier de uma versão mais nova do app, ele é recusado inteiro e nada é gravado. Suas credenciais do hub e o perfil que é seu neste aparelho não mudam. Se você usa o hub, o que entrou é enviado na próxima sincronização.",
     ],
   },
   "privacy-reset": {
     question: "Como apago tudo?",
+    link: { label: "Abrir Ajustes", target: "config" },
     answer: [
-      "Em Ajustes, na Zona de risco, use Resetar conta. Ela apaga tudo deste aparelho, não tem desfazer e pede confirmação. Para guardar uma cópia, exporte antes, em Exportar dados. O que você já enviou ao hub continua lá.",
+      "Em Ajustes, na **Zona de risco**, use **Apagar tudo deste aparelho**. Ela apaga tudo deste aparelho sem desfazer e pede confirmação. Para guardar uma cópia, exporte antes, em **Exportar dados**. O que você já enviou ao hub continua lá.",
     ],
   },
 };

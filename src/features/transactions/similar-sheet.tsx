@@ -10,7 +10,7 @@ import { Icon } from "../icons/icon";
 import { describeError, StaleRowsError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { useSwipeNav } from "../ui/use-swipe-nav";
@@ -157,8 +157,13 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                   <p class="flex items-center gap-2.5 rounded-2xl bg-warning/12 px-3.5 py-3 text-sm">
                     <Icon name="warning" size={18} class="shrink-0 text-warning" />
                     <span class="flex-1">
-                      Outros {count(items.length)} de <b>{query.description}</b> não estão em{" "}
-                      <b>{category.name}</b>.
+                      {items.length === 1 ? (
+                        <>Outro lançamento</>
+                      ) : (
+                        <>Outros {count(items.length)}</>
+                      )}{" "}
+                      de <b>{query.description}</b> {items.length === 1 ? "não está" : "não estão"}{" "}
+                      em <b>{category.name}</b>.
                     </span>
                   </p>
                   <div class="mt-3 flex items-center justify-between gap-3">
@@ -232,8 +237,6 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                   <ul aria-label="Prévia" class="mt-3">
                     {selected.map((item) => {
                       const income = item.kind === "income";
-                      const was =
-                        item.categoryId === null ? null : state.categories[item.categoryId];
                       return (
                         <li
                           key={item.id}
@@ -244,8 +247,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                               {item.description}
                             </span>
                             <span class="mt-0.5 block truncate text-[13px] text-muted">
-                              {dayMonth(item.occurredOn)} · {was?.name ?? "Sem categoria"} →{" "}
-                              {category.name}
+                              {dayMonth(item.occurredOn)} · → {category.name}
                             </span>
                           </span>
                           <span
@@ -269,16 +271,19 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
           </div>
 
           <SheetFooter>
-            <Button
-              variant="secondary"
-              onClick={() => (current === 0 ? onClose() : goToIndex(current - 1))}
-            >
-              {current === 0 ? "Agora não" : "Voltar"}
-            </Button>
+            {current === 0 ? (
+              <Button variant="secondary" onClick={onClose}>
+                Cancelar
+              </Button>
+            ) : (
+              <FooterBack
+                compact={current === STEPS.length - 1}
+                onClick={() => goToIndex(current - 1)}
+              />
+            )}
             {current < STEPS.length - 1 ? (
               <Button
                 key="avancar"
-                icon="arrow-right"
                 class="flex-1"
                 disabled={current >= maxReachable}
                 onClick={() => goToIndex(current + 1)}
@@ -294,7 +299,7 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                 disabled={busy}
                 onClick={apply}
               >
-                Aplicar a {selected.length}
+                Aplicar categoria
               </Button>
             )}
           </SheetFooter>

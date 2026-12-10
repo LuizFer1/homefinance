@@ -83,13 +83,38 @@ describe("ReservesPage", () => {
     expect(screen.getByText(/^70% de R\$\s?6\.000,00$/)).toBeDefined();
   });
 
+  it("quadros de total separado mostram o valor inteiro, sem truncate", () => {
+    // Caixinha de R$ 4.200 + R$ 16.800 = R$ 21.000,00: cortava em "R$ 21.0…" em 360 px.
+    const grande = {
+      ...STATE,
+      reserveMovements: {
+        ...STATE.reserveMovements,
+        m5: movement("m5", GOAL_ID, 1_680_000, "2026-08-20"),
+      },
+    };
+    render(<ReservesPage state={grande} today="2026-09-20" {...noop} />);
+
+    const pots = screen.getByTestId("reserves-pots-total");
+    expect((pots.textContent ?? "").replace(/ /gu, " ")).toBe("R$ 21.000,00");
+    expect(pots.className).not.toContain("truncate");
+    expect(pots.className).toContain("whitespace-nowrap");
+    expect(screen.getByTestId("reserves-emergency-total").className).not.toContain("truncate");
+  });
+
+  it("o cartão da emergência com o nome padrão mostra 'Emergência', sem mudar o nome gravado", () => {
+    render(<ReservesPage state={STATE} today="2026-09-20" {...noop} />);
+    const open = screen.getByRole("button", { name: /^Emergência/ });
+    expect(open.textContent).toBe("Emergência");
+    expect(STATE.reserves[EMERGENCY_ID]?.name).toBe("Reserva de emergência");
+  });
+
   it("tocar na emergência abre o detalhe; Nova caixinha abre o formulário de caixinha", () => {
     const onOpen = vi.fn();
     const onNew = vi.fn();
     render(
       <ReservesPage state={STATE} today="2026-09-20" {...noop} onOpen={onOpen} onNew={onNew} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Emergência/ }));
     expect(onOpen).toHaveBeenCalledWith(EMERGENCY_ID);
     fireEvent.click(screen.getByRole("button", { name: "Nova caixinha" }));
     expect(onNew).toHaveBeenCalledWith("goal");
@@ -177,6 +202,114 @@ describe("ReservesPage", () => {
   });
 });
 
+describe("ReservesPage — vazio explica o custo essencial (RSV-9)", () => {
+  afterEach(cleanup);
+
+  const LIST = "Moradia, Alimentação, Transporte, Contas e Saúde";
+
+  it("a régua tem título", () => {
+    render(<ReservesPage state={stateOf({})} today="2026-09-20" {...noop} />);
+    expect(screen.getByText("Meses de gasto essencial guardados")).toBeDefined();
+  });
+
+  it("com custo pelos lançamentos, diz de quais categorias e que só entram meses fechados", () => {
+    render(<ReservesPage state={ONLY_TRANSACTIONS} today="2026-09-20" {...noop} />);
+    expect(
+      screen.getByText(
+        `Calculamos pelo que você gastou em ${LIST} nos meses já fechados; o mês atual fica de fora.`,
+      ),
+    ).toBeDefined();
+  });
+
+  it("só lançamentos do mês atual: explica que ainda não há mês fechado, não importa quantos", () => {
+    const state = stateOf({
+      transactions: Array.from({ length: 31 }, (_, i) =>
+        tx(`c${i}`, "expense", 10_000, "2026-09-05", MOR),
+      ),
+    });
+    render(<ReservesPage state={withCategory(state)} today="2026-09-20" {...noop} />);
+    expect(
+      screen.getByText(/ainda não há um mês fechado com gastos em .*, então digite o valor/),
+    ).toBeDefined();
+    expect(screen.getByLabelText("Quanto você gasta com o essencial por mês?")).toBeDefined();
+  });
+
+  it("mês fechado sem gasto essencial: o motivo é outro", () => {
+    const state = stateOf({
+      transactions: [tx("x1", "expense", 50_000, "2026-05-05", "OUTRA")],
+    });
+    render(<ReservesPage state={state} today="2026-09-20" {...noop} />);
+    expect(
+      screen.getByText(`Não há gastos em ${LIST} nos meses já fechados, então digite o valor.`),
+    ).toBeDefined();
+    expect(screen.queryByText(/ainda não há um mês fechado/)).toBeNull();
+  });
+
+  it("conta comercial: texto e pergunta do negócio, sem a lista da casa", () => {
+    render(<ReservesPage state={stateOf({})} today="2026-09-20" {...noop} business />);
+    expect(screen.getByText(/segura o negócio num imprevisto/)).toBeDefined();
+    expect(screen.queryByText(/um mês sem renda/)).toBeNull();
+    expect(screen.getByLabelText("Quanto o negócio gasta por mês para funcionar?")).toBeDefined();
+    expect(
+      screen.getByText(/O negócio ainda não tem uma categoria de gasto essencial/),
+    ).toBeDefined();
+    expect(screen.queryByText(new RegExp(LIST))).toBeNull();
+    expect(screen.queryByText(/da casa/)).toBeNull();
+  });
+
+  describe("conta comercial com a categoria Contas", () => {
+    const CONTAS_ID = "01J9F3K2M7QX8YB4TVWZ0DCEH4";
+    const CONTAS: Category = {
+      ...ALIVE,
+      id: CONTAS_ID,
+      name: "Contas",
+      icon: "receipt",
+      color: "sky",
+      kind: "expense",
+    };
+    const withContas = (state: ReturnType<typeof stateOf>) => ({
+      ...state,
+      categories: { [CONTAS_ID]: CONTAS },
+    });
+
+    it("com mês fechado e gasto em Contas, lista só o que o negócio tem", () => {
+      const state = withContas(
+        stateOf({ transactions: [tx("c1", "expense", 80_000, "2026-08-05", CONTAS_ID)] }),
+      );
+      render(<ReservesPage state={state} today="2026-09-20" {...noop} business />);
+      expect(
+        screen.getByText(
+          "Calculamos pelo que o negócio gastou em Contas nos meses já fechados; o mês atual fica de fora.",
+        ),
+      ).toBeDefined();
+      expect(screen.queryByText(/Moradia|Saúde|Alimentação/)).toBeNull();
+    });
+
+    it("sem mês fechado, o motivo é esse e não que a categoria não vale", () => {
+      const state = withContas(
+        stateOf({ transactions: [tx("c1", "expense", 80_000, "2026-09-05", CONTAS_ID)] }),
+      );
+      render(<ReservesPage state={state} today="2026-09-20" {...noop} business />);
+      expect(
+        screen.getByText(
+          /Só meses fechados entram na conta, e ainda não há um mês fechado com gastos em Contas/,
+        ),
+      ).toBeDefined();
+      expect(screen.queryByText(/não valem para o negócio/)).toBeNull();
+    });
+
+    it("mês fechado sem gasto em Contas: diz que não há gasto nelas", () => {
+      const state = withContas(
+        stateOf({ transactions: [tx("x1", "expense", 50_000, "2026-05-05", "OUTRA")] }),
+      );
+      render(<ReservesPage state={state} today="2026-09-20" {...noop} business />);
+      expect(
+        screen.getByText(/Não há gastos do negócio em Contas nos meses já fechados/),
+      ).toBeDefined();
+    });
+  });
+});
+
 describe("ReservesPage — bordas", () => {
   afterEach(cleanup);
 
@@ -223,6 +356,21 @@ describe("ReservesPage — bordas", () => {
     };
     render(<ReservesPage state={state} today="2026-09-20" {...noop} />);
     expect(screen.getByText("Emergência coberta")).toBeDefined();
+  });
+
+  it("o chip de situação quebra para a linha de baixo em vez de estourar o card (262,5 meses em 360px)", () => {
+    const state = {
+      ...STATE,
+      reserveMovements: {
+        ...STATE.reserveMovements,
+        big: movement("big", EMERGENCY_ID, 2_000_000, "2026-08-20"),
+      },
+    };
+    render(<ReservesPage state={state} today="2026-09-20" {...noop} />);
+    const chip = screen.getByText("Emergência coberta");
+    // O happy-dom não faz layout: vale a regra que a produz (linha que quebra, chip à direita).
+    expect(chip.className).toContain("ml-auto");
+    expect(chip.parentElement?.className).toContain("flex-wrap");
   });
 
   it("emergência sem custo calculável pede para definir o custo essencial", () => {

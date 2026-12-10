@@ -34,23 +34,32 @@ const EXISTING: Debt = {
   book: "business",
 };
 
-/** Preenche as duas primeiras etapas e para na do vencimento. */
-function fillUntilDue(name = "Empréstimo", principal = "100000", balance = "60000") {
+/** Preenche as duas primeiras etapas e para na dos valores (o vencimento mora nela). */
+function fillValues(name = "Empréstimo", principal = "100000", balance = "60000") {
   field("Nome da dívida", name);
   next();
   field("Valor original", principal);
   field("Saldo atual", balance);
-  next();
 }
 
 describe("DebtSheet", () => {
-  it("tem quatro etapas: dívida, valores, vencimento e prévia", () => {
+  it("tem três etapas: dívida, valores e prévia, sem etapa só para o vencimento", () => {
     renderSheet();
-    expect(screen.getAllByRole("listitem")).toHaveLength(4);
-    for (const label of ["Dívida", "Valores", "Vencimento", "Prévia"]) {
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    for (const label of ["Dívida", "Valores", "Prévia"]) {
       expect(screen.getByRole("button", { name: label })).toBeDefined();
     }
+    expect(screen.queryByRole("button", { name: "Vencimento" })).toBeNull();
     expect(stepNow()).toBe("Dívida");
+  });
+
+  it("o vencimento e o Já quitada moram na etapa dos valores", () => {
+    renderSheet();
+    field("Nome da dívida", "Empréstimo");
+    next();
+    expect(screen.getByRole("checkbox", { name: /^Já quitada/ })).toBeDefined();
+    expect(screen.getByRole("checkbox", { name: /tem data de vencimento/i })).toBeDefined();
+    expect(screen.queryByText(/Deixe vazio/)).toBeNull();
   });
 
   it("sem nome não avança", () => {
@@ -105,13 +114,13 @@ describe("DebtSheet", () => {
     field("Saldo atual", "100000");
     expect(screen.queryByRole("alert")).toBeNull();
     next();
-    expect(stepNow()).toBe("Vencimento");
+    expect(stepNow()).toBe("Prévia");
   });
 
-  it("saldo vazio depois de editado é zero: dívida quitada", async () => {
+  it("saldo vazio depois de editado continua sendo lido como zero: dívida quitada", async () => {
     const { onSubmit } = renderSheet();
-    fillUntilDue("Empréstimo", "100000", "");
-    expect(stepNow()).toBe("Vencimento");
+    fillValues("Empréstimo", "100000", "");
+    expect(stepNow()).toBe("Valores");
     next();
     fireEvent.click(screen.getByRole("button", { name: "Salvar dívida" }));
 
@@ -119,9 +128,51 @@ describe("DebtSheet", () => {
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ balanceMinor: 0 }));
   });
 
+  it("Já quitada esconde o saldo, grava saldo zero e a prévia diz que está quitada", async () => {
+    const { onSubmit } = renderSheet();
+    field("Nome da dívida", "Empréstimo");
+    next();
+    field("Valor original", "100000");
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Já quitada/ }));
+    expect(screen.queryByLabelText("Saldo atual")).toBeNull();
+    next();
+    expect(
+      screen.getByText(/Já quitada\. Saldo de .*0,00 sobre .*1\.000,00 originais/),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar dívida" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ balanceMinor: 0 }));
+  });
+
+  it("desmarcar Já quitada devolve o saldo ao valor original", async () => {
+    const { onSubmit } = renderSheet();
+    field("Nome da dívida", "Empréstimo");
+    next();
+    field("Valor original", "100000");
+    const quitada = screen.getByRole("checkbox", { name: /^Já quitada/ });
+    fireEvent.click(quitada);
+    fireEvent.click(quitada);
+    expect((screen.getByLabelText("Saldo atual") as HTMLInputElement).value).toBe("1.000,00");
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar dívida" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ balanceMinor: 100_000 }));
+  });
+
+  it("dívida já quitada abre com Já quitada ligado e sem saldo", () => {
+    renderSheet({ editing: { ...EXISTING, balanceMinor: 0 } });
+    next();
+    expect(
+      (screen.getByRole("checkbox", { name: /^Já quitada/ }) as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(screen.queryByLabelText("Saldo atual")).toBeNull();
+  });
+
   it("o vencimento é opcional: sem ligar, não há calendário e a prévia não cita data", () => {
     renderSheet();
-    fillUntilDue();
+    fillValues();
     expect(screen.queryByRole("button", { name: "Vencimento", expanded: false })).toBeNull();
     next();
 
@@ -132,6 +183,15 @@ describe("DebtSheet", () => {
     expect(screen.getByRole("button", { name: "Salvar dívida" })).toBeDefined();
   });
 
+  it("a prévia deixa o nome longo em duas linhas em vez de cortar", () => {
+    renderSheet();
+    fillValues("Financiamento do equipamento da cozinha industrial");
+    next();
+    const nome = screen.getByText("Financiamento do equipamento da cozinha industrial");
+    expect(nome.parentElement?.className).toContain("line-clamp-2");
+    expect(nome.parentElement?.className).not.toContain("truncate");
+  });
+
   it("salvar entrega os centavos, o credor aparado e o vencimento escolhido", async () => {
     const { onSubmit, onClose } = renderSheet();
     field("Nome da dívida", "  Empréstimo ");
@@ -139,7 +199,6 @@ describe("DebtSheet", () => {
     next();
     field("Valor original", "100000");
     field("Saldo atual", "60000");
-    next();
     fireEvent.click(screen.getByRole("checkbox", { name: /tem data de vencimento/i }));
     next();
     expect(screen.getByText(/Saldo de .*600,00 sobre .*1\.000,00 originais/)).toBeDefined();
@@ -159,7 +218,7 @@ describe("DebtSheet", () => {
 
   it("sem credor e sem vencimento entrega null nos dois", async () => {
     const { onSubmit } = renderSheet();
-    fillUntilDue();
+    fillValues();
     next();
     fireEvent.click(screen.getByRole("button", { name: "Salvar dívida" }));
 
@@ -177,7 +236,7 @@ describe("DebtSheet", () => {
     const { onClose } = renderSheet({
       onSubmit: vi.fn().mockRejectedValue(new Error("disco cheio")),
     });
-    fillUntilDue();
+    fillValues();
     next();
     fireEvent.click(screen.getByRole("button", { name: "Salvar dívida" }));
 
@@ -196,7 +255,6 @@ describe("DebtSheet", () => {
     expect((screen.getByLabelText("Com quem") as HTMLInputElement).value).toBe("Banco do Povo");
     next();
     field("Saldo atual", "650000");
-    next();
     expect(screen.getByRole("checkbox", { name: /tem data de vencimento/i })).toHaveProperty(
       "checked",
       true,

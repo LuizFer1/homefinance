@@ -1,3 +1,4 @@
+import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
 import { guessDeviceName } from "../sync/device-name";
@@ -11,9 +12,10 @@ import {
   HELP_TOPICS,
   type HelpPlatform,
   type HelpStep,
+  type HelpTarget,
 } from "./content";
 import { helpLink, pendingHelp } from "./deep-link";
-import { browserFeedback, type HelpFeedback, type HelpVote } from "./feedback";
+import { plainText, splitBold } from "./plain-text";
 import {
   buildHelpEntries,
   type HelpEntry,
@@ -24,8 +26,11 @@ import {
 
 export interface HelpPageProps {
   onBack: () => void;
-  /** Voto de "Este artigo ajudou?"; injetado para o teste não tocar no armazenamento real. */
-  feedback?: HelpFeedback;
+  /**
+   * Leva o botão "Abrir …" do fim do artigo para a tela de que ele fala. Sem isto o botão não
+   * aparece (a Ajuda continua sendo só leitura).
+   */
+  onOpenTarget?: (target: HelpTarget) => void;
   /** User agent para escolher Android ou iPhone nos artigos com variante. */
   userAgent?: string;
   /** Artigos; o padrão é o conteúdo real. Injetável para o teste usar uma entrada com variantes. */
@@ -33,6 +38,23 @@ export interface HelpPageProps {
 }
 
 const CARD = "overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]";
+
+/** Texto da Ajuda com o nome de botões e telas em negrito (`**assim**`). */
+function RichText({ text }: { text: string }) {
+  return (
+    <>
+      {splitBold(text).map((part, index) =>
+        part.bold ? (
+          <strong key={index} class="font-semibold">
+            {part.text}
+          </strong>
+        ) : (
+          <Fragment key={index}>{part.text}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
 
 function ArticleRow({
   entry,
@@ -65,7 +87,7 @@ function ArticleRow({
           </span>
           {!compact && entry.answer[0] !== undefined && (
             <span class="mt-0.5 line-clamp-2 text-[13px] leading-snug text-muted">
-              {entry.answer[0]}
+              {plainText(entry.answer[0])}
             </span>
           )}
         </span>
@@ -84,9 +106,13 @@ function Steps({ steps }: { steps: readonly HelpStep[] }) {
             {index + 1}
           </span>
           <div class="min-w-0">
-            <div class="text-[15px] leading-snug font-semibold">{step.title}</div>
+            <div class="text-[15px] leading-snug font-semibold">
+              <RichText text={step.title} />
+            </div>
             {step.detail !== undefined && (
-              <div class="mt-0.5 text-sm text-muted">{step.detail}</div>
+              <div class="mt-0.5 text-sm text-muted">
+                <RichText text={step.detail} />
+              </div>
             )}
             {step.code !== undefined && (
               <code class="mt-1 block text-sm break-all text-muted">{step.code}</code>
@@ -101,21 +127,20 @@ function Steps({ steps }: { steps: readonly HelpStep[] }) {
 function Article({
   entry,
   entries,
-  feedback,
   platform,
   onPlatform,
   onBack,
   onOpen,
+  onOpenTarget,
 }: {
   entry: HelpEntry;
   entries: readonly HelpEntry[];
-  feedback: HelpFeedback;
   platform: HelpPlatform;
   onPlatform: (platform: HelpPlatform) => void;
   onBack: () => void;
   onOpen: (id: string) => void;
+  onOpenTarget?: (target: HelpTarget) => void;
 }) {
-  const [vote, setVote] = useState<HelpVote | null>(() => feedback.get(entry.id));
   const [copied, setCopied] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -137,13 +162,8 @@ function Article({
     }
   }
 
-  function answer(next: HelpVote) {
-    feedback.set(entry.id, next);
-    setVote(next);
-  }
-
   const steps = entry.variants ? entry.variants[platform] : entry.steps;
-  const related = vote === "no" ? relatedEntries(entries, entry, HELP_SUGGESTIONS) : [];
+  const related = relatedEntries(entries, entry, HELP_SUGGESTIONS);
 
   return (
     <article aria-label={entry.question}>
@@ -194,46 +214,27 @@ function Article({
         )}
         {entry.answer.map((paragraph) => (
           <p key={paragraph} class="text-[15px] leading-[1.55] text-fg text-pretty">
-            {paragraph}
+            <RichText text={paragraph} />
           </p>
         ))}
         {steps !== undefined && steps.length > 0 && <Steps steps={steps} />}
 
-        <div class={`${CARD} flex items-center gap-3 rounded-[18px] px-4 py-3.5`}>
-          <span id="ajuda-ajudou" class="flex-1 text-sm">
-            Este artigo ajudou?
-          </span>
-          {(
-            [
-              ["yes", "Sim"],
-              ["no", "Não"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={vote === value}
-              aria-describedby="ajuda-ajudou"
-              onClick={() => answer(value)}
-              class={`hf-press inline-flex h-9 min-w-11 items-center justify-center rounded-full px-3.5 text-sm font-semibold ${
-                vote === value
-                  ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_1.5px_var(--color-accent)]"
-                  : "bg-surface-2 text-fg"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {vote === "yes" && (
-          <p role="status" class="-mt-2 px-1 text-sm text-muted">
-            Que bom.
-          </p>
+        {entry.link !== undefined && onOpenTarget !== undefined && (
+          <button
+            type="button"
+            onClick={() => entry.link && onOpenTarget(entry.link.target)}
+            class="hf-press flex h-12 items-center justify-center gap-2 rounded-full bg-accent-900 px-5
+              text-[15px] font-semibold text-accent-200 shadow-[inset_0_0_0_1.5px_var(--color-accent)]"
+          >
+            {entry.link.label}
+            <Icon name="arrow-up-right" size={16} />
+          </button>
         )}
-        {vote === "no" && related.length > 0 && (
-          <section aria-label="Talvez ajude" class="-mt-2">
+
+        {related.length > 0 && (
+          <section aria-label="Não resolveu? Veja também">
             <h2 class="px-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
-              Talvez ajude
+              Não resolveu? Veja também
             </h2>
             <ul class={`mt-2.5 divide-y divide-divider ${CARD}`}>
               {related.map((other) => (
@@ -265,11 +266,12 @@ function Article({
  *
  * É uma tela de leitura, não um formulário: a regra de formulários em etapas
  * (Modal, Progress, prévia) não se aplica. O único campo é a busca, que filtra
- * a lista na hora, e o voto de "ajudou?" fica só no aparelho.
+ * a lista na hora. Não há "este artigo ajudou?": a resposta ficava só no aparelho e não ia a
+ * lugar nenhum, o que contrariava "nada daqui sai do aparelho"; no fim do artigo entra o "Não
+ * resolveu? Veja também".
  */
-export function HelpPage({ onBack, feedback, userAgent, entries: injected }: HelpPageProps) {
+export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }: HelpPageProps) {
   const entries = useMemo(() => injected ?? buildHelpEntries(), [injected]);
-  const store = useMemo(() => feedback ?? browserFeedback(), [feedback]);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [platform, setPlatform] = useState<HelpPlatform>(() => {
@@ -326,7 +328,7 @@ export function HelpPage({ onBack, feedback, userAgent, entries: injected }: Hel
         key={open.id}
         entry={open}
         entries={entries}
-        feedback={store}
+        onOpenTarget={onOpenTarget}
         platform={platform}
         onPlatform={setPlatform}
         onBack={() => setOpenId(null)}
@@ -342,18 +344,11 @@ export function HelpPage({ onBack, feedback, userAgent, entries: injected }: Hel
   );
 
   function goToChip(chip: (typeof HELP_CHIPS)[number]) {
-    const first = chip.ids?.[0];
-    const target =
-      (first !== undefined ? document.getElementById(`ajuda-${first}`) : null) ??
-      document.getElementById(`ajuda-topico-${chip.topic}`);
+    const target = document.getElementById(`ajuda-topico-${chip.topic}`);
     const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     target?.scrollIntoView?.({ block: "start", behavior: calm ? "auto" : "smooth" });
-    // O foco vai ao título da seção (ou à linha de Backup), não fica no chip.
-    const focusable =
-      first !== undefined
-        ? target?.querySelector<HTMLElement>("button")
-        : target?.querySelector<HTMLElement>("h2");
-    focusable?.focus({ preventScroll: true });
+    // O foco vai ao título da seção, não fica no chip.
+    target?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   }
 
   return (
@@ -454,13 +449,17 @@ export function HelpPage({ onBack, feedback, userAgent, entries: injected }: Hel
         </section>
       ) : (
         <>
-          <nav aria-label="Tópicos" class="mt-4 flex flex-wrap gap-2">
+          {/* Um chip por seção, na ordem delas; a fileira rola de lado em vez de ocupar a tela. */}
+          <nav
+            aria-label="Tópicos"
+            class="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]"
+          >
             {HELP_CHIPS.map((chip) => (
               <button
                 key={chip.label}
                 type="button"
                 onClick={() => goToChip(chip)}
-                class={chipClass(false)}
+                class={`${chipClass(false)} whitespace-nowrap`}
               >
                 {chip.label}
               </button>

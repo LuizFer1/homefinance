@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AppState, EMPTY_APP_STATE } from "../../domain/model/app-state";
 import { ALIVE, DELETED_AT } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
+import type { User } from "../../domain/model/user";
 import { MINUS } from "../ui/money";
 import { TransactionList } from "./transaction-list";
 
@@ -144,7 +145,7 @@ describe("TransactionList", () => {
     expect(linhas[1]?.textContent).toContain("+R$");
   });
 
-  it("estimativa leva a tag e o ~ no valor", () => {
+  it("estimativa leva a etiqueta e o valor sem ~ (a etiqueta já diz)", () => {
     const estimada = record({ id: "e", description: "Conta de luz", estimated: true });
     render(
       <TransactionList
@@ -158,7 +159,9 @@ describe("TransactionList", () => {
 
     const linhas = screen.getAllByRole("listitem");
     expect(linhas[0]?.textContent).toContain("Estimado");
-    expect(linhas[0]?.textContent).toContain(`~${MINUS}R$`);
+    expect(linhas[0]?.textContent).toContain(`${MINUS}R$`);
+    expect(linhas[0]?.textContent).not.toContain("~");
+    expect(linhas[0]?.textContent).not.toContain("aproximadamente");
     expect(linhas[1]?.textContent).not.toContain("Estimado");
     expect(linhas[1]?.textContent).not.toContain("~");
   });
@@ -233,6 +236,67 @@ describe("rotulos de categoria, forma de pagamento e cashback", () => {
     expect(screen.getByText("Sem categoria").className).toContain("text-warning-fg");
     expect(screen.queryByText(/Sem forma/)).toBeNull();
     expect(screen.queryByText(/de volta/)).toBeNull();
+  });
+
+  it("sem categoria, o detalhe e um item so e some inteiro quando nao cabe (INI-4)", () => {
+    comAtributos({ categoryId: null, paymentMethodId: "pm-viva" });
+
+    const meta = screen.getByTestId("row-meta");
+    const detalhe = screen.getByTestId("row-detail");
+    // A linha quebra e corta o que sobra: o detalhe nunca encolhe ate virar "· …".
+    expect(meta.className).toContain("flex-wrap");
+    expect(meta.className).toContain("overflow-hidden");
+    expect(detalhe.textContent).toBe("· Nubank");
+    expect(screen.getByText("Sem categoria").className).toContain("shrink-0");
+  });
+
+  it("etiquetas e aviso ficam num grupo que nao quebra: so o detalhe pode sumir (INI-4)", () => {
+    comAtributos({ categoryId: null, paymentMethodId: "pm-viva", estimated: true });
+
+    const grupo = screen.getByTestId("row-tags");
+    const detalhe = screen.getByTestId("row-detail");
+    expect(grupo.className).toContain("shrink-0");
+    expect(grupo.className).not.toContain("flex-wrap");
+    expect(grupo.textContent).toContain("Estimado");
+    expect(grupo.textContent).toContain("Sem categoria");
+    // O detalhe fica fora do grupo: e ele, e so ele, que a linha de altura fixa corta.
+    expect(grupo.contains(detalhe)).toBe(false);
+    expect(screen.getByTestId("row-meta").children[0]).toBe(grupo);
+  });
+
+  it("com categoria, o detalhe nao leva o separador solto", () => {
+    comAtributos({ categoryId: "cat-viva", paymentMethodId: "pm-viva" });
+
+    expect(screen.getByTestId("row-detail").textContent).toBe("Alimentacao · Nubank");
+  });
+});
+
+describe("descricao", () => {
+  function comDescricao(description: string) {
+    render(
+      <TransactionList
+        items={[record({ id: "d", description })]}
+        state={STATE}
+        today="2026-08-08"
+        currentUserId={null}
+        onEdit={vi.fn()}
+      />,
+    );
+    return screen.getByTestId("row-description");
+  }
+
+  it("quebra em ate duas linhas em vez de cortar numa so (#162)", () => {
+    const descricao = comDescricao("Freela de design de logotipo");
+
+    expect(descricao.textContent).toBe("Freela de design de logotipo");
+    expect(descricao.className).toContain("line-clamp-2");
+    expect(descricao.className).not.toContain("truncate");
+    // `block` depois do clamp devolve `display:block` e o teto de 2 linhas deixa de valer.
+    expect(descricao.className.split(/\s+/)).not.toContain("block");
+  });
+
+  it("palavra longa sem espaco tambem quebra, sem estourar a linha", () => {
+    expect(comDescricao("Supercalifragilisticoexpialidoso").className).toContain("break-words");
   });
 });
 
@@ -321,6 +385,51 @@ describe("autoria", () => {
       "--color-tag-slate",
     );
     expect(screen.queryByTestId("author-name")).toBeNull();
+  });
+});
+
+describe("autoria com uma pessoa so", () => {
+  const AUTOR = "01J9F3K2M7QX8YB4TVWZ0DCEHU";
+  const APAGADA = "01J9F3K2M7QX8YB4TVWZ0DCEHV";
+  const user = (id: string, name: string, deletedAt: string | null = null): User => ({
+    id,
+    name,
+    color: "teal",
+    avatar: null,
+    ...ALIVE,
+    deletedAt,
+  });
+
+  function lista(users: AppState["users"]) {
+    render(
+      <TransactionList
+        items={[record({ id: "a", userId: AUTOR })]}
+        state={{ ...STATE, users }}
+        today="2026-08-08"
+        currentUserId={AUTOR}
+        onEdit={vi.fn()}
+      />,
+    );
+  }
+
+  it("com um perfil so, a linha nao repete selo nem nome (INI-5)", () => {
+    lista({ [AUTOR]: user(AUTOR, "Luiz") });
+
+    expect(screen.queryByTestId("author-avatar")).toBeNull();
+    expect(screen.queryByTestId("author-name")).toBeNull();
+  });
+
+  it("perfil apagado nao conta como segunda pessoa", () => {
+    lista({ [AUTOR]: user(AUTOR, "Luiz"), [APAGADA]: user(APAGADA, "Ana", DELETED_AT) });
+
+    expect(screen.queryByTestId("author-avatar")).toBeNull();
+  });
+
+  it("com dois perfis vivos, o selo volta", () => {
+    lista({ [AUTOR]: user(AUTOR, "Luiz"), [APAGADA]: user(APAGADA, "Ana") });
+
+    expect(screen.getByTestId("author-avatar")).toBeDefined();
+    expect(screen.getByTestId("author-name").textContent).toBe("Você");
   });
 });
 

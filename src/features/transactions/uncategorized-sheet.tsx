@@ -8,7 +8,7 @@ import { suggestionsFor, uncategorized } from "../../domain/projections/uncatego
 import { describeError } from "../session/session";
 import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { SummaryChip } from "../ui/summary-chip";
@@ -120,13 +120,18 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
       <p class="-mt-1 text-sm text-muted">Lançamentos sem categoria</p>
 
       {items.length === 0 ? (
-        <div class="mt-6">
-          <h3 class="text-lg font-medium">Tudo classificado</h3>
-          <p class={HINT}>Nenhum lançamento está sem categoria.</p>
-          <div class="mt-5">
-            <Button onClick={onClose}>Fechar</Button>
+        <>
+          <div class="mt-6">
+            <h3 class="text-lg font-medium">Tudo classificado</h3>
+            <p class={HINT}>Nenhum lançamento está sem categoria.</p>
           </div>
-        </div>
+          {/* No rodapé, como em toda etapa: um "Fechar" solto no corpo deixava o sheet meio vazio. */}
+          <SheetFooter>
+            <Button class="flex-1" onClick={onClose}>
+              Fechar
+            </Button>
+          </SheetFooter>
+        </>
       ) : (
         <>
           <div class="mt-3">
@@ -170,12 +175,23 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                           <CheckMark checked={picked.has(item.id)} />
                           <DashedTile />
                           <span class="min-w-0 flex-1">
-                            <span class="block truncate text-[15px] font-medium">
+                            {/* Duas linhas: "Uber viagem …" três vezes não diz qual é qual. */}
+                            <span class="line-clamp-2 text-[15px] font-medium break-words">
                               {item.description}
                             </span>
-                            <span class="mt-0.5 block truncate text-[13px] text-muted">
-                              {dayMonth(item.occurredOn)}
-                              {suggestionName != null && ` · sugestão: ${suggestionName}`}
+                            <span class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-muted">
+                              <span class="shrink-0 whitespace-nowrap">
+                                {dayMonth(item.occurredOn)}
+                              </span>
+                              {suggestionName != null && (
+                                <span
+                                  data-testid="suggestion-chip"
+                                  title={`Sugestão: ${suggestionName}`}
+                                  class="max-w-full truncate rounded-full bg-surface-3 px-2 py-0.5 text-xs font-medium text-fg"
+                                >
+                                  → {suggestionName}
+                                </span>
+                              )}
                             </span>
                           </span>
                           <span
@@ -204,19 +220,27 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                       tipo.
                     </p>
                   ) : (
-                    <div class="mt-2 flex flex-wrap gap-2">
-                      {categories.map((category) => (
-                        <CategoryChip
-                          key={category.id}
-                          group="uncategorized-category"
-                          name={category.name}
-                          icon={category.icon}
-                          color={category.color}
-                          checked={value === category.id}
-                          onSelect={() => setChosen(category.id)}
-                        />
-                      ))}
-                    </div>
+                    <>
+                      {/* Sem a dica, a lista curta (só "Ambos") parecia categorias sumidas. */}
+                      {kinds.size > 1 && (
+                        <p data-testid="mixed-kinds-hint" class={HINT}>
+                          Você marcou receita e despesa: só aparecem categorias que servem aos dois.
+                        </p>
+                      )}
+                      <div class="mt-2 flex flex-wrap gap-2">
+                        {categories.map((category) => (
+                          <CategoryChip
+                            key={category.id}
+                            group="uncategorized-category"
+                            name={category.name}
+                            icon={category.icon}
+                            color={category.color}
+                            checked={value === category.id}
+                            onSelect={() => setChosen(category.id)}
+                          />
+                        ))}
+                      </div>
+                    </>
                   )}
                   {common !== null && value === common && chosen === null && (
                     <p class={HINT}>Sugerida pelo seu histórico. Confirme para aplicar.</p>
@@ -246,11 +270,11 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                         class="flex min-h-[60px] items-center gap-3 border-b border-divider py-3 last:border-b-0"
                       >
                         <span class="min-w-0 flex-1">
-                          <span class="block truncate text-[15px] font-medium">
+                          <span class="line-clamp-2 text-[15px] font-medium break-words">
                             {item.description}
                           </span>
-                          <span class="mt-0.5 block truncate text-[13px] text-muted">
-                            {dayMonth(item.occurredOn)} · Sem categoria → {chosenCategory.name}
+                          <span class="mt-0.5 line-clamp-2 text-[13px] text-muted break-words">
+                            {dayMonth(item.occurredOn)} · → {chosenCategory.name}
                           </span>
                         </span>
                         <span
@@ -273,16 +297,16 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
           </div>
 
           <SheetFooter>
-            <Button
-              variant="secondary"
-              onClick={() => (current === 0 ? onClose() : goTo(current - 1))}
-            >
-              {current === 0 ? "Fechar" : "Voltar"}
-            </Button>
+            {current === 0 ? (
+              <Button variant="secondary" onClick={onClose}>
+                Cancelar
+              </Button>
+            ) : (
+              <FooterBack compact={current === 2} onClick={() => goTo(current - 1)} />
+            )}
             {current < 2 ? (
               <Button
                 key="avancar"
-                icon="arrow-right"
                 class="flex-1"
                 disabled={current >= maxReachable}
                 onClick={() => goTo(current + 1)}
@@ -298,7 +322,7 @@ export function UncategorizedSheet({ state, onApply, onClose, ids }: Uncategoriz
                 disabled={busy}
                 onClick={apply}
               >
-                Aplicar categoria ({selected.length})
+                Aplicar categoria
               </Button>
             )}
           </SheetFooter>

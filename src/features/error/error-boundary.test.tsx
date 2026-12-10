@@ -26,10 +26,17 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Caixa({ resetKey }: { resetKey?: string }) {
+function Caixa({
+  resetKey,
+  onFailedChange,
+}: {
+  resetKey?: string;
+  onFailedChange?: (failed: boolean) => void;
+}) {
   return (
     <ErrorBoundary
       resetKey={resetKey}
+      onFailedChange={onFailedChange}
       fallback={({ error, reset }) => (
         <div>
           <p>falhou: {error instanceof Error ? error.message : String(error)}</p>
@@ -101,6 +108,35 @@ describe("ErrorBoundary", () => {
     render(<Caixa />);
 
     expect(screen.getByText("falhou:")).toBeDefined();
+  });
+
+  it("avisa quando o fallback entra e quando sai (tentar de novo e troca de tela)", () => {
+    const avisos: boolean[] = [];
+    const { rerender } = render(
+      <Caixa resetKey="inicio" onFailedChange={(failed) => avisos.push(failed)} />,
+    );
+    expect(avisos).toEqual([true]);
+
+    quebrado.valor = false;
+    fireEvent.click(screen.getByRole("button", { name: "de novo" }));
+    expect(avisos).toEqual([true, false]);
+
+    quebrado.valor = true;
+    rerender(<Caixa resetKey="reservas" onFailedChange={(failed) => avisos.push(failed)} />);
+    // A tela nova também quebra: pode haver um "false" no meio, o que vale é o último aviso.
+    expect(avisos.at(-1)).toBe(true);
+
+    quebrado.valor = false;
+    rerender(<Caixa resetKey="inicio" onFailedChange={(failed) => avisos.push(failed)} />);
+    expect(avisos.at(-1)).toBe(false);
+  });
+
+  it("sem erro, não avisa nada", () => {
+    quebrado.valor = false;
+    const onFailedChange = vi.fn();
+    render(<Caixa onFailedChange={onFailedChange} />);
+
+    expect(onFailedChange).not.toHaveBeenCalled();
   });
 
   it("sem erro, só repassa os filhos", () => {

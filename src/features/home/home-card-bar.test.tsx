@@ -134,4 +134,14 @@ describe("Home: barra por cartão", () => {
 
     expect(onOpenInvoices).toHaveBeenCalledOnce();
   });
+
+  it("o botão Faturas tem alvo de 44 px sem crescer o card (-my compensa o min-h)", () => {
+    renderHome([salary, onCard("a", 1_000, "nu")], [nu], vi.fn());
+
+    const { className } = screen.getByRole("button", { name: "Faturas" });
+    // 44 px de alvo (min-h-11) menos 2 x 14 px de margem negativa = 16 px na linha: a altura
+    // do card é a de antes. Medido no navegador, o happy-dom não tem layout.
+    expect(className).toContain("min-h-11");
+    expect(className).toContain("-my-3.5");
+  });
 });

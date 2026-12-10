@@ -96,7 +96,7 @@ describe("RecoverySheet", () => {
 
   it("prévia mostra as duas escolhas; o botão grava recriadas e não recriadas num lote", async () => {
     const { onApply, onClose } = renderSheet();
-    fireEvent.click(screen.getByLabelText("Recriar Aluguel de 05 mai/2026"));
+    fireEvent.click(screen.getByLabelText("Recriar Aluguel de 05 Mai 2026"));
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
 
     expect(screen.getByRole("list", { name: "Recriar (2)" })).toBeDefined();
@@ -136,7 +136,7 @@ describe("RecoverySheet", () => {
     const { onApply } = renderSheet(undefined, [...LOST, reparada]);
 
     expect(screen.getByText(/apagados em outro aparelho/)).toBeDefined();
-    const box = screen.getByLabelText("Recriar Salário de 05 jun/2026") as HTMLInputElement;
+    const box = screen.getByLabelText("Recriar Salário de 05 Jun 2026") as HTMLInputElement;
     expect(box.checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(screen.getByRole("button", { name: "Recriar 3 lançamentos" }));

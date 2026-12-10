@@ -248,6 +248,36 @@ describe("ReserveDetail", () => {
     expect(screen.getByText("Prazo · jul 2027")).toBeDefined();
   });
 
+  it("plano mensal da caixinha: valor e dia numa linha, e Alterar abre o formulário na Meta", () => {
+    const state = {
+      ...STATE,
+      reserves: {
+        ...STATE.reserves,
+        [NO_TARGET_ID]: {
+          ...(STATE.reserves[NO_TARGET_ID] as (typeof STATE.reserves)[string]),
+          recurring: { amountMinor: 83_400, day: 9, since: "2026-09" },
+        },
+      },
+    };
+    const onEdit = vi.fn();
+    render(
+      <ReserveDetail
+        state={state}
+        reserveId={NO_TARGET_ID}
+        today="2026-09-20"
+        {...noop}
+        onEdit={onEdit}
+      />,
+    );
+    // Uma linha só, sem o "no dia" que deixava o "9" órfão.
+    expect(screen.getByText(/^R\$\s?834,00 · todo dia 9$/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Alterar" }));
+    expect(onEdit).toHaveBeenLastCalledWith("Meta");
+    // O lápis continua abrindo no começo.
+    fireEvent.click(screen.getByRole("button", { name: "Editar reserva" }));
+    expect(onEdit).toHaveBeenLastCalledWith();
+  });
+
   it("botões chamam os callbacks", () => {
     const cbs = {
       onDeposit: vi.fn(),

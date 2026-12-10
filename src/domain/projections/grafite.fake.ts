@@ -244,3 +244,39 @@ export function grafiteState(): AppState {
     reserveMovements: byId(movements),
   });
 }
+
+/**
+ * Vetor "gastos únicos" (issue #153, par HubFinance#85): dezembro, dia 9, com aluguel
+ * (R$ 1.800) e mensalidade (R$ 1.299) lançados como despesa **comum** no dia 9, seis
+ * gastos pequenos e o salário. Sem recorrência. Valores em centavos:
+ *
+ * - avulsos até hoje, em ordem: 2500, 3200, 4500, 6000, 8900, 12000, 129900, 180000;
+ *   mediana inferior = a[3] = 6000, limite = 10 × 6000 = 60000;
+ * - únicos = 129900 + 180000 = 309900; do dia a dia = 37100;
+ * - média = round(37100 ÷ 9) = 4122; projetado = round(37100 × 22 ÷ 9) = 90689;
+ * - despesa lançada 347000; prevista 347000 + 90689 = 437689; receita 600000;
+ * - sobra prevista = 162311 (sem a regra seriam −595222: o "vão faltar" que não existe).
+ *
+ * O hub passa a mesma fixture pelo mesmo teste: o `expected_surplus` é 162311.
+ */
+export const ONE_OFF_TODAY = "2026-12-09";
+
+export function oneOffState(): AppState {
+  const rows: Transaction[] = [
+    tx("1205-1-SALARIO", "income", 600_000, "2026-12-05", null, { userId: UL }),
+    spend("1202-1-PADARIA", "Padaria", 2_500, "2026-12-02", CAT.conforto, UL),
+    spend("1203-1-UBER", "Uber", 3_200, "2026-12-03", CAT.transporte, UL),
+    spend("1204-1-CAFE", "Café", 4_500, "2026-12-04", CAT.conforto, UL),
+    spend("1206-1-FEIRA", "Feira", 6_000, "2026-12-06", CAT.mercado, UL),
+    spend("1208-1-MERCADO", "Mercado", 8_900, "2026-12-08", CAT.mercado, UL),
+    spend("1208-2-JANTAR", "Jantar", 12_000, "2026-12-08", CAT.conforto, UL),
+    spend("1209-1-ALUGUEL", "Aluguel", 180_000, "2026-12-09", CAT.contas, UL),
+    spend("1209-2-MENSALIDADE", "Mensalidade", 129_900, "2026-12-09", CAT.contas, UL),
+  ];
+  return structuredClone({
+    ...EMPTY_APP_STATE,
+    users: byId(users),
+    categories: byId(categories),
+    transactions: byId(rows),
+  });
+}

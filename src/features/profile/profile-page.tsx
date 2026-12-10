@@ -6,8 +6,10 @@ import { Icon } from "../icons/icon";
 import { describeError } from "../session/session";
 import { Button, OUTLINE } from "../ui/button";
 import { FIELD_PAGE, LABEL } from "../ui/field";
+import { Field } from "../ui/form-field";
 import { PageHeader } from "../ui/page-header";
 import { Swatches } from "../ui/swatches";
+import { useFieldFocus } from "../ui/use-field-focus";
 import { Avatar } from "./avatar-view";
 import type { ProfileStore } from "./store";
 
@@ -57,6 +59,9 @@ export function ProfilePage({
   const [color, setColor] = useState<ColorToken>(() => asColorToken(profile.color));
   const [avatar, setAvatar] = useState<string | null>(profile.avatar);
   const [problem, setProblem] = useState<string | null>(null);
+  // Tocou "Salvar" sem nome: o erro mora sob o campo e some quando ele é preenchido.
+  const [nameBlocked, setNameBlocked] = useState(false);
+  const requestFocus = useFieldFocus();
   const [saving, setSaving] = useState(false);
 
   const trimmed = name.trim();
@@ -86,7 +91,9 @@ export function ProfilePage({
   async function handleSubmit(event: Event) {
     event.preventDefault();
     if (trimmed === "") {
-      setProblem("Informe seu nome.");
+      setProblem(null);
+      setNameBlocked(true);
+      requestFocus("profile-name");
       return;
     }
 
@@ -111,7 +118,21 @@ export function ProfilePage({
 
       <form onSubmit={handleSubmit} class="mt-6">
         <div class="flex flex-col items-center gap-3.5">
-          <span class="relative shrink-0">
+          {/* Um seletor só: o avatar e o botão são dois rótulos dele (`for`), e o selo de câmera
+              deixa de parecer um botão que não faz nada. */}
+          <input
+            id="profile-photo"
+            type="file"
+            accept="image/*"
+            aria-label="Escolher foto"
+            onChange={handleFile}
+            class="peer sr-only"
+          />
+          <label
+            for="profile-photo"
+            class="relative shrink-0 cursor-pointer rounded-full peer-focus-visible:outline-2
+              peer-focus-visible:outline-offset-4 peer-focus-visible:outline-accent"
+          >
             <Avatar name={trimmed || profile.name} color={color} avatar={avatar} size={112} />
             <span
               aria-hidden="true"
@@ -120,22 +141,12 @@ export function ProfilePage({
             >
               <Icon name="camera" size={18} />
             </span>
-          </span>
+          </label>
           <div class="min-w-0 text-center">
             <div class="flex flex-wrap justify-center gap-2">
-              <label
-                class={`${OUTLINE} cursor-pointer has-[:focus-visible]:outline-2
-                  has-[:focus-visible]:outline-accent`}
-              >
+              <label for="profile-photo" class={`${OUTLINE} cursor-pointer`}>
                 <Icon name="image" size={16} />
                 {avatar === null ? "Escolher foto" : "Trocar foto"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  aria-label="Escolher foto"
-                  onChange={handleFile}
-                  class="sr-only"
-                />
               </label>
               {avatar !== null && (
                 <Button variant="outline" onClick={() => setAvatar(null)}>
@@ -147,20 +158,24 @@ export function ProfilePage({
           </div>
         </div>
 
-        <div class="mt-8">
-          <label class={LABEL} for="profile-name">
-            Seu nome
-          </label>
-          <input
-            id="profile-name"
-            name="name"
-            type="text"
-            autocomplete="off"
-            class={`${FIELD_PAGE} mt-2`}
-            value={name}
-            onInput={(event) => setName(event.currentTarget.value)}
-          />
-        </div>
+        <Field
+          id="profile-name"
+          label="Seu nome"
+          error={nameBlocked && trimmed === "" ? "Informe seu nome." : null}
+          class="mt-8"
+        >
+          {(control) => (
+            <input
+              {...control}
+              name="name"
+              type="text"
+              autocomplete="off"
+              class={FIELD_PAGE}
+              value={name}
+              onInput={(event) => setName(event.currentTarget.value)}
+            />
+          )}
+        </Field>
 
         <div class="mt-7">
           <p class={LABEL}>Sua cor</p>

@@ -1,5 +1,6 @@
 import type { MonthTotals } from "../../domain/projections/breakdown";
 import type { SurplusAverage } from "../../domain/projections/insights";
+import { hideValues } from "../privacy/privacy";
 import { MINUS, wholeBRL } from "../ui/money";
 import { BarChart } from "./bar-chart";
 import { ListSheet } from "./list-sheet";
@@ -47,7 +48,8 @@ export function HistorySheet({ open, bars, average, partialMonth, onClose }: His
             <div class="mt-4 rounded-2xl bg-surface-2 px-3.5 py-3">
               <p class="text-xs text-muted">Sobra média</p>
               <p class="hf-num mt-1 text-lg font-semibold">
-                {average.averageMinor < 0 ? MINUS : ""}
+                {/* Sem o menos com os valores ocultos: o sinal diria se sobrou ou faltou (INI-8). */}
+                {average.averageMinor < 0 && !hideValues.value ? MINUS : ""}
                 {wholeBRL(Math.abs(average.averageMinor))}
               </p>
             </div>

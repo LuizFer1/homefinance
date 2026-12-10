@@ -8,6 +8,7 @@ import {
   monthLabelLong,
   monthLabelShort,
   monthOf,
+  monthYearLabel,
   shortDate,
   weekdayShort,
 } from "./periods";
@@ -70,6 +71,12 @@ describe("rótulos", () => {
   it("escreve por extenso com o ano", () => {
     expect(monthLabelLong("2026-08")).toBe("agosto de 2026");
     expect(monthLabelLong("2025-03")).toBe("março de 2025");
+  });
+
+  it("mês curto com inicial maiúscula e ano: 'Dez 2026'", () => {
+    expect(monthYearLabel("2026-12")).toBe("Dez 2026");
+    expect(monthYearLabel("2027-01")).toBe("Jan 2027");
+    expect(monthYearLabel("2026-13")).toBe("");
   });
 
   it("devolve rótulo vazio para mês fora de 1..12", () => {

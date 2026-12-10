@@ -65,6 +65,31 @@ describe("ErrorScreen", () => {
     expect(detalhes?.textContent).toContain("valor inesperado");
   });
 
+  it("uma linha de ajuda sob cada botão diz a diferença entre os dois", () => {
+    tela();
+
+    const tentar = screen.getByRole("button", { name: "Tentar de novo" }).parentElement;
+    const recarregar = screen.getByRole("button", { name: "Recarregar" }).parentElement;
+    expect(tentar?.textContent).toMatch(/Desenha esta tela outra vez/);
+    expect(recarregar?.textContent).toMatch(/Abre o app do zero/);
+  });
+
+  it("na raiz há só a linha de ajuda do Recarregar", () => {
+    tela({ variant: "root", onRetry: undefined });
+
+    expect(screen.queryByText(/Desenha esta tela outra vez/)).toBeNull();
+    expect(screen.getByText(/Abre o app do zero/)).toBeDefined();
+  });
+
+  it("o alvo de toque do Detalhes do erro é o summary, com altura de verdade", () => {
+    tela();
+
+    const summary = screen.getByText("Detalhes do erro");
+    expect(summary.tagName).toBe("SUMMARY");
+    expect(summary.className.split(" ")).toContain("block");
+    expect(summary.className).toContain("py-3.5");
+  });
+
   it("Tentar de novo e Recarregar chamam os callbacks", () => {
     const props = tela();
 
@@ -95,14 +120,28 @@ describe("ErrorScreen", () => {
     expect(onExport).toHaveBeenCalledTimes(1);
   });
 
-  it("mostra o motivo quando o export falha", async () => {
-    tela({ onExport: vi.fn(() => Promise.reject(new Error("banco indisponivel"))) });
+  it("mostra o motivo em português quando o export falha, sem a mensagem crua", async () => {
+    const quota = new Error("The quota has been exceeded.");
+    quota.name = "QuotaExceededError";
+    tela({ onExport: vi.fn(() => Promise.reject(quota)) });
+
+    fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("alert").at(-1)?.textContent).toMatch(
+        /^Não foi possível gerar o arquivo\. Não há espaço livre/,
+      ),
+    );
+  });
+
+  it("export com erro desconhecido cai no texto padrão, nunca no inglês cru", async () => {
+    tela({ onExport: vi.fn(() => Promise.reject(new Error("e.slice is not a function"))) });
 
     fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
 
     await waitFor(() =>
       expect(screen.getAllByRole("alert").at(-1)?.textContent).toBe(
-        "Não foi possível gerar o arquivo. banco indisponivel",
+        "Não foi possível gerar o arquivo. Tente de novo; se continuar, veja os detalhes do erro.",
       ),
     );
   });

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { stableEntityIdV2 } from "../../domain/ids/stable-id";
 import type { TextItem } from "../../domain/import/lines";
@@ -128,6 +128,66 @@ describe("ImportSheet", () => {
     ).toBe(true);
   });
 
+  describe("esqueleto das três fases", () => {
+    const etapas = () =>
+      within(screen.getByRole("list", { name: "Etapas" }))
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label"));
+    const atual = () =>
+      screen
+        .getByRole("list", { name: "Etapas" })
+        .querySelector("[aria-current='step']")
+        ?.getAttribute("aria-label");
+    const titulo = () => screen.getByText("Importar fatura ou extrato");
+
+    it("a escolha tem Progress de três etapas, título fixo e Escolher PDF no rodapé com Cancelar", () => {
+      const { onClose } = renderSheet(vi.fn());
+      expect(etapas()).toEqual(["Arquivo", "Revisar", "Resumo"]);
+      expect(atual()).toBe("Arquivo");
+      expect(titulo()).toBeDefined();
+      // Sem subtítulo com o nome da etapa: ele mora só no aria-label do Progress (#179, TRV-5).
+      expect(screen.queryByText("Tipo, forma de pagamento e arquivo")).toBeNull();
+      // O primário é o do rodapé, não um botão solto no corpo.
+      const escolher = screen.getByRole("button", { name: "Escolher PDF" });
+      expect(escolher.className).toContain("bg-highlight");
+      // Mesma linha de rodapé do Cancelar.
+      expect(escolher.parentElement).toBe(
+        screen.getByRole("button", { name: "Cancelar" }).parentElement,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("revisar e resumo mantêm o mesmo título e avançam o Progress", async () => {
+      const { onImport } = renderSheet(() => Promise.resolve(itemsOf(LINES)));
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      expect(titulo()).toBeDefined();
+      expect(screen.queryByText("Revisar linha a linha")).toBeNull();
+      expect(screen.queryByText("Revisar linha a linha: confira antes de salvar")).toBeNull();
+      expect(atual()).toBe("Revisar");
+
+      onImport.mockResolvedValue({ transactions: 3, series: 1, confirmed: 0 });
+      fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
+      await screen.findByLabelText("Resumo da importação");
+      expect(titulo()).toBeDefined();
+      expect(atual()).toBe("Resumo");
+      expect(screen.queryByText("Resumo da importação", { selector: "p" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Concluir" })).toBeDefined();
+    });
+
+    it("da revisão, a etapa Arquivo volta à escolha", async () => {
+      renderSheet(() => Promise.resolve(itemsOf(LINES)));
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Arquivo" }));
+
+      expect(atual()).toBe("Arquivo");
+      expect(screen.getByRole("button", { name: "Escolher PDF" })).toBeDefined();
+    });
+  });
+
   it("lê, sugere categoria, desmarca o pagamento e importa só o marcado", async () => {
     const { onImport } = renderSheet(() => Promise.resolve(itemsOf(LINES)));
     pickFile();
@@ -157,6 +217,33 @@ describe("ImportSheet", () => {
     expect(plan.series).toHaveLength(1);
   });
 
+  it("cada fase abre no topo do sheet, mesmo com a revisão rolada até o fim (#186)", async () => {
+    const onImport = vi.fn().mockResolvedValue({ transactions: 3, series: 1, confirmed: 0 });
+    render(
+      // O Modal real rola neste contêiner; o teste usa o mesmo marcador.
+      <div data-sheet-body="">
+        <ImportSheet
+          state={stateWith()}
+          today="2026-10-01"
+          readPdf={() => Promise.resolve(itemsOf(LINES))}
+          onImport={onImport}
+          onClose={vi.fn()}
+        />
+      </div>,
+    );
+    pickFile();
+    await screen.findByRole("list", { name: "Lançamentos encontrados" });
+
+    const corpo = document.querySelector("[data-sheet-body]") as HTMLElement;
+    corpo.scrollTop = 666;
+    expect(corpo.scrollTop).toBe(666);
+
+    fireEvent.click(screen.getByRole("button", { name: "Importar 2" }));
+    await screen.findByText("3 lançamentos importados");
+
+    expect(corpo.scrollTop).toBe(0);
+  });
+
   it("pede a senha de PDF protegido e tenta de novo com ela", async () => {
     const readPdf = vi
       .fn<ReadPdf>()
@@ -170,6 +257,26 @@ describe("ImportSheet", () => {
 
     await screen.findByRole("list", { name: "Lançamentos encontrados" });
     expect(readPdf.mock.calls[1]?.[1]).toBe("123");
+  });
+
+  it("PDF inválido vira texto em português, sem a mensagem do pdf.js", async () => {
+    const invalido = new Error("Invalid PDF structure.");
+    invalido.name = "InvalidPDFException";
+    renderSheet(() => Promise.reject(invalido));
+    pickFile();
+
+    const aviso = (await screen.findByRole("alert")).textContent ?? "";
+    expect(aviso).toMatch(/não parece ser um PDF válido/);
+    expect(aviso).not.toMatch(/Invalid PDF/);
+  });
+
+  it("erro desconhecido na leitura não vaza a mensagem crua", async () => {
+    renderSheet(() => Promise.reject(new Error("e.slice is not a function")));
+    pickFile();
+
+    const aviso = (await screen.findByRole("alert")).textContent ?? "";
+    expect(aviso).toMatch(/Não foi possível ler este PDF/);
+    expect(aviso).not.toMatch(/slice/);
   });
 
   it("distingue leitor não baixado de versão velha", async () => {
@@ -196,6 +303,22 @@ describe("ImportSheet", () => {
     expect(screen.getByText("Já importado")).toBeDefined();
   });
 
+  it("parcela tem um selo só (3/10) no lugar de Nova, e a avulsa segue com Nova (#178)", async () => {
+    renderSheet(() => Promise.resolve(itemsOf(LINES)));
+    pickFile();
+    const lista = await screen.findByRole("list", { name: "Lançamentos encontrados" });
+
+    // Os dois selos juntos empurravam a categoria para uma terceira linha em 360px.
+    const linhas = within(lista).getAllByRole("listitem");
+    const parcela = linhas.find((li) => li.textContent?.includes("3/10"));
+    const avulsa = linhas.find((li) => li.textContent?.includes("IFOOD"));
+    if (parcela === undefined || avulsa === undefined) throw new Error("linhas não achadas");
+    expect(within(parcela).queryByText("Nova")).toBeNull();
+    // O leitor de tela ainda ouve que a parcela é nova.
+    expect(parcela.textContent).toContain("Nova, parcela");
+    expect(within(avulsa).getByText("Nova")).toBeDefined();
+  });
+
   it("sugere confirmar a estimativa da mesma categoria e mês, e a linha não vira lançamento", async () => {
     const estimada: Transaction = {
       ...PAST,
@@ -216,7 +339,12 @@ describe("ImportSheet", () => {
       "Estimativa que IFOOD *RESTAURANTE confirma",
     )) as HTMLSelectElement;
     expect(select.value).toBe("T-EST");
-    expect(screen.getByText(/confirma Delivery do mês · set\/2026/)).toBeDefined();
+    // Mesmo ano da linha: o selo diz só o mês, e o ano fica na opção do seletor.
+    expect(screen.getByText("confirma Delivery do mês · Set")).toBeDefined();
+    // Vinculada, a categoria é a da série: continua na linha, mas só como ícone e travada.
+    const categoria = screen.getByLabelText("Categoria de IFOOD *RESTAURANTE") as HTMLSelectElement;
+    expect(categoria.disabled).toBe(true);
+    expect(categoria.parentElement?.className).toContain("w-7");
 
     fireEvent.click(screen.getByRole("button", { name: "Importar 2" }));
 
@@ -226,6 +354,50 @@ describe("ImportSheet", () => {
     expect(plan.confirmations).toEqual([
       expect.objectContaining({ transactionId: "T-EST", amountMinor: 4590 }),
     ]);
+  });
+
+  it("vinculada à mão a uma série de outra categoria, o ícone e o seletor mostram a da série (#178)", async () => {
+    const CONTAS: Category = {
+      ...ALIVE,
+      id: "CONTAS",
+      name: "Contas",
+      icon: "lightning",
+      color: "sky",
+      kind: "expense",
+    };
+    // Série em Contas, e a linha do PDF adivinha Alimentação: sem vínculo automático (categorias
+    // diferentes), a pessoa vincula pelo seletor.
+    const luz: Transaction = {
+      ...PAST,
+      id: "T-LUZ",
+      description: "Conta de luz",
+      categoryId: "CONTAS",
+      occurredOn: "2026-09-10",
+      recurrenceId: "SERIE-LUZ",
+      occurrenceKey: "SERIE-LUZ:2026-09",
+      estimated: true,
+    };
+    renderSheet(
+      () => Promise.resolve(itemsOf(LINES)),
+      stateWith({
+        categories: { [FOOD.id]: FOOD, [CONTAS.id]: CONTAS },
+        transactions: { [PAST.id]: PAST, [luz.id]: luz },
+      }),
+    );
+    pickFile();
+
+    const vinculo = (await screen.findByLabelText(
+      "Estimativa que IFOOD *RESTAURANTE confirma",
+    )) as HTMLSelectElement;
+    const categoria = screen.getByLabelText("Categoria de IFOOD *RESTAURANTE") as HTMLSelectElement;
+    expect(categoria.value).toBe("ALIM");
+
+    fireEvent.change(vinculo, { target: { value: "T-LUZ" } });
+
+    const vinculada = screen.getByLabelText("Categoria de IFOOD *RESTAURANTE") as HTMLSelectElement;
+    expect(vinculada.disabled).toBe(true);
+    // O que a leitura adivinhou (Alimentação) deixa de aparecer: vale a categoria da série.
+    expect(vinculada.value).toBe("CONTAS");
   });
 
   it("lugar do id com outro fato: 'Talvez já importado', desmarcada e marcável; marcada vai para v2", async () => {
@@ -286,6 +458,61 @@ describe("ImportSheet", () => {
     expect(box.disabled).toBe(true);
   });
 
+  describe("linha da revisão (#178)", () => {
+    async function abrir() {
+      const view = renderSheet(() => Promise.resolve(itemsOf(LINES)));
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      return view;
+    }
+    const linha = (nome: string) =>
+      screen.getByLabelText(`Importar ${nome}`).closest("li") as HTMLElement;
+
+    it("a descrição é texto em Inter de até duas linhas, e a data sai como '12 set'", async () => {
+      await abrir();
+      const item = linha("IFOOD *RESTAURANTE");
+      const botao = within(item).getByRole("button", {
+        name: "Editar descrição de IFOOD *RESTAURANTE",
+      });
+      const texto = botao.querySelector("span") as HTMLElement;
+      expect(texto.textContent).toBe("IFOOD *RESTAURANTE");
+      expect(texto.className).toContain("line-clamp-2");
+      expect(item.innerHTML).not.toContain("font-mono");
+      expect(within(item).getByText("12 set")).toBeDefined();
+      expect(item.textContent).not.toMatch(/\d\d\/\d\d\/\d\d/);
+    });
+
+    it("tocar na descrição abre o campo, e sair dele guarda o texto novo", async () => {
+      const { onImport } = await abrir();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Editar descrição de IFOOD *RESTAURANTE" }),
+      );
+      const campo = screen.getByLabelText("Descrição") as HTMLInputElement;
+      expect(campo.value).toBe("IFOOD *RESTAURANTE");
+      fireEvent.input(campo, { target: { value: "Almoço de domingo" } });
+      fireEvent.blur(campo);
+
+      expect(screen.queryByLabelText("Descrição")).toBeNull();
+      expect(screen.getByText("Almoço de domingo")).toBeDefined();
+      onImport.mockResolvedValue({ transactions: 1, series: 0, confirmed: 0 });
+      fireEvent.click(screen.getByRole("button", { name: /^Importar \d/ }));
+      await screen.findByLabelText("Resumo da importação");
+      expect(onImport.mock.calls[0]?.[0].transactions[0].draft.description).toBe(
+        "Almoço de domingo",
+      );
+    });
+
+    it("linha que já existe não oferece o lápis", async () => {
+      const state = stateWith(importedBefore([LINES[0] ?? "", LINES[1] ?? ""]));
+      renderSheet(() => Promise.resolve(itemsOf(LINES)), state);
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      const item = linha("IFOOD *RESTAURANTE");
+      expect(within(item).queryByRole("button", { name: /Editar descrição/ })).toBeNull();
+      expect(within(item).getByText("IFOOD *RESTAURANTE")).toBeDefined();
+    });
+  });
+
   it("resumo final conta importadas, já existentes e não interpretadas com o motivo", async () => {
     const lines = [...LINES, "99/99 LOJA QUEBRADA 10,00", "12/09 SEM VALOR AQUI"];
     const state = stateWith(importedBefore([LINES[0] ?? "", LINES[1] ?? ""]));
@@ -297,9 +524,14 @@ describe("ImportSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
 
     const summary = await screen.findByLabelText("Resumo da importação");
-    expect(summary.textContent).toContain("importadas1");
-    expect(summary.textContent).toContain("já existiam, puladas1");
+    // Quatro quadros em linhas do arquivo, cada um concordando com o seu número.
+    expect(summary.textContent).toContain("importada1");
+    expect(summary.textContent).toContain("já existia, pulada1");
     expect(summary.textContent).toContain("não interpretadas2");
+    expect(summary.textContent).toContain("desmarcada1");
+    // A conta fecha: 1 + 1 + 2 + 1 = as 3 linhas da revisão mais as 2 que não foram lidas.
+    const numeros = Array.from(summary.querySelectorAll("dd")).map((dd) => Number(dd.textContent));
+    expect(numeros.reduce((a, b) => a + b, 0)).toBe(5);
     const unread = screen.getByRole("list", { name: "Linhas não interpretadas" });
     expect(unread.textContent).toContain("99/99 LOJA QUEBRADA 10,00");
     expect(unread.textContent).toContain("Data inválida");
@@ -320,6 +552,7 @@ describe("ImportSheet", () => {
     expect(summary.textContent).toContain("importadas0");
     expect(summary.textContent).toContain("já existiam, puladas3");
     expect(summary.textContent).toContain("não interpretadas0");
+    expect(summary.textContent).toContain("desmarcadas0");
     const plan = onImport.mock.calls[0]?.[0];
     expect(plan.transactions).toHaveLength(0);
     expect(plan.series).toHaveLength(0);
@@ -411,14 +644,60 @@ describe("ImportSheet", () => {
       expect(screen.getByLabelText("Importar PIX ENVIADO M SOUZA")).toBeDefined();
     });
 
-    it("resumo traz o cartão do arquivo, e Trocar volta à escolha", async () => {
+    it("resumo traz o cartão do arquivo, e já concluído não oferece Trocar", async () => {
       const { onImport } = await openReview(LINES);
       onImport.mockResolvedValue({ transactions: 3, series: 1, confirmed: 0 });
+      // Antes de gravar, o cartão do arquivo ainda não existe no resumo: na revisão o Voltar basta.
       fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
       await screen.findByLabelText("Resumo da importação");
       expect(screen.getByText(/1 página · lido neste aparelho/)).toBeDefined();
-      fireEvent.click(screen.getByRole("button", { name: "Trocar" }));
-      expect(await screen.findByRole("button", { name: "Escolher PDF" })).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Trocar" })).toBeNull();
+    });
+
+    it("os quatro quadros somam as linhas da revisão, com parcela, desmarcada e já existente", async () => {
+      const unread = "99/99 LOJA QUEBRADA 10,00";
+      const lines = [...LINES, unread];
+      const state = stateWith(importedBefore([LINES[0] ?? "", LINES[1] ?? ""]));
+      const { onImport } = await openReview(lines, state);
+      // A parcela vira série e várias transações; a contagem do resumo é por linha.
+      onImport.mockResolvedValue({ transactions: 4, series: 1, confirmed: 0 });
+      fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
+      const summary = await screen.findByLabelText("Resumo da importação");
+      const numeros = Array.from(summary.querySelectorAll("dd")).map((dd) =>
+        Number(dd.textContent),
+      );
+      // importada (parcela) · já existia (IFOOD) · não interpretada · desmarcada (pagamento)
+      expect(numeros).toEqual([1, 1, 1, 1]);
+      expect(numeros.reduce((a, b) => a + b, 0)).toBe(4);
+    });
+
+    it("parcelamento sem categoria é dito à parte, porque o Classificar só alcança transações", async () => {
+      const onClassify = vi.fn();
+      const onImport = vi.fn().mockResolvedValue({ transactions: 2, series: 1, confirmed: 0 });
+      render(
+        <ImportSheet
+          state={stateWith()}
+          today="2026-10-01"
+          readPdf={() =>
+            Promise.resolve(
+              itemsOf([
+                "Vencimento 10/10/2026",
+                "20/09 LOJA SEM HISTORICO 10,00",
+                "15/07 PARCELA SEM HISTORICO 03/10 150,00",
+              ]),
+            )
+          }
+          onImport={onImport}
+          onClassify={onClassify}
+          onClose={vi.fn()}
+        />,
+      );
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
+      await screen.findByLabelText("Resumo da importação");
+      expect(screen.getByText(/1 lançamento ficou sem categoria/)).toBeDefined();
+      expect(screen.getByText(/1 parcelamento também está sem categoria/)).toBeDefined();
     });
 
     async function completeLine(index: number, value: string) {
@@ -506,7 +785,7 @@ describe("ImportSheet", () => {
       await screen.findByRole("list", { name: "Lançamentos encontrados" });
       fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
       await screen.findByLabelText("Resumo da importação");
-      expect(screen.getByText(/1 ficou sem categoria/)).toBeDefined();
+      expect(screen.getByText(/1 lançamento ficou sem categoria/)).toBeDefined();
       fireEvent.click(screen.getByRole("button", { name: "Classificar" }));
       const plan = onImport.mock.calls[0]?.[0];
       expect(onClassify).toHaveBeenCalledWith([plan.transactions[0].id]);

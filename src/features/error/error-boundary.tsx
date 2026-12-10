@@ -14,6 +14,11 @@ export interface ErrorBoundaryProps {
    */
   resetKey?: string;
   fallback: (info: ErrorFallbackInfo) => ComponentChildren;
+  /**
+   * Avisa quando o limite passa a mostrar (ou deixa de mostrar) o fallback. A casca usa
+   * para esconder o que não faz sentido sobre a tela de erro (faixa de erro da sessão, FAB).
+   */
+  onFailedChange?: (failed: boolean) => void;
   children: ComponentChildren;
 }
 
@@ -54,7 +59,29 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return { key: props.resetKey, failed: false, error: null };
   }
 
+  private notified = false;
+
+  override componentDidUpdate(): void {
+    this.notify();
+  }
+
+  override componentWillUnmount(): void {
+    if (this.notified) this.props.onFailedChange?.(false);
+  }
+
+  private notify(): void {
+    if (this.state.failed === this.notified) return;
+    this.notified = this.state.failed;
+    this.props.onFailedChange?.(this.state.failed);
+  }
+
   override componentDidCatch(error: unknown): void {
+    // O `state` ainda é o velho aqui (o setState do getDerivedStateFromError só vale no
+    // próximo render), por isso avisa direto em vez de passar por `notify`.
+    if (!this.notified) {
+      this.notified = true;
+      this.props.onFailedChange?.(true);
+    }
     // Só o console do aparelho: nada de telemetria. Sem isto o erro só existiria
     // dentro do bloco recolhido, e o desenvolvedor perderia o stack original.
     console.error(error);

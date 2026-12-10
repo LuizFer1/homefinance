@@ -6,20 +6,25 @@ import type { Reserve, ReserveMovement } from "../../domain/model/reserve";
 import { EMERGENCY_NAME } from "../../domain/model/reserve";
 import { MAX_MINOR, minorOf, onlyDigits } from "../../domain/money/mask";
 import { monthOf } from "../../domain/projections/periods";
-import { actsAsEmergency, monthBalance, reserveBalance } from "../../domain/reserves/balances";
+import {
+  actsAsEmergency,
+  availableBalance,
+  monthBalance,
+  reserveBalance,
+} from "../../domain/reserves/balances";
 import { hasDeposit } from "../../domain/reserves/deposits";
 import { emergencyTarget } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/reserves/goals";
-import { StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
+import { AmountField } from "../ui/amount-field";
 import { DateButton } from "../ui/date-field";
-import { FIELD_ERROR } from "../ui/field";
 import { IconField } from "../ui/icon-field";
-import { brl } from "../ui/money";
+import { brl, signedBRL } from "../ui/money";
 import { SettingsTile } from "../ui/settings-tile";
+import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
 import { Toggle } from "../ui/toggle";
 import { dayOfDate, deadlineLabel, monthName, movementDateLabel } from "./format";
-import { AmountField, ReservePicker } from "./sheet-parts";
+import { ReservePicker } from "./sheet-parts";
 import type { MovementInput } from "./store";
 
 export interface DepositSheetProps {
@@ -58,6 +63,48 @@ export function nextDepositLabel(state: AppState, reserve: Reserve, today: strin
 
 const STEPS = ["Valor", "Detalhes", "Prévia"] as const;
 
+const NEGATIVE_MESSAGE = "A reserva ficaria negativa";
+
+/**
+ * A frase da prévia, corrida. Meses e porcentagem **truncam** (nunca arredondam
+ * para cima): "4,0 meses" ou "100% da meta" quando ainda falta um pouco diria à
+ * família que já chegou, e os dois números têm de seguir a mesma regra.
+ */
+function afterSentence(
+  after: number,
+  goal: { costMinor: number } | null,
+  targetMinor: number | null,
+  reachedAt: string | null,
+  today: string,
+): string {
+  const parts: string[] = [];
+  if (goal !== null) {
+    parts.push(
+      `cobre ${formatMonths(monthsCovered(after, goal.costMinor))} meses do custo essencial`,
+    );
+  }
+  if (targetMinor !== null && targetMinor > 0) {
+    const percent = Math.floor((Math.max(0, after) / targetMinor) * 100);
+    parts.push(`é ${percent}% da meta`);
+  }
+  let text = `Depois: ${brl(after)}`;
+  if (parts.length > 0) text += `, que ${parts.join(" e ")}`;
+  if (reachedAt !== null)
+    text += `; no ritmo atual você chega lá em ${deadlineLabel(reachedAt, today)}`;
+  return `${text}.`;
+}
+
+/**
+ * O saldo total negativo não impede guardar, mas a prévia não pode esconder isso.
+ * Só se chama com valor > 0 (a etapa 1 recusa zero), então o total sempre cai: não
+ * existe o caso "continua negativo" sem mudar.
+ */
+function negativeTotalWarning(before: number): string {
+  return before >= 0
+    ? "O saldo total ficaria negativo"
+    : "O saldo total já está negativo e ficaria ainda menor";
+}
+
 /** 2c: guardar dinheiro do saldo do mês numa reserva (ou editar um guardado), em três etapas. */
 export function DepositSheet({
   state,
@@ -85,6 +132,10 @@ export function DepositSheet({
     monthBalance(state, month) +
     (editing !== null && monthOf(editing.occurredOn) === month ? editing.amountMinor : 0);
   const over = amount > monthAvailable;
+  // O "Saldo total" é o do Início, da mesma função: o guardado em edição já foi
+  // descontado dele, então volta antes de descontar o valor novo (como acima).
+  const totalBefore = availableBalance(state) + (editing?.amountMinor ?? 0);
+  const totalAfter = totalBefore - amount;
   const emergency = actsAsEmergency(state, target);
   const goal = emergency ? emergencyTarget(state, target, today) : null;
   const balance = reserveBalance(state, target.id);
@@ -111,16 +162,18 @@ export function DepositSheet({
     setDigits(onlyDigits(String(Math.min(amount + minor, MAX_MINOR))));
   }
 
-  function validate(index: number): string | null {
+  function validate(index: number): StepProblem | null {
     if (index === 0) {
-      if (amount <= 0 || amount > MAX_MINOR) return "Digite o valor a guardar";
-      if (negative) return "A reserva ficaria negativa";
+      if (amount <= 0 || amount > MAX_MINOR) {
+        return { field: "deposit-amount", message: "Digite o valor a guardar" };
+      }
+      if (negative) return { field: "deposit-amount", message: NEGATIVE_MESSAGE };
     }
-    if (index === 1 && futureDate) return "A data não pode ser futura";
+    if (index === 1 && futureDate) return { message: "A data não pode ser futura" };
     return null;
   }
 
-  function renderStep(step: string) {
+  function renderStep(step: string, { error }: StepContext) {
     if (step === "Valor") {
       return (
         <>
@@ -128,16 +181,13 @@ export function DepositSheet({
             id="deposit-amount"
             digits={digits}
             onDigits={setDigits}
-            describedBy={negative ? "deposit-error" : over ? "deposit-warning" : undefined}
+            describedBy={over ? "deposit-warning" : undefined}
+            // O aviso ao vivo e o do toque são a mesma frase: um só lugar, sob o valor.
+            error={negative ? NEGATIVE_MESSAGE : error("deposit-amount")}
           />
           {editing !== null && !deletable && (
             <p class="mt-1.5 text-center text-xs text-muted">
               Já foi retirado: exclua a retirada antes
-            </p>
-          )}
-          {negative && (
-            <p id="deposit-error" class={`${FIELD_ERROR} justify-center`}>
-              A reserva ficaria negativa
             </p>
           )}
           {over && (
@@ -229,33 +279,40 @@ export function DepositSheet({
         <div class="flex items-center gap-3 rounded-2xl bg-surface-2 px-3.5 py-3">
           <SettingsTile icon="wallet" />
           <div class="min-w-0 flex-1">
-            <div class="text-[15px] font-medium">Saldo de {monthName(month)}</div>
+            <div class="text-[15px] font-medium">
+              Guardar <span class="hf-num font-semibold">{brl(amount)}</span> do saldo de{" "}
+              {monthName(month)}
+            </div>
+            {/*
+              Sinal tipográfico (−R$) colado ao valor: o hífen ASCII de `brl` deixava o "-" no
+              fim de uma linha e o "R$ 92,98" na seguinte (#173).
+            */}
             <div class="hf-num text-[13px] text-muted">
-              {brl(monthAvailable)} → fica {brl(monthAvailable - amount)}
+              Saldo do mês: de {signedBRL(monthAvailable)} para {signedBRL(monthAvailable - amount)}
+            </div>
+            <div class="hf-num text-[13px] text-muted">
+              Saldo total: de {signedBRL(totalBefore)} para {signedBRL(totalAfter)}
             </div>
           </div>
         </div>
+        {totalAfter < 0 && (
+          <p
+            role="status"
+            class="mt-3 flex items-start gap-2 text-[13px] text-warning-fg text-pretty"
+          >
+            <Icon name="warning-circle" size={16} class="mt-px shrink-0" />
+            <span>{negativeTotalWarning(totalBefore)}</span>
+          </p>
+        )}
         <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent-900 px-3.5 py-3 text-sm text-accent-200 text-pretty">
           <Icon name="info" size={18} class="mt-px shrink-0" />
           <span>
             <span class="hf-num font-medium">
-              Depois: {brl(after)}
-              {goal !== null && (
-                <>
-                  {" · cobre "}
-                  {formatMonths(monthsCovered(after, goal.costMinor))} meses
-                </>
-              )}
+              {afterSentence(after, goal, targetMinor, reachedAt, today)}
             </span>
-            {targetMinor !== null && targetMinor > 0 && (
-              <>
-                <br />
-                {Math.round((after / targetMinor) * 100)}% da meta
-                {reachedAt !== null && <>, e chega lá em {deadlineLabel(reachedAt, today)}</>}.
-              </>
-            )}
-            <br />
-            Não conta como despesa: o dinheiro só muda de lugar. Sai do dinheiro livre do mês.
+            <span class="mt-1.5 block">
+              Não conta como despesa: o dinheiro só muda de lugar. Sai do dinheiro livre do mês.
+            </span>
           </span>
         </p>
       </>
@@ -268,7 +325,7 @@ export function DepositSheet({
       steps={STEPS}
       validate={validate}
       renderStep={renderStep}
-      finishLabel={`Guardar ${brl(amount)}`}
+      finishLabel="Guardar"
       onFinish={async () =>
         onSubmit(
           {

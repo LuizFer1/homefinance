@@ -1,5 +1,25 @@
 import type { ComponentChildren, JSX } from "preact";
+import { createContext } from "preact";
+import { useContext } from "preact/hooks";
 import { Icon } from "../icons/icon";
+
+/**
+ * Dentro do `SheetFooter` o primario aperta o padding e perde o icone quando o rotulo e
+ * longo: o rodape divide a linha com o secundario, e em 360px o rotulo cortava com
+ * reticencias justo no que nomeia a acao. Contexto, e nao prop, para a regra valer
+ * para todo sheet sem cada um lembrar dela.
+ */
+export const InSheetFooter = createContext(false);
+
+/** Acima disto o icone sai do primario no rodape (rotulo + icone nao cabem ao lado do secundario). */
+export const FOOTER_ICON_MAX_CHARS = 14;
+
+/** Texto visivel de um filho JSX (strings e numeros), para medir o rotulo sem o aria-label. */
+export function visibleText(children: ComponentChildren): string {
+  if (typeof children === "string" || typeof children === "number") return String(children);
+  if (Array.isArray(children)) return children.map(visibleText).join("");
+  return "";
+}
 
 /**
  * Os botoes do redesign, como classes: `<label>` de arquivo e botoes `submit`
@@ -70,10 +90,14 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
-  const glyph = icon === undefined ? null : <Icon name={icon} size={18} />;
+  const inFooter = useContext(InSheetFooter);
+  const footerPrimary = inFooter && variant === "primary";
+  const dropIcon = footerPrimary && visibleText(children).length > FOOTER_ICON_MAX_CHARS;
+  const glyph = icon === undefined || dropIcon ? null : <Icon name={icon} size={18} />;
+  const base = footerPrimary ? VARIANTS.primary.replace("px-6", "px-4") : VARIANTS[variant];
 
   return (
-    <button type={type} class={`${VARIANTS[variant]} ${className}`.trim()} {...rest}>
+    <button type={type} class={`${base} ${className}`.trim()} {...rest}>
       {iconSide === "left" && glyph}
       <span class="truncate">{children}</span>
       {iconSide === "right" && glyph}

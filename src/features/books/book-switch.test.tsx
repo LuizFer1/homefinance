@@ -68,7 +68,42 @@ describe("BookSwitchButton", () => {
   });
 });
 
+describe("chip de conta com nome longo", () => {
+  it("só o nome corta; o Comercial fica sempre inteiro", () => {
+    const nome = "Padaria e Confeitaria Pão Quente de Todas as Manhãs Ltda";
+    render(<BookSwitchButton book="business" businessName={nome} onSwitch={vi.fn()} />);
+
+    const button = screen.getByRole("button");
+    const comercial = within(button).getByText("· Comercial");
+    expect(comercial.className).toContain("shrink-0");
+    const cortavel = within(button).getByText(nome);
+    expect(cortavel.className).toContain("truncate");
+    expect(cortavel.className).not.toContain("shrink-0");
+  });
+});
+
 describe("cabeçalho da Home", () => {
+  it("o chip fica numa segunda linha, sob a saudação e o olho, com o título em até duas linhas", () => {
+    const { container } = renderHome({ onSwitchBook: vi.fn() });
+    const header = container.querySelector("header") as HTMLElement;
+    const chip = screen.getByRole("button", { name: /trocar de conta/i });
+
+    expect(header.className).toContain("grid-cols-[auto_minmax(0,1fr)_auto]");
+    expect(chip.parentElement?.className).toContain("row-start-2");
+    expect(chip.parentElement?.className).toContain("col-span-2");
+    // "Bom dia," numa linha e o nome em até duas: o nome longo quebra antes de cortar (INI-7).
+    expect(header.querySelector("h1 .line-clamp-2")?.textContent).toBe(PROFILE.name);
+  });
+
+  it("sem perfil a grade perde a trilha do avatar e o chip começa na primeira coluna", () => {
+    const { container } = renderHome({ profile: null, onSwitchBook: vi.fn() });
+    const header = container.querySelector("header") as HTMLElement;
+    const chip = screen.getByRole("button", { name: /trocar de conta/i });
+
+    expect(header.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
+    expect(chip.parentElement?.className).toContain("col-start-1");
+  });
+
   it("o avatar vem antes do chip e o tema e o olho fecham a linha, nas duas contas", () => {
     const place = (book: "personal" | "business") => {
       const { container, unmount } = renderHome({

@@ -11,7 +11,13 @@ import type { ThemeStorage } from "../theme/theme";
  */
 export const PRIVACY_KEY = "hf:hide-values";
 
-/** Pontos do valor oculto, num lugar só: `Money` e `MASK` precisam concordar. */
+/**
+ * Pontos do valor oculto, num lugar só: `Money`, `shortBRL` e `MASK` precisam concordar.
+ *
+ * Uma máscara só, e **sem sinal**: "−••••" ao lado de "••••" deixava ler o que é receita e o que
+ * é despesa, que é justamente o que "Ocultar valores" promete esconder (#180, INI-8). Onde o
+ * valor leva "R$" a máscara leva também; onde não leva, são só os quatro pontos.
+ */
 export const MASK_DOTS = "••••";
 
 export const MASK = `R$ ${MASK_DOTS}`;

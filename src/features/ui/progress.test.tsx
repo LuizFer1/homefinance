@@ -52,4 +52,25 @@ describe("Progress", () => {
     expect(screen.getByText("2 de 3")).toBeDefined();
     expect(screen.queryByText(/Próximo/)).toBeNull();
   });
+
+  it("o contador não encolhe nem quebra, e o aside não corta as setas", () => {
+    render(
+      <Progress
+        steps={STEPS}
+        current={0}
+        maxReachable={2}
+        onGo={vi.fn()}
+        aside={<button type="button">Próxima etapa</button>}
+      />,
+    );
+
+    const contador = screen.getByText("1 de 3");
+    expect(contador.className).toContain("shrink-0");
+    expect(contador.className).toContain("whitespace-nowrap");
+
+    // O que mora no aside (as setas) nunca fica sob `truncate`: cortava o botão, não o texto.
+    const aside = screen.getByRole("button", { name: "Próxima etapa" }).parentElement;
+    expect(aside?.className).toContain("shrink-0");
+    expect(aside?.className).not.toContain("truncate");
+  });
 });

@@ -45,7 +45,7 @@ function setup(extra: Partial<WithdrawSheetProps> = {}) {
 
 const amount = () => screen.getByRole("textbox", { name: "Valor" }) as HTMLInputElement;
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-const withdraw = () => screen.getByRole("button", { name: /Retirar R\$/ }) as HTMLButtonElement;
+const withdraw = () => screen.getByRole("button", { name: "Retirar" }) as HTMLButtonElement;
 
 describe("WithdrawSheet", () => {
   it("sem motivo não passa dos detalhes; com motivo retira na prévia", () => {
@@ -99,9 +99,30 @@ describe("WithdrawSheet", () => {
   it("acima do saldo da reserva: erro e não avança", () => {
     setup();
     fireEvent.input(amount(), { target: { value: "9999999" } });
-    expect(screen.getAllByText("Maior que o saldo da reserva").length).toBeGreaterThan(0);
+    // RSV-2: o aviso ao vivo é o único; o toque em "Continuar" não o repete sob os atalhos.
+    expect(screen.getAllByText("Maior que o saldo da reserva")).toHaveLength(1);
+    expect(amount().getAttribute("aria-invalid")).toBe("true");
     next();
+    expect(screen.getAllByText("Maior que o saldo da reserva")).toHaveLength(1);
     expect(screen.queryByLabelText("Descrição")).toBeNull();
+    // Corrigir o valor apaga o aviso e libera o avanço.
+    fireEvent.input(amount(), { target: { value: "1000" } });
+    expect(screen.queryByText("Maior que o saldo da reserva")).toBeNull();
+    next();
+    expect(screen.getByLabelText("Descrição")).toBeDefined();
+  });
+
+  it("sem valor, o erro do toque fica sob o valor, com o campo marcado e focado", () => {
+    setup();
+    next();
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("Digite o valor a retirar");
+    expect(amount().getAttribute("aria-invalid")).toBe("true");
+    expect(amount().getAttribute("aria-describedby")).toContain(alert.id);
+    expect(document.activeElement).toBe(amount());
+    // Digitar apaga o erro sem novo toque.
+    fireEvent.input(amount(), { target: { value: "1000" } });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("Metade e Tudo usam o saldo da reserva", () => {
@@ -166,7 +187,7 @@ describe("WithdrawSheet", () => {
     const { onSubmit } = setup({ state });
     fireEvent.input(amount(), { target: { value: "10000" } });
     next();
-    fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Emergência/ }));
     fireEvent.click(screen.getByRole("button", { name: /Viagem de férias/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
     fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));

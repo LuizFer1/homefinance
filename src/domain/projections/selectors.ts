@@ -171,6 +171,16 @@ export function findUser(state: AppState, id: Ulid | null): User | null {
 }
 
 /**
+ * Há mais de uma pessoa nesta casa?
+ *
+ * Só então "quem lançou" informa algo: com um perfil só, o selo de autor repetiria a mesma
+ * resposta em toda linha. Perfil apagado não conta, porque não aparece em lugar nenhum.
+ */
+export function hasSeveralUsers(state: AppState): boolean {
+  return Object.values(state.users).filter((user) => isAlive(user)).length > 1;
+}
+
+/**
  * Cor da marca de autoria. Neutro para lançamento sem autor (`userId` nulo) ou
  * cujo perfil não está visível.
  */

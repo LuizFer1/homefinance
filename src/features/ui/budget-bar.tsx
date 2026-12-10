@@ -31,10 +31,10 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
   const percent = Math.floor(ratio * 100);
   const text =
     level === "over"
-      ? `Meta estourada: ${percent}% usado`
+      ? `Passou do limite: ${percent}% usado`
       : level === "warning"
-        ? `Perto da meta: ${percent}% usado`
-        : `${percent}% da meta usada`;
+        ? `Perto do limite: ${percent}% usado`
+        : `${percent}% do limite usada`;
 
   const bar = (
     <div
@@ -73,7 +73,7 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
     <div class="flex items-center gap-1.5">
       <div class="min-w-0 flex-1">{bar}</div>
       <span class="text-warning-fg">
-        <Icon name="warning-circle" size={12} />
+        <Icon name="warning-circle" size={14} />
       </span>
     </div>
   );

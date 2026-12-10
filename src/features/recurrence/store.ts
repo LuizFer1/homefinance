@@ -187,7 +187,7 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
       if (plan.adjustment !== null) {
         // A mesma guarda de `adjustSeries`: o reajuste é eterno na tabela.
         assertAdjustmentAmount(plan.adjustment.amountMinor);
-        if (plan.adjustmentPlan === null) throw new Error("Série não existe");
+        if (plan.adjustmentPlan === null) throw new Error("Repetição não existe");
       }
 
       const clock = session.clock();
@@ -372,10 +372,10 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
       // A estimativa da variável é a média das confirmadas: um reajuste seria
       // ignorado por ela e ficaria na tabela como um fato que não vale.
       if (state.recurrences[input.recurrenceId]?.variable === true) {
-        throw new Error("Série de valor variável não tem reajuste");
+        throw new Error("Repetição de valor variável não tem reajuste");
       }
       const plan = planAdjustment(state, input);
-      if (plan === null) throw new Error("Série não existe");
+      if (plan === null) throw new Error("Repetição não existe");
 
       const clock = session.clock();
       const { adjustment, existing } = adjustmentRow(input);

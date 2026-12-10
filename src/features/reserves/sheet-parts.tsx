@@ -1,62 +1,14 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { AppState } from "../../domain/model/app-state";
-import { EMERGENCY_NAME, type Reserve } from "../../domain/model/reserve";
-import { digitsOf, maskDigits } from "../../domain/money/mask";
+import type { Reserve } from "../../domain/model/reserve";
 import { actsAsEmergency, listReserves, reserveBalance } from "../../domain/reserves/balances";
 import { Icon } from "../icons/icon";
 import { LABEL } from "../ui/field";
 import { brl } from "../ui/money";
 import { IconTile } from "../ui/tile";
 import { AccentIconBox } from "./accent-icon-box";
-
-/**
- * Valor do sheet: número grande (44px/700) centrado, com "R$" a 0.6em em `muted`.
- *
- * É um `<input>` de verdade e não texto desenhado com cursor falso: o teclado
- * numérico, a seleção e o leitor de tela dependem do campo real. O caret nativo
- * ganha a cor de acento. A largura acompanha o que foi digitado (em `ch`, com os
- * algarismos tabulares) para o conjunto "R$ valor" ficar centrado no sheet.
- */
-export function AmountField({
-  id,
-  digits,
-  onDigits,
-  describedBy,
-}: {
-  id: string;
-  digits: string;
-  onDigits: (digits: string) => void;
-  /** Id do aviso/erro abaixo do campo, para o leitor de tela lê-lo junto do valor. */
-  describedBy?: string;
-}) {
-  const shown = maskDigits(digits);
-
-  return (
-    <>
-      <label for={id} class="sr-only">
-        Valor
-      </label>
-      <div class="hf-num flex items-baseline justify-center gap-[0.25em] py-1 text-[44px] leading-[1.1] font-bold tracking-[-0.03em]">
-        <span aria-hidden="true" class="text-[0.6em] font-medium tracking-normal text-muted">
-          R$
-        </span>
-        <input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          autocomplete="off"
-          placeholder="0,00"
-          aria-describedby={describedBy}
-          value={shown}
-          onInput={(event) => onDigits(digitsOf(event.currentTarget))}
-          style={{ width: `${Math.max(4, shown.length) + 0.5}ch` }}
-          class="min-w-0 bg-transparent text-center caret-accent outline-none placeholder:text-muted"
-        />
-      </div>
-    </>
-  );
-}
+import { reserveLabel } from "./format";
 
 /**
  * "Guardar em" / "Retirar de": a reserva do sheet num cartão `surface-2`, com o
@@ -93,7 +45,7 @@ export function SheetSubtitle({
           />
         )}
         <span class="min-w-0 flex-1 truncate text-[15px] font-medium">
-          {isEmergency ? "Reserva de emergência" : reserve.name}
+          {reserveLabel(reserve, isEmergency)}
         </span>
         {balance !== undefined && (
           <span class="hf-num text-sm font-medium text-muted">{brl(balance)}</span>
@@ -145,7 +97,7 @@ export function ReservePicker({
   const [open, setOpen] = useState(false);
   const locked = lockedHint !== undefined;
   const options = listReserves(state);
-  const nameOf = (r: Reserve) => (actsAsEmergency(state, r) ? EMERGENCY_NAME : r.name);
+  const nameOf = (r: Reserve) => reserveLabel(r, actsAsEmergency(state, r));
   const balanceOf = (r: Reserve) => reserveBalance(state, r.id);
 
   return (

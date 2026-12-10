@@ -1,6 +1,6 @@
 import type { CapitalByKind } from "../../domain/projections/business";
 import type { Totals } from "../../domain/projections/selectors";
-import { brl, MINUS, Money } from "../ui/money";
+import { brl, FitAmount, MINUS, Money } from "../ui/money";
 import { Block } from "./parts";
 
 export interface BusinessBlockProps {
@@ -39,12 +39,17 @@ function Row({
 }
 
 /**
- * Chip "hoje" dos tiles: capital e dívidas são o saldo de agora, não do mês do seletor.
- * Sem o chip, sob "agosto" eles pareciam valores de agosto (indicadores §4 problema 6).
+ * Chip "hoje" do título dos quadros de patrimônio: capital e dívidas são o saldo de agora, não
+ * do mês do seletor. Sem ele, sob "agosto" eles pareciam valores de agosto (indicadores §4
+ * problema 6). Um só, no título: um por quadro estourava a metade de 360 px e o segundo
+ * "hoje" invadia o vizinho.
  */
 function TodayChip({ testId }: { testId: string }) {
   return (
-    <span data-testid={testId} class="rounded-full bg-white/34 px-2 py-0.5 text-[11px] font-medium">
+    <span
+      data-testid={testId}
+      class="shrink-0 rounded-full bg-white/34 px-2 py-0.5 text-[11px] font-medium"
+    >
       hoje
     </span>
   );
@@ -91,22 +96,27 @@ export function BusinessBlock({
             </span>
           )}
         </p>
-        <div class="mt-4 grid grid-cols-2 gap-2.5">
-          <div class="rounded-2xl bg-white/34 px-3.5 py-3">
-            <p class="flex items-center gap-1.5 text-xs whitespace-nowrap text-on-highlight-muted">
-              Capital aplicado <TodayChip testId="business-capital-today" />
-            </p>
-            <p data-testid="business-capital" class="hf-num mt-1 text-lg font-semibold">
-              {brl(capital.totalMinor)}
-            </p>
+        <h3 class="mt-4 flex items-center gap-1.5 text-xs font-medium text-on-highlight-muted">
+          Patrimônio <TodayChip testId="business-today" />
+        </h3>
+        <div class="mt-2 grid grid-cols-2 gap-2.5">
+          <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
+            <p class="min-w-0 text-xs leading-snug text-on-highlight-muted">O que o negócio tem</p>
+            <FitAmount
+              minor={capital.totalMinor}
+              size={18}
+              testId="business-capital"
+              class="mt-1 font-semibold"
+            />
           </div>
-          <div class="rounded-2xl bg-white/34 px-3.5 py-3">
-            <p class="flex items-center gap-1.5 text-xs whitespace-nowrap text-on-highlight-muted">
-              Dívidas <TodayChip testId="business-debt-today" />
-            </p>
-            <p data-testid="business-debt" class="hf-num mt-1 text-lg font-semibold">
-              {brl(debtMinor)}
-            </p>
+          <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
+            <p class="min-w-0 text-xs leading-snug text-on-highlight-muted">O que deve</p>
+            <FitAmount
+              minor={debtMinor}
+              size={18}
+              testId="business-debt"
+              class="mt-1 font-semibold"
+            />
           </div>
         </div>
         <div class="mt-4 grid grid-cols-2 gap-3">
@@ -133,16 +143,8 @@ export function BusinessBlock({
         <div aria-hidden="true" class="mt-4 h-px bg-on-highlight/15" />
         <dl class="mt-3 space-y-2 text-sm">
           <Row label="Investimentos" minor={capital.investmentMinor} testId="business-investment" />
-          <Row
-            label="Capital em estoque"
-            minor={capital.inventoryMinor}
-            testId="business-inventory"
-          />
-          <Row
-            label="Capital em equipamento"
-            minor={capital.equipmentMinor}
-            testId="business-equipment"
-          />
+          <Row label="Estoque" minor={capital.inventoryMinor} testId="business-inventory" />
+          <Row label="Equipamentos" minor={capital.equipmentMinor} testId="business-equipment" />
         </dl>
         <p class="mt-3 text-xs leading-normal text-on-highlight-muted text-pretty">
           Investimentos, estoque, equipamentos e dívidas não contam como receita nem despesa.

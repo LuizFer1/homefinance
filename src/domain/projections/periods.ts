@@ -87,6 +87,14 @@ export function monthLabelShort(month: string): string {
   return labelFrom(SHORT, month);
 }
 
+/** "Dez 2026": o mês curto com inicial maiúscula e o ano, como o seletor de mês do app. */
+export function monthYearLabel(month: string): string {
+  const short = monthLabelShort(month);
+  return short === ""
+    ? ""
+    : `${short.charAt(0).toLocaleUpperCase("pt-BR")}${short.slice(1)} ${month.slice(0, 4)}`;
+}
+
 export function monthLabelLong(month: string): string {
   const name = labelFrom(LONG, month);
   return name === "" ? "" : `${name} de ${month.slice(0, 4)}`;

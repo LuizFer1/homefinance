@@ -116,9 +116,38 @@ describe("ProfilePage", () => {
     fireEvent.input(screen.getByLabelText(/seu nome/i), { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: /salvar/i }));
 
-    expect(screen.getByRole("alert").textContent).toMatch(/informe seu nome/i);
+    // O erro mora sob o campo, que fica marcado e com o foco.
+    const campo = screen.getByLabelText(/seu nome/i);
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toMatch(/informe seu nome/i);
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
     expect(store.editProfile).not.toHaveBeenCalled();
     expect(onBack).not.toHaveBeenCalled();
+
+    // Corrigir o nome apaga o erro: ele não fica acusando um campo já preenchido.
+    fireEvent.input(campo, { target: { value: "Ana" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo.getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("o avatar inteiro e rotulo do mesmo seletor de arquivo do botao, sem segundo input", () => {
+    montar();
+    const inputs = document.querySelectorAll('input[type="file"]');
+    expect(inputs).toHaveLength(1);
+    const alvo = (inputs[0] as HTMLInputElement).id;
+    const rotulos = Array.from(document.querySelectorAll(`label[for="${alvo}"]`));
+    // O avatar (com o selo de câmera dentro) e o botão "Escolher foto".
+    expect(rotulos).toHaveLength(2);
+    const botao = rotulos.find((r) => r.textContent === "Escolher foto");
+    const avatar = rotulos.find((r) => r !== botao);
+    expect(botao).toBeDefined();
+    // Tocar no avatar abre o mesmo seletor.
+    const cliques = vi.fn();
+    inputs[0]?.addEventListener("click", cliques);
+    fireEvent.click(avatar as HTMLElement);
+    expect(cliques).toHaveBeenCalledOnce();
   });
 
   it("troca e remove a foto", async () => {

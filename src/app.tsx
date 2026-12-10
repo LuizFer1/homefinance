@@ -10,7 +10,7 @@ import type { Asset } from "./domain/model/asset";
 import { isAlive } from "./domain/model/base";
 import type { Book } from "./domain/model/book";
 import type { Debt } from "./domain/model/debt";
-import type { RecurrenceRule } from "./domain/model/recurrence";
+import type { Recurrence, RecurrenceRule } from "./domain/model/recurrence";
 import type { ReserveKind, ReserveMovement } from "./domain/model/reserve";
 import type { Transaction, TransactionDraft, TransactionKind } from "./domain/model/transaction";
 import {
@@ -42,6 +42,7 @@ import { DebtSheet } from "./features/debts/debt-sheet";
 import type { DebtsStore } from "./features/debts/store";
 import { ErrorBoundary } from "./features/error/error-boundary";
 import { ErrorScreen } from "./features/error/error-screen";
+import type { HelpTarget } from "./features/help/content";
 import { pendingHelp } from "./features/help/deep-link";
 import { HelpPage } from "./features/help/help-page";
 import { HomePage } from "./features/home/home-page";
@@ -53,7 +54,6 @@ import type { OnboardingStore } from "./features/onboarding/store";
 import { OnboardingWizard } from "./features/onboarding/wizard";
 import { ProfilePage } from "./features/profile/profile-page";
 import type { ProfileStore } from "./features/profile/store";
-import { AdjustSheet } from "./features/recurrence/adjust-sheet";
 import { ConfirmSheet } from "./features/recurrence/confirm-sheet";
 import { RecoveryBanner, RecoverySheet } from "./features/recurrence/recovery-sheet";
 import { SeriesSheet } from "./features/recurrence/series-sheet";
@@ -61,8 +61,9 @@ import type { RecurrenceStore } from "./features/recurrence/store";
 import { RegistryPage } from "./features/registry/registry-page";
 import type { RegistryStore } from "./features/registry/store";
 import { DepositSheet } from "./features/reserves/deposit-sheet";
+import { EMERGENCY_LABEL } from "./features/reserves/format";
 import { ReserveDetail } from "./features/reserves/reserve-detail";
-import { ReserveForm } from "./features/reserves/reserve-form";
+import { ReserveForm, type ReserveFormStep } from "./features/reserves/reserve-form";
 import { ReservesPage } from "./features/reserves/reserves-page";
 import type { ReservesStore } from "./features/reserves/store";
 import { WithdrawSheet } from "./features/reserves/withdraw-sheet";
@@ -77,8 +78,10 @@ import type { TransactionsStore } from "./features/transactions/store";
 import { TransactionWizard } from "./features/transactions/transaction-wizard";
 import { UncategorizedSheet } from "./features/transactions/uncategorized-sheet";
 import { Fab } from "./features/ui/fab";
+import { humanError, knownError, stripUrls } from "./features/ui/human-error";
 import { Modal } from "./features/ui/modal";
 import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
+import { useAnchorOutOfSight, useScrolled } from "./features/ui/use-scrolled";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
 import { UpdateBanner } from "./features/update/update-banner";
@@ -182,6 +185,8 @@ type ReserveView = { kind: "list" } | { kind: "detail"; id: Ulid };
 interface ReserveFormTarget {
   id: Ulid | null;
   initialKind: ReserveKind;
+  /** Etapa em que a edição abre; ausente = a primeira. */
+  initialStep?: ReserveFormStep;
 }
 
 /** Sheet de movimento aberto: o tipo decide o sheet, `editing` nulo é um movimento novo. */
@@ -190,6 +195,11 @@ type ReserveSheet =
   | { kind: "withdraw"; reserveId: Ulid; editing: ReserveMovement | null };
 
 const RESERVE_LIST: ReserveView = { kind: "list" };
+
+/** Nome do sheet de ajuste da série: compra parcelada não é "recorrência" para quem a lê. */
+function seriesTitle(series: Recurrence | undefined): string {
+  return series?.installments != null ? "Ajustar parcelas" : "Ajustar repetição";
+}
 
 function reserveSheetTitle(sheet: ReserveSheet | null): string {
   if (sheet?.kind === "withdraw") return sheet.editing === null ? "Retirar" : "Editar retirada";
@@ -253,13 +263,16 @@ function AppContent({
 }: AppProps) {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [composing, setComposing] = useState<TransactionKind | null>(null);
+  // "Cadastrar salário" do Resumo abre o lançamento já como receita que se repete.
+  const [composeRepeats, setComposeRepeats] = useState(false);
   const [screen, setScreen] = useState<ScreenId>("inicio");
   const [section, setSection] = useState<SettingsSection | null>(null);
   const [importing, setImporting] = useState(false);
+  // O limite de erro está mostrando a tela de erro: some a faixa da sessão e o FAB.
+  const [screenFailed, setScreenFailed] = useState(false);
   // Série em reajuste, ou null. Aberto a partir de uma ocorrência no
   // assistente, que fecha antes: dois <dialog> modais empilhados disputariam
   // o foco e o Esc.
-  const [adjusting, setAdjusting] = useState<Ulid | null>(null);
   // Estimativa em confirmação, ou null. Aberta pelo bloco "A confirmar".
   const [confirming, setConfirming] = useState<Transaction | null>(null);
   // Ocorrência a partir da qual se ajusta a recorrência, ou null. Aberto pelo
@@ -312,14 +325,15 @@ function AppContent({
   const sheetReserveGone = reserveSheet !== null && !isAlive(reservesById[reserveSheet.reserveId]);
   const formReserveGone =
     reserveForm !== null && reserveForm.id !== null && !isAlive(reservesById[reserveForm.id]);
-  // O título do sheet é o nome do diálogo: acompanha o que o formulário mostra no topo.
+  // O título do sheet é o nome do diálogo: acompanha o que o formulário mostra no topo
+  // ("Emergência", o mesmo rótulo do card), para o leitor de tela ouvir o que está na tela.
   const reserveFormTitle =
     reserveForm?.id != null
       ? reservesById[reserveForm.id]?.kind === "emergency"
-        ? "Reserva de emergência"
+        ? EMERGENCY_LABEL
         : "Editar caixinha"
       : reserveForm?.initialKind === "emergency"
-        ? "Reserva de emergência"
+        ? EMERGENCY_LABEL
         : "Nova caixinha";
   useEffect(() => {
     if (viewedReserveGone) setReserveView(RESERVE_LIST);
@@ -452,6 +466,9 @@ function AppContent({
   // abrir os dois ao mesmo tempo.
   const modalOpen = composing !== null || editing !== null;
   const keyboardOpen = useKeyboardOpen();
+  const scrolled = useScrolled();
+  // No Início o FAB só entra quando o "+" da linha de Lançamentos não está inteiro à vista (#161).
+  const addRowOutOfSight = useAnchorOutOfSight("[data-add-anchor]", currentScreen === "inicio");
 
   function goToScreen(id: ScreenId) {
     setScreen(id);
@@ -520,7 +537,6 @@ function AppContent({
   const otherSheetOpen =
     modalOpen ||
     importing ||
-    adjusting !== null ||
     confirming !== null ||
     seriesOf !== null ||
     classifying ||
@@ -544,6 +560,7 @@ function AppContent({
 
   function closeModal() {
     setComposing(null);
+    setComposeRepeats(false);
     setEditing(null);
   }
 
@@ -617,6 +634,20 @@ function AppContent({
     if (next !== "profile") setGlow(null);
   }
 
+  /** O botão "Abrir …" do fim de um artigo da Ajuda: leva à tela de que ele fala. */
+  function openHelpTarget(target: HelpTarget) {
+    switch (target) {
+      case "inicio":
+      case "dashboard":
+      case "config":
+        return goToScreen(target);
+      case "reserves":
+        return goToScreen("reservas");
+      default:
+        return openSection(target);
+    }
+  }
+
   function closeReserveSheet() {
     setReserveSheet(null);
   }
@@ -646,7 +677,9 @@ function AppContent({
           reserveId={id}
           today={today}
           onBack={() => setReserveView(RESERVE_LIST)}
-          onEdit={() => setReserveForm({ id, initialKind: viewedReserve?.kind ?? "goal" })}
+          onEdit={(initialStep) =>
+            setReserveForm({ id, initialKind: viewedReserve?.kind ?? "goal", initialStep })
+          }
           onDeposit={() => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
           onWithdraw={() => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
           onOpenMovement={openMovement}
@@ -663,6 +696,7 @@ function AppContent({
         onDeposit={(id) => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
         onWithdraw={(id) => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
         onEdit={(id) => setReserveForm({ id, initialKind: "emergency" })}
+        business={activeBook === "business"}
         onCreateEmergency={(multiple, essentialOverrideMinor) => {
           void reserves
             .create(
@@ -721,7 +755,6 @@ function AppContent({
   const anySheetOpen =
     modalOpen ||
     importing ||
-    adjusting !== null ||
     similar !== null ||
     (recovering && lost.length > 0) ||
     classifying ||
@@ -768,10 +801,20 @@ function AppContent({
           <RecoveryBanner count={lost.length} onOpen={() => setRecovering(true)} />
         )}
 
-        {session.error.value !== null && (
-          <p role="alert" class="mb-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
-            {session.error.value}
-          </p>
+        {/* Com a tela de erro no ar, a faixa só repetiria o que "Detalhes do erro" já guarda. */}
+        {session.error.value !== null && !screenFailed && (
+          <div role="alert" class="mb-4 rounded-lg bg-expense/10 p-3 text-sm text-expense-fg">
+            <p>{humanError(session.error.value)}</p>
+            {/* O texto cru (inglês técnico) só aparece aqui dentro, sem endereços. */}
+            {knownError(session.error.value) === null && (
+              <details class="mt-1.5">
+                <summary class="cursor-pointer py-1 font-semibold">Detalhes do erro</summary>
+                <p class="mt-1 break-words whitespace-pre-wrap opacity-80 select-all">
+                  {stripUrls(session.error.value)}
+                </p>
+              </details>
+            )}
+          </div>
         )}
 
         {/*
@@ -780,6 +823,7 @@ function AppContent({
         */}
         <ErrorBoundary
           resetKey={`${currentScreen}:${section ?? ""}:${reserveView.kind}`}
+          onFailedChange={setScreenFailed}
           fallback={({ error, reset }) => (
             <ErrorScreen
               variant="screen"
@@ -797,6 +841,10 @@ function AppContent({
               today={today}
               onGoHome={() => goToScreen("inicio")}
               onOpenBudgets={() => openSection("budget")}
+              onRegisterIncome={() => {
+                setComposeRepeats(true);
+                setComposing("income");
+              }}
               currentUserId={profile?.id ?? null}
               onEdit={setEditing}
               business={activeBook === "business"}
@@ -871,6 +919,12 @@ function AppContent({
                     (row) => row.deletedAt === null,
                   ).length
                 }
+                // Só com conta comercial a contagem do aparelho difere da conta atual:
+                // sem ela, nada muda na tela.
+                book={business !== null ? activeBook : undefined}
+                businessName={business?.name ?? null}
+                businessIcon={business?.icon ?? null}
+                onSwitchBook={handleSwitchBook}
                 estimate={estimate}
                 onImportPdf={() => setImporting(true)}
               />
@@ -908,7 +962,7 @@ function AppContent({
                 store={cards}
               />
             ) : section === "help" ? (
-              <HelpPage onBack={() => setSection(null)} />
+              <HelpPage onBack={() => setSection(null)} onOpenTarget={openHelpTarget} />
             ) : section === "hub" ? (
               <HubPage
                 sync={sync}
@@ -972,20 +1026,39 @@ function AppContent({
         </div>
       </nav>
 
-      {/* FAB: só em Início e Resumo, e nunca sobre um sheet ou o teclado. */}
-      {(currentScreen === "inicio" || currentScreen === "dashboard") &&
+      {/*
+        FAB: no Resumo, e no Início só quando o "+" da linha de Lançamentos
+        não está inteiro à vista (abaixo da barra de abas ou rolado para cima); nunca sobre um sheet, o teclado ou a tela de
+        erro. Sem nenhum lançamento o Início já tem o "Primeiro lançamento" no meio da tela: um
+        segundo botão para a mesma ação, 200px abaixo, só confundia (#180, INI-7). Com lista, no topo
+        o "+" mora na linha de Lançamentos (FilterBar): o FAB flutuante parava sobre a coluna dos
+        valores e cobria o primeiro lançamento e os chips de pendência na primeira dobra (#161); ao
+        rolar ele aparece, recolhido no "+" (a pílula com texto cobria a coluna dos valores, INI-3).
+      */}
+      {(currentScreen === "dashboard" ||
+        (currentScreen === "inicio" && items.length > 0 && addRowOutOfSight)) &&
+        !screenFailed &&
         !keyboardOpen &&
         !anySheetOpen && (
           <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]">
             <div class="mx-auto flex w-full max-w-md justify-end px-5">
               <div class="pointer-events-auto">
-                <Fab onClick={() => setComposing("expense")}>Lançamento</Fab>
+                <Fab
+                  onClick={() => setComposing("expense")}
+                  compact={scrolled || currentScreen === "inicio"}
+                >
+                  Lançamento
+                </Fab>
               </div>
             </div>
           </div>
         )}
 
-      <Modal open={importing} title="Importar PDF" onClose={() => setImporting(false)}>
+      <Modal
+        open={importing}
+        title="Importar fatura ou extrato"
+        onClose={() => setImporting(false)}
+      >
         {/* Montada só enquanto aberta: fechar descarta a revisão pela metade. */}
         {importing && (
           <ImportSheet
@@ -1036,6 +1109,7 @@ function AppContent({
             categoryIndex={buildCategoryIndex(state)}
             today={today}
             initialKind={composing ?? undefined}
+            initialRepeats={composeRepeats}
             categories={categories}
             paymentMethods={pickableMethods}
             onCreateCard={registry.addPaymentMethod}
@@ -1046,10 +1120,7 @@ function AppContent({
                 : { name: editingAuthor.name, color: editingAuthor.color }
             }
             onDelete={editing === null ? undefined : () => handleDelete(editing.id)}
-            onManageCategories={() => {
-              closeModal();
-              openSection("category");
-            }}
+            onCreateCategory={registry.addCategory}
             onAdjustRecurrence={
               editing === null || editingSeriesId === null
                 ? undefined
@@ -1058,30 +1129,6 @@ function AppContent({
                     setSeriesOf(editing);
                   }
             }
-          />
-        )}
-      </Modal>
-
-      {/*
-        Este Modal tem que ficar DEPOIS do de lançamento: os efeitos rodam na
-        ordem do JSX, e o `close()` do lançamento (que devolve o foco) precisa
-        rodar antes do `showModal()` deste.
-      */}
-      <Modal open={adjusting !== null} title="Reajustar série" onClose={() => setAdjusting(null)}>
-        {adjusting !== null && (
-          <AdjustSheet
-            key={adjusting}
-            state={state}
-            recurrenceId={adjusting}
-            today={today}
-            onConfirm={(input) => {
-              setAdjusting(null);
-              void recurrence.adjustSeries(input).catch(ignoreHandled);
-            }}
-            onRemove={(id) => {
-              void recurrence.removeAdjustment(id).catch(ignoreHandled);
-            }}
-            onClose={() => setAdjusting(null)}
           />
         )}
       </Modal>
@@ -1181,6 +1228,7 @@ function AppContent({
           <BusinessWizard
             onCreate={books.createBusiness}
             onClose={() => setCreatingBusiness(false)}
+            hubPaired={sync.link.value !== null}
           />
         )}
       </Modal>
@@ -1220,7 +1268,17 @@ function AppContent({
         )}
       </Modal>
 
-      <Modal open={seriesOf !== null} title="Ajustar recorrência" onClose={() => setSeriesOf(null)}>
+      {/*
+        Este Modal tem que ficar DEPOIS do de lançamento: os efeitos rodam na ordem do JSX, e o
+        `close()` do lançamento (que devolve o foco) precisa rodar antes do `showModal()` deste.
+      */}
+      <Modal
+        open={seriesOf !== null}
+        title={seriesTitle(
+          seriesOf === null ? undefined : state.recurrences[seriesOf.recurrenceId ?? ""],
+        )}
+        onClose={() => setSeriesOf(null)}
+      >
         {/* Montada só enquanto aberta: fechar descarta as escolhas pela metade. */}
         {seriesOf !== null && (
           <SeriesSheet
@@ -1229,14 +1287,15 @@ function AppContent({
             record={seriesOf}
             today={today}
             paymentMethods={pickableMethods}
-            onSave={(change) =>
-              change.scope === "following"
+            onSave={(change) => {
+              // O reajuste é gravado na série, e não na ocorrência aberta.
+              if (change.readjust !== null) return recurrence.adjustSeries(change.readjust);
+              return change.scope === "following"
                 ? recurrence.editFollowing(seriesOf.id, change.draft, change.extras)
-                : store.edit(seriesOf.id, change.draft)
-            }
-            onReadjust={(recurrenceId) => {
-              setSeriesOf(null);
-              setAdjusting(recurrenceId);
+                : store.edit(seriesOf.id, change.draft);
+            }}
+            onRemoveAdjustment={(id) => {
+              void recurrence.removeAdjustment(id).catch(ignoreHandled);
             }}
             onClose={() => setSeriesOf(null)}
           />
@@ -1322,6 +1381,7 @@ function AppContent({
             today={today}
             editing={reserveForm.id === null ? null : (reservesById[reserveForm.id] ?? null)}
             initialKind={reserveForm.initialKind}
+            initialStep={reserveForm.initialStep}
             onSubmit={(input) => {
               const id = reserveForm.id;
               setReserveForm(null);

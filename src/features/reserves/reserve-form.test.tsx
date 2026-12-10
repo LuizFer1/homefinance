@@ -71,7 +71,7 @@ function continuar(vezes = 1) {
   }
 }
 
-function enviar(rotulo: "Criar reserva" | "Salvar") {
+function enviar(rotulo: "Criar reserva" | "Salvar reserva" | "Criar caixinha" | "Salvar caixinha") {
   fireEvent.click(screen.getByRole("button", { name: rotulo }));
 }
 
@@ -92,6 +92,12 @@ const segmento = (nome: string) =>
     name: nome,
   }) as HTMLButtonElement;
 
+/** Até a prévia final, onde mora o botão que grava. */
+function ateAPrevia(valor?: string) {
+  ateAMeta(valor);
+  continuar();
+}
+
 /** Nome digitado (na criação) e avanço até a etapa da meta. */
 function ateAMeta(valor?: string) {
   if (valor !== undefined) digitarNome(valor);
@@ -99,12 +105,13 @@ function ateAMeta(valor?: string) {
 }
 
 describe("ReserveForm: caixinha", () => {
-  it("Emergência desativada quando já existe; sem nome não sai da primeira etapa", () => {
+  it("com a emergência já criada o tipo some, e sem nome não sai da primeira etapa", () => {
     const { onSubmit } = mount();
-    const emergencia = screen.getByRole("radio", { name: /Emergência/ }) as HTMLInputElement;
-    expect(emergencia.disabled).toBe(true);
-    expect(screen.getByText("Você já tem uma")).toBeDefined();
-    expect(etapas()).toEqual(["Nome", "Ícone", "Cor", "Meta"]);
+    // Só a caixinha é possível: um tipo único não é escolha, então nem o cartão desabilitado aparece.
+    expect(screen.queryByRole("radio", { name: /Emergência/ })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Caixinha/ })).toBeNull();
+    expect(screen.queryByText("Você já tem uma")).toBeNull();
+    expect(etapas()).toEqual(["Nome", "Ícone", "Cor", "Meta", "Prévia"]);
     expect(segmento("Ícone").disabled).toBe(true);
 
     continuar();
@@ -129,7 +136,13 @@ describe("ReserveForm: caixinha", () => {
     expect(etapaAtual()).toBe("Cor");
     continuar();
     expect(etapaAtual()).toBe("Meta");
+    // A Meta não grava mais: a última etapa é a prévia.
+    expect(screen.queryByRole("button", { name: "Criar caixinha" })).toBeNull();
+    continuar();
+    expect(etapaAtual()).toBe("Prévia");
     expect(screen.queryByRole("button", { name: "Continuar" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(etapaAtual()).toBe("Meta");
     fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     expect(etapaAtual()).toBe("Cor");
     fireEvent.click(segmento("Nome"));
@@ -145,18 +158,23 @@ describe("ReserveForm: caixinha", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("meta + prazo mostram a sugestão; ligar a sugestão manda recurringAmountMinor", () => {
+  it("meta + prazo mostram a sugestão desligada; ligar a sugestão manda recurringAmountMinor", () => {
     const { onSubmit } = mount();
     digitarNome("Notebook novo");
     continuar();
-    fireEvent.click(screen.getByRole("radio", { name: "laptop" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Notebook" }));
     continuar(2);
     fireEvent.input(meta(), { target: { value: "500000" } });
     fireEvent.input(prazo(), { target: { value: "2027-06" } });
     expect(screen.getByText(/Guardar R\$\s?556 todo mês/)).toBeDefined();
     expect(screen.getByText("9 depósitos chegam lá em jun 2027")).toBeDefined();
     expect(screen.getByText(/meta R\$\s?5\.000 até jun 2027/)).toBeDefined();
-    enviar("Criar reserva");
+    // Nasce desligado: o toggle só liga por um toque.
+    const toggle = screen.getByRole("checkbox", { name: /todo mês/ }) as HTMLInputElement;
+    expect(toggle.checked).toBe(false);
+    fireEvent.click(toggle);
+    continuar();
+    enviar("Criar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: "goal",
@@ -169,14 +187,83 @@ describe("ReserveForm: caixinha", () => {
     );
   });
 
-  it("desligar a sugestão manda recurringAmountMinor null", () => {
+  it("sem tocar no toggle a caixinha nasce sem depósito automático", () => {
     const { onSubmit } = mount();
     ateAMeta("X");
     fireEvent.input(meta(), { target: { value: "500000" } });
     fireEvent.input(prazo(), { target: { value: "2027-06" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: /todo mês/ }));
-    enviar("Criar reserva");
+    expect((screen.getByRole("checkbox", { name: /todo mês/ }) as HTMLInputElement).checked).toBe(
+      false,
+    );
+    continuar();
+    enviar("Criar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ recurringAmountMinor: null }));
+  });
+
+  it("ligar e desligar o toggle de volta manda null", () => {
+    const { onSubmit } = mount();
+    ateAMeta("X");
+    fireEvent.input(meta(), { target: { value: "500000" } });
+    fireEvent.input(prazo(), { target: { value: "2027-06" } });
+    const toggle = screen.getByRole("checkbox", { name: /todo mês/ });
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    continuar();
+    enviar("Criar caixinha");
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ recurringAmountMinor: null }));
+  });
+
+  it("a prévia final mostra nome, meta, prazo, depósito mensal e dia antes de criar", () => {
+    const { onSubmit } = mount();
+    digitarNome("Notebook novo");
+    continuar(3);
+    fireEvent.input(meta(), { target: { value: "500000" } });
+    fireEvent.input(prazo(), { target: { value: "2027-06" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /todo mês/ }));
+    continuar();
+
+    expect(etapaAtual()).toBe("Prévia");
+    const previa = within(screen.getByRole("region", { name: "Prévia da caixinha" }));
+    expect(previa.getByText("Notebook novo")).toBeDefined();
+    const valor = (rotulo: string) =>
+      (previa.getByText(rotulo).nextElementSibling?.textContent ?? "")
+        .split(String.fromCharCode(160))
+        .join(" ");
+    expect(valor("Meta")).toBe("R$ 5.000,00");
+    expect(valor("Prazo")).toContain("jun 2027");
+    expect(valor("Depósito mensal")).toBe("R$ 556,00");
+    expect(valor("Dia")).toBe("Todo dia 20");
+    // Nada gravou até o botão que nomeia a ação.
+    expect(onSubmit).not.toHaveBeenCalled();
+    enviar("Criar caixinha");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it("a prévia final sem depósito diz que está desligado e não mostra o dia", () => {
+    mount();
+    ateAPrevia("X");
+    const previa = within(screen.getByRole("region", { name: "Prévia da caixinha" }));
+    expect(previa.getByText("Sem meta")).toBeDefined();
+    expect(previa.getByText("Sem prazo")).toBeDefined();
+    expect(previa.getByText("Desligado")).toBeDefined();
+    expect(previa.queryByText("Dia")).toBeNull();
+  });
+
+  it("sem emergência criada os dois tipos aparecem", () => {
+    mount({ state: stateOf({}) });
+    expect(screen.getByRole("radio", { name: /Emergência/ })).toBeDefined();
+    expect(screen.getByRole("radio", { name: /Caixinha/ })).toBeDefined();
+  });
+
+  it("Até quando ocupa a linha inteira e não repete o ícone de calendário do navegador", () => {
+    mount();
+    ateAMeta("X");
+
+    const campo = prazo().closest("div[class*='min-h-[52px]']") as HTMLElement;
+    // O ícone do app ficava ao lado do nativo (dois calendários) e os dois campos dividiam 2 colunas.
+    expect(campo.querySelector("[data-testid='icon-calendar']")).toBeNull();
+    expect(campo.parentElement?.parentElement?.className).not.toContain("grid-cols-2");
+    expect(campo.parentElement?.parentElement?.className).toContain("flex-col");
   });
 
   it("sem prazo: sem card de sugestão", () => {
@@ -198,24 +285,25 @@ describe("ReserveForm: caixinha", () => {
     const { onSubmit } = mount();
     digitarNome("Férias");
     continuar();
-    expect(screen.getByRole("radio", { name: "baby" })).toBeDefined();
-    expect(screen.getByRole("radio", { name: "laptop" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Bebê" })).toBeDefined();
+    expect(screen.getByRole("radio", { name: "Notebook" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Mais ícones" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "plane-tilt" }));
-    continuar(2);
-    enviar("Criar reserva");
-    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ icon: "plane-tilt" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Avião" }));
+    continuar(3);
+    enviar("Criar caixinha");
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ icon: "plane" }));
   });
 
-  it("a prévia da cor mostra a linha como na lista", () => {
+  it("a etapa Cor mostra o ícone e a cor escolhidos ao lado do nome", () => {
     const { onSubmit } = mount();
     digitarNome("Férias");
     continuar(2);
     expect(screen.getByText("Prévia")).toBeDefined();
-    expect(screen.getByText("Sem meta")).toBeDefined();
+    // A meta ainda não foi pedida: "Sem meta" seria uma afirmação falsa nesta etapa.
+    expect(screen.queryByText("Sem meta")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Rosa" }));
-    continuar();
-    enviar("Criar reserva");
+    continuar(2);
+    enviar("Criar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ color: "rose" }));
   });
 
@@ -230,14 +318,31 @@ describe("ReserveForm: caixinha", () => {
     const { onSubmit } = mount({ editing: viagem, state: stateOf({ reserves: [viagem] }) });
     expect(screen.queryByRole("radio", { name: /Caixinha/ })).toBeNull();
     expect(nome().value).toBe("Viagem");
-    continuar(2);
-    expect(screen.getByText(/Faltam R\$\s?5\.000 · até jun 2027/)).toBeDefined();
-    continuar();
+    continuar(4);
+    expect(etapaAtual()).toBe("Prévia");
     expect(screen.getByText(/o saldo volta para o mês atual/)).toBeDefined();
-    enviar("Salvar");
+    expect(screen.getByText("O depósito continua como está.")).toBeDefined();
+    enviar("Salvar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Viagem", icon: "car", recurringAmountMinor: 30_000 }),
     );
+  });
+
+  it("abrir na Meta (o Alterar do plano): cai direto lá, com a dica da conta, e Voltar funciona", () => {
+    const viagem = { ...GOAL, targetMinor: 500_000, deadline: "2027-06" };
+    mount({ editing: viagem, state: stateOf({ reserves: [viagem] }), initialStep: "Meta" });
+    expect(etapaAtual()).toBe("Meta");
+    // R$ 5.000 em 9 depósitos (out/2026 a jun/2027): R$ 556 por mês, para cima.
+    expect(
+      screen.getByText(/Todo dia 6\. Para chegar em jun 2027 bastam R\$\s?556 por mês/),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));
+    expect(etapaAtual()).toBe("Cor");
+  });
+
+  it("initialStep só vale ao editar: criar começa na primeira etapa", () => {
+    mount({ initialStep: "Meta" });
+    expect(etapaAtual()).not.toBe("Meta");
   });
 
   it("prazo vencido não trava a edição: sem `min` no mês e o form não valida nativo", () => {
@@ -247,7 +352,8 @@ describe("ReserveForm: caixinha", () => {
     ateAMeta();
     expect(prazo().hasAttribute("min")).toBe(false);
     expect(prazo().closest("form")?.noValidate).toBe(true);
-    enviar("Salvar");
+    continuar();
+    enviar("Salvar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ deadline: "2026-08" }));
   });
 
@@ -256,7 +362,8 @@ describe("ReserveForm: caixinha", () => {
     digitarNome("Viagem longa");
     ateAMeta();
     expect(screen.getByText(/Guardando R\$\s?300 todo mês/)).toBeDefined();
-    enviar("Salvar");
+    continuar();
+    enviar("Salvar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Viagem longa", recurringAmountMinor: 30_000 }),
     );
@@ -265,8 +372,8 @@ describe("ReserveForm: caixinha", () => {
   it("meta atingida mantém o depósito gravado", () => {
     const reached = { ...GOAL, targetMinor: 100_000, deadline: "2027-06" };
     const { onSubmit } = mount({ editing: reached, state: stateOf({ reserves: [reached] }) });
-    ateAMeta();
-    enviar("Salvar");
+    ateAPrevia();
+    enviar("Salvar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ recurringAmountMinor: 30_000 }),
     );
@@ -280,7 +387,8 @@ describe("ReserveForm: caixinha", () => {
     });
     ateAMeta();
     fireEvent.input(prazo(), { target: { value: "" } });
-    enviar("Salvar");
+    continuar();
+    enviar("Salvar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ recurringAmountMinor: 30_000 }),
     );
@@ -290,7 +398,8 @@ describe("ReserveForm: caixinha", () => {
     const { onSubmit } = mount({ editing: GOAL, state: goalState });
     ateAMeta();
     fireEvent.click(screen.getByRole("checkbox", { name: /todo mês/ }));
-    enviar("Salvar");
+    continuar();
+    enviar("Salvar caixinha");
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ recurringAmountMinor: null }));
   });
 
@@ -315,12 +424,12 @@ describe("ReserveForm: caixinha", () => {
 describe("ReserveForm: emergência", () => {
   it("trocar o tipo na primeira etapa troca as etapas", () => {
     mount({ state: stateOf({}) });
-    expect(etapas()).toEqual(["Nome", "Ícone", "Cor", "Meta"]);
+    expect(etapas()).toEqual(["Nome", "Ícone", "Cor", "Meta", "Prévia"]);
     fireEvent.click(screen.getByRole("radio", { name: /Emergência/ }));
     expect(etapas()).toEqual(["Tipo", "Meses", "Depósito"]);
     expect(screen.queryByRole("textbox", { name: "Nome" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Caixinha/ }));
-    expect(etapas()).toEqual(["Nome", "Ícone", "Cor", "Meta"]);
+    expect(etapas()).toEqual(["Nome", "Ícone", "Cor", "Meta", "Prévia"]);
   });
 
   it("criar emergência com histórico: sem campo de custo, mostra o custo e a meta", () => {
@@ -358,6 +467,12 @@ describe("ReserveForm: emergência", () => {
     );
   });
 
+  it("o título do sheet da emergência é 'Emergência', curto o bastante para não cortar", () => {
+    mount({ editing: EMERGENCY, initialKind: "emergency" });
+    expect(screen.getByRole("heading", { name: "Emergência" })).toBeDefined();
+    expect(screen.queryByText("Reserva de emergência")).toBeNull();
+  });
+
   it("editar emergência: só múltiplo e depósito mensal, e excluir com aviso", () => {
     const { onSubmit } = mount({ editing: EMERGENCY, initialKind: "emergency" });
     expect(etapas()).toEqual(["Meses", "Depósito"]);
@@ -372,7 +487,7 @@ describe("ReserveForm: emergência", () => {
     expect(screen.getByLabelText("Valor por mês")).toBeDefined();
     expect(screen.getByText(/12 meses do custo essencial/)).toBeDefined();
     expect(screen.getByText(/o saldo volta para o mês atual/)).toBeDefined();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith({
       kind: "emergency",
       name: "",
@@ -413,7 +528,7 @@ describe("ReserveForm: emergência", () => {
     continuar();
     fireEvent.click(screen.getByRole("checkbox", { name: /Guardar todo mês/ }));
     expect(screen.getByText("Digite o valor por mês")).toBeDefined();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(screen.getByRole("alert").textContent).toBe("Informe o valor por mês.");
     expect(onSubmit).not.toHaveBeenCalled();
   });
@@ -442,7 +557,7 @@ describe("ReserveForm: emergência", () => {
     expect(calculado).toBeGreaterThan(0);
     expect(alvo()).toBe(String(calculado * 6));
     continuar();
-    enviar("Salvar");
+    enviar("Salvar reserva");
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "emergency", essentialOverrideMinor: null }),
     );

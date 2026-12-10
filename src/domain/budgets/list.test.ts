@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { defaultId } from "../defaults/defaults";
 import { collidingId } from "../ids/collision.fake";
 import { stableEntityIdV1, stableEntityIdV2 } from "../ids/stable-id";
 import { EMPTY_APP_STATE } from "../model/app-state";
@@ -6,7 +7,7 @@ import type { Budget } from "../model/budget";
 import type { Category } from "../model/category";
 import { ALIVE, DELETED_AT } from "../model/row.fake";
 import { budgetForCategory, budgetIdFor, budgetSeed, budgetTargetId } from "./budget-id";
-import { budgetOf, listBudgets } from "./list";
+import { budgetableCategories, budgetOf, isBudgetable, listBudgets } from "./list";
 
 const category = (id: string, extra: Partial<Category> = {}): Category => ({
   ...ALIVE,
@@ -148,5 +149,35 @@ describe("meta pela categoria", () => {
     const b = budget("01JZ000000000000000000BGTB", CAT_B, { updatedAt: H1 });
     expect(budgetForCategory(state([a, b], []), CAT_B)).toBe(a);
     expect(budgetForCategory(state([b, a], []), CAT_B)).toBe(a);
+  });
+});
+
+describe("budgetableCategories", () => {
+  const TRANSFER = defaultId("categories", "transfer");
+  const INVESTMENTS = defaultId("categories", "investments");
+  const categories = [
+    category("CAT-FOOD", { name: "Alimentação" }),
+    category(TRANSFER, { name: "Transferência", kind: "both" }),
+    category(INVESTMENTS, { name: "Investimentos", kind: "both" }),
+    // `both` criada pela pessoa é gasto como qualquer outra: só os padrões que não são consumo saem.
+    category("CAT-GIFT", { name: "Presentes", kind: "both" }),
+    category("CAT-SALARY", { name: "Salário", kind: "income" }),
+  ];
+
+  it("oferece as de gasto e deixa de fora transferência, investimento e receita", () => {
+    const names = budgetableCategories(state([], categories)).map((c) => c.name);
+    expect(names).toEqual(["Alimentação", "Presentes"]);
+  });
+
+  it("isBudgetable só recusa os dois padrões que não são consumo", () => {
+    expect(isBudgetable({ id: TRANSFER })).toBe(false);
+    expect(isBudgetable({ id: INVESTMENTS })).toBe(false);
+    expect(isBudgetable({ id: "CAT-FOOD" })).toBe(true);
+  });
+
+  it("meta já gravada para elas continua em listBudgets", () => {
+    const s = state([budget("B-1", TRANSFER)], categories);
+    expect(listBudgets(s).map((b) => b.categoryId)).toEqual([TRANSFER]);
+    expect(budgetableCategories(s).map((c) => c.id)).not.toContain(TRANSFER);
   });
 });

@@ -52,6 +52,20 @@ describe("AdjustBalanceSheet (props soltas)", () => {
     expect(onAdjust).toHaveBeenCalledExactlyOnceWith(500_000);
   });
 
+  it("a prévia destaca quando o novo saldo é dez vezes menor (5000 em vez de 500000)", () => {
+    setup();
+    type("30000");
+    next();
+    expect(screen.getByText(/dez vezes menor/)).toBeDefined();
+  });
+
+  it("saldo comum não ganha o destaque de dez vezes", () => {
+    setup();
+    type("500000");
+    next();
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+  });
+
   it("saldo negativo pelo segmentado: o campo continua só com dígitos", async () => {
     const { onAdjust } = setup();
     fireEvent.click(screen.getByRole("radio", { name: "Negativo" }));

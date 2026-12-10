@@ -32,7 +32,7 @@ export function createBudgetsStore(session: Session): BudgetsStore {
         // Guarda para qualquer chamador, não só o formulário: centavo fracionário
         // ou valor acima do campo de dinheiro entraria num log que é eterno.
         if (!Number.isSafeInteger(limitMinor) || limitMinor <= 0 || limitMinor > MAX_MINOR) {
-          throw new Error("Valor da meta inválido");
+          throw new Error("Valor do limite inválido");
         }
         const state = session.state.value;
         const category = findCategory(state, categoryId);
