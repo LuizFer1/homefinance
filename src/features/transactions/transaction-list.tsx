@@ -99,6 +99,12 @@ function DayHeading({ group, today }: { group: DayGroup; today: string }) {
 }
 
 const TAG = "shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-4 font-semibold";
+/**
+ * Etiqueta neutra (Estimado, Transferência, Oculto). `text-muted` sobre `surface-3` dava 4,19:1 no
+ * tema claro, abaixo dos 4,5:1 que 11px pedem (#147); `fg/70` passa nos dois temas sem mexer na
+ * paleta (ver `tag-contrast.test.ts`).
+ */
+const TAG_NEUTRAL = "bg-surface-3 text-fg/70";
 
 function Row({
   item,
@@ -201,11 +207,9 @@ function Row({
             >
               {hasTags && (
                 <span data-testid="row-tags" class="flex shrink-0 items-center gap-x-1.5">
-                  {item.estimated === true && (
-                    <span class={`${TAG} bg-surface-3 text-muted`}>Estimado</span>
-                  )}
+                  {item.estimated === true && <span class={`${TAG} ${TAG_NEUTRAL}`}>Estimado</span>}
                   {reportState !== null && (
-                    <span data-testid="report-state" class={`${TAG} bg-surface-3 text-muted`}>
+                    <span data-testid="report-state" class={`${TAG} ${TAG_NEUTRAL}`}>
                       {REPORT_STATE_LABELS[reportState]}
                     </span>
                   )}

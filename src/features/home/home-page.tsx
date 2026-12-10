@@ -341,7 +341,9 @@ function budgetChipParts(overCount: number, nearCount: number) {
  *
  * A gravidade do limite não vive só na cor: o ícone muda (círculo de alerta quando passou) e
  * o texto lido pelo leitor de tela cita os limites ("Lazer passou do limite"). Só nomes e porcentagem,
- * nunca reais: nada aqui vaza o que "Ocultar valores" esconde. `rows` já vem ordenado por
+ * nunca reais: nada aqui vaza o que "Ocultar valores" esconde. O texto usa os pares `-fg` (os que
+ * passam de 4,5:1 sobre o tom de 10% do próprio chip no tema claro: com `expense-fg` e `warning`
+ * eram 4,34:1 e abaixo disso, #147). `rows` já vem ordenado por
  * uso, então a pior meta é a primeira.
  */
 function AttentionChips({
@@ -385,8 +387,8 @@ function AttentionChips({
             <span
               class={`inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-semibold ${
                 over
-                  ? "border-expense/40 bg-expense/10 text-expense-fg"
-                  : "border-warning/35 bg-warning/10 text-warning"
+                  ? "border-expense/40 bg-expense/10 text-danger-fg"
+                  : "border-warning/35 bg-warning/10 text-warning-fg"
               }`}
             >
               <Icon name={over ? "warning-circle" : "warning"} size={16} />
