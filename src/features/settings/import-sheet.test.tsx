@@ -51,6 +51,27 @@ describe("ImportSheet", () => {
     expect((screen.getByLabelText("Próxima etapa") as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("o esqueleto e o do Importar PDF: Escolher arquivo e o primario do rodape", () => {
+    open({});
+
+    const botao = screen.getByRole("button", { name: "Escolher arquivo" }) as HTMLButtonElement;
+    expect(botao.className).toContain("bg-highlight");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeTruthy();
+    // O seletor nativo continua um so, escondido: o botao do rodape o aciona.
+    const input = screen.getByLabelText("Escolher arquivo") as HTMLInputElement;
+    const clique = vi.spyOn(input, "click");
+    fireEvent.click(botao);
+    expect(clique).toHaveBeenCalledOnce();
+  });
+
+  it("o nome do arquivo na previa quebra por overflow-wrap, nao por break-all", async () => {
+    open({});
+    choose();
+    const nome = await screen.findByText("homefinance-2026-10-21.json");
+    expect(nome.className).toContain("[overflow-wrap:anywhere]");
+    expect(nome.className).not.toContain("break-all");
+  });
+
   it("mostra a previa por tabela e so grava ao confirmar, com botao que nomeia a acao", async () => {
     const { onApply } = open({});
 
@@ -67,6 +88,10 @@ describe("ImportSheet", () => {
 
     await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
     expect((await screen.findByRole("status")).textContent).toMatch(/3 itens restaurados/);
+    // Concluído, o rodapé fecha: o primário é o Fechar.
+    const fechar = screen.getAllByRole("button", { name: "Fechar" });
+    expect(fechar.some((botao) => botao.className.includes("bg-highlight"))).toBe(true);
+    expect(screen.queryByRole("button", { name: "Escolher arquivo" })).toBeNull();
   });
 
   it("lista so os tipos que mudam, com genero certo, e nao mostra zeros", async () => {

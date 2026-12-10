@@ -1,10 +1,10 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { PrepareResult } from "../../data/import";
 import type { ImportPlan } from "../../domain/export/import-data";
 import { TABLE_NAMES, type TableName } from "../../domain/model/app-state";
 import { Icon } from "../icons/icon";
 import { describeError, StaleRowsError } from "../session/session";
-import { Button, SECONDARY } from "../ui/button";
+import { Button } from "../ui/button";
 import { HINT, LABEL } from "../ui/field";
 import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
@@ -60,6 +60,8 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // O seletor de arquivo fica escondido: a ação que avança mora no rodapé, como no Importar PDF.
+  const fileInput = useRef<HTMLInputElement>(null);
   const index = STEPS.indexOf(step);
   // A prévia só existe com um plano válido; depois de importar, nada a repetir.
   const maxReachable = plan !== null ? 1 : 0;
@@ -193,21 +195,17 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                   que o arquivo tem de novo ou de mais recente.
                 </p>
               </div>
-              <label
-                class={`${SECONDARY} mt-3 w-full cursor-pointer has-[:focus-visible]:outline-2
-                  has-[:focus-visible]:outline-accent ${reading ? "pointer-events-none opacity-45" : ""}`}
-              >
-                <Icon name="upload-simple" size={18} />
-                {reading ? "Lendo o arquivo…" : "Escolher arquivo"}
-                <input
-                  type="file"
-                  accept="application/json,.json"
-                  aria-label="Escolher arquivo"
-                  disabled={reading}
-                  onChange={choose}
-                  class="sr-only"
-                />
-              </label>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="application/json,.json"
+                aria-label="Escolher arquivo"
+                disabled={reading}
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={choose}
+                class="sr-only"
+              />
               {reading && (
                 <p role="status" class="mt-3 text-sm text-muted">
                   Lendo e conferindo {fileName}…
@@ -236,7 +234,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                   <Icon name="database" size={20} />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="break-all text-[15px] font-semibold">{fileName}</p>
+                  <p class="[overflow-wrap:anywhere] text-[15px] font-semibold">{fileName}</p>
                   <p class={HINT}>
                     {plan.total === 0
                       ? "Este aparelho já tem tudo o que o arquivo traz."
@@ -292,13 +290,29 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
       </div>
 
       <SheetFooter>
-        {index === 0 || done !== null ? (
-          <Button variant="secondary" onClick={onClose}>
-            {done !== null ? "Fechar" : "Cancelar"}
+        {index === 0 && done === null && (
+          <Button key="cancelar" variant="secondary" onClick={onClose}>
+            Cancelar
           </Button>
-        ) : (
-          <FooterBack compact onClick={() => goTo("Arquivo")} />
         )}
+        {index === 0 && done === null && (
+          <Button
+            key="escolher"
+            icon="upload-simple"
+            iconSide="left"
+            class="flex-1"
+            disabled={reading}
+            onClick={() => fileInput.current?.click()}
+          >
+            {reading ? "Lendo…" : "Escolher arquivo"}
+          </Button>
+        )}
+        {done !== null && (
+          <Button key="fechar" class="flex-1" onClick={onClose}>
+            Fechar
+          </Button>
+        )}
+        {index > 0 && done === null && <FooterBack compact onClick={() => goTo("Arquivo")} />}
         {step === "Prévia" && plan !== null && (
           <Button
             key="importar"
