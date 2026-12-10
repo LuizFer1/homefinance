@@ -362,6 +362,61 @@ describe("ImportSheet", () => {
     expect(box.disabled).toBe(true);
   });
 
+  describe("linha da revisão (#178)", () => {
+    async function abrir() {
+      const view = renderSheet(() => Promise.resolve(itemsOf(LINES)));
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      return view;
+    }
+    const linha = (nome: string) =>
+      screen.getByLabelText(`Importar ${nome}`).closest("li") as HTMLElement;
+
+    it("a descrição é texto em Inter de até duas linhas, e a data sai como '12 set'", async () => {
+      await abrir();
+      const item = linha("IFOOD *RESTAURANTE");
+      const botao = within(item).getByRole("button", {
+        name: "Editar descrição de IFOOD *RESTAURANTE",
+      });
+      const texto = botao.querySelector("span") as HTMLElement;
+      expect(texto.textContent).toBe("IFOOD *RESTAURANTE");
+      expect(texto.className).toContain("line-clamp-2");
+      expect(item.innerHTML).not.toContain("font-mono");
+      expect(within(item).getByText("12 set")).toBeDefined();
+      expect(item.textContent).not.toMatch(/\d\d\/\d\d\/\d\d/);
+    });
+
+    it("tocar na descrição abre o campo, e sair dele guarda o texto novo", async () => {
+      const { onImport } = await abrir();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Editar descrição de IFOOD *RESTAURANTE" }),
+      );
+      const campo = screen.getByLabelText("Descrição") as HTMLInputElement;
+      expect(campo.value).toBe("IFOOD *RESTAURANTE");
+      fireEvent.input(campo, { target: { value: "Almoço de domingo" } });
+      fireEvent.blur(campo);
+
+      expect(screen.queryByLabelText("Descrição")).toBeNull();
+      expect(screen.getByText("Almoço de domingo")).toBeDefined();
+      onImport.mockResolvedValue({ transactions: 1, series: 0, confirmed: 0 });
+      fireEvent.click(screen.getByRole("button", { name: /^Importar \d/ }));
+      await screen.findByLabelText("Resumo da importação");
+      expect(onImport.mock.calls[0]?.[0].transactions[0].draft.description).toBe(
+        "Almoço de domingo",
+      );
+    });
+
+    it("linha que já existe não oferece o lápis", async () => {
+      const state = stateWith(importedBefore([LINES[0] ?? "", LINES[1] ?? ""]));
+      renderSheet(() => Promise.resolve(itemsOf(LINES)), state);
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      const item = linha("IFOOD *RESTAURANTE");
+      expect(within(item).queryByRole("button", { name: /Editar descrição/ })).toBeNull();
+      expect(within(item).getByText("IFOOD *RESTAURANTE")).toBeDefined();
+    });
+  });
+
   it("resumo final conta importadas, já existentes e não interpretadas com o motivo", async () => {
     const lines = [...LINES, "99/99 LOJA QUEBRADA 10,00", "12/09 SEM VALOR AQUI"];
     const state = stateWith(importedBefore([LINES[0] ?? "", LINES[1] ?? ""]));

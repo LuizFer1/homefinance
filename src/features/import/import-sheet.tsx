@@ -24,6 +24,7 @@ import type { AppState } from "../../domain/model/app-state";
 import type { Book } from "../../domain/model/book";
 import type { PaymentMethod, PaymentMethodDraft } from "../../domain/model/payment-method";
 import { pendingEstimates } from "../../domain/projections/estimates";
+import { dayMonth } from "../../domain/projections/periods";
 import { listCategoriesFor, listPaymentMethods } from "../../domain/projections/selectors";
 import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
@@ -118,10 +119,6 @@ const DOC_OPTIONS = [
 /** As três fases do sheet, no `Progress`: o arquivo, a revisão linha a linha e o resumo. */
 const IMPORT_STEPS = ["Arquivo", "Revisar", "Resumo"] as const;
 
-function shortDate(date: string): string {
-  return `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(2, 4)}`;
-}
-
 /** Contagem do resumo: ícone, número 24/700 e rótulo, no tom do que ela diz. */
 function SummaryCount({
   label,
@@ -205,6 +202,8 @@ export function ImportSheet({
   // Linhas completadas à mão: sobrevivem a "Mês da fatura" e a "Ler como", que refazem as linhas.
   const [filled, setFilled] = useState<Filled[]>([]);
   const [completing, setCompleting] = useState<SkippedLine | null>(null);
+  // Linha da revisão em edição (índice em `rows`), ou nenhuma. Uma por vez.
+  const [editing, setEditing] = useState<number | null>(null);
   // "Trocar" volta à escolha e abre o seletor assim que o input existir de novo.
   const pickAfterChoose = useRef(false);
 
@@ -659,8 +658,8 @@ export function ImportSheet({
           />
           <div class="flex min-w-0 flex-1 flex-col gap-2">
             <div class="flex items-baseline justify-between gap-2">
-              <span class="min-w-0 break-words font-mono text-sm font-semibold tracking-[-0.02em]">
-                {date === null ? "" : `${date.slice(8, 10)}/${date.slice(5, 7)} `}
+              <span class="min-w-0 break-words text-sm font-semibold">
+                {date === null ? "" : `${dayMonth(date)} · `}
                 {date === null ? line.text : printedRest(line.text)}
               </span>
               <span class="shrink-0 text-[13px] text-muted">sem valor</span>
@@ -735,7 +734,7 @@ export function ImportSheet({
             return (
               <li
                 key={`${index}-${row.rawDescription}`}
-                class={`flex gap-3 border-b border-divider py-3 ${row.selected ? "" : "opacity-55"}`}
+                class={`flex gap-3 border-b border-divider py-1.5 ${row.selected ? "" : "opacity-55"}`}
               >
                 <input
                   type="checkbox"
@@ -743,50 +742,80 @@ export function ImportSheet({
                   checked={row.selected}
                   disabled={row.existing}
                   onChange={(event) => patch(index, { selected: event.currentTarget.checked })}
-                  class="mt-0.5 size-[22px] shrink-0 accent-[var(--color-accent)]"
+                  class="mt-1.5 size-[22px] shrink-0 accent-[var(--color-accent)]"
                 />
-                <div class="flex min-w-0 flex-1 flex-col gap-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="hf-num w-[3.75rem] shrink-0 text-[13px] text-muted">
-                      {shortDate(row.date)}
-                    </span>
-                    <input
-                      type="text"
-                      aria-label="Descrição"
-                      value={row.description}
-                      disabled={row.existing}
-                      onInput={(event) => patch(index, { description: event.currentTarget.value })}
-                      class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1
-                        py-0.5 font-mono text-sm font-semibold tracking-[-0.02em] text-fg
-                        outline-none focus:border-accent"
-                    />
+                <div class="flex min-w-0 flex-1 flex-col gap-1">
+                  <div class="flex items-start justify-between gap-2">
+                    {/*
+                      A descrição se lê inteira (até duas linhas, em Inter) e o lápis diz que
+                      dá para corrigir: tocar abre o campo. `editing` é o estado de edição da
+                      linha, e não só da descrição: editar valor, data e tipo (#131) entra aqui.
+                    */}
+                    {editing === index && !row.existing ? (
+                      <input
+                        type="text"
+                        aria-label="Descrição"
+                        // biome-ignore lint/a11y/noAutofocus: o campo nasce do toque no lápis
+                        autoFocus
+                        value={row.description}
+                        onInput={(event) =>
+                          patch(index, { description: event.currentTarget.value })
+                        }
+                        onBlur={() => setEditing(null)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === "Escape") {
+                            event.preventDefault();
+                            setEditing(null);
+                          }
+                        }}
+                        class="min-h-8 min-w-0 flex-1 rounded-lg border border-accent bg-transparent px-2
+                          text-sm font-semibold text-fg outline-none"
+                      />
+                    ) : row.existing ? (
+                      <span class="line-clamp-2 min-h-8 min-w-0 flex-1 break-words py-1 text-sm leading-[1.25] font-semibold">
+                        {row.description}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-label={`Editar descrição de ${row.description}`}
+                        onClick={() => setEditing(index)}
+                        class="hf-press flex min-h-8 min-w-0 flex-1 items-start gap-1.5 py-1 text-left"
+                      >
+                        <span class="line-clamp-2 min-w-0 break-words text-sm leading-[1.25] font-semibold">
+                          {row.description}
+                        </span>
+                        <Icon name="pencil-simple" size={12} class="mt-[3px] shrink-0 text-muted" />
+                      </button>
+                    )}
                     <span
-                      class={`hf-num shrink-0 text-sm font-semibold ${
+                      class={`hf-num shrink-0 py-1 text-sm font-semibold ${
                         row.kind === "income" ? "text-income-fg" : "text-fg"
                       }`}
                     >
                       {signedBRL(minor, "always")}
                     </span>
                   </div>
-                  <div class="flex flex-wrap items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                    <span class="hf-num text-xs text-muted">{dayMonth(row.date)}</span>
                     {!row.existing && !row.maybe && (
                       <span class="inline-flex h-[22px] items-center rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold text-income-fg">
                         Nova
                       </span>
                     )}
                     <label
-                      class="relative inline-flex h-8 max-w-[13rem] items-center gap-1.5 rounded-full
+                      class="relative inline-flex h-7 max-w-[13rem] items-center gap-1.5 rounded-full
                         bg-surface-2 pr-2.5 pl-1 text-[13px] font-semibold has-[:focus-visible]:outline-2
                         has-[:focus-visible]:outline-accent"
                     >
                       {category === null ? (
-                        <DashedTile size={24} iconSize={13} />
+                        <DashedTile size={20} iconSize={12} />
                       ) : (
                         <IconTile
                           icon={category.icon}
                           color={category.color}
-                          size={24}
-                          iconSize={13}
+                          size={20}
+                          iconSize={12}
                           shape="circle"
                         />
                       )}
