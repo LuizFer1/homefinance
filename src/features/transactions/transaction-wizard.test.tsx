@@ -950,7 +950,7 @@ describe("edição", () => {
     expect(screen.getByText(/Criado por Luiz/)).toBeDefined();
   });
 
-  it("o autor fica em linha própria, fora da linha do contador e das setas", () => {
+  it("o autor fica fora da linha do contador e das setas (divide a linha com Mais campos)", () => {
     montar({
       editing: RECORD,
       author: { name: "Maria Aparecida dos Santos", color: "sky" },
