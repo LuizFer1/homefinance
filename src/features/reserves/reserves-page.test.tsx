@@ -228,7 +228,9 @@ describe("ReservesPage — vazio explica o custo essencial (RSV-9)", () => {
       ),
     });
     render(<ReservesPage state={withCategory(state)} today="2026-09-20" {...noop} />);
-    expect(screen.getByText(/ainda não há um mês fechado, então digite o valor/)).toBeDefined();
+    expect(
+      screen.getByText(/ainda não há um mês fechado com gastos em .*, então digite o valor/),
+    ).toBeDefined();
     expect(screen.getByLabelText("Quanto você gasta com o essencial por mês?")).toBeDefined();
   });
 
@@ -290,7 +292,7 @@ describe("ReservesPage — vazio explica o custo essencial (RSV-9)", () => {
       render(<ReservesPage state={state} today="2026-09-20" {...noop} business />);
       expect(
         screen.getByText(
-          /Só meses fechados entram na conta \(de Contas\) e ainda não há um mês fechado/,
+          /Só meses fechados entram na conta, e ainda não há um mês fechado com gastos em Contas/,
         ),
       ).toBeDefined();
       expect(screen.queryByText(/não valem para o negócio/)).toBeNull();

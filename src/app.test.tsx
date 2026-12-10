@@ -451,7 +451,7 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Padarias" }));
     concluirWizard();
 
-    await waitFor(() => expect(screen.getByText(/Outros 1 lançamento/)).toBeDefined());
+    await waitFor(() => expect(screen.getByText(/Outro lançamento de/)).toBeDefined());
     fireEvent.click(screen.getByRole("button", { name: /Continuar/, hidden: true }));
     fireEvent.click(screen.getByRole("button", { name: "Aplicar categoria", hidden: true }));
 

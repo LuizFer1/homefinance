@@ -186,8 +186,8 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
               <p class={HINT}>
                 {balanceMinor === 0 ? "Já quitada. " : ""}Saldo de {brl(balanceMinor)} sobre{" "}
                 {brl(principalMinor)} originais.{" "}
-                {hasDue ? `Vence: ${dayLabel(dueOn, today)}.` : "Sem vencimento."} Entra nas dívidas
-                totais do negócio e não muda receitas, despesas nem o resultado do mês.
+                {hasDue ? `Vence: ${dayLabel(dueOn, today)}.` : "Sem vencimento."} Entra em "O que
+                deve" do negócio e não muda receitas, despesas nem o resultado do mês.
               </p>
             </>
           )}

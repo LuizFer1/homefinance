@@ -57,14 +57,14 @@ export function costBasis(
     }
     return hasClosedMonth
       ? `${ask} Não há gastos do negócio em ${joinNames(essentialNames)} nos meses já fechados.`
-      : `${ask} Só meses fechados entram na conta (de ${joinNames(essentialNames)}) e ainda não há um mês fechado.`;
+      : `${ask} Só meses fechados entram na conta, e ainda não há um mês fechado com gastos em ${joinNames(essentialNames)}.`;
   }
   if (costMinor !== null) {
     return `Calculamos pelo que você gastou em ${ESSENTIAL_LIST} nos meses já fechados; o mês atual fica de fora.`;
   }
   return hasClosedMonth
     ? `Não há gastos em ${ESSENTIAL_LIST} nos meses já fechados, então digite o valor.`
-    : `Só meses fechados entram na conta (de ${ESSENTIAL_LIST}) e ainda não há um mês fechado, então digite o valor.`;
+    : `Só meses fechados entram na conta, e ainda não há um mês fechado com gastos em ${ESSENTIAL_LIST}, então digite o valor.`;
 }
 
 /** Estado vazio (2f): convida a criar a emergência antes de qualquer caixinha. */
