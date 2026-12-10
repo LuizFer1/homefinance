@@ -11,7 +11,7 @@ import { useSwipeNav } from "../ui/use-swipe-nav";
 import { addressProblem, caGuideUrl, normalizeAddress, normalizeToken } from "./address";
 import type { HubDeepLink } from "./deep-link";
 import { QrScanner, type QrScannerDeps } from "./qr-scanner";
-import { describeHubStatus } from "./status";
+import { describeHubStatus, lastSyncWhen } from "./status";
 import type { SyncStore } from "./store";
 
 export interface HubPageProps {
@@ -524,11 +524,18 @@ function PairedCard({ sync }: { sync: SyncStore }) {
     lastError: sync.lastError.value,
     lastSyncAt: sync.lastSyncAt.value,
   });
+  // Sincronizado, o título já diz o verbo: a linha de baixo só diz quando ("Hoje, 12:51").
+  const when =
+    failed || sync.revoked.value || sync.lastSyncAt.value === null
+      ? null
+      : lastSyncWhen(sync.lastSyncAt.value, new Date());
   const statusText = syncing
     ? "Enviando e recebendo lançamentos"
     : offline
       ? "O computador pode estar desligado ou fora da rede"
-      : baseStatus;
+      : when !== null
+        ? `${when.charAt(0).toUpperCase()}${when.slice(1)}`
+        : baseStatus;
   // Fora de alcance mantém o alerta (leva o guia do certificado); os demais erros já
   // estão na linha de status, e repeti-los num terceiro lugar só polui.
   const showAlert = problem !== null && (errorKind === "unreachable" || !failed);

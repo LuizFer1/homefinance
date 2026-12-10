@@ -99,7 +99,7 @@ describe("SettingsPage", () => {
     const sync = {
       ...SYNC,
       link: signal(link),
-      lastSyncAt: signal(new Date().toISOString()),
+      lastSyncAt: signal(new Date(2026, 10, 30, 12, 51).toISOString()),
     } as unknown as SyncStore;
     const props = montar({ sync });
     const row = screen.getByRole("button", { name: /Sincronizar com o hub/ });

@@ -89,8 +89,8 @@ describe("describeHubStatus", () => {
     const status = (lastSyncAt: string) => describeHubStatus({ ...base, lastSyncAt, now: NOW });
     expect(status(at(2026, 12, 9, 12, 51))).toBe("Sincronizado hoje, 12:51");
     expect(status(at(2026, 12, 8, 23, 5))).toBe("Sincronizado ontem, 23:05");
-    expect(status(at(2026, 12, 7, 9, 0))).toMatch(/^Sincronizado em 7 de dez\.?, 09:00$/);
-    expect(status(at(2025, 12, 31, 9, 0))).toMatch(/^Sincronizado em 31 de dez\.? de 2025, 09:00$/);
+    expect(status(at(2026, 12, 7, 9, 0))).toMatch(/^Sincronizado em 7 de dez\.?$/);
+    expect(status(at(2025, 12, 31, 9, 0))).toBe("Sincronizado em 31/12/2025");
   });
 
   it("ontem vale a virada do mes e nunca soma a hoje", () => {

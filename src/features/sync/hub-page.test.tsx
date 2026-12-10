@@ -209,7 +209,10 @@ describe("HubPage — pareado", () => {
     expect(screen.getByText("192.168.0.5:7777")).toBeDefined();
     expect(screen.getByText("Este aparelho")).toBeDefined();
     expect(screen.getByText("Pixel")).toBeDefined();
-    expect(screen.getByRole("status").textContent).toMatch(/^Sincronizado /);
+    // O título do painel já diz "Sincronizado": a linha de baixo só diz quando.
+    expect(screen.getByText("Sincronizado")).toBeDefined();
+    expect(screen.getByRole("status").textContent).toMatch(/^(Hoje|Ontem|Em )/);
+    expect(screen.getByRole("status").textContent).not.toContain("Sincronizado");
     expect(screen.getByText(/Enviados 2 · Recebidos 5/)).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Sincronizar agora" }));

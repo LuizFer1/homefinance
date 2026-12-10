@@ -72,6 +72,12 @@ export interface SettingsPageProps {
   onImportPdf?: () => void;
 }
 
+/** Meia-noite local do 'YYYY-MM-DD' de hoje: o relógio da tela é o injetado, não o do aparelho. */
+function dayOf(today: string): Date {
+  const [year = 1970, month = 1, day = 1] = today.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
 const ROW = "relative flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left";
 const TAPPABLE = `hf-press ${ROW} hover:bg-fg/[0.04]`;
 const TITLE = "block text-[15px] font-medium";
@@ -113,7 +119,7 @@ function Chevron() {
  *
  * A linha do hub existe antes de parear, e não escondida: comunica que sync
  * existe no projeto, é opcional e roda na máquina da pessoa — nunca num
- * servidor de terceiros. Pareado, ela mostra o estado e sincroniza na hora.
+ * servidor de terceiros. Pareada, mostra o estado e abre o painel, onde mora "Sincronizar agora".
  */
 export function SettingsPage({
   categoryCount,
@@ -161,6 +167,7 @@ export function SettingsPage({
     revoked: sync.revoked.value,
     lastError: sync.lastError.value,
     lastSyncAt: sync.lastSyncAt.value,
+    now: dayOf(today),
   });
 
   return (

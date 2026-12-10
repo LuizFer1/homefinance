@@ -51,9 +51,9 @@ export function describeFailure(cause: unknown): SyncFailure {
 
 const TIME = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 const SHORT_DAY = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
-const SHORT_DAY_YEAR = new Intl.DateTimeFormat("pt-BR", {
-  day: "numeric",
-  month: "short",
+const NUMERIC_DAY = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
   year: "numeric",
 });
 
@@ -63,19 +63,25 @@ function localDayKey(date: Date): number {
 }
 
 /**
- * "Sincronizado hoje, 12:51", "ontem, 12:51" ou a data curta. O dia é o do
- * relógio do aparelho (não o UTC do ISO): às 22h em Brasília o UTC já virou o dia.
+ * Quando foi a última sincronização, sem o verbo: "hoje, 12:51", "ontem, 12:51" ou a data
+ * curta ("7 dez." no ano corrente, "31/12/2025" nos outros; sem hora, para a linha de 360 px
+ * não quebrar). O dia é o do relógio do aparelho (não o UTC do ISO): às 22h em Brasília o
+ * UTC já virou o dia.
  */
-export function describeLastSync(lastSyncAt: string, now: Date): string | null {
+export function lastSyncWhen(lastSyncAt: string, now: Date): string | null {
   const date = new Date(lastSyncAt);
   if (Number.isNaN(date.getTime())) return null;
-  const time = TIME.format(date);
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const day = localDayKey(date);
-  if (day === localDayKey(now)) return `Sincronizado hoje, ${time}`;
-  if (day === localDayKey(yesterday)) return `Sincronizado ontem, ${time}`;
-  const format = date.getFullYear() === now.getFullYear() ? SHORT_DAY : SHORT_DAY_YEAR;
-  return `Sincronizado em ${format.format(date)}, ${time}`;
+  if (day === localDayKey(now)) return `hoje, ${TIME.format(date)}`;
+  if (day === localDayKey(yesterday)) return `ontem, ${TIME.format(date)}`;
+  return `em ${(date.getFullYear() === now.getFullYear() ? SHORT_DAY : NUMERIC_DAY).format(date)}`;
+}
+
+/** "Sincronizado hoje, 12:51": a segunda linha da linha do hub em Ajustes. */
+export function describeLastSync(lastSyncAt: string, now: Date): string | null {
+  const when = lastSyncWhen(lastSyncAt, now);
+  return when === null ? null : `Sincronizado ${when}`;
 }
 
 export interface HubStatusInput {
