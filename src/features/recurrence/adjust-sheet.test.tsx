@@ -79,7 +79,7 @@ function reajuste(fromPeriod: string, amountMinor: number): RecurrenceAdjustment
 
 const LANCADAS = [ocorrencia("2026-06"), ocorrencia("2026-07"), ocorrencia("2026-08")];
 
-/** O reajuste é um modo da etapa Valor do "Ajustar recorrência": abre o sheet e escolhe "Reajustar". */
+/** O reajuste é um modo da etapa Valor do "Ajustar repetição": abre o sheet e escolhe "Reajustar". */
 function montar(state: AppState) {
   const onSave = vi.fn<(change: SeriesChange) => Promise<void>>(async () => {});
   const onRemoveAdjustment = vi.fn();

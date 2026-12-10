@@ -83,7 +83,7 @@ describe("ConfirmSheet", () => {
       />,
     );
 
-    const ajustar = screen.getByRole("button", { name: "Ajustar a série" });
+    const ajustar = screen.getByRole("button", { name: "Ajustar a repetição" });
     // Fora do rodapé fixo: a saída do sheet não depende mais só do X.
     expect(ajustar.closest(".sticky")).toBeNull();
     expect(ajustar.className).toContain("min-h-11");
@@ -95,7 +95,7 @@ describe("ConfirmSheet", () => {
 
     cleanup();
     renderSheet();
-    expect(screen.queryByRole("button", { name: "Ajustar a série" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ajustar a repetição" })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeDefined();
   });
 

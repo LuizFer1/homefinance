@@ -108,7 +108,7 @@ describe("SeriesSheet", () => {
       .map((b) => b.getAttribute("aria-label"));
     expect(etapas).toEqual(["Valor", "Vencimento", "Pagamento", "Encerrar", "Prévia"]);
 
-    expect(screen.getByText("Ajustar recorrência")).toBeDefined();
+    expect(screen.getByText("Ajustar repetição")).toBeDefined();
     expect(screen.getByText("Conta de água · mensal")).toBeDefined();
     expect(screen.getByLabelText(/Valor a partir de novembro/)).toBeDefined();
     continuar();
@@ -116,7 +116,7 @@ describe("SeriesSheet", () => {
     continuar();
     expect(screen.getByText("Forma de pagamento")).toBeDefined();
     continuar();
-    expect(screen.getByText("Encerrar esta recorrência")).toBeDefined();
+    expect(screen.getByText("Encerrar esta repetição")).toBeDefined();
   });
 
   it("'Só este mês' não tem a etapa Encerrar, e reajustar tem só Valor e Prévia", () => {
@@ -183,7 +183,7 @@ describe("SeriesSheet", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "Reajustar" }));
 
-    expect(screen.getByText("Ajustar recorrência")).toBeDefined();
+    expect(screen.getByText("Ajustar repetição")).toBeDefined();
     expect(screen.getByLabelText("Valor novo")).toBeDefined();
     expect(screen.getByRole("radio", { name: "Percentual" })).toBeDefined();
     expect(onClose).not.toHaveBeenCalled();
@@ -261,7 +261,7 @@ describe("SeriesSheet", () => {
     // Encerrar mora na própria etapa, depois de Vencimento e Pagamento.
     continuar(3);
 
-    const hold = screen.getByRole("button", { name: /Encerrar esta recorrência/ });
+    const hold = screen.getByRole("button", { name: /Encerrar esta repetição/ });
     fireEvent.pointerDown(hold);
     act(() => {
       vi.advanceTimersByTime(HOLD_MS);
@@ -269,11 +269,9 @@ describe("SeriesSheet", () => {
     expect(screen.getByText(/encerra hoje/)).toBeDefined();
     continuar();
 
-    expect(
-      screen.getByText("A recorrência deixa de gerar lançamentos depois de hoje"),
-    ).toBeDefined();
+    expect(screen.getByText("A repetição deixa de gerar lançamentos depois de hoje")).toBeDefined();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Encerrar recorrência" }));
+      fireEvent.click(screen.getByRole("button", { name: "Encerrar repetição" }));
     });
 
     expect(onSave.mock.calls[0]?.[0].extras).toMatchObject({ endOn: "2026-11-27" });
@@ -329,7 +327,7 @@ describe("SeriesSheet: compra parcelada", () => {
     montarParcelada();
 
     expect(screen.getByText("Ajustar parcelas")).toBeDefined();
-    expect(screen.queryByText("Ajustar recorrência")).toBeNull();
+    expect(screen.queryByText("Ajustar repetição")).toBeNull();
     expect(screen.getByText("Notebook Dell (6x) · parcela 3 de 6")).toBeDefined();
   });
 

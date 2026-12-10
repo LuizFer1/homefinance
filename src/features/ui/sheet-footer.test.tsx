@@ -13,7 +13,7 @@ afterEach(cleanup);
 const LONG = [
   "Confirmar reajuste",
   "Registrar pagamento",
-  "Encerrar recorrência",
+  "Encerrar repetição",
   "Aplicar categoria",
 ];
 

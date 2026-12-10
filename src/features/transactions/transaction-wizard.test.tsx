@@ -95,7 +95,7 @@ function escolher(nome: RegExp | string) {
   fireEvent.click(screen.getByRole("radio", { name: nome }));
 }
 
-/** "Nas contas" e cashback moram em "Mais opções", recolhido de saída: abre só se estiver fechado. */
+/** "Entra nos totais" e cashback moram em "Mais opções", recolhido de saída: abre só se estiver fechado. */
 function maisOpcoes() {
   const botao = screen.getByRole("button", { name: /^Mais opções/ });
   if (botao.getAttribute("aria-expanded") === "false") fireEvent.click(botao);
@@ -498,7 +498,7 @@ describe("etapa Pagamento: data à vista e opções recolhidas", () => {
     expect(screen.getByRole("button", { name: "Outra data" })).toBeDefined();
   });
 
-  it("Nas contas e cashback nascem recolhidos e abrem em Mais opções", () => {
+  it("Entra nos totais e cashback nascem recolhidos e abrem em Mais opções", () => {
     montar();
     ateOPagamento();
     escolher(/^Cartao credito/);
@@ -563,9 +563,11 @@ describe("estado nas contas", () => {
   it("desmarcar na edição emite reportState null", () => {
     const { onSubmit } = montar({ editing: { ...RECORD, reportState: "hidden" } });
     fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
-    expect((screen.getByRole("radio", { name: "Oculto" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: "Não mostrar" }) as HTMLInputElement).checked).toBe(
+      true,
+    );
 
-    escolher("Conta");
+    escolher("Sim");
     enviar();
 
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ reportState: null }), null);
@@ -576,7 +578,7 @@ describe("estado nas contas", () => {
     const { onSubmit } = montar({ editing: futuro });
     fireEvent.click(screen.getByRole("button", { name: /Pagamento/ }));
     maisOpcoes();
-    expect((screen.getByRole("radio", { name: "Conta" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("radio", { name: "Sim" }) as HTMLInputElement).checked).toBe(true);
 
     enviar();
 
@@ -837,7 +839,7 @@ describe("edição", () => {
       onAdjustRecurrence,
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar repetição" }));
 
     expect(onAdjustRecurrence).toHaveBeenCalledTimes(1);
     // Os dois botões antigos deram lugar a esta linha.
@@ -879,7 +881,7 @@ describe("edição", () => {
   it("lançamento avulso não oferece ajustar a recorrência", () => {
     montar({ editing: RECORD, onAdjustRecurrence: vi.fn() });
 
-    expect(screen.queryByRole("button", { name: "Ajustar recorrência" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ajustar repetição" })).toBeNull();
   });
 
   it("salva direto do primeiro passo, sem percorrer os outros", () => {

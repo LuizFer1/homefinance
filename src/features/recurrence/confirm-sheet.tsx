@@ -72,7 +72,7 @@ export function ConfirmSheet({ record, today, onConfirm, onAdjust, onClose }: Co
           class="hf-press mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-accent-300"
         >
           <Icon name="repeat" size={16} />
-          Ajustar a série
+          Ajustar a repetição
         </button>
       )}
 

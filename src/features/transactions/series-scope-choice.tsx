@@ -21,7 +21,7 @@ const FIELD_LABELS: Record<SeriesEditField, string> = {
   paymentMethodId: "a forma de pagamento",
   amountMinor: "o valor",
   scheduleN: "o dia do vencimento",
-  endOn: "o fim da recorrência",
+  endOn: "o fim da repetição",
   variable: "se o valor varia",
 };
 
@@ -56,7 +56,7 @@ export function SeriesScopeChoice({ summary, onChoose, onBack }: SeriesScopeChoi
       : `${n === 1 ? "1 já lançado depois deste também muda" : `${n} já lançados depois deste também mudam`}, e os próximos nascem com a mudança.`;
   return (
     <div class="flex flex-col">
-      <SheetHeader title="Mudar a série também?" onClose={onBack} />
+      <SheetHeader title="Mudar a repetição também?" onClose={onBack} />
 
       <p class="mt-5 text-[15px]">
         Você mudou {listOf(summary.fields)} de um lançamento que se repete.
@@ -68,7 +68,7 @@ export function SeriesScopeChoice({ summary, onChoose, onBack }: SeriesScopeChoi
           checked={scope === "one"}
           onSelect={() => setScope("one")}
           title="Só este"
-          hint="Os outros lançamentos da série ficam como estão."
+          hint="Os outros lançamentos da repetição ficam como estão."
         />
         <ScopeOption
           checked={scope === "following"}

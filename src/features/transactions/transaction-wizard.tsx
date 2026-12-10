@@ -149,9 +149,9 @@ const REPEAT_HINTS: Record<RepeatMode, string> = {
 type CountMode = "counts" | ReportState;
 
 const COUNT_OPTIONS: readonly { value: CountMode; label: string }[] = [
-  { value: "counts", label: "Conta" },
+  { value: "counts", label: "Sim" },
   { value: "transfer", label: "Transferência" },
-  { value: "hidden", label: "Oculto" },
+  { value: "hidden", label: "Não mostrar" },
 ];
 
 const COUNT_HINTS: Record<CountMode, string> = {
@@ -742,8 +742,8 @@ export function TransactionWizard({
                 <p class={`${HINT} flex items-center gap-1.5`}>
                   <Icon name="repeat" size={14} />
                   {askScope === undefined
-                    ? "Faz parte de uma série. Alterar aqui muda só esta ocorrência."
-                    : "Faz parte de uma série. Ao salvar, você escolhe se a mudança vale só para este ou também para os próximos."}
+                    ? "Faz parte de uma repetição. Alterar aqui muda só esta ocorrência."
+                    : "Faz parte de uma repetição. Ao salvar, você escolhe se a mudança vale só para este ou também para os próximos."}
                 </p>
               )}
               {/*
@@ -765,7 +765,7 @@ export function TransactionWizard({
                     text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
                   >
                     <Icon name="repeat" size={14} />
-                    Ajustar recorrência
+                    Ajustar repetição
                   </button>
                 </div>
               )}
@@ -782,7 +782,7 @@ export function TransactionWizard({
 
           {canConfigureRecurrence && step === recurrenceStep && !parcelled && (
             <fieldset>
-              <legend class="sr-only">Recorrência</legend>
+              <legend class="sr-only">Repetição</legend>
 
               {/* Prévia do que o botão final grava: tudo o que foi decidido nas etapas anteriores. */}
               <p
@@ -1165,7 +1165,7 @@ export function TransactionWizard({
               )}
 
               {/*
-                "Nas contas" e cashback são exceções: quase todo lançamento conta como está e
+                "Entra nos totais" e cashback são exceções: quase todo lançamento conta como está e
                 não tem cashback. Recolhidos, a etapa decide só o que a maioria decide; abertos
                 de saída quando a edição já traz um valor fora do padrão.
               */}
@@ -1195,10 +1195,10 @@ export function TransactionWizard({
               {moreOpen && (
                 <div id="more-options" class="hf-disclose">
                   <fieldset class="mt-5">
-                    <legend class={LABEL}>Nas contas</legend>
+                    <legend class={LABEL}>Entra nos totais</legend>
                     <Segmented
                       name="count-mode"
-                      legend="Nas contas"
+                      legend="Entra nos totais"
                       dense
                       class="mt-2"
                       options={COUNT_OPTIONS}

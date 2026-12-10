@@ -124,8 +124,8 @@ export function SeriesSheet(props: SeriesSheetProps) {
   if (!isAlive(series) || record.occurrenceKey === null) {
     return (
       <div class="flex flex-col">
-        <SheetHeader title="Ajustar recorrência" onClose={onClose} />
-        <p class={HINT}>Esta série não existe mais.</p>
+        <SheetHeader title="Ajustar repetição" onClose={onClose} />
+        <p class={HINT}>Esta repetição não existe mais.</p>
       </div>
     );
   }
@@ -163,7 +163,7 @@ function SeriesSteps({
   const [methodId, setMethodId] = useState<Ulid | null>(record.paymentMethodId);
 
   const following = scope === "following";
-  const endLabel = installments ? "Encerrar as parcelas" : "Encerrar esta recorrência";
+  const endLabel = installments ? "Encerrar as parcelas" : "Encerrar esta repetição";
   const readjusting = scope === "readjust";
   const steps: readonly string[] = readjusting
     ? STEPS_READJUST
@@ -265,7 +265,7 @@ function SeriesSteps({
     lines.push(
       installments
         ? "As parcelas que faltam deixam de ser lançadas depois de hoje"
-        : "A recorrência deixa de gerar lançamentos depois de hoje",
+        : "A repetição deixa de gerar lançamentos depois de hoje",
     );
   } else if (following && seriesEndOn !== series.endOn) {
     lines.push(
@@ -435,7 +435,7 @@ function SeriesSteps({
               <p class="min-w-0 flex-1 text-sm text-danger-fg">
                 {installments
                   ? "As parcelas que faltam deixam de ser lançadas a partir de hoje. Nada já lançado é apagado."
-                  : "Esta recorrência encerra hoje. Nada já lançado é apagado."}
+                  : "Esta repetição encerra hoje. Nada já lançado é apagado."}
               </p>
               <button
                 type="button"
@@ -539,7 +539,7 @@ function SeriesSteps({
   const position = installmentOf(series, period);
   return (
     <StepSheet
-      title={installments ? "Ajustar parcelas" : "Ajustar recorrência"}
+      title={installments ? "Ajustar parcelas" : "Ajustar repetição"}
       subtitle={
         installments && position !== null
           ? `${series.description} · parcela ${position.k} de ${position.n}`
@@ -554,7 +554,7 @@ function SeriesSteps({
           : following && ending
             ? installments
               ? "Encerrar parcelas"
-              : "Encerrar recorrência"
+              : "Encerrar repetição"
             : "Salvar ajustes"
       }
       onFinish={() =>
