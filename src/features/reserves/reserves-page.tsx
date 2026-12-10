@@ -274,7 +274,8 @@ export function ReservesPage({
   const emergencyBalance = emergency === null ? 0 : reserveBalance(state, emergency.id);
   const potsTotal = total - emergencyBalance;
   // Custo 0 (histórico só fora das categorias essenciais) não serve de meta: cai no campo manual.
-  const cost = essentialCost(state, findEssentialCategoryIds(state), today);
+  const essentialIds = findEssentialCategoryIds(state);
+  const cost = essentialCost(state, essentialIds, today);
   const usableCost = cost !== null && cost > 0 ? cost : null;
 
   return (
@@ -289,6 +290,7 @@ export function ReservesPage({
           onCreateGoal={() => onNew("goal")}
           business={business}
           hasClosedMonth={hasClosedMonth(state, today)}
+          essentialNames={essentialIds.flatMap((id) => state.categories[id]?.name ?? [])}
         />
       ) : (
         <div class="mt-5 flex flex-col gap-4">

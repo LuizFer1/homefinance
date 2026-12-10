@@ -16,6 +16,17 @@ export interface EmptyStateProps {
   business?: boolean;
   /** Existe um mês fechado com lançamento: sem ele o custo não sai dos lançamentos. */
   hasClosedMonth?: boolean;
+  /**
+   * Nomes das categorias essenciais que a conta ativa de fato tem. No negócio só
+   * parte das cinco padrão existe (a conta comercial não tem Moradia nem Saúde):
+   * listar as cinco diria que o custo vem de categorias que ele nem tem.
+   */
+  essentialNames?: readonly string[];
+}
+
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 }
 
 /** "Moradia, Alimentação, Transporte, Contas e Saúde". */
@@ -32,11 +43,21 @@ export function costBasis(
   costMinor: number | null,
   business: boolean,
   hasClosedMonth: boolean,
+  essentialNames: readonly string[] = [],
 ): string {
   if (business) {
-    return costMinor === null
-      ? "Informe quanto o negócio gasta por mês para funcionar (aluguel, fornecedores, folha). As categorias essenciais da casa não valem para o negócio, então não dá para calcular pelos lançamentos."
-      : `Calculamos pelo que o negócio gastou em ${ESSENTIAL_LIST} nos meses já fechados; o mês atual fica de fora.`;
+    if (costMinor !== null) {
+      return `Calculamos pelo que o negócio gastou em ${joinNames(essentialNames)} nos meses já fechados; o mês atual fica de fora.`;
+    }
+    const ask =
+      "Informe quanto o negócio gasta por mês para funcionar (aluguel, fornecedores, folha).";
+    // Os mesmos motivos da casa, só que com as categorias que o negócio realmente tem.
+    if (essentialNames.length === 0) {
+      return `${ask} O negócio ainda não tem uma categoria de gasto essencial (como Contas), então não dá para calcular pelos lançamentos.`;
+    }
+    return hasClosedMonth
+      ? `${ask} Não há gastos do negócio em ${joinNames(essentialNames)} nos meses já fechados.`
+      : `${ask} Só meses fechados entram na conta (de ${joinNames(essentialNames)}) e ainda não há um mês fechado.`;
   }
   if (costMinor !== null) {
     return `Calculamos pelo que você gastou em ${ESSENTIAL_LIST} nos meses já fechados; o mês atual fica de fora.`;
@@ -53,6 +74,7 @@ export function EmptyState({
   onCreateGoal,
   business = false,
   hasClosedMonth = false,
+  essentialNames = [],
 }: EmptyStateProps) {
   const [multiple, setMultiple] = useState<EmergencyMultiple>(6);
   const [digits, setDigits] = useState("");
@@ -60,7 +82,7 @@ export function EmptyState({
   // contradiga os lançamentos. Sem histórico, o custo vem só do campo.
   const cost = costMinor ?? minorOf(digits);
   const ready = cost > 0;
-  const basis = costBasis(costMinor, business, hasClosedMonth);
+  const basis = costBasis(costMinor, business, hasClosedMonth, essentialNames);
 
   return (
     <div class="mt-10">

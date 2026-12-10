@@ -249,9 +249,62 @@ describe("ReservesPage — vazio explica o custo essencial (RSV-9)", () => {
     expect(screen.queryByText(/um mês sem renda/)).toBeNull();
     expect(screen.getByLabelText("Quanto o negócio gasta por mês para funcionar?")).toBeDefined();
     expect(
-      screen.getByText(/As categorias essenciais da casa não valem para o negócio/),
+      screen.getByText(/O negócio ainda não tem uma categoria de gasto essencial/),
     ).toBeDefined();
     expect(screen.queryByText(new RegExp(LIST))).toBeNull();
+    expect(screen.queryByText(/da casa/)).toBeNull();
+  });
+
+  describe("conta comercial com a categoria Contas", () => {
+    const CONTAS_ID = "01J9F3K2M7QX8YB4TVWZ0DCEH4";
+    const CONTAS: Category = {
+      ...ALIVE,
+      id: CONTAS_ID,
+      name: "Contas",
+      icon: "receipt",
+      color: "sky",
+      kind: "expense",
+    };
+    const withContas = (state: ReturnType<typeof stateOf>) => ({
+      ...state,
+      categories: { [CONTAS_ID]: CONTAS },
+    });
+
+    it("com mês fechado e gasto em Contas, lista só o que o negócio tem", () => {
+      const state = withContas(
+        stateOf({ transactions: [tx("c1", "expense", 80_000, "2026-08-05", CONTAS_ID)] }),
+      );
+      render(<ReservesPage state={state} today="2026-09-20" {...noop} business />);
+      expect(
+        screen.getByText(
+          "Calculamos pelo que o negócio gastou em Contas nos meses já fechados; o mês atual fica de fora.",
+        ),
+      ).toBeDefined();
+      expect(screen.queryByText(/Moradia|Saúde|Alimentação/)).toBeNull();
+    });
+
+    it("sem mês fechado, o motivo é esse e não que a categoria não vale", () => {
+      const state = withContas(
+        stateOf({ transactions: [tx("c1", "expense", 80_000, "2026-09-05", CONTAS_ID)] }),
+      );
+      render(<ReservesPage state={state} today="2026-09-20" {...noop} business />);
+      expect(
+        screen.getByText(
+          /Só meses fechados entram na conta \(de Contas\) e ainda não há um mês fechado/,
+        ),
+      ).toBeDefined();
+      expect(screen.queryByText(/não valem para o negócio/)).toBeNull();
+    });
+
+    it("mês fechado sem gasto em Contas: diz que não há gasto nelas", () => {
+      const state = withContas(
+        stateOf({ transactions: [tx("x1", "expense", 50_000, "2026-05-05", "OUTRA")] }),
+      );
+      render(<ReservesPage state={state} today="2026-09-20" {...noop} business />);
+      expect(
+        screen.getByText(/Não há gastos do negócio em Contas nos meses já fechados/),
+      ).toBeDefined();
+    });
   });
 });
 
