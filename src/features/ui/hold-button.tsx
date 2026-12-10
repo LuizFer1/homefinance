@@ -123,10 +123,12 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
         <Icon name="trash" size={18} class="relative" />
       </button>
       {hint && (
+        // Ao lado da lixeira, e não embaixo: embaixo ele cobria as setas de etapa do Progress, que
+        // moram na linha seguinte do cabeçalho, enquanto o aviso aparecia.
         <span
           role="status"
-          class="absolute top-full right-0 z-20 mt-1.5 rounded-lg bg-surface-3 px-2.5 py-1.5 text-xs
-          font-medium whitespace-nowrap text-fg shadow-lg"
+          class="absolute top-1/2 right-full z-20 mr-2 -translate-y-1/2 rounded-lg bg-surface-3 px-2.5
+          py-1.5 text-xs font-medium whitespace-nowrap text-fg shadow-lg"
         >
           Segure para excluir
         </span>
