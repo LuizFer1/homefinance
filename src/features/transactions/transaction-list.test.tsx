@@ -250,6 +250,20 @@ describe("rotulos de categoria, forma de pagamento e cashback", () => {
     expect(screen.getByText("Sem categoria").className).toContain("shrink-0");
   });
 
+  it("etiquetas e aviso ficam num grupo que nao quebra: so o detalhe pode sumir (INI-4)", () => {
+    comAtributos({ categoryId: null, paymentMethodId: "pm-viva", estimated: true });
+
+    const grupo = screen.getByTestId("row-tags");
+    const detalhe = screen.getByTestId("row-detail");
+    expect(grupo.className).toContain("shrink-0");
+    expect(grupo.className).not.toContain("flex-wrap");
+    expect(grupo.textContent).toContain("Estimado");
+    expect(grupo.textContent).toContain("Sem categoria");
+    // O detalhe fica fora do grupo: e ele, e so ele, que a linha de altura fixa corta.
+    expect(grupo.contains(detalhe)).toBe(false);
+    expect(screen.getByTestId("row-meta").children[0]).toBe(grupo);
+  });
+
   it("com categoria, o detalhe nao leva o separador solto", () => {
     comAtributos({ categoryId: "cat-viva", paymentMethodId: "pm-viva" });
 

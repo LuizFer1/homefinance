@@ -179,28 +179,35 @@ function Row({
             título fica com a largura toda. Sem categoria a meta abre com o aviso,
             e a forma de pagamento entra só se existir.
 
-            A linha quebra e esconde o que sobra (`h-5` + `overflow-hidden`): o detalhe é um
-            item só, então ou cabe inteiro ao lado do aviso ou some inteiro. Antes ele
-            encolhia com reticências até sobrar "· …" solto (INI-4). O `gap-y-5` empurra a linha que
-            quebrou para fora dos 20px, senão uma faixa dela aparecia sob o aviso. Sozinho na linha, o
-            detalhe ainda corta com reticências, como na categoria longa.
+            A linha quebra e esconde o que sobra (`h-5` + `overflow-hidden`), e **só o detalhe pode
+            sumir**: as etiquetas e o aviso moram num grupo que não quebra (`row-tags`), primeiro
+            item da linha, então ficam sempre na primeira linha. O detalhe é um item só, então ou
+            cabe inteiro ao lado delas ou quebra para a segunda linha e é cortado inteiro. Antes
+            ele encolhia com reticências até sobrar "· …" solto (INI-4), e sem o grupo uma etiqueta
+            de estado podia ser a que quebrava e sumia sem aviso. O `gap-y-5` empurra a linha que
+            quebrou para fora dos 20px, senão uma faixa dela aparecia sob o aviso. Sozinho na
+            linha, o detalhe ainda corta com reticências, como na categoria longa.
           */}
           {(unclassified || item.estimated === true || reportState !== null || detail !== "") && (
             <span
               data-testid="row-meta"
               class="mt-0.5 flex h-5 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-5 overflow-hidden text-[13px] text-muted"
             >
-              {item.estimated === true && (
-                <span class={`${TAG} bg-surface-3 text-muted`}>Estimado</span>
-              )}
-              {reportState !== null && (
-                <span data-testid="report-state" class={`${TAG} bg-surface-3 text-muted`}>
-                  {REPORT_STATE_LABELS[reportState]}
-                </span>
-              )}
-              {unclassified && (
-                <span class="shrink-0 whitespace-nowrap font-semibold text-warning-fg">
-                  Sem categoria
+              {(unclassified || item.estimated === true || reportState !== null) && (
+                <span data-testid="row-tags" class="flex shrink-0 items-center gap-x-1.5">
+                  {item.estimated === true && (
+                    <span class={`${TAG} bg-surface-3 text-muted`}>Estimado</span>
+                  )}
+                  {reportState !== null && (
+                    <span data-testid="report-state" class={`${TAG} bg-surface-3 text-muted`}>
+                      {REPORT_STATE_LABELS[reportState]}
+                    </span>
+                  )}
+                  {unclassified && (
+                    <span class="shrink-0 whitespace-nowrap font-semibold text-warning-fg">
+                      Sem categoria
+                    </span>
+                  )}
                 </span>
               )}
               {detail !== "" && (
