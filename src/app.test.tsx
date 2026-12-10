@@ -1257,9 +1257,9 @@ describe("perfil e reset nas configuracoes", () => {
     return db;
   }
 
-  it("sem hub, o cartao do perfil mostra a cor e o palpite do aparelho", async () => {
+  it("sem hub, o cartao do perfil mostra o palpite do nome do aparelho", async () => {
     await emAjustes();
-    expect(await screen.findByText("Turquesa · Celular de teste")).toBeDefined();
+    expect(await screen.findByText("Celular de teste")).toBeDefined();
   });
 
   it("pareado, o cartao do perfil mostra o nome do aparelho do pareamento", async () => {
@@ -1271,12 +1271,12 @@ describe("perfil e reset nas configuracoes", () => {
         { key: "hubDeviceName", value: "Pixel da Ana" },
       ]);
     });
-    expect(await screen.findByText("Turquesa · Pixel da Ana")).toBeDefined();
+    expect(await screen.findByText("Pixel da Ana")).toBeDefined();
   });
 
-  it("importar fatura ou extrato abre o dialogo de PDF", async () => {
+  it("Importar PDF abre o dialogo de fatura ou extrato", async () => {
     await emAjustes();
-    fireEvent.click(await screen.findByRole("button", { name: /importar fatura ou extrato/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Importar PDF" }));
     expect(await screen.findByRole("dialog", { name: "Importar fatura ou extrato" })).toBeDefined();
   });
 
@@ -1687,11 +1687,11 @@ describe("migração de cartões no boot", () => {
     expect(screen.queryByRole("dialog", { name: "Migrar cartões" })).toBeNull();
   });
 
-  it("Ajustes → Faturas dos cartões abre a tela de faturas", async () => {
+  it("Ajustes → Faturas abre a tela de faturas", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
     await waitFor(() => expect(screen.getByTestId("total-balance")).toBeDefined());
 
-    irParaCadastro(/Faturas dos cartões/);
+    irParaCadastro(/^Faturas/);
 
     expect(await screen.findByRole("heading", { name: "Faturas" })).toBeDefined();
     expect(screen.getByText("Nenhum cartão cadastrado")).toBeDefined();

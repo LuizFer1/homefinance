@@ -197,21 +197,23 @@ export function SettingsPage({
         >
           <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={56} />
           <span class="min-w-0 flex-1">
+            <span class="sr-only">Editar perfil: </span>
             <span class="block truncate text-lg font-bold">{profile.name}</span>
-            <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+            {/*
+              A bolinha já mostra a cor: o texto é o nome do aparelho, inteiro (quebra em vez
+              de cortar). Sem nome de aparelho, o nome da cor é o único texto que sobra.
+            */}
+            <span class="mt-0.5 flex min-w-0 items-start gap-1.5 text-[13px] text-muted">
               <span
                 aria-hidden="true"
-                class="size-3 shrink-0 rounded-full"
+                class="mt-1 size-3 shrink-0 rounded-full"
                 style={{ backgroundColor: cssVarForToken(profile.color) }}
               />
-              <span class="truncate">
-                {deviceName
-                  ? `${colorName(profile.color)} · ${deviceName}`
-                  : colorName(profile.color)}
+              <span class="min-w-0 [overflow-wrap:anywhere]">
+                {deviceName ? deviceName : colorName(profile.color)}
               </span>
             </span>
           </span>
-          <span class="text-sm font-semibold text-accent">Editar</span>
           <Icon name="caret-right" size={18} class="shrink-0 text-accent" />
         </button>
       )}
@@ -271,7 +273,7 @@ export function SettingsPage({
         </button>
         <button type="button" class={TAPPABLE} onClick={() => onOpen("invoices")}>
           <SettingsTile icon="receipt" />
-          <span class="min-w-0 flex-1 text-[15px] font-medium">Faturas dos cartões</span>
+          <span class="min-w-0 flex-1 text-[15px] font-medium">Faturas</span>
           <span class={COUNT}>
             {cardCount} {cardCount === 1 ? "cartão" : "cartões"}
           </span>
@@ -283,8 +285,7 @@ export function SettingsPage({
         {onImportPdf !== undefined && (
           <button type="button" class={TAPPABLE} onClick={onImportPdf}>
             <SettingsTile icon="file-text" />
-            <span class="min-w-0 flex-1 text-[15px] font-medium">Importar fatura ou extrato</span>
-            <span class={COUNT}>PDF</span>
+            <span class="min-w-0 flex-1 text-[15px] font-medium">Importar PDF</span>
             <Chevron />
           </button>
         )}

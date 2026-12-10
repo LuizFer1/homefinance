@@ -396,9 +396,9 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   },
   "cards-invoices": {
     question: "Onde vejo a fatura do cartão?",
-    link: { label: "Abrir Faturas dos cartões", target: "invoices" },
+    link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
-      "Em Ajustes, em Cadastros, abra **Faturas dos cartões** (ou toque em **Faturas** na barra do mês, na aba Início, quando há gasto no cartão). Cada cartão completo lista a fatura aberta e as anteriores, com as datas de fechamento e vencimento. Toque numa fatura para ver as compras dela.",
+      "Em Ajustes, em Cadastros, abra **Faturas** (ou toque no mesmo nome na barra do mês, na aba Início, quando há gasto no cartão). Cada cartão completo lista a fatura aberta e as anteriores, com as datas de fechamento e vencimento. Toque numa fatura para ver as compras dela.",
       "A fatura aberta, que ainda não fechou, é só uma estimativa: leva um til (~) e o aviso **Estimativa, pode mudar até o fechamento**, porque cada compra nova a altera e ela ainda não é o valor que o banco fecha. Faturas anteriores só aparecem se tiveram compra. A fatura é calculada dos seus lançamentos; transferências e lançamentos ocultos ficam fora.",
     ],
   },
@@ -412,7 +412,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   },
   "cards-migration": {
     question: "O app pediu para Ajustar cartões. O que é isso?",
-    link: { label: "Abrir Faturas dos cartões", target: "invoices" },
+    link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
       "Antes, o cartão de crédito era um cadastro genérico, sem banco, fechamento e vencimento. Agora cada cartão tem esses dados, e as compras entram na fatura dele. Se você tem lançamentos em um cartão sem os dados, o app abre **Ajustar cartões**: para cada cartão antigo, você escolhe um cartão já cadastrado ou cria um novo, e confere uma prévia.",
       "Na primeira etapa dá para tocar em **Exportar dados** antes e baixar uma cópia de segurança. O botão final nomeia a ação (por exemplo, Mover 12 lançamentos): os lançamentos e as repetições passam para o cartão escolhido, o cartão antigo deixa de existir e nada é apagado.",
@@ -421,16 +421,16 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
   },
   "cards-pay-invoice": {
     question: "Como registro o pagamento da fatura sem contar a despesa duas vezes?",
-    link: { label: "Abrir Faturas dos cartões", target: "invoices" },
+    link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
-      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas dos cartões**, abra a fatura e toque em **Pagar fatura**. O app só marca a fatura como paga, e o saldo e os gráficos não mudam.",
+      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas**, abra a fatura e toque em **Pagar fatura**. O app só marca a fatura como paga, e o saldo e os gráficos não mudam.",
       "A fatura paga mostra **Paga em**, com a data e o valor, e sai de **Próximas saídas**. Para desfazer o pagamento, segure a lixeira ao lado de Paga em.",
     ],
     steps: [
       {
         title: "Abra a fatura",
         detail:
-          "Em Ajustes, **Faturas dos cartões**, escolha o cartão e a fatura. O botão aparece quando a fatura tem valor a pagar e ainda não foi paga.",
+          "Em Ajustes, **Faturas**, escolha o cartão e a fatura. O botão aparece quando a fatura tem valor a pagar e ainda não foi paga.",
       },
       { title: "Toque em Pagar fatura", detail: "Abre em três etapas: Valor, Data e Prévia." },
       {
@@ -598,12 +598,13 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como importo uma fatura de cartão ou um extrato em PDF?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Você importa o PDF baixado do app ou do site do banco. O caminho é o mesmo na aba Início e em **Ajustes**, no grupo **Seus dados**, na linha **Importar fatura ou extrato**. Reimportar o mesmo PDF não duplica lançamentos.",
+      "Você importa o PDF baixado do app ou do site do banco. Dois caminhos abrem a mesma janela: **Importar fatura ou extrato**, na aba Início, e a linha **Importar PDF**, em **Ajustes**, no grupo **Seus dados**. Reimportar o mesmo PDF não duplica lançamentos.",
     ],
     steps: [
       {
-        title: "Toque em **Importar fatura ou extrato**",
-        detail: "Na aba Início, ou em **Ajustes**, em **Seus dados**.",
+        title: "Abra a importação",
+        detail:
+          "Na aba Início, toque em **Importar fatura ou extrato**; em **Ajustes**, em **Seus dados**, toque em **Importar PDF**.",
       },
       {
         title: "Escolha o tipo, a forma de pagamento e o PDF",
