@@ -19,7 +19,7 @@ import { Icon } from "../icons/icon";
 import { AmountField } from "../ui/amount-field";
 import { DateButton } from "../ui/date-field";
 import { IconField } from "../ui/icon-field";
-import { brl } from "../ui/money";
+import { brl, signedBRL } from "../ui/money";
 import { SettingsTile } from "../ui/settings-tile";
 import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
 import { Toggle } from "../ui/toggle";
@@ -283,11 +283,15 @@ export function DepositSheet({
               Guardar <span class="hf-num font-semibold">{brl(amount)}</span> do saldo de{" "}
               {monthName(month)}
             </div>
+            {/*
+              Sinal tipográfico (−R$) colado ao valor: o hífen ASCII de `brl` deixava o "-" no
+              fim de uma linha e o "R$ 92,98" na seguinte (#173).
+            */}
             <div class="hf-num text-[13px] text-muted">
-              Saldo do mês: de {brl(monthAvailable)} para {brl(monthAvailable - amount)}
+              Saldo do mês: de {signedBRL(monthAvailable)} para {signedBRL(monthAvailable - amount)}
             </div>
             <div class="hf-num text-[13px] text-muted">
-              Saldo total: de {brl(totalBefore)} para {brl(totalAfter)}
+              Saldo total: de {signedBRL(totalBefore)} para {signedBRL(totalAfter)}
             </div>
           </div>
         </div>
