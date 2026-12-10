@@ -25,7 +25,7 @@ import { Button } from "../ui/button";
 import { chipClass } from "../ui/chip";
 import { LABEL } from "../ui/field";
 import { FooterBack, Modal, SheetFooter, SheetHeader } from "../ui/modal";
-import { brl, MINUS } from "../ui/money";
+import { brl, signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
 import { useSwipeNav } from "../ui/use-swipe-nav";
@@ -624,8 +624,7 @@ export function FilterSummary({ items }: { items: Transaction[] }) {
           {items.length} {items.length === 1 ? "lançamento" : "lançamentos"}
         </span>
         <span data-testid="filter-balance" class="hf-num text-[15px] font-semibold">
-          {sum.balanceMinor < 0 ? MINUS : ""}
-          {brl(Math.abs(sum.balanceMinor))}
+          {signedBRL(sum.balanceMinor)}
         </span>
       </div>
       <p class="sr-only">

@@ -11,8 +11,10 @@ import {
 import { listTransactions } from "../../domain/projections/selectors";
 import { movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { DashboardPage } from "../dashboard/dashboard-page";
+import { HistorySheet } from "../dashboard/history-sheet";
 import { HomePage } from "../home/home-page";
 import { ReservesPage } from "../reserves/reserves-page";
+import { FilterSummary } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
 import { Money, shortBRL, signedBRL } from "../ui/money";
 import { hideValues, initPrivacy, MASK, MASK_DOTS, PRIVACY_KEY, setHideValues } from "./privacy";
@@ -137,6 +139,38 @@ describe("uma máscara só, sem sinal (INI-8)", () => {
     expect(texto).toContain(MASK_DOTS);
     expect(texto).not.toMatch(/[+−-]\s?(R\$\s?)?•/u);
     expect(texto).not.toMatch(/•\s+•/u);
+  });
+
+  it("o saldo do filtro negativo sai so com os pontos, sem o menos (INI-8)", () => {
+    setHideValues(true);
+    const items = Object.values(
+      stateOf({ transactions: [tx("d", "expense", 5_000, "2026-09-03")] }).transactions,
+    );
+    render(<FilterSummary items={items} />);
+
+    expect(screen.getByTestId("filter-balance").textContent).toBe(MASK);
+
+    cleanup();
+    setHideValues(false);
+    render(<FilterSummary items={items} />);
+    // Com os valores à mostra o sinal continua: a máscara é que não pode revelá-lo.
+    expect(screen.getByTestId("filter-balance").textContent).toMatch(/^−R\$\s?50,00$/u);
+  });
+
+  it("a sobra media negativa do Resumo sai so com os pontos, sem o menos (INI-8)", () => {
+    setHideValues(true);
+    const { container } = render(
+      <HistorySheet
+        open
+        bars={[{ month: "2026-08", incomeMinor: 100_000, expenseMinor: 300_000 }]}
+        average={{ averageMinor: -200_000, months: 1 }}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(container.textContent).toContain(MASK);
+    expect(container.textContent).not.toMatch(/[−-]\s?R\$/u);
+    expect(leaks(container)).toEqual([]);
   });
 });
 
