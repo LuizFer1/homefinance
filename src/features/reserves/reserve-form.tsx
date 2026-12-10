@@ -10,18 +10,20 @@ import {
   type ReserveKind,
 } from "../../domain/model/reserve";
 import type { ColorToken, IconKey } from "../../domain/model/tokens";
-import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
+import { minorOf } from "../../domain/money/mask";
 import { monthOf } from "../../domain/projections/periods";
 import { emergencyOf, isDuplicateEmergency, reserveBalance } from "../../domain/reserves/balances";
 import { essentialCost, findEssentialCategoryIds } from "../../domain/reserves/essential";
 import { suggestedMonthly } from "../../domain/reserves/goals";
 import { Icon } from "../icons/icon";
 import { PICKABLE_ICONS } from "../icons/icon-set";
+import { AmountField } from "../ui/amount-field";
 import { Button } from "../ui/button";
 import { FIELD_ERROR, HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { IconField } from "../ui/icon-field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { IconPicker } from "../ui/icon-picker";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, compactBRL, wholeBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
@@ -32,7 +34,7 @@ import { Toggle } from "../ui/toggle";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { AccentIconBox } from "./accent-icon-box";
 import { EmergencyGoalCard } from "./emergency-goal-card";
-import { dayOfDate, deadlineLabel, monthName } from "./format";
+import { dayOfDate, deadlineLabel, EMERGENCY_LABEL, monthName } from "./format";
 import type { ReserveInput } from "./store";
 
 export interface ReserveFormProps {
@@ -41,14 +43,22 @@ export interface ReserveFormProps {
   /** null = criar. Montado com `key` pelo app, então as props só são lidas na montagem. */
   editing: Reserve | null;
   initialKind: ReserveKind;
+  /**
+   * Etapa em que a edição abre (o "Alterar" do plano mensal abre direto na Meta).
+   * Só vale ao editar: ao criar, o formulário sempre começa pela primeira etapa.
+   * Voltar e a barra de progresso funcionam a partir dela, como em qualquer etapa.
+   */
+  initialStep?: ReserveFormStep;
   onSubmit: (input: ReserveInput) => void;
   onDelete: () => void;
   onCancel: () => void;
 }
 
-type StepId = "Nome" | "Tipo" | "Ícone" | "Cor" | "Meta" | "Meses" | "Depósito";
+export type ReserveFormStep = StepId;
 
-const GOAL_STEPS: readonly StepId[] = ["Nome", "Ícone", "Cor", "Meta"];
+type StepId = "Nome" | "Tipo" | "Ícone" | "Cor" | "Meta" | "Prévia" | "Meses" | "Depósito";
+
+const GOAL_STEPS: readonly StepId[] = ["Nome", "Ícone", "Cor", "Meta", "Prévia"];
 const EMERGENCY_CREATE_STEPS: readonly StepId[] = ["Tipo", "Meses", "Depósito"];
 const EMERGENCY_EDIT_STEPS: readonly StepId[] = ["Meses", "Depósito"];
 
@@ -83,24 +93,17 @@ function MoneyField({
   hint?: string;
 }) {
   return (
-    <div>
-      <label for={id} class={LABEL}>
+    <div class="text-center">
+      <p aria-hidden="true" class={LABEL}>
         {label}
-      </label>
-      <FieldShell>
-        <span class="text-muted">R$</span>
-        <input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          autocomplete="off"
-          placeholder="0,00"
-          value={maskDigits(digits)}
-          onInput={(event) => onDigits(digitsOf(event.currentTarget))}
-          aria-describedby={hint === undefined ? undefined : `${id}-hint`}
-          class="hf-num min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
-        />
-      </FieldShell>
+      </p>
+      <AmountField
+        id={id}
+        label={label}
+        digits={digits}
+        onDigits={onDigits}
+        describedBy={hint === undefined ? undefined : `${id}-hint`}
+      />
       {hint !== undefined && (
         <p id={`${id}-hint`} class={HINT}>
           {hint}
@@ -130,11 +133,19 @@ function KindCard({
 }) {
   return (
     <label
-      class={`hf-press block rounded-2xl p-3.5 has-[:focus-visible]:outline-2
+      // Indisponível: contorno tracejado e texto `muted` cheio. `opacity-50` sobre o cinza
+      // levava o motivo ("Você já tem uma") a 1,9:1 no claro; `muted` dá 5,3:1.
+      class={`hf-press block rounded-2xl border p-3.5 has-[:focus-visible]:outline-2
         has-[:focus-visible]:outline-accent ${
-          disabled ? "pointer-events-none opacity-50" : "cursor-pointer"
+          disabled
+            ? "pointer-events-none border-dashed border-muted bg-transparent"
+            : "cursor-pointer border-transparent"
         } ${
-          selected ? "bg-accent-900 shadow-[inset_0_0_0_1px_var(--color-accent)]" : "bg-surface-2"
+          disabled
+            ? ""
+            : selected
+              ? "bg-accent-900 shadow-[inset_0_0_0_1px_var(--color-accent)]"
+              : "bg-surface-2"
         }`}
     >
       <input
@@ -147,11 +158,24 @@ function KindCard({
         class="sr-only"
       />
       <Icon name={icon} size={20} class={selected ? "text-accent-200" : undefined} />
-      <span class={`mt-2 block text-sm font-medium ${selected ? "text-accent-200" : ""}`}>
+      <span
+        class={`mt-2 block text-sm font-medium ${
+          disabled ? "text-muted" : selected ? "text-accent-200" : ""
+        }`}
+      >
         {title}
       </span>
       <span class={`block text-[13px] ${selected ? "text-accent-300" : "text-muted"}`}>{sub}</span>
     </label>
+  );
+}
+
+function PreviewRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div class="flex min-h-11 items-center justify-between gap-3 py-2">
+      <dt class="text-muted">{label}</dt>
+      <dd class="hf-num min-w-0 text-right font-medium">{value}</dd>
+    </div>
   );
 }
 
@@ -163,7 +187,9 @@ function KindCard({
  * depois aparência (ícone, cor) — e ganha uma última etapa para o dinheiro:
  * meta, prazo e o depósito sugerido. O dinheiro vem por último porque a
  * sugestão depende dos dois campos juntos, e numa etapa só ela aparece à vista
- * de quem acabou de digitá-los.
+ * de quem acabou de digitá-los. A última etapa é a prévia (nome, meta, prazo, depósito
+ * mensal e dia): é ali, e não na Meta, que o botão grava, e o depósito automático nasce
+ * desligado para que ninguém assuma um compromisso mensal sem tê-lo visto.
  *
  * A emergência não tem nome, ícone nem cor (são fixos), então suas etapas são
  * outras: quantos meses guardar e quanto depositar. Separadas porque o
@@ -175,6 +201,7 @@ export function ReserveForm({
   today,
   editing,
   initialKind,
+  initialStep,
   onSubmit,
   onDelete,
   onCancel,
@@ -190,7 +217,11 @@ export function ReserveForm({
     editing?.kind ?? (pickedKind === "emergency" && emergencyTaken ? "goal" : pickedKind);
   const emergency = kind === "emergency";
 
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => {
+    if (initialStep === undefined || editing === null) return 0;
+    const own = editing.kind === "emergency" ? EMERGENCY_EDIT_STEPS : GOAL_STEPS;
+    return Math.max(0, own.indexOf(initialStep));
+  });
   const [dir, setDir] = useState<"next" | "back">("next");
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -211,11 +242,10 @@ export function ReserveForm({
     editing?.recurring ? String(editing.recurring.amountMinor) : "",
   );
 
-  // Criar caixinha começa ligado (a sugestão é o ponto do card); a emergência
-  // exige um valor digitado, então começa desligada.
-  const [recurringOn, setRecurringOn] = useState(
-    editing === null ? !emergency : editing.recurring !== null,
-  );
+  // O depósito automático nasce desligado, na caixinha e na emergência: ele tira dinheiro do
+  // mês todo mês, e ligá-lo sem a pessoa ter pedido era o que o "Criar" gravava sem prévia.
+  // Ligar é um toque no toggle, com o valor e o dia à vista na prévia final.
+  const [recurringOn, setRecurringOn] = useState(editing !== null && editing.recurring !== null);
   const [recurringTouched, setRecurringTouched] = useState(false);
 
   const trimmed = name.trim();
@@ -364,8 +394,17 @@ export function ReserveForm({
           suggestion.deposits === 1 ? "1 depósito chega" : `${suggestion.deposits} depósitos chegam`
         } lá em ${deadlineText}`;
 
+  const finishLabel =
+    editing === null
+      ? emergency
+        ? "Criar reserva"
+        : "Criar caixinha"
+      : emergency
+        ? "Salvar reserva"
+        : "Salvar caixinha";
+  // "Reserva de emergência" não cabe no título ao lado do fechar e do excluir.
   const title = emergency
-    ? "Reserva de emergência"
+    ? EMERGENCY_LABEL
     : editing === null
       ? "Nova caixinha"
       : "Editar caixinha";
@@ -412,6 +451,7 @@ export function ReserveForm({
   const emergencyCost = overrideMinor > 0 && showCost ? overrideMinor : (computedCost ?? 0);
   const summary = emergency ? (
     <SummaryChip
+      wrap
       leading={<IconTile icon={EMERGENCY_ICON} color={EMERGENCY_COLOR} size={26} iconSize={14} />}
       title="Reserva de emergência"
       context={`${multiple} meses do custo essencial`}
@@ -419,19 +459,18 @@ export function ReserveForm({
     />
   ) : (
     <SummaryChip
+      wrap
       leading={<IconTile icon={icon} color={color} size={26} iconSize={14} />}
       title={trimmed}
       context={goalContext}
     />
   );
 
-  // A mesma linha da meta na lista de Reservas, para a prévia mostrar a caixinha como ela vai ficar.
-  const previewMeta =
-    target <= 0
-      ? "Sem meta"
-      : balance >= target
-        ? "Meta atingida"
-        : `Faltam ${wholeBRL(target - balance)}${deadline === "" ? "" : ` · até ${deadlineLabel(deadline, today)}`}`;
+  // O dia do depósito é o que a store grava: o já gravado se o valor não mudou, senão o de hoje.
+  const depositDay =
+    recurringAmountMinor !== null && editing?.recurring?.amountMinor === recurringAmountMinor
+      ? editing.recurring.day
+      : dayOfDate(today);
 
   return (
     <form
@@ -482,11 +521,14 @@ export function ReserveForm({
           Em Meses o resumo da emergência repetiria o próprio card logo abaixo
           (meses e meta sugerida); ele só aparece em Depósito, na criação e na edição.
         */}
-          {step > 0 && current !== "Meses" && <div class="mb-5">{summary}</div>}
+          {step > 0 && current !== "Meses" && current !== "Prévia" && (
+            <div class="mb-5">{summary}</div>
+          )}
 
           {(current === "Nome" || current === "Tipo") && (
             <>
-              {editing === null && (
+              {/* Com a emergência já criada só a caixinha é possível: um tipo único não é escolha. */}
+              {editing === null && !emergencyTaken && (
                 <fieldset class="grid grid-cols-2 gap-2.5">
                   <legend class="sr-only">Tipo</legend>
                   <KindCard
@@ -511,7 +553,6 @@ export function ReserveForm({
                     icon="target"
                     onSelect={() => {
                       setPickedKind("goal");
-                      setRecurringOn(true);
                       setProblem(null);
                     }}
                   />
@@ -525,7 +566,10 @@ export function ReserveForm({
                 </p>
               ) : (
                 <>
-                  <label for="reserve-name" class={`${LABEL} ${editing === null ? "mt-5" : ""}`}>
+                  <label
+                    for="reserve-name"
+                    class={`${LABEL} ${editing === null && !emergencyTaken ? "mt-5" : ""}`}
+                  >
                     Nome
                   </label>
                   <IconField
@@ -544,36 +588,13 @@ export function ReserveForm({
           )}
 
           {current === "Ícone" && (
-            <fieldset>
-              <legend class="sr-only">Ícone</legend>
-              <div class="grid grid-cols-7 gap-1.5">
-                {PICKABLE_ICONS.map((key) => {
-                  const on = icon === key;
-                  return (
-                    <label
-                      key={key}
-                      class={`hf-press grid aspect-square cursor-pointer place-items-center rounded-xl
-                      has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
-                        on
-                          ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                          : "bg-surface-2 text-fg"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="icon"
-                        value={key}
-                        aria-label={key}
-                        checked={on}
-                        onChange={() => setIcon(key)}
-                        class="sr-only"
-                      />
-                      <Icon name={key} size={21} />
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+            <IconPicker
+              name="icon"
+              legend="Ícone"
+              keys={PICKABLE_ICONS}
+              value={icon}
+              onChange={setIcon}
+            />
           )}
 
           {current === "Cor" && (
@@ -592,7 +613,7 @@ export function ReserveForm({
                 <IconTile icon={icon} color={color} size={40} iconSize={20} shape="circle" />
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[15px] font-medium">{trimmed}</span>
-                  <span class="mt-0.5 block truncate text-[13px] text-muted">{previewMeta}</span>
+                  <span class="mt-0.5 block truncate text-[13px] text-muted">caixinha</span>
                 </span>
                 <span class="hf-num text-[15px] font-semibold">{brl(balance)}</span>
               </div>
@@ -601,7 +622,8 @@ export function ReserveForm({
 
           {current === "Meta" && (
             <>
-              <div class="grid grid-cols-2 gap-2.5">
+              {/* Uma coluna: em duas, o campo de mês ficava com ~97 px e o marcador "mês de ano" era cortado. */}
+              <div class="flex flex-col gap-2.5">
                 <MoneyField
                   id="reserve-target"
                   label="Meta"
@@ -612,8 +634,8 @@ export function ReserveForm({
                   <label for="reserve-deadline" class={LABEL}>
                     Até quando
                   </label>
+                  {/* Sem o ícone do app: o campo de mês já traz o do calendário do navegador. */}
                   <FieldShell>
-                    <Icon name="calendar" size={18} class="shrink-0 text-muted" />
                     <input
                       id="reserve-deadline"
                       type="month"
@@ -649,7 +671,7 @@ export function ReserveForm({
                         ? `Todo dia ${editing?.recurring?.day}${
                             suggestion === null
                               ? ""
-                              : ` · sugerido ${wholeBRL(suggestion.monthlyMinor)}`
+                              : `. Para chegar em ${deadlineText} bastam ${wholeBRL(suggestion.monthlyMinor)} por mês`
                           }`
                         : suggestionHint
                     }
@@ -657,6 +679,40 @@ export function ReserveForm({
                 </div>
               )}
             </>
+          )}
+
+          {current === "Prévia" && (
+            <section aria-label="Prévia da caixinha">
+              <div class="flex h-16 items-center gap-3 rounded-2xl bg-surface-2 px-3.5">
+                <IconTile icon={icon} color={color} size={40} iconSize={20} shape="circle" />
+                <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{trimmed}</span>
+                <span class="hf-num text-[15px] font-semibold">{brl(balance)}</span>
+              </div>
+              <dl class="mt-3 divide-y divide-divider rounded-2xl bg-surface-2 px-3.5 text-sm">
+                <PreviewRow label="Meta" value={target > 0 ? brl(target) : "Sem meta"} />
+                <PreviewRow label="Prazo" value={deadline === "" ? "Sem prazo" : deadlineText} />
+                <PreviewRow
+                  label="Depósito mensal"
+                  value={recurringAmountMinor === null ? "Desligado" : brl(recurringAmountMinor)}
+                />
+                {recurringAmountMinor !== null && (
+                  <PreviewRow label="Dia" value={`Todo dia ${depositDay}`} />
+                )}
+              </dl>
+              {recurringAmountMinor === null ? (
+                <p class={HINT}>
+                  {suggestion === null
+                    ? "Sem depósito automático: você guarda quando quiser, pelo botão Guardar."
+                    : `Sem depósito automático. Para guardar ${wholeBRL(suggestion.monthlyMinor)} todo mês, volte à Meta e ligue o depósito.`}
+                </p>
+              ) : (
+                <p class={HINT}>
+                  {editing !== null && editing.recurring?.amountMinor === recurringAmountMinor
+                    ? "O depósito continua como está."
+                    : `Começa em ${nextMonth}, todo dia ${depositDay}. Dá para desligar depois.`}
+                </p>
+              )}
+            </section>
           )}
 
           {current === "Meses" && (
@@ -727,16 +783,14 @@ export function ReserveForm({
             Cancelar
           </Button>
         ) : (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
-            Voltar
-          </Button>
+          <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
         )}
         {isLast ? (
           <Button key="enviar" type="submit" icon="check" iconSide="left" class="flex-1">
-            {editing === null ? "Criar reserva" : "Salvar"}
+            {finishLabel}
           </Button>
         ) : (
-          <Button key="avancar" icon="arrow-right" class="flex-1" onClick={() => goTo(step + 1)}>
+          <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>
             Continuar
           </Button>
         )}

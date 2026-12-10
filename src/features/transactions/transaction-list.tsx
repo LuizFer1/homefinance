@@ -11,6 +11,7 @@ import {
   findCategory,
   findUser,
   groupByDay,
+  hasSeveralUsers,
   resolveCategoryName,
   resolvePaymentMethodName,
 } from "../../domain/projections/selectors";
@@ -97,27 +98,37 @@ function DayHeading({ group, today }: { group: DayGroup; today: string }) {
   );
 }
 
-const TAG = "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold";
+const TAG = "shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-4 font-semibold";
+/**
+ * Etiqueta neutra (Estimado, Transferência, Oculto). `text-muted` sobre `surface-3` dava 4,19:1 no
+ * tema claro, abaixo dos 4,5:1 que 11px pedem (#147); `fg/70` passa nos dois temas sem mexer na
+ * paleta (ver `tag-contrast.test.ts`).
+ */
+const TAG_NEUTRAL = "bg-surface-3 text-fg/70";
 
 function Row({
   item,
   state,
   currentUserId,
+  showAuthor,
   onEdit,
 }: {
   item: Transaction;
   state: AppState;
   currentUserId: Ulid | null;
+  /** Há mais de uma pessoa: só então "quem lançou" informa algo (INI-5). */
+  showAuthor: boolean;
   onEdit: (record: Transaction) => void;
 }) {
   const category = findCategory(state, item.categoryId);
-  const author = findUser(state, item.userId);
+  const author = showAuthor ? findUser(state, item.userId) : null;
   const detail = metadata(state, item);
   const income = item.kind === "income";
   const reportState =
     item.reportState === "transfer" || item.reportState === "hidden" ? item.reportState : null;
   const authorId = useId();
   const unclassified = item.categoryId === null;
+  const hasTags = unclassified || item.estimated === true || reportState !== null;
   const installment = installmentFor(state, item);
 
   return (
@@ -149,37 +160,71 @@ function Row({
               shape="circle"
             />
           )}
-          <AuthorBadge
-            name={author?.name ?? "?"}
-            color={author?.color ?? NEUTRAL_TOKEN}
-            avatar={author?.avatar ?? null}
-          />
+          {showAuthor && (
+            <AuthorBadge
+              name={author?.name ?? "?"}
+              color={author?.color ?? NEUTRAL_TOKEN}
+              avatar={author?.avatar ?? null}
+            />
+          )}
         </span>
 
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">{item.description}</span>
+          {/*
+            Duas linhas, não uma: com o valor (sinal e centavos) ao lado sobravam 12 a 15 letras
+            em 345 px, e três "Uber" ou "Padaria" ficavam idênticos. A linha é `min-h`, então
+            cresce sem empurrar o valor; `break-words` cobre a palavra única sem espaço.
+          */}
+          <span
+            data-testid="row-description"
+            class="line-clamp-2 text-[15px] font-medium break-words"
+          >
+            {item.description}
+          </span>
           {/*
             Selos e meta na mesma linha, como "Transferência" na prancha: o
             título fica com a largura toda. Sem categoria a meta abre com o aviso,
             e a forma de pagamento entra só se existir.
+
+            A linha quebra e esconde o que sobra (`h-5` + `overflow-hidden`), e **só o detalhe pode
+            sumir**: as etiquetas e o aviso moram num grupo que não quebra (`row-tags`), primeiro
+            item da linha, então ficam sempre na primeira linha. O detalhe é um item só, então ou
+            cabe inteiro ao lado delas ou quebra para a segunda linha e é cortado inteiro. Antes
+            ele encolhia com reticências até sobrar "· …" solto (INI-4), e sem o grupo uma etiqueta
+            de estado podia ser a que quebrava e sumia sem aviso. O `gap-y-5` empurra a linha que
+            quebrou para fora dos 20px, senão uma faixa dela aparecia sob o aviso. Sozinho na
+            linha, o detalhe ainda corta com reticências, como na categoria longa.
+
+            Sem etiqueta nem aviso não há o que proteger: a linha cresce e o detalhe ("Alimentação ·
+            Cartão de débito") ganha até duas linhas em vez de reticências.
           */}
-          {(unclassified || item.estimated === true || reportState !== null || detail !== "") && (
-            <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
-              {item.estimated === true && (
-                <span class={`${TAG} bg-surface-3 text-muted`}>Estimado</span>
-              )}
-              {reportState !== null && (
-                <span data-testid="report-state" class={`${TAG} bg-surface-3 text-muted`}>
-                  {REPORT_STATE_LABELS[reportState]}
-                </span>
-              )}
-              {unclassified && (
-                <span class="shrink-0 whitespace-nowrap font-semibold text-warning-fg">
-                  Sem categoria
+          {(hasTags || detail !== "") && (
+            <span
+              data-testid="row-meta"
+              class={`mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-[13px] text-muted ${
+                hasTags ? "h-5 gap-y-5 overflow-hidden" : "min-h-5"
+              }`}
+            >
+              {hasTags && (
+                <span data-testid="row-tags" class="flex shrink-0 items-center gap-x-1.5">
+                  {item.estimated === true && <span class={`${TAG} ${TAG_NEUTRAL}`}>Estimado</span>}
+                  {reportState !== null && (
+                    <span data-testid="report-state" class={`${TAG} ${TAG_NEUTRAL}`}>
+                      {REPORT_STATE_LABELS[reportState]}
+                    </span>
+                  )}
+                  {unclassified && (
+                    <span class="shrink-0 whitespace-nowrap font-semibold text-warning-fg">
+                      Sem categoria
+                    </span>
+                  )}
                 </span>
               )}
               {detail !== "" && (
-                <span class="truncate">
+                <span
+                  data-testid="row-detail"
+                  class={hasTags ? "max-w-full truncate" : "line-clamp-2 max-w-full break-words"}
+                >
                   {unclassified ? "· " : ""}
                   {detail}
                 </span>
@@ -195,13 +240,7 @@ function Row({
               reportState !== null ? "text-muted" : income ? "text-income-fg" : "text-fg"
             }`}
           >
-            {/* "~" na estimativa: o número está no saldo, mas ainda é palpite. */}
-            {item.estimated === true && (
-              <>
-                <span class="sr-only">aproximadamente </span>
-                <span aria-hidden="true">~</span>
-              </>
-            )}
+            {/* Sem "~" na estimativa: a etiqueta "Estimado" já diz, e "~−R$" parecia erro. */}
             {signedBRL(income ? item.amountMinor : -item.amountMinor, "always")}
           </span>
           {item.recurrenceId !== null && (
@@ -216,7 +255,8 @@ function Row({
             O selo é só a inicial e fica fora da árvore de acessibilidade. O nome
             vai num span escondido, ligado ao botão por `aria-describedby`: sem a
             ligação ele seria texto solto, fora da descrição da linha. Sem autor
-            (histórico antigo) não há nome a mostrar.
+            (histórico antigo) não há nome a mostrar. Com uma pessoa só, nem selo nem nome: o
+            mesmo "Você" em toda linha era ruído (INI-5).
           */}
           {author !== null && (
             <span id={authorId} data-testid="author-name" class="sr-only">
@@ -238,6 +278,8 @@ export function TransactionList({
   onCompose,
   flat = false,
 }: TransactionListProps) {
+  const showAuthor = hasSeveralUsers(state);
+
   if (items.length === 0) {
     return (
       <section
@@ -271,6 +313,7 @@ export function TransactionList({
             item={item}
             state={state}
             currentUserId={currentUserId}
+            showAuthor={showAuthor}
             onEdit={onEdit}
           />
         ))}
@@ -290,6 +333,7 @@ export function TransactionList({
                 item={item}
                 state={state}
                 currentUserId={currentUserId}
+                showAuthor={showAuthor}
                 onEdit={onEdit}
               />
             ))}

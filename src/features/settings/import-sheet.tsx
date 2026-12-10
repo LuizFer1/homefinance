@@ -1,13 +1,14 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import type { PrepareResult } from "../../data/import";
 import type { ImportPlan } from "../../domain/export/import-data";
 import { TABLE_NAMES, type TableName } from "../../domain/model/app-state";
 import { Icon } from "../icons/icon";
 import { describeError, StaleRowsError } from "../session/session";
-import { Button, SECONDARY } from "../ui/button";
-import { HINT, LABEL } from "../ui/field";
-import { SheetHeader } from "../ui/modal";
+import { Button } from "../ui/button";
+import { HINT } from "../ui/field";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { TABLE_LABELS } from "./export-sheet";
 
@@ -24,9 +25,25 @@ export interface ImportSheetProps {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-function rowTotal(plan: ImportPlan, table: TableName): number {
+/** Gênero do rótulo de cada tabela ("Perfis" é masculino, "Categorias" é feminino). */
+const FEMININE: ReadonlySet<TableName> = new Set<TableName>([
+  "categories",
+  "paymentMethods",
+  "recurrences",
+  "reserves",
+  "books",
+  "debts",
+]);
+
+/** "1 novo / 2 novos" ou "1 nova / 2 novas": o radical ganha o gênero do nome da tabela. */
+function counted(n: number, table: TableName, stem: string): string {
+  return `${n} ${stem}${FEMININE.has(table) ? "a" : "o"}${n === 1 ? "" : "s"}`;
+}
+
+/** O que muda de verdade numa tabela: o que o arquivo não muda ("ignorado") não é listado. */
+function changes(plan: ImportPlan, table: TableName): number {
   const c = plan.counts[table];
-  return c.created + c.updated + c.deleted + c.ignored;
+  return c.created + c.updated + c.deleted;
 }
 
 /**
@@ -43,6 +60,8 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  // O seletor de arquivo fica escondido: a ação que avança mora no rodapé, como no Importar PDF.
+  const fileInput = useRef<HTMLInputElement>(null);
   const index = STEPS.indexOf(step);
   // A prévia só existe com um plano válido; depois de importar, nada a repetir.
   const maxReachable = plan !== null ? 1 : 0;
@@ -102,24 +121,26 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
       if (cause instanceof StaleRowsError) {
         // O banco mudou depois da leitura: a prévia está velha. Nada foi gravado.
         setProblem(
-          "Os dados mudaram em outra aba ou no sync. Nada foi importado. Escolha o arquivo de novo para recalcular a prévia.",
+          "Os dados mudaram em outra aba ou na sincronização. Nada foi restaurado. Escolha o arquivo de novo para recalcular a prévia.",
         );
         setPlan(null);
         setDir("back");
         setStep("Arquivo");
       } else {
-        setProblem(`Não foi possível importar. ${describeError(cause)}`);
+        setProblem(`Não foi possível restaurar. ${describeError(cause)}`);
       }
     } finally {
       setBusy(false);
     }
   }
 
-  const listed = plan === null ? [] : TABLE_NAMES.filter((t) => rowTotal(plan, t) > 0);
+  const listed = plan === null ? [] : TABLE_NAMES.filter((t) => changes(plan, t) > 0);
+  const alreadyHere =
+    plan === null ? 0 : TABLE_NAMES.reduce((sum, t) => sum + plan.counts[t].ignored, 0);
 
   return (
     <div class="flex flex-col">
-      <SheetHeader title="Importar dados" onClose={onClose} />
+      <SheetHeader title="Restaurar backup" onClose={onClose} />
 
       <div class="mt-5">
         <Progress
@@ -127,31 +148,14 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
           current={index}
           maxReachable={maxReachable}
           onGo={(i) => goTo(STEPS[i] ?? step)}
+          aside={
+            <StepCarets
+              current={index}
+              maxReachable={maxReachable}
+              onGo={(i) => goTo(STEPS[i] ?? step)}
+            />
+          }
         />
-      </div>
-
-      <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{step === "Arquivo" ? "Escolha o arquivo" : "Prévia da importação"}</h3>
-        <div class="flex gap-1">
-          <button
-            type="button"
-            aria-label="Etapa anterior"
-            disabled={index === 0}
-            onClick={() => goTo(STEPS[index - 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-left" size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Próxima etapa"
-            disabled={index >= maxReachable}
-            onClick={() => goTo(STEPS[index + 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-right" size={18} />
-          </button>
-        </div>
       </div>
 
       <div
@@ -163,32 +167,28 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-2">
+        <div key={step} data-dir={dir} class="hf-step mt-5">
           {step === "Arquivo" && (
             <>
               <div class="rounded-2xl bg-surface-2 px-4 py-3.5">
                 <p class="text-[15px] font-semibold">Arquivo gerado em Exportar</p>
                 <p class="mt-2 text-sm leading-normal text-muted text-pretty">
                   Escolha o arquivo JSON do HomeFinance. Nada é gravado antes de você conferir a
-                  prévia e confirmar. Importar não apaga o que já está neste aparelho: só entra o
+                  prévia e confirmar. Restaurar não apaga o que já está neste aparelho: só entra o
                   que o arquivo tem de novo ou de mais recente.
                 </p>
               </div>
-              <label
-                class={`${SECONDARY} mt-3 w-full cursor-pointer has-[:focus-visible]:outline-2
-                  has-[:focus-visible]:outline-accent ${reading ? "pointer-events-none opacity-45" : ""}`}
-              >
-                <Icon name="upload-simple" size={18} />
-                {reading ? "Lendo o arquivo…" : "Escolher arquivo"}
-                <input
-                  type="file"
-                  accept="application/json,.json"
-                  aria-label="Escolher arquivo"
-                  disabled={reading}
-                  onChange={choose}
-                  class="sr-only"
-                />
-              </label>
+              <input
+                ref={fileInput}
+                type="file"
+                accept="application/json,.json"
+                aria-label="Escolher arquivo"
+                disabled={reading}
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={choose}
+                class="sr-only"
+              />
               {reading && (
                 <p role="status" class="mt-3 text-sm text-muted">
                   Lendo e conferindo {fileName}…
@@ -196,7 +196,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
               )}
               {done !== null && (
                 <p role="status" class="mt-3 text-sm text-income-fg">
-                  {plural(done, "linha importada", "linhas importadas")}.
+                  {plural(done, "item restaurado", "itens restaurados")}.
                 </p>
               )}
               {problem !== null && (
@@ -217,11 +217,13 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                   <Icon name="database" size={20} />
                 </span>
                 <div class="min-w-0 flex-1">
-                  <p class="break-all text-[15px] font-semibold">{fileName}</p>
+                  <p class="[overflow-wrap:anywhere] text-[15px] font-semibold">{fileName}</p>
                   <p class={HINT}>
                     {plan.total === 0
                       ? "Este aparelho já tem tudo o que o arquivo traz."
-                      : `${plural(plan.total, "linha entra", "linhas entram")} neste aparelho. Nada do que já está aqui é apagado.`}
+                      : `${plural(plan.total, "item entra", "itens entram")} neste aparelho. Nada do que já está aqui é apagado.`}
+                    {alreadyHere > 0 &&
+                      ` ${plural(alreadyHere, "já estava aqui", "já estavam aqui")}.`}
                   </p>
                 </div>
               </div>
@@ -239,8 +241,15 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                       >
                         <p class="text-sm text-muted">{TABLE_LABELS[table]}</p>
                         <p class="hf-num mt-0.5 text-xs text-muted">
-                          {c.created} novas · {c.updated} atualizadas · {c.deleted} apagadas ·{" "}
-                          {c.ignored} ignoradas
+                          {[
+                            c.created > 0 ? counted(c.created, table, "nov") : null,
+                            c.updated > 0 ? counted(c.updated, table, "atualizad") : null,
+                            c.deleted > 0
+                              ? `${counted(c.deleted, table, "apagad")} no arquivo`
+                              : null,
+                          ]
+                            .filter((part) => part !== null)
+                            .join(" · ")}
                         </p>
                       </li>
                     );
@@ -263,13 +272,30 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
         </div>
       </div>
 
-      <div class="sticky bottom-0 -mx-5 mt-6 flex gap-2.5 border-t border-divider bg-surface px-5 pt-3">
-        <Button
-          variant="secondary"
-          onClick={() => (index === 0 || done !== null ? onClose() : goTo("Arquivo"))}
-        >
-          {index === 0 || done !== null ? "Fechar" : "Voltar"}
-        </Button>
+      <SheetFooter>
+        {index === 0 && done === null && (
+          <Button key="cancelar" variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+        )}
+        {index === 0 && done === null && (
+          <Button
+            key="escolher"
+            icon="upload-simple"
+            iconSide="left"
+            class="flex-1"
+            disabled={reading}
+            onClick={() => fileInput.current?.click()}
+          >
+            {reading ? "Lendo…" : "Escolher arquivo"}
+          </Button>
+        )}
+        {done !== null && (
+          <Button key="fechar" class="flex-1" onClick={onClose}>
+            Fechar
+          </Button>
+        )}
+        {index > 0 && done === null && <FooterBack compact onClick={() => goTo("Arquivo")} />}
         {step === "Prévia" && plan !== null && (
           <Button
             key="importar"
@@ -279,12 +305,10 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
             disabled={busy || plan.total === 0}
             onClick={run}
           >
-            {plan.total === 0
-              ? "Nada para importar"
-              : `Importar ${plural(plan.total, "linha", "linhas")}`}
+            {plan.total === 0 ? "Nada para restaurar" : "Restaurar"}
           </Button>
         )}
-      </div>
+      </SheetFooter>
     </div>
   );
 }

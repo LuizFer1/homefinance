@@ -335,8 +335,8 @@ describe("adjustSeries", () => {
   it("série inexistente rejeita e preenche error", async () => {
     await expect(
       store.adjustSeries({ recurrenceId: "NADA", fromPeriod: "2026-07", amountMinor: 1 }),
-    ).rejects.toThrow("Série não existe");
-    expect(session.error.value).toBe("Série não existe");
+    ).rejects.toThrow("Repetição não existe");
+    expect(session.error.value).toBe("Repetição não existe");
   });
 
   it("refazer o reajuste da mesma competência reaproveita a linha, inclusive apagada", async () => {

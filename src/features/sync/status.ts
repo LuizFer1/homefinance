@@ -49,7 +49,40 @@ export function describeFailure(cause: unknown): SyncFailure {
   return { kind: "unknown", message: describeError(cause) };
 }
 
-const DATE = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeStyle: "short" });
+const TIME = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
+const SHORT_DAY = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
+const NUMERIC_DAY = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+/** Dia do calendário local, como número comparável (ano*10000 + mês*100 + dia). */
+function localDayKey(date: Date): number {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+}
+
+/**
+ * Quando foi a última sincronização, sem o verbo: "hoje, 12:51", "ontem, 12:51" ou a data
+ * curta ("7 dez." no ano corrente, "31/12/2025" nos outros; sem hora, para a linha de 360 px
+ * não quebrar). O dia é o do relógio do aparelho (não o UTC do ISO): às 22h em Brasília o
+ * UTC já virou o dia.
+ */
+export function lastSyncWhen(lastSyncAt: string, now: Date): string | null {
+  const date = new Date(lastSyncAt);
+  if (Number.isNaN(date.getTime())) return null;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  const day = localDayKey(date);
+  if (day === localDayKey(now)) return `hoje, ${TIME.format(date)}`;
+  if (day === localDayKey(yesterday)) return `ontem, ${TIME.format(date)}`;
+  return `em ${(date.getFullYear() === now.getFullYear() ? SHORT_DAY : NUMERIC_DAY).format(date)}`;
+}
+
+/** "Sincronizado hoje, 12:51": a segunda linha da linha do hub em Ajustes. */
+export function describeLastSync(lastSyncAt: string, now: Date): string | null {
+  const when = lastSyncWhen(lastSyncAt, now);
+  return when === null ? null : `Sincronizado ${when}`;
+}
 
 export interface HubStatusInput {
   link: HubLink | null;
@@ -57,6 +90,8 @@ export interface HubStatusInput {
   revoked: boolean;
   lastError: SyncFailure | null;
   lastSyncAt: string | null;
+  /** Relógio injetado nos testes; sem ele vale o do aparelho. */
+  now?: Date;
 }
 
 /** A segunda linha de "Sincronizar com o hub" nos Ajustes e na sub-tela. */
@@ -72,8 +107,8 @@ export function describeHubStatus(input: HubStatusInput): string {
       : message;
   }
   if (input.lastSyncAt !== null) {
-    const date = new Date(input.lastSyncAt);
-    if (!Number.isNaN(date.getTime())) return `Último sync: ${DATE.format(date)}`;
+    const text = describeLastSync(input.lastSyncAt, input.now ?? new Date());
+    if (text !== null) return text;
   }
   return "Pareado. Ainda não sincronizou.";
 }

@@ -12,6 +12,27 @@ describe("DatabaseErrorScreen", () => {
     expect(screen.getByText("QuotaExceededError")).toBeDefined();
   });
 
+  it("IndexedDB ausente: explica em português e não mostra o link do Dexie", () => {
+    render(
+      <DatabaseErrorScreen
+        message="MissingAPIError IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb"
+        onRetry={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole("alert").textContent).toMatch(/aba privada/);
+    expect(document.body.textContent).not.toMatch(/tinyurl|https?:/);
+    const detalhes = screen.getByText("Detalhes do erro").closest("details");
+    expect(detalhes?.open).toBe(false);
+    expect(detalhes?.textContent).toContain("IndexedDB API missing");
+  });
+
+  it("sem causa conhecida, mantém o texto de falta de espaço", () => {
+    render(<DatabaseErrorScreen message="algo estranho" onRetry={() => {}} />);
+
+    expect(screen.getByRole("alert").textContent).toMatch(/falta de espaço/);
+  });
+
   it.each([null, ""])("esconde o card de detalhes com %j", (message) => {
     render(<DatabaseErrorScreen message={message} onRetry={() => {}} />);
 

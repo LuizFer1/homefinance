@@ -1,6 +1,6 @@
 import { monthGrid, WEEKDAYS } from "../../domain/dates/calendar";
 import { type DailyExpenses, heatLevel } from "../../domain/projections/daily-expenses";
-import { brl, shortBRL } from "../ui/money";
+import { brl } from "../ui/money";
 
 export interface HeatMapProps {
   month: string;
@@ -17,6 +17,9 @@ export interface HeatMapProps {
  */
 const MIX = [0, 16, 34, 56, 78] as const;
 
+/** Dia futuro: só contorno, sem preenchimento (o neutro cheio é "dia sem gasto"). */
+const FUTURE = "shadow-[inset_0_0_0_1px_var(--color-divider)]";
+
 /**
  * Calendário do mês com a saída de cada dia, em passos discretos de cor.
  *
@@ -24,8 +27,13 @@ const MIX = [0, 16, 34, 56, 78] as const;
  * dia" melhor que 30 tons parecidos. A intensidade é relativa ao maior dia do
  * mês, então um mês barato também mostra onde foi o pico.
  *
- * O valor vai em texto dentro do botão (não só a cor), e a privacidade troca só
- * o texto: a forma do mapa mostra distribuição, não quanto foi.
+ * O valor não vai na célula (a ~9 px não se lia): fica no rótulo do botão, para o leitor
+ * de tela, e no sheet do dia, que abre ao tocar. A privacidade troca só o texto: a forma
+ * do mapa mostra distribuição, não quanto foi.
+ *
+ * Dia futuro (depois de `today`) é só contorno: o preenchimento neutro de "dia sem gasto"
+ * era igual ao de um dia que ainda nem chegou, e os dois significam coisas opostas. A
+ * legenda "menos → mais" diz que a cor é a intensidade e que o contorno é o que vem.
  */
 export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
   const cells = monthGrid(month);
@@ -49,6 +57,7 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
           const amount = daily.byDay[cell.day - 1] ?? 0;
           const level = heatLevel(amount, daily.maxMinor);
           const peak = amount > 0 && amount === daily.maxMinor;
+          const future = cell.date > today;
           const mix = peak ? 100 : MIX[level];
           return (
             <button
@@ -56,11 +65,18 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
               type="button"
               data-testid={`heat-day-${cell.day}`}
               data-level={level}
-              aria-label={`Dia ${cell.day}: ${amount === 0 ? "sem saída" : `saída de ${brl(amount)}`}`}
+              data-future={future ? "true" : undefined}
+              aria-label={`Dia ${cell.day}: ${
+                future && amount === 0
+                  ? "ainda não chegou"
+                  : amount === 0
+                    ? "sem saída"
+                    : `saída de ${brl(amount)}`
+              }`}
               onClick={() => onPickDay(cell.date)}
-              class={`hf-press flex h-[58px] min-w-0 flex-col items-center justify-center rounded-[14px] ${
-                level === 0 ? "bg-surface-2" : ""
-              } ${level >= 4 ? "text-on-highlight" : ""} ${
+              class={`hf-press flex h-12 min-w-0 flex-col items-center justify-center rounded-[14px] ${
+                level === 0 ? (future ? FUTURE : "bg-surface-2") : ""
+              } ${level >= 4 ? "text-on-highlight" : ""} ${future && level === 0 ? "text-muted" : ""} ${
                 cell.date === today
                   ? "shadow-[0_0_0_2px_var(--color-bg),0_0_0_4px_var(--color-accent)]"
                   : ""
@@ -76,16 +92,39 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
               <span aria-hidden="true" class="hf-num text-[15px] leading-none font-bold">
                 {cell.day}
               </span>
-              <span
-                aria-hidden="true"
-                class="hf-num mt-1 max-w-full truncate text-[11px] leading-none font-medium opacity-80"
-              >
-                {amount === 0 ? "" : shortBRL(amount)}
-              </span>
             </button>
           );
         })}
       </div>
+      <p
+        data-testid="heat-legend"
+        class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted"
+      >
+        <span>menos</span>
+        <span aria-hidden="true" class="flex gap-1">
+          {MIX.map((mix, level) => (
+            <span
+              key={mix}
+              data-testid={`heat-legend-${level}`}
+              class={`size-4 rounded-[5px] ${level === 0 ? "bg-surface-2" : ""}`}
+              style={
+                level === 0
+                  ? undefined
+                  : {
+                      backgroundColor: `color-mix(in srgb, var(--color-expense) ${
+                        level === MIX.length - 1 ? 100 : mix
+                      }%, var(--color-surface-2))`,
+                    }
+              }
+            />
+          ))}
+        </span>
+        <span>mais</span>
+        <span aria-hidden="true" class="flex items-center gap-1.5 pl-2">
+          <span class={`size-4 rounded-[5px] ${FUTURE}`} />
+          dia que ainda não chegou
+        </span>
+      </p>
     </div>
   );
 }

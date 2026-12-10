@@ -1,4 +1,4 @@
-import { cssVarForToken } from "../colors/color-token";
+import { cssVarForToken, onTokenColor } from "../colors/color-token";
 
 export interface AvatarProps {
   name: string;
@@ -65,8 +65,13 @@ export function Avatar({ name, color, avatar, size = 36 }: AvatarProps) {
       // A inicial acompanha o disco (20/48 do lado, como a prancha: 20px no
       // avatar de 48): ~47px no de 112 do onboarding, ~15px no de 36. Um tamanho fixo sumiria num e
       // estouraria o outro.
-      style={{ ...box, backgroundColor: cssVarForToken(color), fontSize: `${size * (20 / 48)}px` }}
-      class="flex shrink-0 items-center justify-center rounded-full font-bold text-bg"
+      style={{
+        ...box,
+        backgroundColor: cssVarForToken(color),
+        color: onTokenColor(color),
+        fontSize: `${size * (20 / 48)}px`,
+      }}
+      class="flex shrink-0 items-center justify-center rounded-full font-bold"
     >
       {initialsFor(name)}
     </span>
@@ -106,9 +111,8 @@ export function AuthorAvatar({
     <span
       aria-hidden="true"
       data-testid="author-avatar"
-      style={{ backgroundColor: cssVarForToken(color) }}
-      class="grid size-[38px] shrink-0 place-items-center rounded-full text-[15px] font-semibold
-        text-bg"
+      style={{ backgroundColor: cssVarForToken(color), color: onTokenColor(color) }}
+      class="grid size-[38px] shrink-0 place-items-center rounded-full text-[15px] font-semibold"
     >
       {initialsFor(name).slice(0, 1)}
     </span>
@@ -126,9 +130,9 @@ export function MiniAvatar({ name, color }: { name: string; color: string }) {
     <span
       aria-hidden="true"
       data-testid="author-mark"
-      style={{ backgroundColor: cssVarForToken(color) }}
+      style={{ backgroundColor: cssVarForToken(color), color: onTokenColor(color) }}
       class="inline-grid size-3.5 shrink-0 place-items-center rounded-full text-[8px]
-        font-semibold leading-none text-bg"
+        font-semibold leading-none"
     >
       {initialsFor(name).slice(0, 1)}
     </span>

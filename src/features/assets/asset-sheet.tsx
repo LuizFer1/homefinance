@@ -6,15 +6,16 @@ import { dayLabel } from "../../domain/projections/periods";
 import { MoneyField, TextField } from "../business/fields";
 import { assetKindMeta, isAssetKind } from "../business/kinds";
 import { RowTile } from "../business/row-tile";
-import { StepSheet } from "../business/step-sheet";
 import { RadioChip } from "../ui/chip";
 import { DateChips } from "../ui/date-field";
-import { HINT, LABEL } from "../ui/field";
+import { FIELD_ERROR, HINT, LABEL } from "../ui/field";
+import { fieldErrorId } from "../ui/form-field";
 import { brl } from "../ui/money";
+import { type StepProblem, StepSheet } from "../ui/step-sheet";
 import { SummaryChip } from "../ui/summary-chip";
 import type { AssetInput } from "./store";
 
-const STEPS = ["Nome", "Tipo e valor", "Data", "Prévia"] as const;
+const STEPS = ["Nome", "Tipo e valor", "Prévia"] as const;
 
 export interface AssetSheetProps {
   /** Bem em edição, ou nulo para um novo. */
@@ -34,27 +35,39 @@ const KIND_OPTIONS = ASSET_KINDS.map((kind) => ({
 }));
 
 /**
- * Cadastro e edição de um bem do negócio em quatro etapas: nome, tipo e valor, data
- * e a prévia do que será salvo. A edição reaproveita o mesmo sheet, com a lixeira
- * que exige segurar.
+ * Cadastro e edição de um bem do negócio em três etapas: nome, tipo, valor e data (a data
+ * serve só para ordenar a lista, então não ganha uma etapa inteira) e a prévia do que será
+ * salvo. A edição reaproveita o mesmo sheet, com a lixeira que exige segurar.
  */
 export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: AssetSheetProps) {
   const [name, setName] = useState(editing?.name ?? "");
-  // Tipo gravado por uma versão futura não existe nas opções: cai no primeiro em vez
-  // de deixar o campo sem seleção.
-  const [kind, setKind] = useState<AssetKind>(
-    editing !== null && isAssetKind(editing.kind) ? editing.kind : (ASSET_KINDS[0] ?? "investment"),
+  // Bem novo nasce sem tipo marcado: um padrão ("Investimento") era salvo sem a pessoa
+  // escolher, e o notebook do teste virou investimento. Tipo gravado por uma versão futura não
+  // existe nas opções: na edição cai no primeiro em vez de deixar o campo sem seleção.
+  const [kind, setKind] = useState<AssetKind | null>(
+    editing === null
+      ? null
+      : isAssetKind(editing.kind)
+        ? editing.kind
+        : (ASSET_KINDS[0] ?? "investment"),
   );
   const [digits, setDigits] = useState(editing === null ? "" : String(editing.valueMinor));
   const [acquiredOn, setAcquiredOn] = useState(editing?.acquiredOn ?? today);
 
   const trimmed = name.trim();
   const valueMinor = minorOf(digits);
-  const meta = assetKindMeta(kind);
+  const meta = assetKindMeta(kind ?? ASSET_KINDS[0]);
 
-  function validate(index: number): string | null {
-    if (index === 0 && trimmed === "") return "Informe o nome do bem.";
-    if (index === 1 && !isPositiveMinor(valueMinor)) return "Informe o valor do bem.";
+  function validate(index: number): StepProblem | null {
+    if (index === 0 && trimmed === "") {
+      return { field: "asset-name", message: "Informe o nome do bem." };
+    }
+    if (index === 1 && kind === null) {
+      return { field: "asset-kind", message: "Escolha o tipo do bem." };
+    }
+    if (index === 1 && !isPositiveMinor(valueMinor)) {
+      return { field: "asset-value", message: "Informe o valor do bem." };
+    }
     return null;
   }
 
@@ -64,11 +77,13 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
       steps={STEPS}
       validate={validate}
       finishLabel="Salvar bem"
-      onFinish={() => onSubmit({ kind, name: trimmed, valueMinor, acquiredOn })}
+      onFinish={() =>
+        onSubmit({ kind: kind ?? ASSET_KINDS[0], name: trimmed, valueMinor, acquiredOn })
+      }
       onDelete={onDelete}
       deleteLabel="Excluir bem"
       onClose={onClose}
-      renderStep={(step) => (
+      renderStep={(step, { error }) => (
         <>
           {step === "Nome" && (
             <>
@@ -78,6 +93,7 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
                 icon="pencil-simple"
                 value={name}
                 onValue={setName}
+                error={error("asset-name")}
                 maxLength={MAX_NAME}
                 placeholder="Forno industrial, Farinha, CDB…"
               />
@@ -90,7 +106,16 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
 
           {step === "Tipo e valor" && (
             <div class="space-y-5">
-              <fieldset aria-label="Tipo do bem">
+              <fieldset
+                id="asset-kind"
+                tabIndex={-1}
+                aria-label="Tipo do bem"
+                aria-invalid={error("asset-kind") !== null ? "true" : undefined}
+                aria-describedby={
+                  error("asset-kind") !== null ? fieldErrorId("asset-kind") : undefined
+                }
+                class="outline-none"
+              >
                 <legend class={LABEL}>Tipo</legend>
                 <div class="mt-2 flex flex-wrap gap-2">
                   {KIND_OPTIONS.map((option) => (
@@ -105,23 +130,26 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
                     </RadioChip>
                   ))}
                 </div>
+                {error("asset-kind") !== null && (
+                  <p id={fieldErrorId("asset-kind")} role="alert" class={FIELD_ERROR}>
+                    {error("asset-kind")}
+                  </p>
+                )}
               </fieldset>
               <MoneyField
                 id="asset-value"
                 label="Valor atual"
                 digits={digits}
                 onDigits={setDigits}
+                error={error("asset-value")}
               />
+              <div>
+                <DateChips value={acquiredOn} today={today} onChange={setAcquiredOn} />
+                <p class={HINT}>
+                  Quando o negócio adquiriu ou aplicou. Serve só para ordenar a lista.
+                </p>
+              </div>
             </div>
-          )}
-
-          {step === "Data" && (
-            <>
-              <DateChips value={acquiredOn} today={today} onChange={setAcquiredOn} />
-              <p class={HINT}>
-                Quando o negócio adquiriu ou aplicou. Serve só para ordenar a lista.
-              </p>
-            </>
           )}
 
           {step === "Prévia" && (
@@ -131,9 +159,10 @@ export function AssetSheet({ editing, today, onSubmit, onDelete, onClose }: Asse
                 title={trimmed}
                 context={meta.label}
                 trailing={brl(valueMinor)}
+                wrap
               />
               <p class={HINT}>
-                Data: {dayLabel(acquiredOn, today)}. Entra no capital aplicado do negócio, em{" "}
+                Data: {dayLabel(acquiredOn, today)}. Entra em "O que o negócio tem", em{" "}
                 {meta.plural.toLocaleLowerCase("pt-BR")}. Não muda receitas, despesas nem o
                 resultado do mês.
               </p>

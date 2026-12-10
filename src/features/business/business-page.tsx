@@ -105,14 +105,19 @@ function AssetRow({
       >
         <RowTile icon={meta.icon} />
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">{asset.name}</span>
+          <span class="line-clamp-2 text-[15px] font-medium [overflow-wrap:anywhere]">
+            {asset.name}
+          </span>
           <span class="block truncate text-[13px] text-muted">
             {meta.label} · {monthYear(asset.acquiredOn)}
           </span>
-        </span>
-        <span class="shrink-0 text-right">
-          <span class="hf-num block text-[15px] font-semibold">{brl(asset.valueMinor)}</span>
-          <span class="block text-xs text-muted">valor atual</span>
+          {/* O valor desce para baixo do nome: ao lado dele, o nome perdia a largura para o número. */}
+          <span class="mt-0.5 flex items-baseline gap-1.5">
+            <span class="hf-num text-[15px] font-semibold whitespace-nowrap">
+              {brl(asset.valueMinor)}
+            </span>
+            <span class="text-xs text-muted">valor atual</span>
+          </span>
         </span>
       </button>
     </li>
@@ -153,14 +158,20 @@ function DebtRow({
         <span class="flex items-start gap-3">
           <RowTile icon="bank" />
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-[15px] font-medium">{debt.name}</span>
+            <span class="line-clamp-2 text-[15px] font-medium [overflow-wrap:anywhere]">
+              {debt.name}
+            </span>
             <span class="block truncate text-[13px] text-muted">
               {settled ? "Quitada" : (debt.creditor ?? "Sem credor")}
             </span>
-          </span>
-          <span class="shrink-0 text-right">
-            <span class="hf-num block text-[15px] font-semibold">{brl(debt.balanceMinor)}</span>
-            <span class="hf-num block text-xs text-muted">de {wholeBRL(debt.principalMinor)}</span>
+            <span class="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+              <span class="hf-num text-[15px] font-semibold whitespace-nowrap">
+                {brl(debt.balanceMinor)}
+              </span>
+              <span class="hf-num text-xs whitespace-nowrap text-muted">
+                de {wholeBRL(debt.principalMinor)}
+              </span>
+            </span>
           </span>
         </span>
         <span
@@ -248,7 +259,7 @@ export function BusinessPage({
             />
           </svg>
           <div class="relative">
-            <h2 class="text-sm font-medium text-on-highlight-muted">Capital aplicado</h2>
+            <h2 class="text-sm font-medium text-on-highlight-muted">O que o negócio tem</h2>
             <p class="mt-1.5">
               <Money
                 minor={capital.totalMinor}
@@ -265,7 +276,7 @@ export function BusinessPage({
           </div>
           <div class="relative mt-4 grid grid-cols-2 gap-2.5">
             <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
-              <h2 class="text-[13px] font-normal text-on-highlight-muted">Dívidas totais</h2>
+              <h2 class="text-[13px] font-normal text-on-highlight-muted">O que deve</h2>
               <p class="mt-1.5">
                 <Money
                   minor={owed}
@@ -276,7 +287,7 @@ export function BusinessPage({
               </p>
             </div>
             <div class="min-w-0 rounded-2xl bg-white/34 px-3.5 py-3">
-              <h2 class="text-[13px] font-normal text-on-highlight-muted">Livre de dívidas</h2>
+              <h2 class="text-[13px] font-normal text-on-highlight-muted">Sobra (tem − deve)</h2>
               <p class={`mt-1.5 ${free < 0 ? "text-on-highlight-negative" : ""}`}>
                 <Money
                   minor={free}

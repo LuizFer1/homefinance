@@ -6,16 +6,17 @@ import { MAX_MINOR, minorOf } from "../../domain/money/mask";
 import { dayMonth } from "../../domain/projections/periods";
 import { findUser } from "../../domain/projections/selectors";
 import { adjustmentDate, availableBalance, listAdjustments } from "../../domain/reserves/balances";
-import { StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
-import { AmountField } from "../reserves/sheet-parts";
 import { describeError } from "../session/session";
 import { authorLabel } from "../transactions/transaction-list";
+import { AmountField } from "../ui/amount-field";
 import { chipClass } from "../ui/chip";
 import { LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
+import { TenfoldNotice } from "../ui/tenfold-notice";
 
 export interface AdjustBalanceSheetProps {
   /** Visão da conta ativa: o saldo e os ajustes listados são os dela. */
@@ -91,15 +92,17 @@ export function AdjustBalanceSheet({
     }
   }
 
-  function validate(index: number): string | null {
+  function validate(index: number): StepProblem | null {
     if (index === 0) {
-      if (digits === "" && !zeroed) return "Digite o saldo que você tem hoje";
-      if (amount > MAX_MINOR) return "Valor acima do limite";
+      if (digits === "" && !zeroed) {
+        return { field: "balance-amount", message: "Digite o saldo que você tem hoje" };
+      }
+      if (amount > MAX_MINOR) return { field: "balance-amount", message: "Valor acima do limite" };
     }
     return null;
   }
 
-  function renderStep(step: string) {
+  function renderStep(step: string, { error }: StepContext) {
     if (step === "Saldo") {
       return (
         <>
@@ -117,7 +120,12 @@ export function AdjustBalanceSheet({
             />
           </div>
           <div class="mt-3">
-            <AmountField id="balance-amount" digits={digits} onDigits={typed} />
+            <AmountField
+              id="balance-amount"
+              digits={digits}
+              onDigits={typed}
+              error={error("balance-amount")}
+            />
           </div>
           <div class="mt-3 flex justify-center">
             <label class={chipClass(zeroed)}>
@@ -178,6 +186,7 @@ export function AdjustBalanceSheet({
             <span class="hf-num font-semibold">{signedBRL(target)}</span>
           </p>
         </div>
+        <TenfoldNotice previousMinor={current} nextMinor={target} />
         <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent-900 px-3.5 py-3 text-sm text-accent-200 text-pretty">
           <Icon name="info" size={18} class="mt-px shrink-0" />
           <span>

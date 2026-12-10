@@ -2,8 +2,23 @@ import { describe, expect, it } from "vitest";
 import { series } from "../cards/fixtures.fake";
 import type { AppState } from "../model/app-state";
 import { tx } from "../reserves/fixtures.fake";
-import { forecast, roundToTens, savingsRate, zeroAllowance } from "./forecast";
-import { CAT, GRAFITE_TODAY, grafiteState, occurrenceIdOf, UL } from "./grafite.fake";
+import {
+  forecast,
+  ONE_OFF_FACTOR,
+  roundToTens,
+  savingsRate,
+  splitOneOff,
+  zeroAllowance,
+} from "./forecast";
+import {
+  CAT,
+  GRAFITE_TODAY,
+  grafiteState,
+  ONE_OFF_TODAY,
+  occurrenceIdOf,
+  oneOffState,
+  UL,
+} from "./grafite.fake";
 import { listTransactions } from "./selectors";
 
 /** Previsão da fixture num `today` qualquer; falha o teste se não houver previsão. */
@@ -50,6 +65,11 @@ describe("forecast: tabela 3.2 da spec contra a fixture grafite", () => {
   it("lançado no mês: receita 350000, despesa 311341", () => {
     expect(f.incomeMinor).toBe(350_000);
     expect(f.expenseMinor).toBe(311_341);
+  });
+
+  it("nenhum avulso de novembro passa de 10 × a mediana (12750): sem gasto único", () => {
+    expect(ONE_OFF_FACTOR).toBe(10);
+    expect(f.oneOffMinor).toBe(0);
   });
 
   it("média diária avulsa = div_round(223741, 19) = 11776 (~R$ 118)", () => {
@@ -213,5 +233,54 @@ describe("roundToTens", () => {
     expect(roundToTens(-500)).toBe(-1_000);
     expect(roundToTens(499)).toBe(0);
     expect(roundToTens(0)).toBe(0);
+  });
+});
+
+describe("forecast: gastos únicos fora da média (vetor de dezembro)", () => {
+  const f = forecastOf(oneOffState(), ONE_OFF_TODAY);
+
+  it("aluguel e mensalidade avulsos saem da média, mas ficam na despesa lançada", () => {
+    expect(f.expenseMinor).toBe(347_000);
+    expect(f.oneOffMinor).toBe(309_900);
+    expect(f.casualMinor).toBe(37_100);
+    expect(f.casualDailyMinor).toBe(4_122);
+  });
+
+  it("projeta só o dia a dia: round(37100 × 22 ÷ 9) = 90689", () => {
+    expect(f.remainingDays).toBe(22);
+    expect(f.projectedCasualMinor).toBe(90_689);
+    expect(f.expectedExpenseMinor).toBe(437_689);
+  });
+
+  it("sobra prevista 162311 em vez do rombo de −595222 da conta antiga", () => {
+    expect(f.expectedSurplusMinor).toBe(162_311);
+    // A conta antiga: tudo vezes os dias que faltam.
+    const old = 347_000 + Math.round((347_000 * 22) / 9);
+    expect(600_000 - old).toBe(-595_222);
+  });
+
+  it("o fechar no zero também usa só o que se sabe, sem multiplicar o único", () => {
+    expect(zeroAllowance(f)).toBe(Math.floor((600_000 - 347_000) / (22 * 100)) * 100);
+  });
+});
+
+describe("splitOneOff", () => {
+  it("sem avulso, nada a separar", () => {
+    expect(splitOneOff([])).toEqual({ casualMinor: 0, oneOffMinor: 0 });
+  });
+
+  it("estritamente maior que 10 × a mediana: igual ao limite fica no dia a dia", () => {
+    // Mediana inferior de [100, 100, 1000] é 100; 1000 = 10 × 100 não é único.
+    expect(splitOneOff([100, 100, 1_000])).toEqual({ casualMinor: 1_200, oneOffMinor: 0 });
+    expect(splitOneOff([100, 100, 1_001])).toEqual({ casualMinor: 200, oneOffMinor: 1_001 });
+  });
+
+  it("mediana inferior com quantidade par: a[floor((n − 1) ÷ 2)]", () => {
+    // n = 4: índice 1 → 200; limite 2000.
+    expect(splitOneOff([5_000, 100, 200, 300])).toEqual({ casualMinor: 600, oneOffMinor: 5_000 });
+  });
+
+  it("um item só nunca é único de si mesmo", () => {
+    expect(splitOneOff([180_000])).toEqual({ casualMinor: 180_000, oneOffMinor: 0 });
   });
 });

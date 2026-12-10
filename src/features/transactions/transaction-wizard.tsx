@@ -1,8 +1,8 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { cardDetail, isCreditCard } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { type CategoryIndex, suggestCategory } from "../../domain/import/suggest-category";
-import type { Category } from "../../domain/model/category";
+import type { Category, CategoryDraft } from "../../domain/model/category";
 import type { PaymentMethod, PaymentMethodDraft } from "../../domain/model/payment-method";
 import {
   FREQUENCY_LABELS,
@@ -25,9 +25,11 @@ import { appendKey, digitsOf, maskDigits, minorOf, onlyDigits } from "../../doma
 import { dayMonth } from "../../domain/projections/periods";
 import {
   type InstallmentPosition,
+  installmentPlan,
   installmentRule,
   MAX_INSTALLMENTS,
   maxInstallmentsFor,
+  type PlannedInstallment,
   splitInstallments,
 } from "../../domain/recurrence/installments";
 import { isDayStep } from "../../domain/recurrence/schedule";
@@ -36,12 +38,15 @@ import { offersCashback } from "../../domain/transactions/cashback";
 import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
 import { MiniAvatar } from "../profile/avatar-view";
+import { RegistryWizard } from "../registry/registry-wizard";
+import { ignoreHandled } from "../session/session";
 import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
 import { DateButton, DateChips } from "../ui/date-field";
 import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { Field, focusField } from "../ui/form-field";
 import { HoldToDelete } from "../ui/hold-button";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { MoneyKeypad } from "../ui/money-keypad";
 import { Progress } from "../ui/progress";
@@ -49,7 +54,9 @@ import { Segmented } from "../ui/segmented";
 import { StepCarets } from "../ui/step-carets";
 import { Toggle } from "../ui/toggle";
 import { useSwipeNav } from "../ui/use-swipe-nav";
+import { amountFontClass } from "./amount-size";
 import { CategoryTile, MethodRow } from "./choice-tiles";
+import { firstDetailsProblem } from "./details-validation";
 import { type EditScope, SeriesScopeChoice, type SeriesScopeSummary } from "./series-scope-choice";
 
 export interface TransactionWizardProps {
@@ -69,14 +76,23 @@ export interface TransactionWizardProps {
   today: string;
   /** Tipo pré-selecionado na criação. Ignorado na edição, onde o registro manda. */
   initialKind?: TransactionKind;
+  /**
+   * Abre a etapa "Repetir" já em "Repetir todo mês". Para quem chega de um convite do
+   * tipo "Cadastrar salário"; ignorado na edição, que não mexe na regra da série.
+   */
+  initialRepeats?: boolean;
   categories: Category[];
   paymentMethods: PaymentMethod[];
   /** Só na edição: segurar a lixeira do cabeçalho exclui o lançamento. */
   onDelete?: () => void;
   /** Autor do registro em edição ("Criado por Luiz"). */
   author?: { name: string; color: string } | null;
-  /** "Gerenciar" e "+ Nova" da grade de categorias levam aos cadastros. */
-  onManageCategories?: () => void;
+  /**
+   * Grava uma categoria nova (a escrita do cadastro). Presente, a grade de categorias oferece
+   * "Nova": o cadastro abre no lugar do formulário, já com o tipo do lançamento, e volta com a
+   * categoria criada marcada. Valor e descrição digitados vivem neste componente e não se perdem.
+   */
+  onCreateCategory?: (draft: CategoryDraft) => Promise<Category>;
   /** Só em ocorrência de série: abre o "Ajustar recorrência" (valor, dia, forma, fim). */
   onAdjustRecurrence?: () => void;
   /**
@@ -105,6 +121,7 @@ export interface TransactionWizardProps {
 // muda quantos lançamentos o botão final vai criar.
 const CREATE_STEPS = ["Dados", "Categoria", "Pagamento", "Repetir"] as const;
 const EDIT_STEPS = ["Dados", "Categoria", "Pagamento"] as const;
+const INSTALLED_STEPS = ["Dados", "Categoria", "Pagamento", "Parcelas"] as const;
 
 // Sem `tone`: na prancha o segmentado de tipo usa o mesmo realce `accent` dos outros.
 const KINDS = [
@@ -112,8 +129,9 @@ const KINDS = [
   { value: "income", label: "Receita" },
 ] as const;
 
-/** Título do sheet por etapa, como nas pranchas (a criação tem a quarta, "Repetição"). */
-const STEP_TITLES = ["Novo lançamento", "Categoria", "Pagamento e data", "Repetição"] as const;
+// O título do sheet é fixo (a ação); o nome da etapa mora só no `aria-label` de cada
+// segmento do `Progress`. Um título que muda a cada etapa fazia este sheet seguir uma
+// regra diferente de todos os outros.
 
 /**
  * Parcelar e repetir são exclusivos: juntos permitiriam parcelamento com valor
@@ -127,15 +145,13 @@ const REPEAT_HINTS: Record<RepeatMode, string> = {
   repeats: "Gera as próximas vezes sozinho.",
 };
 
-const INSTALLED_HINT = "Compra parcelada: as parcelas já se repetem todo mês";
-
 /** Como o lançamento entra nas contas; `counts` é a ausência de `reportState`. */
 type CountMode = "counts" | ReportState;
 
 const COUNT_OPTIONS: readonly { value: CountMode; label: string }[] = [
-  { value: "counts", label: "Conta" },
+  { value: "counts", label: "Sim" },
   { value: "transfer", label: "Transferência" },
-  { value: "hidden", label: "Oculto" },
+  { value: "hidden", label: "Não mostrar" },
 ];
 
 const COUNT_HINTS: Record<CountMode, string> = {
@@ -165,11 +181,12 @@ export function TransactionWizard({
   onCancel,
   today,
   initialKind,
+  initialRepeats = false,
   categories,
   paymentMethods,
   onDelete,
   author,
-  onManageCategories,
+  onCreateCategory,
   onAdjustRecurrence,
   categoryIndex,
   onCreateCard,
@@ -186,6 +203,8 @@ export function TransactionWizard({
   // Sheet do cartão no lugar do formulário (não por cima): o rascunho do lançamento
   // vive nos estados deste componente e sobrevive a abrir e fechar o cadastro.
   const [creatingCard, setCreatingCard] = useState(false);
+  // Idem para a categoria nova: o cadastro ocupa o lugar do formulário, não o fecha.
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const [dir, setDir] = useState<"next" | "back">("next");
   const [description, setDescription] = useState(editing?.description ?? "");
   // Dígitos, não texto formatado: a máscara é quem decide como o número aparece.
@@ -204,7 +223,9 @@ export function TransactionWizard({
     editing?.cashbackMinor == null ? "" : String(editing.cashbackMinor),
   );
   // Série só na criação: editar ocorrência materializada não reescreve a regra.
-  const [repeatMode, setRepeatMode] = useState<RepeatMode>("once");
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>(
+    editing === null && initialRepeats ? "repeats" : "once",
+  );
   // 1 é à vista. O valor guardado é a escolha; o que vale é limitado ao total e à
   // forma de pagamento (`installmentCount`), sem apagar a escolha.
   const [installmentsChoice, setInstallmentsChoice] = useState(1);
@@ -222,15 +243,24 @@ export function TransactionWizard({
     ? (editing?.reportState as ReportState)
     : "counts";
   const [countMode, setCountMode] = useState<CountMode>(initialCount);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Um erro por campo, desenhado sob o próprio campo: depois do teclado ele ficava
+  // abaixo da dobra e "Continuar" parecia travado.
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const [descriptionError, setDescriptionError] = useState<string | null>(null);
+  // `n` faz um segundo toque no mesmo campo culpado levar o foco de novo.
+  const [focusRequest, setFocusRequest] = useState<{ id: string; n: number } | null>(null);
   // Sugestão dispensada, por categoria: mudar a descrição para outra loja pode
   // sugerir outra categoria, e essa o usuário ainda não viu.
   const [dismissedSuggestion, setDismissedSuggestion] = useState<Ulid | null>(null);
+  // "Mais opções" da etapa Pagamento (Nas contas e cashback): aberto de saída só quando a
+  // edição já traz um valor fora do padrão, para ele não ficar escondido de quem o conferiria.
+  const [moreOpen, setMoreOpen] = useState(
+    editing !== null && (initialCount !== "counts" || editing.cashbackMinor != null),
+  );
 
   const selectedMethod = paymentMethods.find((method) => method.id === paymentMethodId) ?? null;
   const showsCashback = offersCashback(selectedMethod?.kind ?? null, kind);
   const canConfigureRecurrence = editing === null;
-  const steps: readonly string[] = canConfigureRecurrence ? CREATE_STEPS : EDIT_STEPS;
   // "Repetir" só existe na criação e vem por último, então não desloca os outros.
   const categoryStep = 1;
   const paymentStep = 2;
@@ -301,18 +331,19 @@ export function TransactionWizard({
   const trimmed = description.trim();
   // Valor inválido deixou de ser estado possível: a máscara só admite dígitos.
   const amountMinor = minorOf(amount);
-  const detailsValid = trimmed !== "" && amountMinor > 0;
-  // Depois de "Dados", o resto não bloqueia: repetir, categoria e pagamento são opcionais.
-  const maxReachable = detailsValid ? steps.length - 1 : 0;
+  const detailsValid = firstDetailsProblem(amountMinor, description) === null;
   const clampedN = Math.min(31, Math.max(1, Math.trunc(scheduleN) || 1));
   // Mudar o valor depois de escolher as vezes não pode deixar parcela de zero
   // centavo: o número efetivo é limitado pelo total, sem apagar a escolha.
   const canSplit = amountMinor >= 2;
   const maxInstallments = canSplit ? maxInstallmentsFor(amountMinor) : 1;
-  // Dinheiro, Pix e débito não parcelam: a escolha some e volta a 1× (a prévia
+  // Dinheiro, Pix e débito não parcelam: a escolha some e volta a 1x (a prévia
   // e o submit leem a contagem efetiva, nunca o estado cru).
+  // Receita também não parcela: "Parcelas 1× À vista" numa venda lia como se o cliente pagasse
+  // em vezes, e o atalho de cartão novo só serve a quem paga.
   const offersInstallments =
     canConfigureRecurrence &&
+    kind === "expense" &&
     (selectedMethod === null ||
       selectedMethod.kind === "credit" ||
       selectedMethod.kind === "other");
@@ -321,18 +352,38 @@ export function TransactionWizard({
     : 1;
   const parcelled = installmentCount > 1;
   const split = parcelled && canSplit ? splitInstallments(amountMinor, installmentCount) : null;
+  // Parcelado, a última etapa deixa de ser "Repetir" (as parcelas já se repetem todo mês) e
+  // vira a prévia das parcelas: o número de etapas é o mesmo, só o nome e o conteúdo mudam.
+  const steps: readonly string[] = !canConfigureRecurrence
+    ? EDIT_STEPS
+    : parcelled
+      ? INSTALLED_STEPS
+      : CREATE_STEPS;
+  // Depois de "Dados", o resto não bloqueia: repetir, categoria e pagamento são opcionais.
+  const maxReachable = detailsValid ? steps.length - 1 : 0;
 
+  /**
+   * Marca o campo culpado (valor primeiro, a ordem da tela), leva o foco a ele e
+   * devolve `false`. O foco roda depois da pintura (efeito), porque ao validar do
+   * fim do assistente a etapa 1 ainda nem está montada.
+   */
   function validateDetails(): boolean {
-    if (trimmed === "") {
-      setProblem("Informe uma descrição.");
-      return false;
-    }
-    if (amountMinor === 0) {
-      setProblem("Informe um valor maior que zero.");
-      return false;
-    }
-    setProblem(null);
-    return true;
+    const problem = firstDetailsProblem(amountMinor, description);
+    setAmountError(problem?.field === "amount" ? problem.message : null);
+    setDescriptionError(problem?.field === "description" ? problem.message : null);
+    if (problem === null) return true;
+    setFocusRequest((current) => ({ id: problem.field, n: (current?.n ?? 0) + 1 }));
+    return false;
+  }
+
+  useEffect(() => {
+    if (focusRequest !== null) focusField(focusRequest.id);
+  }, [focusRequest]);
+
+  /** Mexer no valor tira o erro dele na hora, sem pedir novo toque em "Continuar". */
+  function changeAmount(next: string | ((current: string) => string)) {
+    setAmount(next);
+    setAmountError(null);
   }
 
   /**
@@ -351,12 +402,12 @@ export function TransactionWizard({
     }
     if (event.key === "Backspace") {
       event.preventDefault();
-      setAmount((current) => onlyDigits(current.slice(0, -1)));
+      changeAmount((current) => onlyDigits(current.slice(0, -1)));
       return;
     }
     if (!/^[0-9]$/.test(event.key)) return;
     event.preventDefault();
-    setAmount((current) => appendKey(current, event.key));
+    changeAmount((current) => appendKey(current, event.key));
   }
 
   /**
@@ -385,7 +436,6 @@ export function TransactionWizard({
     // Sair da etapa 1 valida na hora, com o erro junto do campo. Validar só no
     // fim mostraria o problema a duas telas de distância de onde ele nasceu.
     if (step === 0 && index > 0 && !validateDetails()) return;
-    setProblem(null);
     setDir(index < step ? "back" : "next");
     setStep(index);
   }
@@ -480,6 +530,8 @@ export function TransactionWizard({
     },
     4,
   );
+  // Texto que o valor mostra; o corpo da fonte desce por degraus conforme o comprimento.
+  const amountShown = amount === "" ? "0,00" : maskDigits(amount);
   const amountTone = kind === "income" ? "text-income-fg" : "";
 
   if (pending !== null) {
@@ -488,6 +540,28 @@ export function TransactionWizard({
         summary={pending.summary}
         onChoose={(scope) => onSubmit(pending.draft, null, scope)}
         onBack={() => setPending(null)}
+      />
+    );
+  }
+
+  if (creatingCategory && onCreateCategory !== undefined) {
+    return (
+      <RegistryWizard
+        entity="category"
+        editing={null}
+        existingNames={categories.map((category) => category.name)}
+        initialKind={kind}
+        onSubmit={(draft) => {
+          // Só marca e volta quando a escrita deu certo: se falhar, o cadastro continua aberto
+          // (a falha já aparece na faixa de erro do app) e nada é marcado por engano.
+          onCreateCategory(draft as CategoryDraft)
+            .then((created) => {
+              setCategoryId(created.id);
+              setCreatingCategory(false);
+            })
+            .catch(ignoreHandled);
+        }}
+        onCancel={() => setCreatingCategory(false)}
       />
     );
   }
@@ -516,7 +590,7 @@ export function TransactionWizard({
       class="flex flex-col"
     >
       <SheetHeader
-        title={editing === null ? (STEP_TITLES[step] ?? STEP_TITLES[0]) : "Editar lançamento"}
+        title={editing === null ? "Novo lançamento" : "Editar lançamento"}
         onClose={onCancel}
         actions={
           editing !== null && onDelete !== undefined ? (
@@ -525,23 +599,13 @@ export function TransactionWizard({
         }
       />
 
-      <div class="mt-5">
+      <div class="mt-5 short:mt-4 shorter:mt-3">
         <Progress
           steps={steps}
           current={step}
           maxReachable={maxReachable}
           onGo={goTo}
-          aside={
-            <>
-              {editing !== null && author != null && (
-                <>
-                  <MiniAvatar name={author.name} color={author.color} />
-                  Criado por {author.name}
-                </>
-              )}
-              <StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />
-            </>
-          }
+          aside={<StepCarets current={step} maxReachable={maxReachable} onGo={goTo} />}
         />
       </div>
 
@@ -559,7 +623,7 @@ export function TransactionWizard({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-5">
+        <div key={step} data-dir={dir} class="hf-step mt-5 short:mt-4 shorter:mt-3">
           {step === 0 && (
             <>
               <Segmented
@@ -574,65 +638,112 @@ export function TransactionWizard({
               Valor em grupo e não em <input>: quem digita é o teclado do app, e o
               <output> anuncia o número mascarado. O cursor é só desenho.
             */}
-              <div class="mt-4 py-2.5 text-center">
-                <span class={LABEL}>Valor</span>
-                {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
-                <div role="group" aria-label="Valor" class="mt-1.5">
-                  <button
-                    type="button"
-                    aria-label="Mostrar teclado"
-                    aria-expanded={keypadOpen}
-                    onClick={() => setKeypadOpen(true)}
-                    class={`hf-num inline-flex items-baseline justify-center gap-1.5 bg-transparent
-                    font-bold tracking-[-0.03em] text-[48px] leading-[1.1] ${amountTone}`}
-                  >
-                    <span aria-hidden="true" class="text-[0.6em] font-medium text-muted">
-                      R$
-                    </span>
-                    <span aria-hidden="true" class={amount === "" ? "text-muted" : ""}>
-                      {amount === "" ? "0,00" : maskDigits(amount)}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      class="ml-0.5 inline-block h-[0.85em] w-[3px] translate-y-[0.1em] self-center bg-accent"
-                    />
-                  </button>
-                  <output aria-live="polite" class="sr-only">
-                    {amount === "" ? "" : `R$ ${maskDigits(amount)}`}
-                  </output>
-                </div>
-              </div>
+              <Field
+                id="amount"
+                label="Valor"
+                error={amountError}
+                class="mt-4 py-2.5 text-center short:mt-3 short:py-1 shorter:mt-1 shorter:py-0"
+                labelClass="mb-0"
+                errorClass="mt-0 justify-center leading-4"
+              >
+                {(control) => (
+                  <>
+                    {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
+                    <div role="group" aria-label="Valor" class="mt-1.5">
+                      <button
+                        {...control}
+                        type="button"
+                        aria-label="Mostrar teclado"
+                        aria-expanded={keypadOpen}
+                        onClick={() => setKeypadOpen(true)}
+                        class={`hf-num inline-flex items-baseline justify-center gap-1.5 bg-transparent
+                    max-w-full font-bold tracking-[-0.03em] ${amountFontClass(amountShown)} leading-[1.1] ${amountTone}`}
+                      >
+                        <span aria-hidden="true" class="text-[0.6em] font-medium text-muted">
+                          R$
+                        </span>
+                        <span aria-hidden="true" class={amount === "" ? "text-muted" : ""}>
+                          {amountShown}
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          class="ml-0.5 inline-block h-[0.85em] w-[3px] translate-y-[0.1em] self-center bg-accent"
+                        />
+                      </button>
+                      <output aria-live="polite" class="sr-only">
+                        {amount === "" ? "" : `R$ ${maskDigits(amount)}`}
+                      </output>
+                    </div>
+                  </>
+                )}
+              </Field>
 
-              <div class="mt-4">
-                <label class={`${LABEL} mb-2`} for="description">
-                  Descrição
-                </label>
-                <div
-                  class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
-                  shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
-                  focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                >
-                  <Icon name="pencil-simple" size={18} class="text-muted" />
-                  <input
-                    id="description"
-                    name="description"
-                    type="text"
-                    autocomplete="off"
-                    placeholder="Mercado, aluguel, salário..."
-                    class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
-                    placeholder:text-muted focus-visible:outline-none"
-                    value={description}
-                    onFocus={() => setKeypadOpen(false)}
-                    onInput={(event) => setDescription(event.currentTarget.value)}
-                  />
-                </div>
-              </div>
+              <Field
+                id="description"
+                label="Descrição"
+                error={descriptionError}
+                class="mt-4 shorter:mt-3"
+              >
+                {(control) => (
+                  <div
+                    class="flex min-h-[52px] items-center gap-2.5 rounded-2xl bg-surface-2 px-4
+                    shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow duration-150
+                    focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]
+                    has-[[aria-invalid=true]]:shadow-[inset_0_0_0_2px_var(--color-danger)]"
+                  >
+                    <Icon name="pencil-simple" size={18} class="text-muted" />
+                    <input
+                      {...control}
+                      name="description"
+                      type="text"
+                      autocomplete="off"
+                      placeholder="Mercado, aluguel, salário..."
+                      class="min-w-0 flex-1 bg-transparent py-3 text-base font-medium outline-none
+                      placeholder:text-muted focus-visible:outline-none"
+                      value={description}
+                      onFocus={() => setKeypadOpen(false)}
+                      onInput={(event) => {
+                        setDescription(event.currentTarget.value);
+                        setDescriptionError(null);
+                      }}
+                    />
+                  </div>
+                )}
+              </Field>
 
               {suggestionChip !== null && <div class="mt-4">{suggestionChip}</div>}
 
+              {/*
+                Autor e "Mais campos" dividem uma linha só: em linhas separadas a última fileira do
+                teclado descia 20px para baixo do rodapé em 360x800 (#142, regressão do #156/#159).
+                O autor trunca no que sobra ao lado do link; o contador e as setas ficam de fora
+                dela, como pede a #156 (LAN-9). O link tem 44px de toque mas `-my-2` tira 16px da
+                linha: a conta de "cabe acima do rodapé" se mede contra a borda do rodapé fixo, não
+                contra o topo do botão, e com a linha de 44px o teclado ainda descia 31px em 360x776.
+              */}
+              {editing !== null && (
+                <div class="mt-2 flex min-w-0 items-center gap-3">
+                  {author != null && (
+                    <p class="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted">
+                      <MiniAvatar name={author.name} color={author.color} />
+                      <span class="min-w-0 truncate">Criado por {author.name}</span>
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => goTo(1)}
+                    class="hf-press -my-2 ml-auto inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg px-2
+                      text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
+                  >
+                    Mais campos
+                    <Icon name="caret-right" size={14} />
+                  </button>
+                </div>
+              )}
+
               {keypadOpen && (
-                <div class="mt-4">
-                  <MoneyKeypad digits={amount} onDigits={setAmount} />
+                <div class={editing === null ? "mt-4 shorter:mt-2" : "mt-2"}>
+                  <MoneyKeypad digits={amount} onDigits={changeAmount} compact={editing !== null} />
                 </div>
               )}
 
@@ -640,8 +751,8 @@ export function TransactionWizard({
                 <p class={`${HINT} flex items-center gap-1.5`}>
                   <Icon name="repeat" size={14} />
                   {askScope === undefined
-                    ? "Faz parte de uma série. Alterar aqui muda só esta ocorrência."
-                    : "Faz parte de uma série. Ao salvar, você escolhe se a mudança vale só para este ou também para os próximos."}
+                    ? "Faz parte de uma repetição. Alterar aqui muda só esta ocorrência."
+                    : "Faz parte de uma repetição. Ao salvar, você escolhe se a mudança vale só para este ou também para os próximos."}
                 </p>
               )}
               {/*
@@ -663,16 +774,39 @@ export function TransactionWizard({
                     text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
                   >
                     <Icon name="repeat" size={14} />
-                    Ajustar recorrência
+                    {/* O sheet que abre se chama "Ajustar parcelas" numa compra parcelada. */}
+                    {installment != null ? "Ajustar parcelas" : "Ajustar repetição"}
                   </button>
                 </div>
               )}
             </>
           )}
 
-          {canConfigureRecurrence && step === recurrenceStep && (
+          {canConfigureRecurrence && step === recurrenceStep && parcelled && split !== null && (
+            <InstallmentSchedule
+              plan={installmentPlan(occurredOn, amountMinor, installmentCount)}
+              totalMinor={amountMinor}
+              kind={kind}
+            />
+          )}
+
+          {canConfigureRecurrence && step === recurrenceStep && !parcelled && (
             <fieldset>
-              <legend class="sr-only">Recorrência</legend>
+              <legend class="sr-only">Repetição</legend>
+
+              {/* Prévia do que o botão final grava: tudo o que foi decidido nas etapas anteriores. */}
+              <p
+                class="mb-5 flex items-start gap-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] text-muted"
+                data-testid="launch-summary"
+              >
+                <Icon name="info" size={16} class="mt-0.5 shrink-0" />
+                <span class="min-w-0">
+                  {kind === "income" ? "Receita de" : "Despesa de"}{" "}
+                  <span class="hf-num font-bold text-fg">{brl(amountMinor)}</span> ·{" "}
+                  <span class="text-fg">{trimmed}</span> · {chosenCategory?.name ?? "Sem categoria"}{" "}
+                  · {selectedMethod?.name ?? "Sem forma de pagamento"} · {dayMonth(occurredOn)}
+                </span>
+              </p>
 
               <div>
                 <Segmented
@@ -680,9 +814,9 @@ export function TransactionWizard({
                   legend="Repetir"
                   options={[
                     { value: "once", label: "Não repete" },
-                    { value: "repeats", label: "Repete", disabled: parcelled },
+                    { value: "repeats", label: "Repete" },
                   ]}
-                  value={parcelled ? "once" : repeatMode}
+                  value={repeatMode}
                   onChange={(mode) => {
                     if (mode === "repeats" && repeatMode !== "repeats") {
                       setScheduleN(Number(occurredOn.slice(8, 10)) || 1);
@@ -690,10 +824,10 @@ export function TransactionWizard({
                     setRepeatMode(mode);
                   }}
                 />
-                <p class={HINT}>{parcelled ? INSTALLED_HINT : REPEAT_HINTS[repeatMode]}</p>
+                <p class={HINT}>{REPEAT_HINTS[repeatMode]}</p>
               </div>
 
-              {repeatMode === "repeats" && !parcelled && (
+              {repeatMode === "repeats" && (
                 <div key="recurrence-fields" class="hf-disclose mt-5 space-y-5">
                   <div>
                     <p class={LABEL}>Frequência</p>
@@ -865,23 +999,31 @@ export function TransactionWizard({
                 class={`${suggestionChip === null ? "" : "mt-4"} flex items-center justify-between`}
               >
                 <legend class={LABEL}>Categoria</legend>
-                {onManageCategories !== undefined && (
-                  <button
-                    type="button"
-                    onClick={onManageCategories}
-                    class="hf-press text-[13px] font-semibold text-accent"
-                  >
-                    Gerenciar
-                  </button>
-                )}
               </div>
 
+              {/* Grade de 3 colunas abaixo de 414 px: em 4, "Investimentos" e "Transferência" não
+                  cabem numa célula de ~70 px e viravam reticências. Medido em 345 a 413 px: o
+                  corte de 380 px, que a #144 sugeria, ainda cortava em 390, 393 e 412. */}
               {categories.length === 0 && !categoryIsDead ? (
-                <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
-                  Nenhuma categoria ainda. Cadastre em Categorias.
-                </p>
+                <div class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
+                  <p>
+                    Nenhuma categoria ainda.
+                    {onCreateCategory === undefined && " Cadastre em Categorias."}
+                  </p>
+                  {onCreateCategory !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() => setCreatingCategory(true)}
+                      class="hf-press mt-2 inline-flex min-h-11 items-center gap-1.5 text-[13px]
+                        font-semibold text-accent"
+                    >
+                      <Icon name="plus" size={16} />
+                      Nova categoria
+                    </button>
+                  )}
+                </div>
               ) : (
-                <div class="mt-2 grid grid-cols-4 gap-2">
+                <div class="mt-2 grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
                   <CategoryTile
                     name="Sem categoria"
                     icon="prohibit"
@@ -908,10 +1050,10 @@ export function TransactionWizard({
                       onSelect={() => setCategoryId(category.id)}
                     />
                   ))}
-                  {onManageCategories !== undefined && (
+                  {onCreateCategory !== undefined && (
                     <button
                       type="button"
-                      onClick={onManageCategories}
+                      onClick={() => setCreatingCategory(true)}
                       class="hf-press flex min-w-0 flex-col items-center gap-1.5 px-1 py-3 text-xs
                       font-semibold text-muted"
                     >
@@ -951,8 +1093,27 @@ export function TransactionWizard({
                 </span>
               </p>
 
-              <fieldset class="mt-4">
-                <legend class={LABEL}>Forma de pagamento</legend>
+              {/*
+                A data vem antes da lista de formas: a lista cresce com os cartões e a data
+                (Hoje / Ontem / Outra data) ficava abaixo da dobra, escondida de quem lança a
+                despesa de ontem.
+              */}
+              <div class="mt-4">
+                <DateChips
+                  value={occurredOn}
+                  today={today}
+                  onChange={(next) => {
+                    setOccurredOn(next);
+                    // Na etapa Repetir, o dia default acompanha a data escolhida aqui.
+                    if (repeatMode !== "repeats") setScheduleN(Number(next.slice(8, 10)) || 1);
+                  }}
+                />
+              </div>
+
+              <fieldset class="mt-5">
+                <legend class={LABEL}>
+                  {kind === "income" ? "Forma de recebimento" : "Forma de pagamento"}
+                </legend>
                 {paymentMethods.length === 0 && !methodIsDead ? (
                   <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
                     Nenhuma forma de pagamento ainda. Cadastre em Pagamentos.
@@ -961,7 +1122,9 @@ export function TransactionWizard({
                   <div class="mt-1">
                     <MethodRow
                       first
-                      name="Sem forma de pagamento"
+                      name={
+                        kind === "income" ? "Sem forma de recebimento" : "Sem forma de pagamento"
+                      }
                       icon="prohibit"
                       color={null}
                       checked={paymentMethodId === null}
@@ -990,22 +1153,10 @@ export function TransactionWizard({
                     ))}
                   </div>
                 )}
-                {onCreateCard !== undefined && (
+                {onCreateCard !== undefined && kind === "expense" && (
                   <NewCardButton class="mt-3" onClick={() => setCreatingCard(true)} />
                 )}
               </fieldset>
-
-              <div class="mt-5">
-                <DateChips
-                  value={occurredOn}
-                  today={today}
-                  onChange={(next) => {
-                    setOccurredOn(next);
-                    // Na etapa Repetir, o dia default acompanha a data escolhida aqui.
-                    if (repeatMode !== "repeats") setScheduleN(Number(next.slice(8, 10)) || 1);
-                  }}
-                />
-              </div>
 
               {offersInstallments && (
                 <InstallmentStepper
@@ -1023,64 +1174,90 @@ export function TransactionWizard({
                 </p>
               )}
 
-              <fieldset class="mt-5">
-                <legend class={LABEL}>Nas contas</legend>
-                <Segmented
-                  name="count-mode"
-                  legend="Nas contas"
-                  dense
-                  class="mt-2"
-                  options={COUNT_OPTIONS}
-                  value={countMode}
-                  onChange={setCountMode}
-                />
-                <p class={HINT}>{COUNT_HINTS[countMode]}</p>
-              </fieldset>
+              {/*
+                "Entra nos totais" e cashback são exceções: quase todo lançamento conta como está e
+                não tem cashback. Recolhidos, a etapa decide só o que a maioria decide; abertos
+                de saída quando a edição já traz um valor fora do padrão.
+              */}
+              <button
+                type="button"
+                aria-expanded={moreOpen}
+                aria-controls="more-options"
+                onClick={() => setMoreOpen(!moreOpen)}
+                class="hf-press mt-5 flex min-h-11 w-full items-center gap-2 rounded-lg text-left
+                  text-sm font-semibold text-accent"
+              >
+                <span class="min-w-0 flex-1 truncate">
+                  Mais opções
+                  {!moreOpen && countMode !== "counts" && (
+                    <span class="font-normal text-muted">
+                      {" "}
+                      · {COUNT_OPTIONS.find((option) => option.value === countMode)?.label}
+                    </span>
+                  )}
+                  {!moreOpen && showsCashback && cashback !== "" && (
+                    <span class="font-normal text-muted"> · cashback</span>
+                  )}
+                </span>
+                <Icon name={moreOpen ? "caret-up" : "caret-down"} size={16} />
+              </button>
 
-              {showsCashback && (
-                <div class="hf-disclose mt-5">
-                  <div class="flex items-center gap-2">
-                    <label class={LABEL} for="cashback">
-                      Cashback
-                    </label>
-                    <span class="rounded bg-accent-900 px-1.5 py-0.5 text-[10px] font-semibold text-accent-200">
-                      {CASHBACK_SOURCE[selectedMethod?.kind ?? ""] ?? ""}
-                    </span>
-                  </div>
-                  <div class="relative mt-2">
-                    <span
-                      aria-hidden="true"
-                      class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted"
-                    >
-                      R$
-                    </span>
-                    <input
-                      id="cashback"
-                      name="cashback"
-                      type="text"
-                      inputMode="numeric"
-                      autocomplete="off"
-                      placeholder="0,00"
-                      class={`${FIELD_SHEET} hf-num pl-10`}
-                      value={maskDigits(cashback)}
-                      onInput={(event) => setCashback(digitsOf(event.currentTarget))}
+              {moreOpen && (
+                <div id="more-options" class="hf-disclose">
+                  <fieldset class="mt-5">
+                    <legend class={LABEL}>Entra nos totais</legend>
+                    <Segmented
+                      name="count-mode"
+                      legend="Entra nos totais"
+                      dense
+                      class="mt-2"
+                      options={COUNT_OPTIONS}
+                      value={countMode}
+                      onChange={setCountMode}
                     />
-                  </div>
-                  <p class={HINT}>
-                    Quanto voltou. Não entra no saldo — fica registrado na despesa.
-                  </p>
+                    <p class={HINT}>{COUNT_HINTS[countMode]}</p>
+                  </fieldset>
+
+                  {showsCashback && (
+                    <div class="hf-disclose mt-5">
+                      <div class="flex items-center gap-2">
+                        <label class={LABEL} for="cashback">
+                          Cashback
+                        </label>
+                        <span class="rounded bg-accent-900 px-1.5 py-0.5 text-[10px] font-semibold text-accent-200">
+                          {CASHBACK_SOURCE[selectedMethod?.kind ?? ""] ?? ""}
+                        </span>
+                      </div>
+                      <div class="relative mt-2">
+                        <span
+                          aria-hidden="true"
+                          class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-muted"
+                        >
+                          R$
+                        </span>
+                        <input
+                          id="cashback"
+                          name="cashback"
+                          type="text"
+                          inputMode="numeric"
+                          autocomplete="off"
+                          placeholder="0,00"
+                          class={`${FIELD_SHEET} hf-num pl-10`}
+                          value={maskDigits(cashback)}
+                          onInput={(event) => setCashback(digitsOf(event.currentTarget))}
+                        />
+                      </div>
+                      <p class={HINT}>
+                        Quanto voltou. Não entra no saldo — fica registrado na despesa.
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </>
           )}
         </div>
       </div>
-
-      {problem !== null && (
-        <p role="alert" class="mt-4 text-sm text-danger-fg">
-          {problem}
-        </p>
-      )}
 
       {/*
         Ações presas no rodapé do sheet: o polegar as acha no mesmo lugar em
@@ -1092,15 +1269,12 @@ export function TransactionWizard({
         de avançar.
       */}
       <SheetFooter>
-        {step > 0 && (
-          <Button key="voltar" variant="secondary" onClick={() => goTo(step - 1)}>
-            Voltar
-          </Button>
-        )}
-        {editing !== null && step === 0 && (
-          // Edição costuma ser um campo só: salvar direto, sem percorrer os passos.
-          <Button key="salvar-direto" type="submit" variant="secondary">
-            Salvar
+        {step > 0 ? (
+          <FooterBack key="voltar" compact={isLast} onClick={() => goTo(step - 1)} />
+        ) : (
+          // A esquerda sempre sai, também na edição: antes o cinza dali era o "Salvar".
+          <Button key="cancelar" variant="secondary" onClick={onCancel}>
+            Cancelar
           </Button>
         )}
         {isLast ? (
@@ -1109,15 +1283,21 @@ export function TransactionWizard({
             type="submit"
             icon="check"
             iconSide="left"
-            class="min-w-0 flex-1 whitespace-nowrap px-3"
+            class="min-w-0 flex-1 whitespace-nowrap"
           >
             {editing !== null
-              ? "Salvar"
+              ? "Salvar lançamento"
               : parcelled && split !== null
-                ? `Lançar ${installmentCount}×`
+                ? `Lançar ${installmentCount}x`
                 : kind === "income"
                   ? "Adicionar receita"
                   : "Adicionar despesa"}
+          </Button>
+        ) : editing !== null && step === 0 ? (
+          // Edição costuma ser um campo só: o primário salva direto, sem percorrer as
+          // etapas. Os outros campos ficam no link "Mais campos", logo abaixo da descrição.
+          <Button key="salvar-direto" type="submit" icon="check" iconSide="left" class="flex-1">
+            Salvar
           </Button>
         ) : (
           <Button key="avancar" class="flex-1" onClick={() => goTo(step + 1)}>
@@ -1143,7 +1323,7 @@ const STEP_BUTTON =
   "hf-press grid size-10 place-items-center rounded-full bg-surface-3 text-fg disabled:opacity-40";
 
 /**
- * "Parcelas": de À vista (1×) a 48×, com a prévia de quanto fica cada uma e
+ * "Parcelas": de À vista (1x) a 48x, com a prévia de quanto fica cada uma e
  * quando caem. O valor digitado é o total, e a prévia usa a mesma aritmética da
  * materialização: o que ela promete é o que será gravado.
  */
@@ -1167,7 +1347,7 @@ function InstallmentStepper({ count, max, split, firstOn, onCount }: Installment
           <Icon name="minus" size={16} />
         </button>
         <output aria-live="polite" class="hf-num w-9 text-center text-base font-medium">
-          {count}×
+          {count}x
         </output>
         <button
           type="button"
@@ -1183,7 +1363,7 @@ function InstallmentStepper({ count, max, split, firstOn, onCount }: Installment
       {split !== null && (
         <div class="mt-3 rounded-2xl bg-surface-2 px-4 py-3" data-testid="installment-preview">
           <p class="hf-num text-[15px] font-medium">
-            {count}× de {brl(split.amountMinor)} · 1ª em {dayMonth(firstOn)}, última em{" "}
+            {count}x de {brl(split.amountMinor)} · 1ª em {dayMonth(firstOn)}, última em{" "}
             {dayMonth(last)} {last.slice(0, 4)}
           </p>
           {split.firstAmountMinor !== split.amountMinor && (
@@ -1193,6 +1373,60 @@ function InstallmentStepper({ count, max, split, firstOn, onCount }: Installment
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Última etapa de uma compra parcelada: cada parcela com a data e o valor que será gravado
+ * (a mesma aritmética da materialização, `installmentPlan`). É a prévia do botão "Lançar Nx":
+ * antes dela o botão gravava a série inteira sem mostrar nada.
+ */
+function InstallmentSchedule({
+  plan,
+  totalMinor,
+  kind,
+}: {
+  plan: readonly PlannedInstallment[];
+  totalMinor: number;
+  kind: TransactionKind;
+}) {
+  const count = plan.length;
+  const first = plan[0];
+  const rest = plan[1];
+  const yearOf = (date: string) => date.slice(0, 4);
+  return (
+    <div data-testid="installment-schedule">
+      <p class={LABEL}>Parcelas</p>
+      <p class="mt-1 text-[15px]">
+        {kind === "income" ? "Receita" : "Despesa"} de{" "}
+        <span class="hf-num font-semibold">{brl(totalMinor)}</span> em{" "}
+        <span class="hf-num">{count}x</span>, uma por mês.
+      </p>
+      <ul class="mt-2" aria-label="Parcelas e datas">
+        {plan.map((item) => (
+          <li
+            key={item.k}
+            class="flex items-baseline justify-between gap-3 border-b border-divider py-2 text-sm"
+          >
+            <span class="min-w-0">
+              <span class="hf-num text-muted">
+                {item.k}/{count}
+              </span>{" "}
+              <span class="hf-num">
+                {dayMonth(item.on)} {yearOf(item.on)}
+              </span>
+            </span>
+            <span class="hf-num shrink-0 font-medium">{brl(item.amountMinor)}</span>
+          </li>
+        ))}
+      </ul>
+      {first !== undefined && rest !== undefined && first.amountMinor !== rest.amountMinor && (
+        <p class={HINT}>1ª parcela com os centavos que sobram da divisão.</p>
+      )}
+      <p class={HINT}>
+        Confira e toque em “Lançar {count}x” para gravar as {count} parcelas.
+      </p>
     </div>
   );
 }

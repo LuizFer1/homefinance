@@ -140,3 +140,27 @@ describe("contraste das cores de cartão", () => {
     });
   }
 });
+
+/** Letra pequena (8 a 15 px) sobre a cor da pessoa: o piso é o do texto normal, 4,5:1. */
+const MIN_TEXT_CONTRAST = 4.5;
+
+describe("contraste da letra sobre a cor da pessoa (etiqueta de autor)", () => {
+  for (const [name, theme] of Object.entries(THEMES)) {
+    describe(`tema ${name}`, () => {
+      for (const token of COLOR_TOKENS) {
+        it(`${token} tem ao menos 4,5:1 com a sua letra`, () => {
+          expect(
+            contrast(theme[`tag-${token}`] as string, theme[`on-tag-${token}`] as string),
+            `${token} com on-tag-${token}`,
+          ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+        });
+      }
+
+      it("o cinza do selo ? tem ao menos 4,5:1 com a sua letra", () => {
+        expect(
+          contrast(theme["neutral-500"] as string, theme["on-neutral"] as string),
+        ).toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      });
+    });
+  }
+});

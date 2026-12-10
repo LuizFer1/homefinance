@@ -9,37 +9,49 @@ function digitar(valor: string) {
 }
 
 function botao() {
-  return screen.getByRole("button", { name: /resetar conta/i });
+  return screen.getByRole("button", { name: /apagar tudo deste aparelho/i });
 }
 
 describe("ResetSection", () => {
-  it("o botao nasce bloqueado", () => {
-    render(<ResetSection onReset={vi.fn()} onClose={vi.fn()} />);
+  it("o botao nasce ativo, mas tocar sem o texto nao apaga e explica sob o campo", () => {
+    const onReset = vi.fn();
+    render(<ResetSection onReset={onReset} onClose={vi.fn()} />);
 
-    expect(botao().hasAttribute("disabled")).toBe(true);
+    expect(botao().hasAttribute("disabled")).toBe(false);
+    fireEvent.click(botao());
+
+    const campo = screen.getByLabelText(/digite apagar/i);
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toContain("APAGAR");
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
+    expect(onReset).not.toHaveBeenCalled();
+
+    // Digitar o texto exato apaga o erro; só então o toque dispara.
+    digitar("APAGAR");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("nao libera com o texto em caixa errada nem parcial", () => {
     // Comparacao exata, sem trim nem toUpperCase: o ponto e a deliberacao, nao
     // a conveniencia.
-    render(<ResetSection onReset={vi.fn()} onClose={vi.fn()} />);
+    const onReset = vi.fn();
+    render(<ResetSection onReset={onReset} onClose={vi.fn()} />);
 
-    digitar("apagar");
-    expect(botao().hasAttribute("disabled")).toBe(true);
-
-    digitar("APAGA");
-    expect(botao().hasAttribute("disabled")).toBe(true);
-
-    digitar(" APAGAR ");
-    expect(botao().hasAttribute("disabled")).toBe(true);
+    for (const texto of ["apagar", "APAGA", " APAGAR "]) {
+      digitar(texto);
+      fireEvent.click(botao());
+      expect(onReset).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toBeDefined();
+    }
   });
 
-  it("libera e dispara com o texto exato", () => {
+  it("dispara com o texto exato", () => {
     const onReset = vi.fn();
     render(<ResetSection onReset={onReset} onClose={vi.fn()} />);
 
     digitar("APAGAR");
-    expect(botao().hasAttribute("disabled")).toBe(false);
 
     fireEvent.click(botao());
 
@@ -78,13 +90,16 @@ describe("ResetSection", () => {
     expect(onReset).toHaveBeenCalledTimes(2);
   });
 
-  it("volta a bloquear se o texto for corrigido para algo errado", () => {
-    render(<ResetSection onReset={vi.fn()} onClose={vi.fn()} />);
+  it("volta a barrar se o texto for corrigido para algo errado", () => {
+    const onReset = vi.fn();
+    render(<ResetSection onReset={onReset} onClose={vi.fn()} />);
 
     digitar("APAGAR");
     digitar("APAGARR");
+    fireEvent.click(botao());
 
-    expect(botao().hasAttribute("disabled")).toBe(true);
+    expect(onReset).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toBeDefined();
   });
 
   it("avisa que nao ha como desfazer antes de qualquer clique", () => {

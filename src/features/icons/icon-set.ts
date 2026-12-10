@@ -65,7 +65,11 @@ export const FALLBACK_ICON: PhosphorName = "circle-dashed";
 export const ICON_KEYS = Object.keys(ICON_SET) as IconKey[];
 
 /**
- * O que a grade "Ícone" oferece, na ordem do handoff.
+ * O que a grade "Ícone" oferece, na ordem do handoff: 36, seis linhas cheias de seis.
+ *
+ * `plane-tilt` também saiu da lista: era o mesmo avião, só inclinado, e a grade mostrava dois
+ * quase iguais. A chave segue no `ICON_SET`, então linhas antigas e as que chegam por sync
+ * continuam resolvendo o desenho (e o `IconPicker` mostra a gravada como marcada).
  *
  * `chevron-down` fica fora: é seta de interface que entrou no mapa por acidente
  * de uma fatia antiga. Continua resolvendo para quem já a gravou, mas deixar
@@ -108,7 +112,6 @@ export const PICKABLE_ICONS: readonly IconKey[] = [
   "zap",
   "paw-print",
   "laptop",
-  "plane-tilt",
 ];
 
 /**

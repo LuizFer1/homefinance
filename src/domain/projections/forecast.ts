@@ -19,6 +19,14 @@ import { totals } from "./selectors";
 /** Até este dia a média diária é instável demais: a previsão não aparece, fica o ritmo. */
 export const FORECAST_HIDDEN_THROUGH_DAY = 5;
 
+/**
+ * Um avulso é "gasto único" (aluguel, mensalidade lançados como despesa comum) quando
+ * passa de tantas vezes a mediana dos avulsos do mês. Fica fora da média diária: o
+ * multiplicador pelos dias que faltam transformaria um aluguel em um rombo que não
+ * existe. Regra combinada com o hub (mesma conta em `insights.rs`): estritamente maior.
+ */
+export const ONE_OFF_FACTOR = 10;
+
 /** Alvo da taxa de poupança, em porcentagem da renda. */
 export const SAVINGS_TARGET_PERCENT = 20;
 
@@ -36,8 +44,13 @@ export interface Forecast {
    */
   incomeMinor: number;
   expenseMinor: number;
-  /** Despesa avulsa (sem série) de hoje para trás: a base da média. */
+  /** Despesa avulsa (sem série) de hoje para trás, sem os gastos únicos: a base da média. */
   casualMinor: number;
+  /**
+   * Soma dos gastos únicos (avulsos acima de `ONE_OFF_FACTOR` × a mediana). Contam na
+   * despesa lançada, mas não na média nem na projeção.
+   */
+  oneOffMinor: number;
   /** "Sua média até aqui": `casualMinor ÷ day`, arredondado. */
   casualDailyMinor: number;
   /** Ocorrências recorrentes ainda sem linha no mês, vencidas ou por vir. */
@@ -75,6 +88,24 @@ export function roundToTens(minor: number): number {
 }
 
 /**
+ * Separa a despesa avulsa em "do dia a dia" e "gastos únicos". A mediana é a
+ * **inferior** e inteira (`a[floor((n − 1) ÷ 2)]`, sem divisão): o hub reproduz a mesma
+ * conta em inteiros, e uma média de dois centros daria meio centavo de diferença.
+ */
+export function splitOneOff(amounts: number[]): { casualMinor: number; oneOffMinor: number } {
+  if (amounts.length === 0) return { casualMinor: 0, oneOffMinor: 0 };
+  const sorted = [...amounts].sort((a, b) => a - b);
+  const median = sorted[Math.floor((sorted.length - 1) / 2)] ?? 0;
+  let casualMinor = 0;
+  let oneOffMinor = 0;
+  for (const amount of sorted) {
+    if (amount > ONE_OFF_FACTOR * median) oneOffMinor += amount;
+    else casualMinor += amount;
+  }
+  return { casualMinor, oneOffMinor };
+}
+
+/**
  * Se o mês continuar no ritmo de hoje, como ele fecha.
  *
  * `sobra = receita lançada + receitas recorrentes por vir − despesa lançada −
@@ -83,9 +114,10 @@ export function roundToTens(minor: number): number {
  * A média é só do **avulso**: a recorrência "valor varia" (luz, feira) já entra
  * pela estimativa dela na projeção, e somá-la também na média contaria duas vezes.
  * E só do que já aconteceu (`occurredOn <= today`): um avulso datado para frente
- * conta na despesa lançada, mas não puxa a média. A projeção vai do último dia do
- * mês anterior ao fim deste, então a ocorrência vencida que o aparelho ainda não
- * gravou entra uma vez, pelo valor que a materialização vai gravar.
+ * conta na despesa lançada, mas não puxa a média. Tampouco os gastos únicos (ver
+ * `splitOneOff`): também contam na despesa lançada e ficam fora da média. A projeção
+ * vai do último dia do mês anterior ao fim deste, então a ocorrência vencida que o
+ * aparelho ainda não gravou entra uma vez, pelo valor que a materialização vai gravar.
  *
  * `null` fora do mês corrente não existe aqui (o mês sai de `today`); `null` até o
  * dia 5.
@@ -100,11 +132,12 @@ export function forecast(items: Transaction[], state: AppState, today: string): 
   const monthItems = filterByMonth(items, month);
   const launched = totals(monthItems);
 
-  let casualMinor = 0;
+  const casualAmounts: number[] = [];
   for (const item of monthItems) {
     if (item.kind !== "expense" || item.recurrenceId !== null || !countsInTotals(item)) continue;
-    if (item.occurredOn <= today) casualMinor += item.amountMinor;
+    if (item.occurredOn <= today) casualAmounts.push(item.amountMinor);
   }
+  const { casualMinor, oneOffMinor } = splitOneOff(casualAmounts);
 
   let upcomingIncomeMinor = 0;
   let upcomingExpenseMinor = 0;
@@ -128,6 +161,7 @@ export function forecast(items: Transaction[], state: AppState, today: string): 
     incomeMinor: launched.incomeMinor,
     expenseMinor: launched.expenseMinor,
     casualMinor,
+    oneOffMinor,
     casualDailyMinor: Math.round(casualMinor / day),
     upcomingIncomeMinor,
     upcomingExpenseMinor,

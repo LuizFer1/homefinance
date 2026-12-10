@@ -23,10 +23,11 @@ export interface FileCardProps {
   name: string | null;
   /** Maior página com texto; 0 quando desconhecido. */
   pages: number;
-  onChange: () => void;
+  /** Ausente depois de gravar: trocar o arquivo seria recomeçar, então o botão some. */
+  onChange?: () => void;
 }
 
-/** Cartão do arquivo lido: nome, páginas, "lido neste aparelho" e Trocar. */
+/** Cartão do arquivo lido: nome, páginas, "lido neste aparelho" e, enquanto dá, Trocar. */
 export function FileCard({ name, pages, onChange }: FileCardProps) {
   return (
     <div class="flex items-center gap-3.5 rounded-2xl bg-surface-2 p-3.5">
@@ -39,13 +40,15 @@ export function FileCard({ name, pages, onChange }: FileCardProps) {
           {pages > 0 && `${pages} ${pages === 1 ? "página" : "páginas"} · `}lido neste aparelho
         </p>
       </div>
-      <button
-        type="button"
-        onClick={onChange}
-        class="hf-press inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold"
-      >
-        Trocar
-      </button>
+      {onChange !== undefined && (
+        <button
+          type="button"
+          onClick={onChange}
+          class="hf-press inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-semibold"
+        >
+          Trocar
+        </button>
+      )}
     </div>
   );
 }

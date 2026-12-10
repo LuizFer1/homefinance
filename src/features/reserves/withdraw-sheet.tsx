@@ -13,17 +13,18 @@ import { listCategoriesFor } from "../../domain/projections/selectors";
 import { actsAsEmergency, reserveBalance } from "../../domain/reserves/balances";
 import { emergencyTarget } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/reserves/goals";
-import { StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { CategoryTile } from "../transactions/choice-tiles";
+import { AmountField } from "../ui/amount-field";
 import { DateButton } from "../ui/date-field";
-import { FIELD_ERROR, LABEL } from "../ui/field";
+import { LABEL } from "../ui/field";
 import { IconField } from "../ui/icon-field";
 import { brl, compactBRL } from "../ui/money";
+import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
 import { Toggle } from "../ui/toggle";
 import { deadlineLabel, monthName } from "./format";
 import { MeterGoal, MonthsMeter } from "./months-meter";
-import { AmountField, ReservePicker } from "./sheet-parts";
+import { ReservePicker } from "./sheet-parts";
 import type { MovementInput } from "./store";
 
 export interface WithdrawSheetProps {
@@ -43,6 +44,8 @@ function initialReason(editing: ReserveMovement | null): WithdrawReason | null {
 }
 
 const STEPS = ["Valor", "Detalhes", "Prévia"] as const;
+
+const OVER_MESSAGE = "Maior que o saldo da reserva";
 
 /** 2d: retirar de uma reserva, sempre com motivo (ou editar uma retirada), em três etapas. */
 export function WithdrawSheet({
@@ -90,19 +93,23 @@ export function WithdrawSheet({
   const futureDate = occurredOn > today && occurredOn !== editing?.occurredOn;
   const targetMinor = goal !== null ? goal.targetMinor : target.targetMinor;
 
-  function validate(index: number): string | null {
+  // `validate` segue barrando "Continuar" quando passa do saldo, mas a mensagem já está sob
+  // o valor (aviso ao vivo): o sheet não a repete, porque quem desenha o campo escolhe uma só.
+  function validate(index: number): StepProblem | null {
     if (index === 0) {
-      if (amount <= 0 || amount > MAX_MINOR) return "Digite o valor a retirar";
-      if (over) return "Maior que o saldo da reserva";
+      if (amount <= 0 || amount > MAX_MINOR) {
+        return { field: "withdraw-amount", message: "Digite o valor a retirar" };
+      }
+      if (over) return { field: "withdraw-amount", message: OVER_MESSAGE };
     }
     if (index === 1) {
-      if (reason === null) return "Escolha para quê é a retirada";
-      if (futureDate) return "A data não pode ser futura";
+      if (reason === null) return { message: "Escolha para quê é a retirada" };
+      if (futureDate) return { message: "A data não pode ser futura" };
     }
     return null;
   }
 
-  function renderStep(step: string) {
+  function renderStep(step: string, { error }: StepContext) {
     if (step === "Valor") {
       return (
         <>
@@ -110,13 +117,8 @@ export function WithdrawSheet({
             id="withdraw-amount"
             digits={digits}
             onDigits={setDigits}
-            describedBy={over ? "withdraw-error" : undefined}
+            error={over ? OVER_MESSAGE : error("withdraw-amount")}
           />
-          {over && (
-            <p id="withdraw-error" class={`${FIELD_ERROR} justify-center`}>
-              Maior que o saldo da reserva
-            </p>
-          )}
           <div class="mt-4 flex gap-2">
             <button
               type="button"
@@ -252,6 +254,10 @@ export function WithdrawSheet({
     return (
       <div class="rounded-2xl bg-warning/[0.12] px-3.5 py-3">
         <div class="hf-num flex justify-between text-sm">
+          <span>Retirar</span>
+          <span class="font-semibold">{brl(amount)}</span>
+        </div>
+        <div class="hf-num mt-1 flex justify-between text-sm">
           <span>Depois da retirada</span>
           <span class="font-semibold">{brl(after)}</span>
         </div>
@@ -301,7 +307,7 @@ export function WithdrawSheet({
       steps={STEPS}
       validate={validate}
       renderStep={renderStep}
-      finishLabel={`Retirar ${brl(amount)}`}
+      finishLabel="Retirar"
       onFinish={async () => {
         if (reason === null) return;
         const text = description.trim();

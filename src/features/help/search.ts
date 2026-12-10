@@ -7,6 +7,7 @@ import {
   type HelpText,
   type HelpTopic,
 } from "./content";
+import { plainText } from "./plain-text";
 
 export interface HelpEntry extends HelpEntryShape, HelpText {
   /** Pergunta, resposta e tema já normalizados: a busca vira `includes`, sem refazer o trabalho a cada tecla. */
@@ -33,7 +34,9 @@ export function buildHelpEntries(
       ...copy,
       title: normalizeDescription(copy.question),
       haystack: normalizeDescription(
-        `${copy.question} ${copy.answer.join(" ")} ${stepWords(copy.steps).join(" ")} ${topicLabels[shape.topic]}`,
+        plainText(
+          `${copy.question} ${copy.answer.join(" ")} ${stepWords(copy.steps).join(" ")} ${topicLabels[shape.topic]}`,
+        ),
       ),
     });
   }
@@ -69,7 +72,8 @@ function stepWords(steps: HelpText["steps"]): string[] {
  * mínimo 1. Com variantes conta a maior das duas, que é o que a pessoa lê.
  */
 export function readMinutes(entry: HelpEntry): number {
-  const count = (parts: readonly string[]) => parts.join(" ").split(/\s+/).filter(Boolean).length;
+  const count = (parts: readonly string[]) =>
+    plainText(parts.join(" ")).split(/\s+/).filter(Boolean).length;
   const variantWords = Object.values(entry.variants ?? {}).map((steps) => count(stepWords(steps)));
   const words = count(entry.answer) + Math.max(count(stepWords(entry.steps)), ...variantWords, 0);
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));

@@ -1,6 +1,7 @@
 import { BrandMark } from "../brand/brand-mark";
 import { Icon } from "../icons/icon";
 import { Button } from "../ui/button";
+import { humanError, stripUrls } from "../ui/human-error";
 
 /**
  * Telas de antes do app: abrir o banco e a falha ao abrir.
@@ -54,6 +55,11 @@ export interface DatabaseErrorScreenProps {
   onRetry: () => void;
 }
 
+/** O que a pessoa pode fazer, pelo erro que o navegador deu; sem causa conhecida, o mais comum. */
+function explain(message: string | null): string {
+  return humanError(message, "Muitas vezes é falta de espaço: libere um pouco e tente de novo.");
+}
+
 /**
  * O banco do aparelho não abriu. Não promete conserto: diz que nada foi apagado
  * (o app nunca escreve antes de abrir) e oferece tentar de novo.
@@ -77,17 +83,16 @@ export function DatabaseErrorScreen({ message, onRetry }: DatabaseErrorScreenPro
       </h1>
       <p role="alert" class="mt-2.5 text-[15px] text-muted">
         O banco de dados deste celular não respondeu.{" "}
-        <b class="font-semibold text-fg">Nada foi apagado.</b> Muitas vezes é falta de espaço:
-        libere um pouco e tente de novo.
+        <b class="font-semibold text-fg">Nada foi apagado.</b> {explain(message)}
       </p>
 
       {message !== null && message !== "" && (
-        <div class="mt-5 rounded-2xl bg-surface px-4 py-3.5 shadow-[var(--hf-card-ring)]">
-          <p class="text-sm font-semibold">Detalhes do erro</p>
-          <p class="mt-2.5 font-mono text-[13px] leading-normal break-words text-muted">
-            {message}
+        <details class="mt-5 rounded-2xl bg-surface px-4 shadow-[var(--hf-card-ring)]">
+          <summary class="cursor-pointer py-3.5 text-sm font-semibold">Detalhes do erro</summary>
+          <p class="pb-3.5 font-mono text-[13px] leading-normal break-words text-muted">
+            {stripUrls(message)}
           </p>
-        </div>
+        </details>
       )}
 
       <div class="mt-auto pt-8">

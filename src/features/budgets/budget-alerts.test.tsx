@@ -78,15 +78,17 @@ function dashboard(state: typeof withBudgets, onOpenBudgets?: () => void) {
   );
 }
 
-describe("aviso de meta em risco na Início", () => {
-  it("mostra as duas metas em risco, a estourada primeiro, e abre o Orçamento", () => {
+describe("aviso de limite em risco na Início", () => {
+  it("mostra as duas limites em risco, a estourada primeiro, e abre o Orçamento", () => {
     const onOpen = vi.fn();
     home(withBudgets, onOpen);
 
     const alert = screen.getByTestId("budget-alert");
-    expect(alert.textContent).toContain("2");
-    expect(alert.textContent).toContain("metas em risco");
-    expect(alert.textContent).toContain("Lazer estourou");
+    // Um verbo só para o que ultrapassou e "perto" para o que não: 1 passou · 1 perto.
+    expect(alert.textContent).toContain("1 passou · 1 perto");
+    expect(alert.textContent).not.toContain("estourou");
+    expect(alert.textContent).not.toContain("em risco");
+    expect(alert.textContent).toContain("Lazer passou do limite");
     expect(alert.textContent).toContain("Alimentação 85%");
     expect(alert.textContent?.indexOf("Lazer")).toBeLessThan(
       alert.textContent?.indexOf("Alimentação") ?? 0,
@@ -96,12 +98,18 @@ describe("aviso de meta em risco na Início", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("meta estourada: gravidade 'over' e barra da pior meta", () => {
+  it("limite estourada: gravidade 'over', dita no texto e não só na cor", () => {
     home(withBudgets, vi.fn());
     const alert = screen.getByTestId("budget-alert");
     expect(alert.getAttribute("data-level")).toBe("over");
-    const bar = within(alert).getByRole("progressbar", { name: "Meta de Lazer" });
-    expect(bar.getAttribute("aria-valuetext")).toBe("Meta estourada: 175% usado");
+    expect(alert.textContent).toContain("Lazer passou do limite");
+  });
+
+  it("é uma etiqueta na linha de pendências, não um bloco de largura inteira", () => {
+    home(withBudgets, vi.fn());
+    const row = screen.getByRole("list", { name: "Pendências" });
+    expect(within(row).getByTestId("budget-alert")).toBeDefined();
+    expect(screen.getByTestId("budget-alert").className).not.toContain("w-full");
   });
 
   it("só atenção: gravidade 'warning', singular e porcentagem", () => {
@@ -112,19 +120,64 @@ describe("aviso de meta em risco na Início", () => {
     home(warn, vi.fn());
     const alert = screen.getByTestId("budget-alert");
     expect(alert.getAttribute("data-level")).toBe("warning");
-    expect(alert.textContent).toContain("meta em risco");
-    expect(alert.textContent).not.toContain("metas em risco");
+    expect(alert.textContent).toContain("1 perto do limite");
     expect(alert.textContent).toContain("Alimentação 85%");
-    expect(alert.textContent).not.toContain("estourou");
-    expect(within(alert).getByRole("progressbar", { name: "Meta de Alimentação" })).toBeDefined();
+    expect(alert.textContent).not.toContain("passou");
   });
 
-  it("sem metas, nada aparece", () => {
+  it("só limites que passaram: plural 'passaram do limite', sem 'perto'", () => {
+    const allOver = {
+      ...withBudgets,
+      budgets: Object.fromEntries(
+        [budget("FOOD", 50_000), budget("FUN", 20_000)].map((b) => [b.id, b]),
+      ),
+    };
+    home(allOver, vi.fn());
+    const alert = screen.getByTestId("budget-alert");
+    expect(alert.getAttribute("data-level")).toBe("over");
+    expect(alert.textContent).toContain("2 passaram do limite");
+    expect(alert.textContent).not.toContain("perto");
+  });
+
+  it("limites em risco e sem categoria dividem a mesma linha, cada uma com o seu destino", () => {
+    const loose = tx("z", "expense", 1_000, "2026-09-05", null);
+    const all = [...items, loose];
+    const onOpenBudgets = vi.fn();
+    const onClassify = vi.fn();
+    render(
+      <HomePage
+        items={all}
+        state={{
+          ...withBudgets,
+          transactions: Object.fromEntries(all.map((t) => [t.id, t])),
+        }}
+        profile={null}
+        today="2026-09-20"
+        hour={10}
+        onCompose={vi.fn()}
+        onImport={vi.fn()}
+        onEdit={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenProfile={vi.fn()}
+        onOpenBudgets={onOpenBudgets}
+        onClassify={onClassify}
+      />,
+    );
+
+    const row = screen.getByRole("list", { name: "Pendências" });
+    expect(within(row).getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(within(row).getByTestId("budget-alert"));
+    fireEvent.click(within(row).getByTestId("uncategorized-counter"));
+    expect(onOpenBudgets).toHaveBeenCalledOnce();
+    expect(onClassify).toHaveBeenCalledOnce();
+  });
+
+  it("sem limites, nada aparece", () => {
     home(withoutBudgets, vi.fn());
     expect(screen.queryByTestId("budget-alert")).toBeNull();
   });
 
-  it("meta longe do limite não avisa", () => {
+  it("limite longe do limite não avisa", () => {
     const calm = {
       ...withBudgets,
       budgets: { "B-CAR": budget("CAR", 50_000) },
@@ -145,23 +198,23 @@ describe("aviso de meta em risco na Início", () => {
   });
 });
 
-describe("metas nas categorias do Resumo", () => {
+describe("limites nas categorias do Resumo", () => {
   // O card "Metas" saiu: a meta agora é a barra da própria categoria em "Para onde foi".
-  it("mostra o uso de cada meta na linha da categoria e leva ao Orçamento", () => {
+  it("mostra o uso de cada limite na linha da categoria e leva ao Orçamento", () => {
     const onOpen = vi.fn();
     dashboard(withBudgets, onOpen);
 
-    expect(screen.queryByRole("region", { name: "Metas" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Limites" })).toBeNull();
     const card = within(screen.getByRole("region", { name: "Para onde foi" }));
-    expect(card.getByRole("progressbar", { name: "Meta de Lazer" })).toBeDefined();
-    expect(card.getByRole("progressbar", { name: "Meta de Alimentação" })).toBeDefined();
-    expect(card.getByText("175% da meta")).toBeDefined();
+    expect(card.getByRole("progressbar", { name: "Limite de Lazer" })).toBeDefined();
+    expect(card.getByRole("progressbar", { name: "Limite de Alimentação" })).toBeDefined();
+    expect(card.getByText("175% · passou do limite")).toBeDefined();
 
     fireEvent.click(card.getByRole("button", { name: "Ver orçamento" }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("meta de categoria sem gasto no mês não vira linha: fica no Orçamento", () => {
+  it("limite de categoria sem gasto no mês não vira linha: fica no Orçamento", () => {
     const many = {
       ...withBudgets,
       categories: { ...categories, X: category("X", "Extra") },
@@ -173,24 +226,26 @@ describe("metas nas categorias do Resumo", () => {
     dashboard(many, vi.fn());
     const card = within(screen.getByRole("region", { name: "Para onde foi" }));
     expect(card.getAllByRole("progressbar")).toHaveLength(3);
-    expect(card.queryByRole("progressbar", { name: "Meta de Extra" })).toBeNull();
+    expect(card.queryByRole("progressbar", { name: "Limite de Extra" })).toBeNull();
   });
 
-  it("sem metas, as barras são só a fatia e o link do Orçamento some", () => {
+  it("sem limites, as barras são só a escala e o link do Orçamento some", () => {
     dashboard(withoutBudgets, vi.fn());
     const card = within(screen.getByRole("region", { name: "Para onde foi" }));
     expect(card.queryByRole("progressbar")).toBeNull();
     expect(card.queryByRole("button", { name: "Ver orçamento" })).toBeNull();
-    expect(card.getByText("68%")).toBeDefined();
+    // Sem meta não há porcentagem na linha: a fatia do mês fica no sheet "Todas as categorias".
+    expect(card.queryByText("68%")).toBeNull();
+    expect(card.queryByTestId("limit-legend")).toBeNull();
   });
 
-  it("ocultar valores: a linha com meta não carrega valor algum, nem para o leitor de tela", () => {
+  it("ocultar valores: a linha com limite não carrega valor algum, nem para o leitor de tela", () => {
     hideValues.value = true;
     dashboard(withBudgets, vi.fn());
     const card = screen.getByRole("region", { name: "Para onde foi" });
     expect(card.textContent).not.toMatch(/R\$\s?\d|\d\d\d,\d\d/);
     for (const bar of within(card).getAllByRole("progressbar")) {
-      expect(bar.getAttribute("aria-valuetext")).toMatch(/^(Meta estourada: )?\d+% /);
+      expect(bar.getAttribute("aria-valuetext")).toMatch(/^(Passou do limite: )?\d+% /);
       expect(bar.getAttribute("aria-label")).not.toMatch(/\d/);
     }
   });

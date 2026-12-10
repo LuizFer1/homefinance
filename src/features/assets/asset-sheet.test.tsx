@@ -36,13 +36,41 @@ const EXISTING: Asset = {
 };
 
 describe("AssetSheet", () => {
-  it("tem quatro etapas: nome, tipo e valor, data e prévia", () => {
+  it("tem três etapas: nome, tipo e valor e prévia, sem etapa só para a data", () => {
     renderSheet();
-    expect(screen.getAllByRole("listitem")).toHaveLength(4);
-    for (const label of ["Nome", "Tipo e valor", "Data", "Prévia"]) {
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    for (const label of ["Nome", "Tipo e valor", "Prévia"]) {
       expect(screen.getByRole("button", { name: label })).toBeDefined();
     }
+    expect(screen.queryByRole("button", { name: "Data" })).toBeNull();
     expect(stepNow()).toBe("Nome");
+  });
+
+  it("a data mora na etapa de tipo e valor", () => {
+    renderSheet();
+    typeName("Forno");
+    next();
+    expect(screen.getByRole("button", { name: "Hoje" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Ontem" })).toBeDefined();
+  });
+
+  it("bem novo nasce sem tipo marcado e barra com o erro sob o tipo", () => {
+    renderSheet();
+    typeName("Notebook");
+    next();
+    for (const label of ["Investimento", "Estoque", "Equipamento"]) {
+      expect((screen.getByRole("radio", { name: label }) as HTMLInputElement).checked).toBe(false);
+    }
+    typeValue("300000");
+    next();
+    expect(stepNow()).toBe("Tipo e valor");
+    expect(screen.getByRole("alert").textContent).toBe("Escolha o tipo do bem.");
+    expect(document.activeElement).toBe(document.getElementById("asset-kind"));
+
+    fireEvent.click(screen.getByRole("radio", { name: "Equipamento" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    next();
+    expect(stepNow()).toBe("Prévia");
   });
 
   it("sem nome não avança, e não deixa pular para as etapas seguintes", () => {
@@ -50,6 +78,15 @@ describe("AssetSheet", () => {
     next();
     expect(screen.getByRole("alert").textContent).toBe("Informe o nome do bem.");
     expect(stepNow()).toBe("Nome");
+    // O erro mora sob o campo culpado, que fica marcado e com o foco.
+    const name = screen.getByLabelText("Nome do bem");
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(name.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    expect(document.activeElement).toBe(name);
+    // Digitar apaga o erro, sem novo toque.
+    fireEvent.input(name, { target: { value: "Forno" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.input(name, { target: { value: "" } });
     expect((screen.getByRole("button", { name: "Prévia" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -60,6 +97,7 @@ describe("AssetSheet", () => {
     typeName("Forno");
     next();
     expect(stepNow()).toBe("Tipo e valor");
+    fireEvent.click(screen.getByRole("radio", { name: "Estoque" }));
 
     next();
     expect(screen.getByRole("alert").textContent).toBe("Informe o valor do bem.");
@@ -91,8 +129,6 @@ describe("AssetSheet", () => {
     next();
     fireEvent.click(screen.getByRole("radio", { name: "Equipamento" }));
     typeValue("450000");
-    next();
-    expect(stepNow()).toBe("Data");
     expect(screen.queryByRole("button", { name: "Salvar bem" })).toBeNull();
     next();
 
@@ -112,7 +148,6 @@ describe("AssetSheet", () => {
     next();
     fireEvent.click(screen.getByRole("radio", { name: "Estoque" }));
     typeValue("90000");
-    next();
     fireEvent.click(screen.getByRole("button", { name: "Ontem" }));
     next();
     fireEvent.click(screen.getByRole("button", { name: "Salvar bem" }));
@@ -131,8 +166,8 @@ describe("AssetSheet", () => {
     const { onClose } = renderSheet({ onSubmit });
     typeName("Forno");
     next();
+    fireEvent.click(screen.getByRole("radio", { name: "Equipamento" }));
     typeValue("1000");
-    next();
     next();
     fireEvent.click(screen.getByRole("button", { name: "Salvar bem" }));
 
@@ -157,7 +192,6 @@ describe("AssetSheet", () => {
     );
     expect((screen.getByLabelText("Valor atual") as HTMLInputElement).value).toBe("4.500,00");
     next();
-    next();
     fireEvent.click(screen.getByRole("button", { name: "Salvar bem" }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -175,6 +209,20 @@ describe("AssetSheet", () => {
     expect((screen.getByRole("radio", { name: "Investimento" }) as HTMLInputElement).checked).toBe(
       true,
     );
+  });
+
+  it("a prévia deixa o nome longo em duas linhas e usa o texto O que o negócio tem", () => {
+    renderSheet();
+    typeName("Notebook Dell Precision 5570 para a loja");
+    next();
+    fireEvent.click(screen.getByRole("radio", { name: "Equipamento" }));
+    typeValue("1000");
+    next();
+    const nome = screen.getByText("Notebook Dell Precision 5570 para a loja");
+    expect(nome.parentElement?.className).toContain("line-clamp-2");
+    expect(nome.parentElement?.className).not.toContain("truncate");
+    expect(screen.getByText(/Entra em "O que o negócio tem"/)).toBeDefined();
+    expect(screen.queryByText(/capital aplicado/i)).toBeNull();
   });
 
   it("só a edição tem a lixeira, e ela exige segurar", async () => {

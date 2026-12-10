@@ -10,7 +10,12 @@ import type { PaymentMethod } from "../../domain/model/payment-method";
 import type { Recurrence } from "../../domain/model/recurrence";
 import { ALIVE } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
-import { GRAFITE_TODAY, grafiteState } from "../../domain/projections/grafite.fake";
+import {
+  GRAFITE_TODAY,
+  grafiteState,
+  ONE_OFF_TODAY,
+  oneOffState,
+} from "../../domain/projections/grafite.fake";
 import { listTransactions } from "../../domain/projections/selectors";
 import { occurrenceKey } from "../../domain/recurrence/schedule";
 import { DashboardPage } from "./dashboard-page";
@@ -239,6 +244,65 @@ describe("DashboardPage", () => {
     expect(sheet.getByText(/^Faltou em média R\$\s300 por mês nos meses fechados$/u)).toBeDefined();
   });
 
+  it("o histórico tem uma entrada só: a linha do card, sem o ícone ao lado do seletor (RES-8)", () => {
+    render(
+      <DashboardPage
+        items={[record({ id: "a", amountMinor: 30_000, occurredOn: "2026-07-05" })]}
+        state={stateWith()}
+        today={TODAY}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Histórico dos meses" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Últimos 6 meses" })).toHaveLength(1);
+  });
+
+  it("mês sem lançamento mostra '—' e 'sem lançamentos', não 'R$ 0,00 sobrou'", () => {
+    render(
+      <DashboardPage
+        items={[record({ id: "a", amountMinor: 30_000, occurredOn: "2026-07-05" })]}
+        state={stateWith()}
+        today={TODAY}
+      />,
+    );
+
+    tap("Últimos 6 meses");
+    const sheet = openSheet("Últimos 6 meses") as HTMLElement;
+    const june = within(within(sheet).getByTestId("bar-row-2026-06"));
+    expect(june.getByText("—")).toBeDefined();
+    expect(june.getByText("sem lançamentos")).toBeDefined();
+    expect(june.queryByText(/sobrou|faltou/)).toBeNull();
+    expect(june.queryByRole("button")).toBeNull();
+    // Mês com dado segue como era.
+    const july = within(within(sheet).getByTestId("bar-row-2026-07"));
+    expect(july.getByText("faltou")).toBeDefined();
+  });
+
+  it("tocar nas barras mostra receita e despesa do mês, e tocar de novo esconde", () => {
+    render(
+      <DashboardPage
+        items={[
+          record({ id: "a", kind: "income", amountMinor: 60_000, occurredOn: "2026-07-02" }),
+          record({ id: "b", amountMinor: 30_000, occurredOn: "2026-07-05" }),
+        ]}
+        state={stateWith()}
+        today={TODAY}
+      />,
+    );
+
+    tap("Últimos 6 meses");
+    const sheet = within(openSheet("Últimos 6 meses") as HTMLElement);
+    expect(sheet.queryByTestId("bar-detail-2026-07")).toBeNull();
+
+    fireEvent.click(sheet.getByTestId("bar-pick-2026-07"));
+    const detail = sheet.getByTestId("bar-detail-2026-07").textContent ?? "";
+    expect(detail).toMatch(/Receita R\$\s600,00/u);
+    expect(detail).toMatch(/Despesa R\$\s300,00/u);
+
+    fireEvent.click(sheet.getByTestId("bar-pick-2026-07"));
+    expect(sheet.queryByTestId("bar-detail-2026-07")).toBeNull();
+  });
+
   it("sem mês fechado a série não mostra média", () => {
     render(
       <DashboardPage
@@ -317,6 +381,74 @@ describe("DashboardPage", () => {
     );
 
     expect(screen.getByTestId("total-expense").textContent).toContain("40,00");
+  });
+
+  describe("chip Parcial e lançamento com data futura", () => {
+    it("com lançamentos datados para frente, o chip diz quanto deles está nos totais", () => {
+      render(
+        <DashboardPage
+          items={[
+            record({ id: "a", amountMinor: 4000, occurredOn: "2026-08-05" }),
+            record({ id: "b", amountMinor: 4000, occurredOn: "2026-08-12" }),
+            record({ id: "c", kind: "income", amountMinor: 2560, occurredOn: "2026-08-20" }),
+          ]}
+          state={stateWith()}
+          today={TODAY}
+        />,
+      );
+
+      // Soma em módulo de receita e despesa futuras, como o hub: 40,00 + 25,60.
+      expect(screen.getByTestId("partial-chip").textContent).toMatch(
+        /^Inclui R\$\s65,60 com data futura$/u,
+      );
+      // Os totais não mudaram: continuam sendo o mês inteiro.
+      expect(screen.getByTestId("total-expense").textContent).toContain("80,00");
+    });
+
+    it("sem nada à frente continua 'Parcial · até D mmm'", () => {
+      render(
+        <DashboardPage
+          items={[record({ id: "a", amountMinor: 4000, occurredOn: "2026-08-05" })]}
+          state={stateWith()}
+          today={TODAY}
+        />,
+      );
+      expect(screen.getByTestId("partial-chip").textContent).toBe("Parcial · até 10 ago");
+    });
+
+    it("transferência datada para frente não conta nos totais e não vira aviso", () => {
+      render(
+        <DashboardPage
+          items={[
+            record({ id: "a", amountMinor: 4000, occurredOn: "2026-08-05" }),
+            record({
+              id: "t",
+              amountMinor: 9000,
+              occurredOn: "2026-08-20",
+              reportState: "transfer",
+            }),
+          ]}
+          state={stateWith()}
+          today={TODAY}
+        />,
+      );
+      expect(screen.getByTestId("partial-chip").textContent).toBe("Parcial · até 10 ago");
+    });
+
+    it("mês fechado não leva chip, mesmo com lançamento datado depois do mês", () => {
+      render(
+        <DashboardPage
+          items={[
+            record({ id: "a", amountMinor: 4000, occurredOn: "2026-07-05" }),
+            record({ id: "b", amountMinor: 4000, occurredOn: "2026-08-12" }),
+          ]}
+          state={stateWith()}
+          today={TODAY}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
+      expect(screen.queryByTestId("partial-chip")).toBeNull();
+    });
   });
 
   it("o seletor de mês recalcula os cards e não anda para o futuro", () => {
@@ -459,18 +591,51 @@ describe("DashboardPage", () => {
       expect(line.className).toContain("text-warning");
     });
 
-    it("taxa de poupança até agora, o alvo e a taxa no ritmo atual", () => {
+    it("sem gasto único a frase não ganha complemento", () => {
       renderGrafite();
-      expect(screen.getByTestId("savings-rate").textContent).toBe(
-        "Taxa de poupança 11% até agora · alvo: 20% da renda",
-      );
-      expect(screen.getByTestId("savings-pace").textContent).toBe("No ritmo atual, ~−27%");
+      expect(screen.getByTestId("forecast-line").textContent).not.toContain("gastos únicos");
+      expect(screen.getByTestId("zero-box").textContent).not.toContain("gastos únicos");
     });
 
-    it("o líquido das reservas: R$ 200 saíram neste mês", () => {
+    it("taxa de poupança do mês (sem prometer corte em hoje), o alvo e a taxa no ritmo atual", () => {
+      renderGrafite();
+      expect(screen.getByTestId("savings-rate").textContent).toBe(
+        "Taxa de poupança 11% no mês · alvo: 20% da renda",
+      );
+      expect(screen.getByTestId("savings-pace").textContent).toBe(
+        "No ritmo atual você gastaria 27% a mais do que ganha",
+      );
+    });
+
+    it("taxa positiva no ritmo atual: 'guardaria N% do que ganha', sem sinal", () => {
+      const state = oneOffState();
+      render(<DashboardPage items={listTransactions(state)} state={state} today={ONE_OFF_TODAY} />);
+      // Sobra 162311 de 600000: round(27,05) = 27%.
+      expect(screen.getByTestId("savings-pace").textContent).toBe(
+        "No ritmo atual você guardaria 27% do que ganha",
+      );
+    });
+
+    it("aluguel e mensalidade avulsos não geram 'vão faltar': a frase diz o que ficou de fora", () => {
+      const state = oneOffState();
+      render(<DashboardPage items={listTransactions(state)} state={state} today={ONE_OFF_TODAY} />);
+      const line = screen.getByTestId("forecast-line");
+      expect(line.textContent).not.toContain("Vão faltar");
+      expect(line.textContent).toMatch(
+        /^Vão sobrar ~R\$\s1\.620 no fim do mês, se continuar no ritmo atual \(sem contar R\$\s3\.099 de gastos únicos\)$/u,
+      );
+      // A despesa lançada continua com tudo.
+      expect(screen.getByTestId("total-expense").textContent).toMatch(/3\.470,00/u);
+      // O fechar no zero usa a média sem os únicos.
+      expect(screen.getByTestId("zero-box").textContent).toMatch(
+        /~R\$\s41 por dia no gasto do dia a dia \(avulso, sem os gastos únicos\)/u,
+      );
+    });
+
+    it("o líquido das reservas: Voltou das reservas, com centavos como no Início", () => {
       renderGrafite();
       expect(screen.getByTestId("reserves-line").textContent).toMatch(
-        /^R\$\s200 saíram das reservas neste mês$/u,
+        /^Voltou das reservas: R\$\s200,00$/u,
       );
     });
 
@@ -673,8 +838,9 @@ describe("DashboardPage", () => {
     );
 
     expect(screen.getByText("2 categorias")).toBeDefined();
-    expect(screen.getByText("75%")).toBeDefined();
     expect(screen.getByText("Sem categoria")).toBeDefined();
+    // Só o valor à direita: a fatia do mês ("75%") fica no sheet "Todas as categorias".
+    expect(screen.queryByText("75%")).toBeNull();
     // Duas linhas cabem inteiras: não há o que "ver todas".
     expect(screen.queryByRole("button", { name: /Ver todas/ })).toBeNull();
   });
@@ -707,7 +873,58 @@ describe("DashboardPage", () => {
       expect(sheet.getByText("Cat G")).toBeDefined();
     });
 
-    it("categoria fora das cinco entra quando a meta está em atenção ou estourada", () => {
+    describe("links do rodapé (#171)", () => {
+      const footer = (name: string) =>
+        screen.getByRole("button", { name }).parentElement as HTMLElement;
+
+      it("com dois links: largura pelo conteúdo, quebra de linha e rótulos inteiros", () => {
+        render(
+          <DashboardPage
+            items={spend}
+            state={withBudgets(budget("A", 100_000))}
+            today={TODAY}
+            onOpenBudgets={() => {}}
+          />,
+        );
+
+        const links = footer("Ver todas as 7");
+        expect(links.className).toContain("flex-wrap");
+        // Duas colunas fixas cortavam o rótulo ("Ver todas a…", "Ver orçame…").
+        expect(links.className).not.toContain("grid");
+        expect(
+          within(links)
+            .getAllByRole("button")
+            .map((b) => b.textContent),
+        ).toEqual(["Ver todas as 7", "Ver orçamento"]);
+      });
+
+      it("um link sozinho ocupa o lugar natural, sem coluna vazia", () => {
+        render(<DashboardPage items={spend} state={stateWith(cats)} today={TODAY} />);
+
+        const links = footer("Ver todas as 7");
+        expect(links.className).toContain("flex-wrap");
+        expect(links.querySelectorAll("button")).toHaveLength(1);
+        // Nada de `<span />` segurando a coluna da esquerda.
+        expect(links.children).toHaveLength(1);
+      });
+
+      it("só 'Ver orçamento' (mês sem excesso de categorias) também fica à esquerda", () => {
+        render(
+          <DashboardPage
+            items={[record({ id: "a", categoryId: "A", amountMinor: 5000 })]}
+            state={withBudgets(budget("A", 100_000))}
+            today={TODAY}
+            onOpenBudgets={() => {}}
+          />,
+        );
+
+        const links = footer("Ver orçamento");
+        expect(links.children).toHaveLength(1);
+        expect(links.className).toContain("flex-wrap");
+      });
+    });
+
+    it("categoria fora das cinco entra quando a limite está em atenção ou estourada", () => {
       // G gastou 10 de um limite de 11 (90%): atenção. F tem meta folgada e fica de fora.
       render(
         <DashboardPage
@@ -721,7 +938,7 @@ describe("DashboardPage", () => {
       expect(screen.getByRole("button", { name: "Ver todas as 7" })).toBeDefined();
     });
 
-    it("a meta vira traço de limite e legenda na linha da categoria", () => {
+    it("a limite vira traço de limite e legenda na linha da categoria", () => {
       // B: 60 de 50 (estourou). C: 50 de 60 (83%, atenção). D: 40 de 400 (10%).
       render(
         <DashboardPage
@@ -734,15 +951,39 @@ describe("DashboardPage", () => {
       const warning = within(screen.getByTestId("category-row-C"));
       const plain = within(screen.getByTestId("category-row-A"));
 
-      expect(over.getByText("120% da meta").className).toContain("text-warning");
+      expect(over.getByText("120% · passou do limite").className).toContain("text-warning");
       expect(over.getByTestId("category-fill").className).toContain("bg-expense");
-      expect(warning.getByText("83% · perto da meta").className).toContain("text-warning-fg");
+      expect(warning.getByText("83% · perto do limite").className).toContain("text-warning-fg");
       expect(warning.getByTestId("category-fill").className).toContain("bg-warning");
       // Sem meta: barra neutra, sem traço, e a legenda é a fatia do total.
       expect(plain.getByTestId("category-fill").className).toContain("bg-chart-neutral");
       expect(plain.queryByTestId("category-limit")).toBeNull();
       expect(plain.queryByRole("progressbar")).toBeNull();
-      expect(plain.getByText("25%")).toBeDefined();
+      // A fatia do total não aparece na linha: só o valor, e a porcentagem é a da meta.
+      expect(plain.queryByText("25%")).toBeNull();
+      expect(plain.getByText(/R\$\s70,00/u)).toBeDefined();
+    });
+
+    it("o traço do limite ganha uma legenda, e só quando alguma categoria tem limite (RES-10)", () => {
+      const { unmount } = render(
+        <DashboardPage items={spend} state={withBudgets(budget("B", 5000))} today={TODAY} />,
+      );
+      expect(screen.getByTestId("limit-legend").textContent).toBe(
+        "O traço na barra marca o limite da categoria",
+      );
+      unmount();
+
+      render(<DashboardPage items={spend} state={withBudgets()} today={TODAY} />);
+      expect(screen.queryByTestId("limit-legend")).toBeNull();
+    });
+
+    it("a fatia do mês fica no sheet 'Todas as categorias'", () => {
+      render(<DashboardPage items={spend} state={withBudgets()} today={TODAY} />);
+
+      tap("Ver todas as 7");
+      const sheet = within(openSheet("Todas as categorias") as HTMLElement);
+      // A: 7 de 28 mil → 25,0% do mês.
+      expect(sheet.getByText(/25,0% do mês/u)).toBeDefined();
     });
 
     const block = () => screen.getByRole("region", { name: "Para onde foi" });
@@ -875,7 +1116,7 @@ describe("DashboardPage", () => {
       expect(widthOf("A")).toBe("100%");
     });
 
-    it("a barra de meta fala só em porcentagem, como a BudgetBar", () => {
+    it("a barra de limite fala só em porcentagem, como a BudgetBar", () => {
       render(
         <DashboardPage
           items={spend}
@@ -884,15 +1125,15 @@ describe("DashboardPage", () => {
         />,
       );
 
-      const over = screen.getByRole("progressbar", { name: "Meta de Cat B" });
-      expect(over.getAttribute("aria-valuetext")).toBe("Meta estourada: 120% usado");
+      const over = screen.getByRole("progressbar", { name: "Limite de Cat B" });
+      expect(over.getAttribute("aria-valuetext")).toBe("Passou do limite: 120% usado");
       expect(over.getAttribute("aria-valuenow")).toBe("100");
       expect(
-        screen.getByRole("progressbar", { name: "Meta de Cat C" }).getAttribute("aria-valuetext"),
-      ).toBe("83% da meta usada");
+        screen.getByRole("progressbar", { name: "Limite de Cat C" }).getAttribute("aria-valuetext"),
+      ).toBe("83% do limite usada");
     });
 
-    it("leva ao orçamento quando há meta e para onde ir", () => {
+    it("leva ao orçamento quando há limite e para onde ir", () => {
       const onOpen = vi.fn();
       const view = render(
         <DashboardPage
@@ -992,6 +1233,37 @@ describe("DashboardPage", () => {
       expect(screen.getByTestId("heat-empty").textContent).toBe("8");
     });
 
+    it("dia futuro é só contorno, diferente do dia passado sem saída (RES-9)", () => {
+      render(<DashboardPage items={month} state={stateWith()} today={TODAY} />);
+      tap("Saídas por dia");
+
+      const past = screen.getByTestId("heat-day-6"); // passado, sem saída
+      const future = screen.getByTestId("heat-day-20");
+      expect(past.className).toContain("bg-surface-2");
+      expect(past.getAttribute("data-future")).toBeNull();
+      expect(future.getAttribute("data-future")).toBe("true");
+      expect(future.className).not.toContain("bg-surface-2");
+      expect(future.className).toContain("inset_0_0_0_1px");
+      // Hoje não é futuro.
+      expect(screen.getByTestId("heat-day-10").getAttribute("data-future")).toBeNull();
+      expect(future.getAttribute("aria-label")).toBe("Dia 20: ainda não chegou");
+    });
+
+    it("a legenda diz menos → mais e o que é o contorno; a célula não repete o valor", () => {
+      render(<DashboardPage items={month} state={stateWith()} today={TODAY} />);
+      tap("Saídas por dia");
+
+      const legend = screen.getByTestId("heat-legend");
+      expect(legend.textContent).toContain("menos");
+      expect(legend.textContent).toContain("mais");
+      expect(legend.textContent).toContain("dia que ainda não chegou");
+      expect(legend.querySelectorAll("[data-testid^='heat-legend-']")).toHaveLength(5);
+      // O valor sai da célula (a ~9 px não se lia): fica no rótulo e no sheet do dia.
+      const cell = screen.getByTestId("heat-day-3");
+      expect(cell.textContent).toBe("3");
+      expect(cell.getAttribute("aria-label")).toMatch(/^Dia 3: saída de R\$\s300,00$/u);
+    });
+
     it("tocar no dia fecha o calendario e lista os lancamentos dele", () => {
       render(<DashboardPage items={month} state={stateWith()} today={TODAY} />);
       tap("Saídas por dia");
@@ -1068,18 +1340,74 @@ describe("DashboardPage", () => {
       );
     });
 
-    it("sem entrada recorrente, sem porcentagem: convida a cadastrar o salário", () => {
-      const onlyExpense: AppState = {
-        ...stateWith(),
-        recurrences: { [series[1]?.id ?? ""]: series[1] as Recurrence },
-      };
+    const onlyExpense: AppState = {
+      ...stateWith(),
+      recurrences: { [series[1]?.id ?? ""]: series[1] as Recurrence },
+    };
+
+    it("sem entrada recorrente: 'Já comprometido' em positivo, sem barra, com o convite", () => {
+      const onRegisterIncome = vi.fn();
+      render(
+        <DashboardPage
+          items={[record({ id: "a" })]}
+          state={onlyExpense}
+          today={TODAY}
+          onRegisterIncome={onRegisterIncome}
+        />,
+      );
+
+      const card = within(screen.getByRole("region", { name: "Comprometido no mês que vem" }));
+      expect(card.getByRole("heading", { name: "Já comprometido em setembro" })).toBeDefined();
+      // Positivo e sem "~": nenhuma série é variável.
+      expect(card.getByTestId("committed-money").textContent).toMatch(/230,00/u);
+      expect(card.getByTestId("committed-money").textContent).not.toContain("-");
+      expect(card.getByTestId("committed-money").textContent).not.toContain("−");
+      // Sem o número negativo que lia como sentença, sem barra nem marcas.
+      expect(screen.queryByTestId("free-money")).toBeNull();
+      expect(screen.queryByText(/Livre em/)).toBeNull();
+      expect(card.queryByRole("img")).toBeNull();
+      expect(screen.queryByTestId("committed-mark-50")).toBeNull();
+      expect(card.getByText(/Cadastre o salário como recorrente/)).toBeDefined();
+
+      fireEvent.click(card.getByRole("button", { name: "Cadastrar salário" }));
+      expect(onRegisterIncome).toHaveBeenCalledTimes(1);
+    });
+
+    it("sem a ação de cadastrar, o convite fica só no texto", () => {
       render(<DashboardPage items={[record({ id: "a" })]} state={onlyExpense} today={TODAY} />);
 
-      expect(screen.getByTestId("free-money-expense").textContent).toMatch(
-        /^R\$\s230,00 já comprometido$/u,
-      );
+      expect(screen.queryByRole("button", { name: "Cadastrar salário" })).toBeNull();
       expect(screen.getByText(/Cadastre o salário como recorrente/)).toBeDefined();
-      expect(screen.queryByTestId("committed-mark-50")).toBeNull();
+    });
+
+    it("com salário recorrente nada muda: Livre em, barra e sem botão de cadastrar", () => {
+      render(
+        <DashboardPage
+          items={[record({ id: "a" })]}
+          state={state}
+          today={TODAY}
+          onRegisterIncome={() => {}}
+        />,
+      );
+
+      expect(screen.getByText("Livre em setembro")).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Cadastrar salário" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "Comprometido no mês que vem" })).toBeNull();
+      expect(screen.getByTestId("committed-mark-50")).toBeDefined();
+    });
+
+    it("o '~' da estimativa fica do tamanho do número, junto dele", () => {
+      const variable: AppState = {
+        ...stateWith(),
+        recurrences: {
+          X: recurrence({ id: "X", description: "Luz", amountMinor: 12_000, variable: true }),
+        },
+      };
+      render(<DashboardPage items={[record({ id: "a" })]} state={variable} today={TODAY} />);
+
+      const card = screen.getByRole("region", { name: "Comprometido no mês que vem" });
+      expect(within(card).getByText("~").style.fontSize).toBe("36px");
+      expect(within(card).getByTestId("committed-money").style.fontSize).toBe("36px");
     });
 
     it("a barra do comprometido é neutra e fala só em porcentagem", () => {
@@ -1203,6 +1531,120 @@ describe("DashboardPage", () => {
         expect(card.textContent).not.toContain("parcela 7");
       });
 
+      describe("parcela no cartão de crédito (RES-12)", () => {
+        const METHOD = "01J9F3K2M7QX8YB4TVWZ0DCEM1";
+        const parcel = recurrence({
+          id: "01J9F3K2M7QX8YB4TVWZ0DCEH6",
+          description: "Geladeira",
+          scheduleN: 12,
+          startOn: "2026-03-12",
+          endOn: "2026-12-12",
+          installments: 10,
+          paymentMethodId: METHOD,
+        });
+        const withMethod = (method: PaymentMethod): AppState => ({
+          ...stateWith(),
+          paymentMethods: { [METHOD]: method },
+          recurrences: { [parcel.id]: parcel },
+        });
+        const nubank = (extra: Partial<PaymentMethod>): PaymentMethod => ({
+          ...ALIVE,
+          id: METHOD,
+          name: "Nubank",
+          icon: "credit-card",
+          color: "violet",
+          kind: "credit",
+          mergedInto: null,
+          bank: "Nubank",
+          closingDay: 5,
+          dueDay: 12,
+          ...extra,
+        });
+        const upcomingText = (state: AppState) => {
+          render(<DashboardPage items={[record({ id: "a" })]} state={state} today={TODAY} />);
+          return screen.getByRole("region", { name: "Próximas saídas" }).textContent ?? "";
+        };
+
+        it("diz de que fatura é a parcela: depois do fechamento cai na do mês seguinte", () => {
+          // Parcela de 12/ago, fechamento dia 5: entra na fatura que fecha em setembro.
+          expect(upcomingText(withMethod(nubank({})))).toContain(
+            "Nubank · parcela 6 de 10 · entra na fatura de set",
+          );
+        });
+
+        it("antes do fechamento é a fatura do próprio mês", () => {
+          expect(upcomingText(withMethod(nubank({ closingDay: 20, dueDay: 28 })))).toContain(
+            "parcela 6 de 10 · entra na fatura de ago",
+          );
+        });
+
+        it("a lista não muda: a parcela segue na data dela, uma vez só", () => {
+          render(
+            <DashboardPage
+              items={[record({ id: "a" })]}
+              state={withMethod(nubank({}))}
+              today={TODAY}
+            />,
+          );
+          const card = within(screen.getByRole("region", { name: "Próximas saídas" }));
+          expect(card.getAllByText("Geladeira")).toHaveLength(1);
+          expect(card.getByText("em 2 dias")).toBeDefined();
+        });
+
+        it("com a fatura aberta a parcela futura não entra nela: a lista não repete nada", () => {
+          // Reproduzido antes de decidir: a 1ª parcela (jul) está na fatura que fecha em agosto;
+          // a 2ª (12/ago) só vira lançamento no dia 12 e entra na de setembro. Não há duas linhas
+          // da mesma parcela, então a lista de Próximas saídas fica como está (o hub faz igual).
+          const key = occurrenceKey(parcel.id, "2026-07");
+          const first = record({
+            id: stableEntityIdV1(key),
+            description: "Geladeira",
+            amountMinor: 20_000,
+            occurredOn: "2026-07-12",
+            paymentMethodId: METHOD,
+            recurrenceId: parcel.id,
+            occurrenceKey: key,
+          });
+          const state = withMethod(nubank({ closingDay: 5, dueDay: 12 }));
+          render(
+            <DashboardPage
+              items={[first]}
+              state={{ ...state, transactions: { [first.id]: first } }}
+              today={TODAY}
+            />,
+          );
+
+          const card = within(screen.getByRole("region", { name: "Próximas saídas" }));
+          // Fatura de agosto (aberta) com só a 1ª parcela, e a 2ª como saída própria.
+          expect(card.getAllByTestId("upcoming-invoice")).toHaveLength(1);
+          expect(card.getByTestId("invoice-amount").textContent).toMatch(/200,00/u);
+          expect(card.getAllByText("Geladeira")).toHaveLength(1);
+        });
+
+        it("débito, cartão por completar e série comum não ganham o texto", () => {
+          expect(upcomingText(withMethod(nubank({ kind: "debit" })))).not.toContain(
+            "entra na fatura",
+          );
+          cleanup();
+          expect(
+            upcomingText(withMethod(nubank({ bank: undefined, closingDay: null, dueDay: null }))),
+          ).not.toContain("entra na fatura");
+          cleanup();
+          const plain = recurrence({
+            id: "01J9F3K2M7QX8YB4TVWZ0DCEH7",
+            description: "Aluguel",
+            scheduleN: 13,
+            paymentMethodId: METHOD,
+          });
+          const state: AppState = {
+            ...stateWith(),
+            paymentMethods: { [METHOD]: nubank({}) },
+            recurrences: { [plain.id]: plain },
+          };
+          expect(upcomingText(state)).not.toContain("entra na fatura");
+        });
+      });
+
       it("com três ou menos não oferece ver todas", () => {
         const few: AppState = {
           ...stateWith(),
@@ -1316,6 +1758,21 @@ describe("DashboardPage: bloco Negócio", () => {
     expect(blockText("business-debt")).toBe("R$ 7.200,00");
   });
 
+  it("o bloco do negócio nomeia os totais em português corrente, sem capital nem estoque contábil", () => {
+    render(<DashboardPage items={[sales, supply]} state={withPatrimony} today={TODAY} business />);
+    const bloco = within(screen.getByRole("region", { name: "Resultado e patrimônio do negócio" }));
+    for (const rotulo of [
+      "O que o negócio tem",
+      "O que deve",
+      "Investimentos",
+      "Estoque",
+      "Equipamentos",
+    ]) {
+      expect(bloco.getByText(rotulo)).toBeDefined();
+    }
+    expect(bloco.queryByText(/Capital (aplicado|em )/)).toBeNull();
+  });
+
   it("o resultado é o mesmo número do card do saldo e bens e dívidas não o mexem", () => {
     render(<DashboardPage items={[sales, supply]} state={withPatrimony} today={TODAY} business />);
     expect(blockText("business-result")).toBe(blockText("dashboard-balance"));
@@ -1324,7 +1781,7 @@ describe("DashboardPage: bloco Negócio", () => {
     expect(blockText("total-expense")).toBe("R$ 800,00");
   });
 
-  it('capital e dívidas dizem "hoje"; resultado, receitas e despesas continuam do mês', () => {
+  it('um só "hoje", no título do patrimônio; resultado, receitas e despesas continuam do mês', () => {
     render(
       <DashboardPage
         items={[sales, supply, record({ id: "j", amountMinor: 5_000, occurredOn: "2026-07-03" })]}
@@ -1334,8 +1791,9 @@ describe("DashboardPage: bloco Negócio", () => {
       />,
     );
     const block = within(screen.getByRole("region", { name: "Resultado e patrimônio do negócio" }));
-    expect(block.getByTestId("business-capital-today").textContent).toBe("hoje");
-    expect(block.getByTestId("business-debt-today").textContent).toBe("hoje");
+    expect(block.getAllByText("hoje")).toHaveLength(1);
+    expect(block.getByTestId("business-today").textContent).toBe("hoje");
+    expect(block.getByRole("heading", { name: /^Patrimônio/ })).toBeDefined();
     expect(block.getByRole("heading", { name: /^Resultado de \p{L}+$/u })).toBeDefined();
 
     // Em julho o resultado muda; capital e dívidas, não (são de hoje).
@@ -1343,7 +1801,7 @@ describe("DashboardPage: bloco Negócio", () => {
     expect(blockText("business-expense")).toBe("R$ 50,00");
     expect(blockText("business-capital")).toBe("R$ 17.500,00");
     expect(blockText("business-debt")).toBe("R$ 7.200,00");
-    expect(block.getByTestId("business-capital-today").textContent).toBe("hoje");
+    expect(block.getByTestId("business-today").textContent).toBe("hoje");
   });
 
   it('fica acima de "Como estou"', () => {
@@ -1372,5 +1830,117 @@ describe("DashboardPage: bloco Negócio", () => {
     expect(screen.queryByRole("heading", { level: 2, name: "Negócio" })).toBeNull();
     expect(screen.queryByTestId("business-capital")).toBeNull();
     expect(screen.queryByText("Dívidas totais")).toBeNull();
+  });
+});
+
+describe("DashboardPage: cabeçalho dos cards (#143)", () => {
+  it("Resumo do mês, Gastos por categoria e Próximas saídas truncam o título e protegem o aside", () => {
+    const grafite = grafiteState();
+    render(
+      <DashboardPage
+        items={listTransactions(grafite)}
+        state={grafite}
+        today={GRAFITE_TODAY}
+        onOpenBudgets={() => {}}
+      />,
+    );
+
+    for (const name of ["Resumo do mês", "Gastos por categoria", "Próximas saídas"]) {
+      const title = screen.getByRole("heading", { level: 3, name });
+      expect(title.className, name).toContain("truncate");
+      expect(title.className, name).toContain("min-w-0");
+    }
+    // O chip, o total do mês e "próximos 30 dias" ficam inteiros, na própria linha se preciso.
+    for (const aside of screen.getAllByTestId("card-aside")) {
+      expect(aside.className).toContain("shrink-0");
+      expect(aside.className).toContain("whitespace-nowrap");
+    }
+    expect(screen.getAllByTestId("card-aside").length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("DashboardPage: Como estou e Para onde vai em dois cards (#167)", () => {
+  /**
+   * Tamanhos de texto do corpo do card. Regra aplicada: o cabeçalho (título e aside) e a
+   * etiqueta "Parcial" são moldura e ficam de fora; o "R$" do valor grande (`0.6em`) é parte
+   * do número, não um tamanho à parte. Conta o corpo em px do `Money` (o saldo, 36) e as
+   * classes `text-*` dos textos soltos.
+   */
+  function bodySizes(card: HTMLElement): string[] {
+    const sizes = new Set<string>();
+    for (const el of Array.from(card.querySelectorAll<HTMLElement>("*"))) {
+      if (el.closest("[data-testid='card-title']") || el.closest("[data-testid='partial-chip']")) {
+        continue;
+      }
+      if (el.closest("[data-testid='card-aside']") || el.classList.contains("sr-only")) continue;
+      // Ícone do título e círculo do cabeçalho não têm texto.
+      if (el.tagName === "svg" || el.closest("svg")) continue;
+      // O valor grande é um <span> sem texto próprio (o texto está nos filhos): conta pelo px.
+      if (el.style.fontSize.endsWith("px") && (el.textContent ?? "").trim() !== "") {
+        sizes.add(el.style.fontSize);
+      }
+      const own = Array.from(el.childNodes).some(
+        (node) => node.nodeType === 3 && (node.textContent ?? "").trim() !== "",
+      );
+      if (!own) continue;
+      for (const token of Array.from(el.classList)) {
+        if (/^text-(xs|sm|base|lg|xl|\dxl|\[\d+px\])$/u.test(token)) sizes.add(token);
+      }
+    }
+    return [...sizes];
+  }
+
+  function renderGrafite(today = GRAFITE_TODAY) {
+    const state = grafiteState();
+    render(<DashboardPage items={listTransactions(state)} state={state} today={today} />);
+  }
+
+  it("mês corrente depois do dia 5: o presente e a previsão ficam em cards separados", () => {
+    renderGrafite();
+    const now = screen.getByRole("region", { name: "Saldo do mês" });
+    const ahead = screen.getByRole("region", { name: "Para onde vai" });
+
+    // Presente: saldo, receitas, despesas, poupança e reservas.
+    for (const id of ["dashboard-balance", "total-income", "total-expense", "savings-rate"]) {
+      expect(within(now).getByTestId(id), id).toBeDefined();
+    }
+    expect(within(now).getByTestId("reserves-line")).toBeDefined();
+    // Futuro: previsão, "no ritmo atual" e a meta diária.
+    for (const id of ["forecast-line", "savings-pace", "zero-box"]) {
+      expect(within(ahead).getByTestId(id), id).toBeDefined();
+      expect(within(now).queryByTestId(id), id).toBeNull();
+    }
+    expect(within(ahead).queryByTestId("total-income")).toBeNull();
+  });
+
+  it("cada card tem no máximo dois tamanhos de texto no corpo", () => {
+    renderGrafite();
+    for (const name of ["Saldo do mês", "Para onde vai"]) {
+      const card = screen.getByRole("region", { name });
+      expect(bodySizes(card).length, `${name}: ${bodySizes(card).join(", ")}`).toBeLessThanOrEqual(
+        2,
+      );
+      if (name === "Saldo do mês") expect(bodySizes(card)).toContain("36px");
+    }
+  });
+
+  it("até o dia 5 não há 'Para onde vai': só o card do presente", () => {
+    renderGrafite("2026-11-05");
+    expect(screen.queryByRole("region", { name: "Para onde vai" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Saldo do mês" })).toBeDefined();
+  });
+
+  it("mês passado (sem previsão) mostra só o card do presente", () => {
+    renderGrafite();
+    fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
+    expect(screen.queryByRole("region", { name: "Para onde vai" })).toBeNull();
+    expect(screen.getByTestId("savings-rate")).toBeDefined();
+  });
+
+  it("os números não mudam: a previsão é a mesma frase de antes, só em outro card", () => {
+    renderGrafite();
+    const ahead = within(screen.getByRole("region", { name: "Para onde vai" }));
+    expect(ahead.getByTestId("forecast-line").textContent).toMatch(/^Vão faltar ~R\$\s960 /u);
+    expect(ahead.getByTestId("zero-box").textContent).toMatch(/~R\$\s30 por dia até o dia 30/u);
   });
 });

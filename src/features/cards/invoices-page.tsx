@@ -3,7 +3,6 @@ import { isCompleteCard, listCreditCards } from "../../domain/cards/card";
 import { cardInvoices, type Invoice } from "../../domain/cards/invoice";
 import { pendingCardGroups } from "../../domain/cards/migration";
 import type { AppState } from "../../domain/model/app-state";
-import type { PaymentMethod } from "../../domain/model/payment-method";
 import {
   dayMonth,
   monthLabelLong,
@@ -51,9 +50,13 @@ function chipLabel(invoice: Invoice): string {
   return `${capitalize(monthLabelShort(invoice.month))} · ${STATUS_TEXT[invoice.status]}`;
 }
 
-function invoiceTitle(card: PaymentMethod, invoice: Invoice): string {
+/**
+ * Mês da fatura para o selo ("Novembro"). Mora no selo e não no título: com "✓ Paga" ao lado o
+ * título "Nubank · fatura de novembro" cortava justo no mês ("fatura de d…").
+ */
+function invoiceMonthName(invoice: Invoice): string {
   const [name = ""] = monthLabelLong(invoice.month).split(" de ");
-  return `${card.name} · fatura de ${name}`;
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** Até aqui as abas cabem num segmentado; acima, viram chips com rolagem. */
@@ -86,9 +89,12 @@ function PurchaseRow({
         iconSize={20}
       />
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[15px] font-medium">{item.description}</span>
-        <span class="mt-0.5 block truncate text-[13px] text-muted">
-          {category?.name ?? "Sem categoria"} · {shortDate(item.occurredOn, today)}
+        {/* Duas linhas, como na lista do Início: o valor com sinal e centavos ao lado cortava a
+            descrição em 12 a 15 letras (#162). */}
+        <span class="line-clamp-2 text-[15px] font-medium break-words">{item.description}</span>
+        {/* A data vem antes: se a linha cortar, corta o nome da categoria, não o dia da compra. */}
+        <span class="mt-0.5 line-clamp-2 text-[13px] text-muted">
+          {shortDate(item.occurredOn, today)} · {category?.name ?? "Sem categoria"}
         </span>
       </span>
       <span class={`hf-num shrink-0 text-[15px] font-semibold ${refund ? "text-income-fg" : ""}`}>
@@ -246,8 +252,11 @@ export function InvoicesPage({
                   style={{ backgroundColor: cssVarForToken(card.color) }}
                 />
                 <h2 class="min-h-7 min-w-0 flex-1 truncate text-[15px] leading-7 font-semibold">
-                  {invoiceTitle(card, invoice)}
+                  {card.name}
                 </h2>
+                <span class="shrink-0">
+                  <StatusChip tone="outline">{invoiceMonthName(invoice)}</StatusChip>
+                </span>
                 {invoice.status === "overdue" && <StatusChip tone="danger">Vencida</StatusChip>}
                 {invoice.status === "paid" && (
                   <StatusChip tone="ok" icon="check">
@@ -270,7 +279,7 @@ export function InvoicesPage({
               </div>
               {/* O valor aberto muda a cada compra e ainda não é o que o banco fecha. */}
               {invoice.status === "open" && (
-                <p data-testid="invoice-estimate" class="text-[13px] text-warning-fg">
+                <p data-testid="invoice-estimate" class="text-[13px] text-muted">
                   Estimativa, pode mudar até o fechamento
                 </p>
               )}
@@ -308,12 +317,7 @@ export function InvoicesPage({
                 </div>
               )}
               {store !== undefined && invoice.status !== "paid" && invoice.totalMinor > 0 && (
-                <Button
-                  variant="secondary"
-                  icon="check"
-                  iconSide="left"
-                  onClick={() => setPaying(true)}
-                >
+                <Button icon="check" iconSide="left" onClick={() => setPaying(true)}>
                   Pagar fatura
                 </Button>
               )}

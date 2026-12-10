@@ -9,6 +9,21 @@
 @source not "../landing";
 
 /*
+ * Variantes de altura da janela. O lancamento (teclado de 4 linhas + rodape fixo)
+ * nao cabe no teto de 92dvh do sheet em telefones de 740 a 800 px de altura, e o
+ * teto do Modal e de todo o app, entao so este passo se aperta. `short` cobre
+ * 360x800 e 375x812; `shorter` cobre 360x740 e menos.
+ */
+@custom-variant short (@media (max-height: 830px));
+/*
+ * `snug` cobre 360x776 e 360x740: com pendência em "A confirmar" o "+" da linha de Lançamentos
+ * nascia atrás da barra de abas (#161). Abaixo de 790 px de altura o Início aperta os espaços para
+ * o "+" caber inteiro na primeira dobra; 800 px (e mais) já cabe e não muda.
+ */
+@custom-variant snug (@media (max-height: 790px));
+@custom-variant shorter (@media (max-height: 760px));
+
+/*
  * Inter servida pelo proprio app, e nao pelo Google Fonts do handoff: o produto
  * nao fala com servico externo nenhum, nem para baixar fonte. So o subset latino
  * (portugues inteiro cabe nele); o arquivo e precacheado pelo service worker e
@@ -146,6 +161,20 @@
   --color-tag-indigo: oklch(0.56 0.15 265);
   --color-tag-violet: oklch(0.56 0.17 295);
   --color-tag-fuchsia: oklch(0.58 0.17 335);
+  /* Letra sobre cada `tag-*` (etiqueta de autor): medida >= 4,5:1 em todos os doze. */
+  --color-on-tag-slate: #0a0a0a;
+  --color-on-tag-rose: #0a0a0a;
+  --color-on-tag-red: #0a0a0a;
+  --color-on-tag-orange: #0a0a0a;
+  --color-on-tag-amber: #0a0a0a;
+  --color-on-tag-lime: #0a0a0a;
+  --color-on-tag-emerald: #0a0a0a;
+  --color-on-tag-teal: #0a0a0a;
+  --color-on-tag-sky: #0a0a0a;
+  --color-on-tag-indigo: #ffffff;
+  --color-on-tag-violet: #ffffff;
+  --color-on-tag-fuchsia: #ffffff;
+  --color-on-neutral: #0a0a0a;
 
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -227,6 +256,20 @@
   --color-tag-indigo: oklch(0.74 0.11 265);
   --color-tag-violet: oklch(0.74 0.12 295);
   --color-tag-fuchsia: oklch(0.76 0.12 335);
+  /* Letra sobre cada `tag-*` (etiqueta de autor): medida >= 4,5:1 em todos os doze. */
+  --color-on-tag-slate: #131313;
+  --color-on-tag-rose: #131313;
+  --color-on-tag-red: #131313;
+  --color-on-tag-orange: #131313;
+  --color-on-tag-amber: #131313;
+  --color-on-tag-lime: #131313;
+  --color-on-tag-emerald: #131313;
+  --color-on-tag-teal: #131313;
+  --color-on-tag-sky: #131313;
+  --color-on-tag-indigo: #131313;
+  --color-on-tag-violet: #131313;
+  --color-on-tag-fuchsia: #131313;
+  --color-on-neutral: #131313;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -289,6 +332,20 @@
     --color-tag-indigo: oklch(0.74 0.11 265);
     --color-tag-violet: oklch(0.74 0.12 295);
     --color-tag-fuchsia: oklch(0.76 0.12 335);
+    /* Letra sobre cada `tag-*` (etiqueta de autor): medida >= 4,5:1 em todos os doze. */
+    --color-on-tag-slate: #131313;
+    --color-on-tag-rose: #131313;
+    --color-on-tag-red: #131313;
+    --color-on-tag-orange: #131313;
+    --color-on-tag-amber: #131313;
+    --color-on-tag-lime: #131313;
+    --color-on-tag-emerald: #131313;
+    --color-on-tag-teal: #131313;
+    --color-on-tag-sky: #131313;
+    --color-on-tag-indigo: #131313;
+    --color-on-tag-violet: #131313;
+    --color-on-tag-fuchsia: #131313;
+    --color-on-neutral: #131313;
   }
 }
 
@@ -464,13 +521,16 @@
   background-attachment: local;
 }
 
-/* Rotulo em caixa alta (11px/500, 0.08em, 60%). */
+/*
+ * Rotulo em caixa alta (11px/500, 0.08em) na cor `muted`: a 11px o 60% de `fg` dava 4,23:1 sobre
+ * `bg` no claro, abaixo dos 4,5:1; `muted` da 4,9:1 (bg), 5,3:1 (surface) e 4,6:1 (surface-2).
+ */
 @utility hf-label {
   font-size: 0.6875rem;
   font-weight: 500;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
+  color: var(--color-muted);
 }
 
 /* Brilho de acento da marca (o botao primario deixou de usar: agora e preenchido). */

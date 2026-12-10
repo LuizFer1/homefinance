@@ -99,10 +99,12 @@ describe("Icon", () => {
     expect(PICKABLE_ICONS).not.toContain("chevron-down");
     expect(PICKABLE_ICONS).toContain("paw-print");
     expect(PICKABLE_ICONS).toContain("laptop");
-    expect(PICKABLE_ICONS).toContain("plane-tilt");
+    // O avião inclinado era quase igual ao avião: saiu da grade, mas a chave segue resolvendo.
+    expect(PICKABLE_ICONS).not.toContain("plane-tilt");
+    expect(ICON_KEYS).toContain("plane-tilt");
     // lifebuoy é a identidade fixa da emergência: resolve, mas não é escolhível.
     expect(PICKABLE_ICONS).not.toContain("lifebuoy");
-    expect(new Set(PICKABLE_ICONS).size).toBe(37);
+    expect(new Set(PICKABLE_ICONS).size).toBe(36);
   });
 
   it("os ícones do negócio são chaves do mapa e a loja não vaza para categorias", () => {

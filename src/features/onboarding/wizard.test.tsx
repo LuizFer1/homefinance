@@ -50,14 +50,49 @@ function ateComecar(nome = "Luiz") {
   ateAPrevia();
 }
 
+describe("primeiro uso: Continuar e cabeçalho", () => {
+  it("Continuar com o nome vazio tem a cor cheia, sem opacidade de desligado", () => {
+    montar();
+
+    const botao = screen.getByRole("button", { name: "Continuar" });
+
+    expect(botao.className).not.toMatch(/opacity/);
+    // Continua clicável: o toque é o que mostra o motivo.
+    fireEvent.click(botao);
+    expect(screen.getByRole("alert")).toBeDefined();
+  });
+
+  it("a logo aparece nas quatro etapas, para a barra de progresso não saltar", () => {
+    montar();
+    expect(screen.getByText("Finance")).toBeDefined();
+
+    ateAFoto("Ana");
+    expect(screen.getByText("Finance")).toBeDefined();
+    continuar();
+    expect(screen.getByText("Finance")).toBeDefined();
+    continuar();
+    expect(screen.getByText("Finance")).toBeDefined();
+  });
+});
+
 describe("navegacao entre etapas", () => {
   it("comeca no nome e bloqueia avancar vazio", () => {
     montar();
 
     continuar();
 
-    expect(screen.getByRole("alert").textContent).toMatch(/informe seu nome/i);
-    expect(screen.getByLabelText(/seu nome/i)).toBeDefined();
+    // O erro mora sob o campo: marcado, ligado por aria-describedby e com o foco.
+    const campo = screen.getByLabelText(/seu nome/i);
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toMatch(/informe seu nome/i);
+    expect(campo.getAttribute("aria-invalid")).toBe("true");
+    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(campo);
+
+    // Digitar apaga o erro, sem novo toque em "Continuar".
+    digitarNome("L");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(campo.getAttribute("aria-invalid")).toBeNull();
   });
 
   it("a segunda tela oferece os doze tokens da paleta", () => {
@@ -149,6 +184,21 @@ describe("foto", () => {
     await waitFor(() =>
       expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ avatar: null })),
     );
+  });
+
+  it("a legenda de usar a inicial mostra as mesmas letras do avatar", () => {
+    montar();
+    ateAFoto("Maria Oliveira");
+
+    // O avatar desenha "MO"; a legenda não pode prometer só o "M".
+    expect(screen.getByText("As letras MO na sua cor")).toBeDefined();
+  });
+
+  it("nome de uma palavra só: a legenda fala de uma letra", () => {
+    montar();
+    ateAFoto("Luiz");
+
+    expect(screen.getByText("A letra L na sua cor")).toBeDefined();
   });
 
   it("usar a inicial ja nasce marcado quando nao ha foto", () => {
@@ -302,7 +352,17 @@ describe("previa", () => {
     expect(screen.getAllByText("A")).toHaveLength(2);
     expect(screen.getAllByText("?")).toHaveLength(2);
     expect(screen.getByText(/marca o que/i)).toBeDefined();
-    expect(screen.getByText(/quem divide o hub/i)).toBeDefined();
+    expect(screen.getByText(/quem mora com você chegam com a cor da pessoa/i)).toBeDefined();
+    expect(screen.queryByText(/hub/i)).toBeNull();
+    // O exemplo usa só o que um app recém-criado tem: categoria e forma de pagamento padrão.
+    expect(screen.getByText("Alimentação · Pix")).toBeDefined();
+    expect(screen.getByText("Transporte · Dinheiro")).toBeDefined();
+    // Em 360px a coluna do texto tem uns 136px e "Transporte · Dinheiro" mede 131: a linha do
+    // exemplo usa a folga menor (px-3.5, gap-2.5) para a legenda não sair com reticências.
+    const linha = screen.getByText("Transporte · Dinheiro").parentElement?.parentElement;
+    expect(linha?.className).toContain("gap-2.5");
+    expect(linha?.parentElement?.className).toContain("px-3.5");
+    expect(screen.queryByText(/Nubank/)).toBeNull();
     expect(screen.getByText(/mostra a categoria/i)).toBeDefined();
   });
 

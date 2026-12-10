@@ -12,6 +12,7 @@ import { dailyExpenses, expensesOn } from "../../domain/projections/daily-expens
 import { fixedVariable } from "../../domain/projections/fixed-variable";
 import { forecast } from "../../domain/projections/forecast";
 import { nextMonthFreeMoney, recurringMonth } from "../../domain/projections/free-money";
+import { futureDatedMinor } from "../../domain/projections/future-dated";
 import {
   averageSurplus,
   cashbackSummary,
@@ -59,6 +60,11 @@ export interface DashboardPageProps {
   onGoHome?: () => void;
   /** Abre o Orçamento. Sem ele, o link "Ver orçamento" não tem para onde levar e some. */
   onOpenBudgets?: () => void;
+  /**
+   * Abre o lançamento de receita recorrente ("Cadastrar salário" do card sem renda fixa).
+   * Sem ele o card só explica, sem botão.
+   */
+  onRegisterIncome?: () => void;
   /** Perfil deste aparelho, para o "Você" nas linhas do dia. */
   currentUserId?: Ulid | null;
   /** Abre a edição de um lançamento da lista do dia. Sem ele, tocar na linha não faz nada. */
@@ -85,7 +91,7 @@ function overBudgetText(rows: { name: string }[]): string {
   const names = rows.map((row) => row.name);
   const list =
     names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
-  return `${list} ${names.length === 1 ? "passou" : "passaram"} da meta do mês.`;
+  return `${list} ${names.length === 1 ? "passou" : "passaram"} do limite do mês.`;
 }
 
 /** Os sheets de consulta. O do dia fica à parte: ele guarda qual dia, não só "aberto". */
@@ -138,6 +144,7 @@ export function DashboardPage({
   today,
   onGoHome,
   onOpenBudgets,
+  onRegisterIncome,
   currentUserId = null,
   onEdit,
   business = false,
@@ -150,17 +157,12 @@ export function DashboardPage({
   const header = (
     <>
       <PageHeader title="Resumo" action={<PrivacyToggle />} />
-      <div class="mt-3 flex items-center justify-between gap-2">
+      {/*
+        O histórico dos meses tem uma entrada só, a linha "Últimos 6 meses" do card do saldo:
+        o ícone ao lado do seletor abria o mesmo sheet e a tela parecia ter duas coisas.
+      */}
+      <div class="mt-3">
         <MonthPicker month={month} current={current} onChange={setMonth} />
-        <button
-          type="button"
-          aria-label="Histórico dos meses"
-          onClick={() => setSheet("history")}
-          class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg
-            shadow-[var(--hf-card-ring)]"
-        >
-          <Icon name="clock-counter-clockwise" size={20} />
-        </button>
       </div>
     </>
   );
@@ -261,6 +263,7 @@ export function DashboardPage({
             previous={previous}
             previousCurve={previousCurve}
             forecast={isCurrent ? forecast(items, state, today) : null}
+            futureMinor={isCurrent ? futureDatedMinor(items, today) : 0}
             savedMinor={savedInMonth(state, month)}
             cashback={cashbackSummary(monthItems, state)}
             onOpenCalendar={hasExpense ? () => setSheet("calendar") : undefined}
@@ -315,13 +318,13 @@ export function DashboardPage({
             )}
             {(categories.length > shown.length ||
               (onOpenBudgets !== undefined && budgets.length > 0)) && (
-              <div class="mt-4 grid grid-cols-2 gap-2.5">
-                {categories.length > shown.length ? (
+              // Largura pelo conteúdo e quebra de linha, não duas colunas fixas: em `grid-cols-2` o
+              // rótulo era cortado ("Ver todas a…") e um link sozinho ficava na coluna da direita.
+              <div class="mt-4 flex flex-wrap gap-2.5">
+                {categories.length > shown.length && (
                   <Button variant="outline" onClick={() => setSheet("categories")}>
                     Ver todas as {categories.length}
                   </Button>
-                ) : (
-                  <span />
                 )}
                 {onOpenBudgets !== undefined && budgets.length > 0 && (
                   <Button variant="outline" onClick={onOpenBudgets}>
@@ -335,7 +338,7 @@ export function DashboardPage({
 
         {(showFree || upcomingCount > 0) && (
           <Block title="O que vem">
-            {showFree && <FreeMoneyCard free={free} />}
+            {showFree && <FreeMoneyCard free={free} onRegisterIncome={onRegisterIncome} />}
             {upcomingCount > 0 && (
               <section
                 aria-label="Próximas saídas"

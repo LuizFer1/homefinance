@@ -50,6 +50,13 @@ describe("cadastro rápido de cartão", () => {
     expect(screen.getByRole("button", { name: "Salvar cartão" })).toBeDefined();
   });
 
+  it("a dica do vencimento usa o nome da seção do Resumo: Próximas saídas", () => {
+    montar();
+
+    expect(screen.getByText("Entra em Próximas saídas")).toBeDefined();
+    expect(screen.queryByText(/Próximas contas/)).toBeNull();
+  });
+
   it("valida banco e dias de 1 a 31 como o cadastro completo", () => {
     const { onCreate } = montar();
 
@@ -66,6 +73,57 @@ describe("cadastro rápido de cartão", () => {
 
     expect(screen.getByLabelText("Banco")).toBeDefined();
     expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it("o erro fica sob o campo culpado, que ganha foco e perde o erro ao ser corrigido", () => {
+    montar();
+
+    continuar();
+    const banco = screen.getByLabelText("Banco");
+    const alerta = screen.getByRole("alert");
+    expect(banco.getAttribute("aria-invalid")).toBe("true");
+    expect(banco.getAttribute("aria-describedby")).toBe(alerta.id);
+    expect(document.activeElement).toBe(banco);
+
+    // Corrigir o banco apaga o erro dele e não acusa o fechamento antes de novo toque.
+    fireEvent.input(banco, { target: { value: "Inter" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    continuar();
+    expect(screen.getByRole("alert").textContent).toMatch(/fechamento/i);
+    expect(document.activeElement).toBe(screen.getByLabelText("Fechamento"));
+  });
+
+  it("o nome de cartão repetido erra sob o campo Nome", () => {
+    montar({ existingNames: ["Inter"] });
+    preencher("Inter", "10", "20");
+    continuar();
+    continuar();
+
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toBe("Já existe uma forma de pagamento com esse nome.");
+    expect(screen.getByLabelText("Nome").getAttribute("aria-describedby")).toBe(alerta.id);
+  });
+
+  it("abre com o nome já digitado em 'Nova forma de pagamento'", async () => {
+    const onCreate = vi.fn(async () => salvo({} as PaymentMethodDraft));
+    render(
+      <QuickCardSheet
+        existingNames={[]}
+        initialName="Meu roxo"
+        onCreate={onCreate as never}
+        onCreated={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    preencher("Inter", "10", "20");
+    continuar();
+
+    expect((screen.getByLabelText("Nome") as HTMLInputElement).value).toBe("Meu roxo");
+    continuar();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar cartão" }));
+    await waitFor(() => expect(onCreate).toHaveBeenCalledOnce());
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: "Meu roxo" }));
   });
 
   it("o nome sugerido é o banco e a prévia mostra cor e ciclo", () => {

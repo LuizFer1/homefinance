@@ -38,6 +38,14 @@ function open(over: {
   return { onPrepare, onApply, onClose };
 }
 
+/** A etapa atual só existe no `aria-current` do Progress: não há subtítulo com o nome dela (#179). */
+function etapa() {
+  return screen
+    .getByRole("list", { name: "Etapas" })
+    .querySelector("[aria-current='step']")
+    ?.getAttribute("aria-label");
+}
+
 function choose() {
   fireEvent.change(screen.getByLabelText("Escolher arquivo"), { target: { files: [FILE] } });
 }
@@ -46,9 +54,34 @@ describe("ImportSheet", () => {
   it("comeca na escolha do arquivo e a previa nao esta alcancavel", () => {
     open({});
 
-    expect(screen.getByText("Escolha o arquivo")).toBeTruthy();
+    expect(etapa()).toBe("Arquivo");
+    // Sem o nome da etapa numa segunda linha: as setas dividem a linha do Progress (#179, TRV-5).
+    expect(screen.queryByText("Escolha o arquivo")).toBeNull();
+    const linhaDoProgress = screen.getByRole("list", { name: "Etapas" }).parentElement;
+    expect(linhaDoProgress?.contains(screen.getByLabelText("Próxima etapa"))).toBe(true);
     expect(screen.queryByRole("button", { name: /^importar/i })).toBeNull();
     expect((screen.getByLabelText("Próxima etapa") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("o esqueleto e o do Importar PDF: Escolher arquivo e o primario do rodape", () => {
+    open({});
+
+    const botao = screen.getByRole("button", { name: "Escolher arquivo" }) as HTMLButtonElement;
+    expect(botao.className).toContain("bg-highlight");
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeTruthy();
+    // O seletor nativo continua um so, escondido: o botao do rodape o aciona.
+    const input = screen.getByLabelText("Escolher arquivo") as HTMLInputElement;
+    const clique = vi.spyOn(input, "click");
+    fireEvent.click(botao);
+    expect(clique).toHaveBeenCalledOnce();
+  });
+
+  it("o nome do arquivo na previa quebra por overflow-wrap, nao por break-all", async () => {
+    open({});
+    choose();
+    const nome = await screen.findByText("homefinance-2026-10-21.json");
+    expect(nome.className).toContain("[overflow-wrap:anywhere]");
+    expect(nome.className).not.toContain("break-all");
   });
 
   it("mostra a previa por tabela e so grava ao confirmar, com botao que nomeia a acao", async () => {
@@ -56,15 +89,37 @@ describe("ImportSheet", () => {
 
     choose();
 
-    expect(await screen.findByText("Prévia da importação")).toBeTruthy();
-    expect(screen.getByText("Metas por categoria")).toBeTruthy();
-    expect(screen.getByText(/3 novas · 0 atualizadas · 0 apagadas · 2 ignoradas/)).toBeTruthy();
+    await waitFor(() => expect(etapa()).toBe("Prévia"));
+    expect(screen.getByText("Limites por categoria")).toBeTruthy();
+    expect(screen.getByText("3 novos")).toBeTruthy();
+    expect(screen.queryByText(/ignoradas|apagadas|atualizadas/)).toBeNull();
+    expect(screen.getByText(/2 já estavam aqui/)).toBeTruthy();
     expect(onApply).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Importar 3 linhas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restaurar" }));
 
     await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
-    expect((await screen.findByRole("status")).textContent).toMatch(/3 linhas importadas/);
+    expect((await screen.findByRole("status")).textContent).toMatch(/3 itens restaurados/);
+    // Concluído, o rodapé fecha: o primário é o Fechar.
+    const fechar = screen.getAllByRole("button", { name: "Fechar" });
+    expect(fechar.some((botao) => botao.className.includes("bg-highlight"))).toBe(true);
+    expect(screen.queryByRole("button", { name: "Escolher arquivo" })).toBeNull();
+  });
+
+  it("lista so os tipos que mudam, com genero certo, e nao mostra zeros", async () => {
+    const plan = planWith(2);
+    plan.counts.users = { created: 1, updated: 1, deleted: 0, ignored: 0 };
+    plan.counts.categories = { created: 0, updated: 0, deleted: 0, ignored: 5 };
+    open({ prepare: async () => ({ ok: true, plan }) });
+
+    choose();
+
+    expect(await screen.findByText("Perfis")).toBeTruthy();
+    expect(screen.getByText("1 novo · 1 atualizado")).toBeTruthy();
+    expect(screen.getByText("Limites por categoria")).toBeTruthy();
+    expect(screen.queryByText("Categorias")).toBeNull();
+    expect(screen.queryByText(/0 novas|0 atualizadas|0 apagadas/)).toBeNull();
+    expect(screen.getByText(/7 já estavam aqui/)).toBeTruthy();
   });
 
   it("arquivo invalido mostra a mensagem e fica na escolha", async () => {
@@ -73,7 +128,7 @@ describe("ImportSheet", () => {
     choose();
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/JSON válido/);
-    expect(screen.getByText("Escolha o arquivo")).toBeTruthy();
+    expect(etapa()).toBe("Arquivo");
   });
 
   it("sem nada novo, o botao fica desabilitado e diz isso", async () => {
@@ -82,7 +137,7 @@ describe("ImportSheet", () => {
     choose();
 
     const button = (await screen.findByRole("button", {
-      name: /nada para importar/i,
+      name: /nada para restaurar/i,
     })) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
   });
@@ -91,10 +146,10 @@ describe("ImportSheet", () => {
     open({ apply: () => Promise.reject(new StaleRowsError()) });
 
     choose();
-    fireEvent.click(await screen.findByRole("button", { name: "Importar 3 linhas" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restaurar" }));
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/mudaram em outra aba/);
-    expect(screen.getByText("Escolha o arquivo")).toBeTruthy();
+    expect(etapa()).toBe("Arquivo");
   });
 
   it("mostra tabelas desconhecidas como ignoradas", async () => {

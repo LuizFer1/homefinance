@@ -1,11 +1,12 @@
 import { useState } from "preact/hooks";
 import { inferYear, type ParsedEntry, type SkippedLine } from "../../domain/import/parse";
 import type { TransactionKind } from "../../domain/model/transaction";
-import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
+import { minorOf } from "../../domain/money/mask";
+import { AmountField } from "../ui/amount-field";
 import { Button } from "../ui/button";
 import { Calendar, chipDate } from "../ui/date-field";
 import { HINT, LABEL } from "../ui/field";
-import { SheetFooter, SheetHeader } from "../ui/modal";
+import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { signedBRL } from "../ui/money";
 import { Progress } from "../ui/progress";
 import { Segmented } from "../ui/segmented";
@@ -122,7 +123,7 @@ export function CompleteSheet({
 
   return (
     <div class="flex flex-col">
-      <SheetHeader title="Completar linha" subtitle={STEPS[current]} onClose={onCancel} />
+      <SheetHeader title="Completar linha" onClose={onCancel} />
       <div class="mt-4">
         <Progress
           steps={STEPS}
@@ -149,27 +150,16 @@ export function CompleteSheet({
 
           {current === 0 && (
             <>
-              <div>
-                <label for="complete-amount" class={LABEL}>
+              <div class="text-center">
+                <p aria-hidden="true" class={LABEL}>
                   Valor
-                </label>
-                <div
-                  class="mt-2 flex min-h-[52px] items-center gap-2 rounded-2xl bg-surface-2 px-4 text-base
-                    font-medium shadow-[inset_0_0_0_1px_var(--color-divider)] transition-shadow
-                    duration-150 focus-within:shadow-[inset_0_0_0_2px_var(--color-accent)]"
-                >
-                  <span class="text-muted">R$</span>
-                  <input
-                    id="complete-amount"
-                    type="text"
-                    inputMode="numeric"
-                    autocomplete="off"
-                    placeholder="0,00"
-                    value={maskDigits(digits)}
-                    onInput={(event) => setDigits(digitsOf(event.currentTarget))}
-                    class="hf-num min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted"
-                  />
-                </div>
+                </p>
+                <AmountField
+                  id="complete-amount"
+                  label="Valor"
+                  digits={digits}
+                  onDigits={setDigits}
+                />
               </div>
               <Segmented
                 name="complete-kind"
@@ -230,16 +220,16 @@ export function CompleteSheet({
       </div>
 
       <SheetFooter>
-        <Button
-          variant="secondary"
-          onClick={() => (current === 0 ? onCancel() : goTo(current - 1))}
-        >
-          {current === 0 ? "Cancelar" : "Voltar"}
-        </Button>
+        {current === 0 ? (
+          <Button variant="secondary" onClick={onCancel}>
+            Cancelar
+          </Button>
+        ) : (
+          <FooterBack compact={current === 2} onClick={() => goTo(current - 1)} />
+        )}
         {current < 2 ? (
           <Button
             key="avancar"
-            icon="arrow-right"
             class="flex-1"
             disabled={current >= maxReachable}
             onClick={() => goTo(current + 1)}

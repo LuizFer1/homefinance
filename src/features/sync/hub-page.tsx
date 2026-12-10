@@ -11,7 +11,7 @@ import { useSwipeNav } from "../ui/use-swipe-nav";
 import { addressProblem, caGuideUrl, normalizeAddress, normalizeToken } from "./address";
 import type { HubDeepLink } from "./deep-link";
 import { QrScanner, type QrScannerDeps } from "./qr-scanner";
-import { describeHubStatus } from "./status";
+import { describeHubStatus, lastSyncWhen } from "./status";
 import type { SyncStore } from "./store";
 
 export interface HubPageProps {
@@ -118,6 +118,7 @@ function PairForm({
   onScan: () => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const alertRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (focusPair) form.current?.querySelector<HTMLButtonElement>("button[type=submit]")?.focus();
   }, [focusPair]);
@@ -138,6 +139,10 @@ function PairForm({
     normalizedAddress !== null && normalizedToken !== null && name.length > 0 && name.length <= 64;
   const busy = sync.status.value === "pairing";
   const unreachable = sync.lastError.value?.kind === "unreachable";
+  // A falha leva o foco ao alerta: o toque em "Parear" precisa de retorno na parte visível.
+  useEffect(() => {
+    if (problem !== null) alertRef.current?.focus();
+  }, [problem]);
 
   async function handleSubmit(event: Event) {
     event.preventDefault();
@@ -245,7 +250,28 @@ function PairForm({
         onInput={(event) => setDeviceName(event.currentTarget.value)}
       />
 
-      <Button type="submit" class="mt-6 w-full" disabled={!valid || busy}>
+      {/*
+        O alerta vem ANTES do botão: depois do "Ler o QR code" ele nascia abaixo da dobra, e
+        justo quando o hub não responde a tela visível não mudava em nada. Recebe o foco, o
+        que também o leva para dentro da área visível.
+      */}
+      {problem !== null && (
+        <p ref={alertRef} role="alert" tabIndex={-1} class={`${ALERT} mt-5 outline-none`}>
+          {problem}
+          {unreachable && normalizedAddress !== null && (
+            <>
+              {" "}
+              <GuideLink address={normalizedAddress} />
+            </>
+          )}
+        </p>
+      )}
+
+      <Button
+        type="submit"
+        class={`${problem !== null ? "mt-4" : "mt-6"} w-full`}
+        disabled={!valid || busy}
+      >
         {busy ? "Pareando…" : "Parear"}
       </Button>
       <button
@@ -257,18 +283,6 @@ function PairForm({
         <Icon name="qr-code" size={18} />
         Ler o QR code
       </button>
-
-      {problem !== null && (
-        <p role="alert" class={ALERT}>
-          {problem}
-          {unreachable && normalizedAddress !== null && (
-            <>
-              {" "}
-              <GuideLink address={normalizedAddress} />
-            </>
-          )}
-        </p>
-      )}
     </form>
   );
 }
@@ -304,9 +318,20 @@ function Before({ onStart }: { onStart: () => void }) {
           </Step>
         </ol>
       </div>
-      <Button class="mt-6 w-full" onClick={onStart}>
-        Começar
-      </Button>
+      {/*
+        A única ação da introdução ficava na segunda tela (a página tem mais de 1000 px em 360):
+        rodapé colado logo acima da barra de abas, como o dos sheets. `sticky` e não `fixed`:
+        o <main> carrega o transform do arraste, que ancoraria o `fixed` nele e não na janela.
+      */}
+      <div
+        data-testid="pair-footer"
+        class="sticky bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1px)] z-[5]
+          -mx-5 mt-6 border-t border-divider bg-surface px-5 py-3"
+      >
+        <Button class="w-full" onClick={onStart}>
+          Começar
+        </Button>
+      </div>
     </>
   );
 }
@@ -479,9 +504,27 @@ function PairWizard({
   );
 }
 
+/** Quanto tempo o aviso "Sincronizado agora" fica na tela depois de um toque em Sincronizar agora. */
+export const SYNCED_NOTICE_MS = 4000;
+
+/** "1 registro enviado" / "77 registros enviados": o número diz o quê, e concorda com ele. */
+function recordsText(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 function PairedCard({ sync }: { sync: SyncStore }) {
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Aviso passageiro de que o toque em Sincronizar agora valeu: sem ele, a tela de depois era
+  // igual à de antes (mesmo minuto, mesmos números) e a pessoa não sabia se algo aconteceu.
+  const [justSynced, setJustSynced] = useState(false);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
+    },
+    [],
+  );
   const link = sync.link.value;
   const syncing = sync.status.value === "syncing";
   const summary = sync.lastSummary.value;
@@ -489,8 +532,16 @@ function PairedCard({ sync }: { sync: SyncStore }) {
 
   async function handleSync() {
     setProblem(null);
+    setJustSynced(false);
+    if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
     try {
       await sync.sync();
+      // A rodada pode terminar sem lançar e ainda assim ter falhado (o motivo vai para
+      // `lastError`): só quem deu certo ganha o aviso.
+      if (sync.lastError.value === null) {
+        setJustSynced(true);
+        noticeTimer.current = setTimeout(() => setJustSynced(false), SYNCED_NOTICE_MS);
+      }
     } catch {
       setProblem(sync.lastError.value?.message ?? "Não foi possível sincronizar.");
     }
@@ -510,11 +561,18 @@ function PairedCard({ sync }: { sync: SyncStore }) {
     lastError: sync.lastError.value,
     lastSyncAt: sync.lastSyncAt.value,
   });
+  // Sincronizado, o título já diz o verbo: a linha de baixo só diz quando ("Hoje, 12:51").
+  const when =
+    failed || sync.revoked.value || sync.lastSyncAt.value === null
+      ? null
+      : lastSyncWhen(sync.lastSyncAt.value, new Date());
   const statusText = syncing
     ? "Enviando e recebendo lançamentos"
     : offline
       ? "O computador pode estar desligado ou fora da rede"
-      : baseStatus;
+      : when !== null
+        ? `${when.charAt(0).toUpperCase()}${when.slice(1)}`
+        : baseStatus;
   // Fora de alcance mantém o alerta (leva o guia do certificado); os demais erros já
   // estão na linha de status, e repeti-los num terceiro lugar só polui.
   const showAlert = problem !== null && (errorKind === "unreachable" || !failed);
@@ -545,7 +603,8 @@ function PairedCard({ sync }: { sync: SyncStore }) {
         </div>
         {summary !== null && (
           <p class="mt-3 text-[13px] text-muted">
-            Enviados {summary.pushed} · Recebidos {summary.pulled}
+            {recordsText(summary.pushed, "registro enviado", "registros enviados")} ·{" "}
+            {recordsText(summary.pulled, "recebido", "recebidos")}
             {rejected > 0 && (
               <span class="text-danger-fg">
                 {" "}
@@ -570,6 +629,16 @@ function PairedCard({ sync }: { sync: SyncStore }) {
         >
           {syncing ? "Sincronizando…" : failed ? "Tentar de novo" : "Sincronizar agora"}
         </Button>
+        {justSynced && !failed && (
+          <p
+            role="status"
+            data-testid="synced-notice"
+            class="mt-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-income-fg"
+          >
+            <Icon name="check" size={16} />
+            Sincronizado agora
+          </p>
+        )}
         {showAlert && (
           <p role="alert" class={ALERT}>
             {problem}

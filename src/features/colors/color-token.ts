@@ -50,6 +50,17 @@ export function cssVarForToken(token: string): string {
 }
 
 /**
+ * Cor da letra sobre a cor da pessoa (etiqueta de autor, avatar com inicial).
+ *
+ * Não é `text-bg`: no tema claro as cores da paleta são médias, e o `bg` quase branco dá 3,1 a
+ * 4,6:1 conforme a cor. Cada `tag-*` tem a sua `on-tag-*` no `app.css`, medida em teste.
+ */
+export function onTokenColor(token: string): string {
+  const safe = KNOWN.has(token) ? token : FALLBACK_TOKEN;
+  return `var(--color-on-tag-${safe})`;
+}
+
+/**
  * Tile de ícone de categoria: fundo a 18% da cor, ícone na cor cheia.
  *
  * Um lugar só para a receita, porque ela aparece em seis telas; seis cópias do

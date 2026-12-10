@@ -6,35 +6,52 @@ import { isAlive } from "../../domain/model/base";
 import type { PaymentMethod } from "../../domain/model/payment-method";
 import { FREQUENCY_LABELS, type Recurrence } from "../../domain/model/recurrence";
 import type { Transaction, TransactionDraft } from "../../domain/model/transaction";
-import { digitsOf, MAX_MINOR, maskDigits, minorOf } from "../../domain/money/mask";
+import { MAX_MINOR, minorOf } from "../../domain/money/mask";
 import { monthLabelLong } from "../../domain/projections/periods";
+import type { AdjustmentInput } from "../../domain/recurrence/adjust-plan";
 import {
   canEditFollowing,
   planSeriesEdit,
   type SeriesExtras,
 } from "../../domain/recurrence/edit-plan";
 import { estimateFor } from "../../domain/recurrence/estimate";
+import { installmentOf } from "../../domain/recurrence/installments";
 import { isDayStep, occurrenceOn, periodOfKey } from "../../domain/recurrence/schedule";
 import { offersCashback } from "../../domain/transactions/cashback";
-import { StepSheet } from "../business/step-sheet";
 import { Icon } from "../icons/icon";
 import { MethodRow } from "../transactions/choice-tiles";
+import { AmountField } from "../ui/amount-field";
 import { chipDate, DateButton } from "../ui/date-field";
-import { FIELD_PAGE, HINT, LABEL } from "../ui/field";
+import { HINT, LABEL } from "../ui/field";
 import { HoldToDelete } from "../ui/hold-button";
 import { SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { Segmented } from "../ui/segmented";
+import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
+import { TenfoldNotice } from "../ui/tenfold-notice";
 import { Toggle } from "../ui/toggle";
-import { keptLabel, updatesLabel } from "./adjust-sheet";
+import {
+  keptLabel,
+  ReadjustFields,
+  ReadjustHistory,
+  ReadjustSummary,
+  updatesLabel,
+  useReadjust,
+} from "./adjust-sheet";
 
-export type SeriesScope = "one" | "following";
+/**
+ * A quem o ajuste vale. "readjust" é o reajuste da série (valor novo a partir de uma
+ * competência), que se grava como `recurrenceAdjustments` e não mexe na ocorrência aberta.
+ */
+export type SeriesScope = "one" | "following" | "readjust";
 
 /** O que o sheet entrega ao gravar: a quem vale, a ocorrência pronta e o que é só da série. */
 export interface SeriesChange {
   scope: SeriesScope;
   draft: TransactionDraft;
   extras: SeriesExtras;
+  /** Só em "readjust": o reajuste a gravar. Nos outros escopos, nulo. */
+  readjust: AdjustmentInput | null;
 }
 
 export interface SeriesSheetProps {
@@ -46,16 +63,24 @@ export interface SeriesSheetProps {
   paymentMethods: readonly PaymentMethod[];
   /** Grava; rejeitar mantém o sheet aberto com o motivo. */
   onSave: (change: SeriesChange) => Promise<unknown>;
-  /** Abre o `AdjustSheet`: reajuste por percentual. */
-  onReadjust: (recurrenceId: Ulid) => void;
+  /** Segurar a lixeira de um reajuste já feito (no modo Reajustar da etapa Valor). */
+  onRemoveAdjustment: (adjustmentId: Ulid) => void;
   onClose: () => void;
 }
 
-const STEPS = ["Valor", "Vencimento", "Pagamento", "Prévia"] as const;
+/**
+ * As etapas dependem do que se quer: reajustar é só o valor novo e a prévia; "só este mês" não
+ * tem fim a decidir; "este e os próximos" ganha a etapa Encerrar, que antes dividia a linha
+ * com o seletor de dia (e o segurar-para-encerrar ao lado de um passo de dia confundia).
+ */
+const STEPS_ONE = ["Valor", "Vencimento", "Pagamento", "Prévia"] as const;
+const STEPS_FOLLOWING = ["Valor", "Vencimento", "Pagamento", "Encerrar", "Prévia"] as const;
+const STEPS_READJUST = ["Valor", "Prévia"] as const;
 
 const SCOPES = [
   { value: "one", label: "Só este mês" },
   { value: "following", label: "Este e os próximos" },
+  { value: "readjust", label: "Reajustar" },
 ] as const;
 
 const ENDS = [
@@ -99,8 +124,8 @@ export function SeriesSheet(props: SeriesSheetProps) {
   if (!isAlive(series) || record.occurrenceKey === null) {
     return (
       <div class="flex flex-col">
-        <SheetHeader title="Ajustar recorrência" onClose={onClose} />
-        <p class={HINT}>Esta série não existe mais.</p>
+        <SheetHeader title="Ajustar repetição" onClose={onClose} />
+        <p class={HINT}>Esta repetição não existe mais.</p>
       </div>
     );
   }
@@ -113,7 +138,7 @@ function SeriesSteps({
   today,
   paymentMethods,
   onSave,
-  onReadjust,
+  onRemoveAdjustment,
   onClose,
   series,
 }: SeriesSheetProps & { series: Recurrence }) {
@@ -121,6 +146,12 @@ function SeriesSteps({
   // pode ser ajustado.
   const canFollow = canEditFollowing(state, record.id);
   const period = periodOfKey(record.occurrenceKey ?? "");
+
+  // Parcelas: nada de percentual (o reajuste, se houver, é por valor) e o fim é o das parcelas.
+  const installments = series.installments != null;
+  // Série de valor variável não se reajusta: a estimativa é a média, e não há valor fixo a mudar.
+  const canReadjust = series.variable !== true;
+  const readjust = useReadjust(state, series, today, !installments);
 
   const [scope, setScope] = useState<SeriesScope>(canFollow ? "following" : "one");
   const [variable, setVariable] = useState(series.variable === true);
@@ -132,11 +163,27 @@ function SeriesSteps({
   const [methodId, setMethodId] = useState<Ulid | null>(record.paymentMethodId);
 
   const following = scope === "following";
+  const endLabel = installments ? "Encerrar as parcelas" : "Encerrar esta repetição";
+  const readjusting = scope === "readjust";
+  const steps: readonly string[] = readjusting
+    ? STEPS_READJUST
+    : following
+      ? STEPS_FOLLOWING
+      : STEPS_ONE;
+  const options = SCOPES.filter(
+    (option) =>
+      option.value === "one" ||
+      (option.value === "following" && canFollow) ||
+      (option.value === "readjust" && canReadjust),
+  );
   const dayStep = isDayStep(series.frequency);
   const maxDay = series.scheduleType === "nthBusinessDay" ? 23 : 31;
   const amountMinor = minorOf(amount);
   // Com o valor variável ligado a tela não pede valor: a estimativa é a média.
   const showsAmount = !(following && variable);
+  const amountLabel = following
+    ? `Valor a partir de ${monthName(period)}`
+    : `Valor de ${monthName(period)}`;
   const dayChanged = day !== series.scheduleN;
   const seriesEndOn = ending ? today : endMode === "none" ? null : endDate;
 
@@ -169,14 +216,29 @@ function SeriesSteps({
   const dateChanged = draft.occurredOn !== record.occurredOn;
   const changed = following ? plan !== null : amountChanged || methodChanged || dateChanged;
 
-  function validate(index: number): string | null {
-    if (index === 0 && showsAmount && (amountMinor <= 0 || amountMinor > MAX_MINOR)) {
-      return amountMinor > MAX_MINOR ? "Valor acima do permitido." : "Informe o valor.";
+  function validate(index: number): StepProblem | null {
+    const step = steps[index];
+    if (step === "Valor" && readjusting) {
+      // Só o valor tem campo que mostra o erro sob si; o percentual cai no pé da etapa.
+      if (readjust.valid) return null;
+      return readjust.mode === "amount"
+        ? { field: "adjust-amount", message: readjust.problem }
+        : { message: readjust.problem };
     }
-    if (index === 1 && following && !ending && endMode === "date" && endDate === "") {
-      return "Escolha a data final.";
+    if (step === "Valor" && showsAmount && (amountMinor <= 0 || amountMinor > MAX_MINOR)) {
+      return {
+        field: "series-amount",
+        message: amountMinor > MAX_MINOR ? "Valor acima do permitido." : "Informe o valor.",
+      };
     }
-    if (index === 2 && !changed) return "Nada mudou ainda. Ajuste algo para salvar.";
+    if (step === "Encerrar" && !ending && endMode === "date" && endDate === "") {
+      return { message: "Escolha a data final." };
+    }
+    // A última etapa antes da prévia é onde se descobre que nada mudou: com o Encerrar depois do
+    // Pagamento, checar no Pagamento impediria de chegar a encerrar sem mudar mais nada.
+    if (index === steps.length - 2 && !readjusting && !changed) {
+      return { message: "Nada mudou ainda. Ajuste algo para salvar." };
+    }
     return null;
   }
 
@@ -200,7 +262,11 @@ function SeriesSteps({
     );
   }
   if (following && ending) {
-    lines.push("A recorrência deixa de gerar lançamentos depois de hoje");
+    lines.push(
+      installments
+        ? "As parcelas que faltam deixam de ser lançadas depois de hoje"
+        : "A repetição deixa de gerar lançamentos depois de hoje",
+    );
   } else if (following && seriesEndOn !== series.endOn) {
     lines.push(
       seriesEndOn === null
@@ -209,26 +275,35 @@ function SeriesSteps({
     );
   }
 
-  function renderStep(step: string) {
+  function renderStep(step: string, { error }: StepContext) {
     if (step === "Valor") {
       return (
         <div class="flex flex-col gap-4">
           <Segmented
             name="series-scope"
             legend="Mudar"
-            options={canFollow ? SCOPES : SCOPES.slice(0, 1)}
+            dense
+            fit
+            options={options}
             value={scope}
             onChange={setScope}
           />
-          {!canFollow && (
+          {!canFollow && !readjusting && (
             <p class={`${HINT} mt-0`}>
               {series.active === true
-                ? "Esta é a última ocorrência da série: só ela pode ser ajustada."
-                : "A série está pausada: só este mês pode ser ajustado."}
+                ? "Esta é a última ocorrência da repetição: só ela pode ser ajustada."
+                : "A repetição está pausada: só este mês pode ser ajustado."}
             </p>
           )}
 
-          {following && series.installments == null && (
+          {readjusting && (
+            <>
+              <ReadjustFields r={readjust} error={error("adjust-amount")} />
+              <ReadjustHistory r={readjust} onRemove={onRemoveAdjustment} />
+            </>
+          )}
+
+          {following && !installments && (
             <div class="flex flex-col gap-3 rounded-[18px] bg-surface-2 px-4 py-3.5">
               <Toggle
                 checked={variable}
@@ -247,35 +322,19 @@ function SeriesSteps({
             </div>
           )}
 
-          {showsAmount && (
+          {showsAmount && !readjusting && (
             <div>
-              <label class={LABEL} for="series-amount">
-                {following
-                  ? `Valor a partir de ${monthName(period)}`
-                  : `Valor de ${monthName(period)}`}
-              </label>
-              <input
+              <p class={`${LABEL} mb-1`} aria-hidden="true">
+                {amountLabel}
+              </p>
+              <AmountField
                 id="series-amount"
-                type="text"
-                inputMode="numeric"
-                autocomplete="off"
-                placeholder="0,00"
-                value={maskDigits(amount)}
-                onInput={(event) => setAmount(digitsOf(event.currentTarget))}
-                class={`${FIELD_PAGE} hf-num mt-2`}
+                label={amountLabel}
+                digits={amount}
+                onDigits={setAmount}
+                error={error("series-amount")}
               />
             </div>
-          )}
-          {series.variable !== true && (
-            <button
-              type="button"
-              onClick={() => onReadjust(series.id)}
-              class="hf-press mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2
-                text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
-            >
-              <Icon name="trend-up" size={14} />
-              Reajustar por percentual
-            </button>
           )}
         </div>
       );
@@ -325,68 +384,76 @@ function SeriesSteps({
             </div>
           ) : (
             <p class={`${HINT} mt-0`}>
-              Em série semanal ou quinzenal o dia é o da própria ocorrência: mudar o dia mudaria a
-              competência.
+              Em repetição semanal ou quinzenal o dia é o da própria ocorrência: mudar o dia mudaria
+              a competência.
             </p>
           )}
 
-          {following ? (
-            <>
-              {series.installments == null && !ending && (
-                <div class="rounded-[18px] bg-surface-2 px-4 py-3.5">
-                  <Segmented
-                    name="series-end"
-                    legend="Termina"
-                    options={ENDS}
-                    value={endMode}
-                    onChange={setEndMode}
-                  />
-                  {endMode === "date" && (
-                    <div class="mt-3">
-                      <DateButton
-                        id="series-end-date"
-                        label="Data final"
-                        value={endDate}
-                        today={today}
-                        onChange={setEndDate}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {ending ? (
-                <div class="flex items-center gap-3 rounded-[18px] bg-danger/[0.12] px-4 py-3">
-                  <p class="min-w-0 flex-1 text-sm text-danger-fg">
-                    Esta recorrência encerra hoje. Nada já lançado é apagado.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setEnding(false)}
-                    class="hf-press min-h-11 rounded-lg px-2 text-[13px] font-semibold text-fg"
-                  >
-                    Desfazer
-                  </button>
-                </div>
-              ) : (
-                <div class="flex min-h-11 items-center gap-3 px-1">
-                  <div class="min-w-0 flex-1">
-                    <div class="text-[15px] font-semibold text-danger-fg">
-                      Encerrar esta recorrência
-                    </div>
-                    <div class="text-[13px] text-muted">Segure para confirmar</div>
-                  </div>
-                  <HoldToDelete
-                    label="Encerrar esta recorrência"
-                    onConfirm={() => setEnding(true)}
-                  />
-                </div>
-              )}
-            </>
-          ) : (
+          {!following && (
             <p class={`${HINT} mt-0`}>
-              Fim e encerramento valem para a série: escolha “Este e os próximos” na primeira etapa.
+              Fim e encerramento valem para a repetição: escolha “Este e os próximos” na primeira
+              etapa.
             </p>
+          )}
+        </div>
+      );
+    }
+
+    if (step === "Encerrar") {
+      return (
+        <div class="flex flex-col gap-4">
+          {!installments && !ending && (
+            <div class="rounded-[18px] bg-surface-2 px-4 py-3.5">
+              <Segmented
+                name="series-end"
+                legend="Termina"
+                options={ENDS}
+                value={endMode}
+                onChange={setEndMode}
+              />
+              {endMode === "date" && (
+                <div class="mt-3">
+                  <DateButton
+                    id="series-end-date"
+                    label="Data final"
+                    value={endDate}
+                    today={today}
+                    onChange={setEndDate}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+          {installments && !ending && (
+            <p class={`${HINT} mt-0`}>
+              O fim é o da última parcela. Encerrar agora cancela as parcelas que ainda não foram
+              lançadas.
+            </p>
+          )}
+
+          {ending ? (
+            <div class="flex items-center gap-3 rounded-[18px] bg-danger/[0.12] px-4 py-3">
+              <p class="min-w-0 flex-1 text-sm text-danger-fg">
+                {installments
+                  ? "As parcelas que faltam deixam de ser lançadas a partir de hoje. Nada já lançado é apagado."
+                  : "Esta repetição encerra hoje. Nada já lançado é apagado."}
+              </p>
+              <button
+                type="button"
+                onClick={() => setEnding(false)}
+                class="hf-press min-h-11 rounded-lg px-2 text-[13px] font-semibold text-fg"
+              >
+                Desfazer
+              </button>
+            </div>
+          ) : (
+            <div class="flex min-h-11 items-center gap-3 px-1">
+              <div class="min-w-0 flex-1">
+                <div class="text-[15px] font-semibold text-danger-fg">{endLabel}</div>
+                <div class="text-[13px] text-muted">Segure para confirmar</div>
+              </div>
+              <HoldToDelete label={endLabel} onConfirm={() => setEnding(true)} />
+            </div>
           )}
         </div>
       );
@@ -435,6 +502,8 @@ function SeriesSteps({
       );
     }
 
+    if (readjusting) return <ReadjustSummary r={readjust} />;
+
     return (
       <div class="rounded-[18px] bg-surface-2 px-4 py-3.5 text-sm" aria-live="polite">
         <p class="font-semibold">
@@ -445,6 +514,9 @@ function SeriesSteps({
             {line}
           </p>
         ))}
+        {amountChanged && (
+          <TenfoldNotice previousMinor={record.amountMinor} nextMinor={amountMinor} />
+        )}
         {following ? (
           <>
             {plan !== null && plan.following.length > 0 && (
@@ -455,7 +527,7 @@ function SeriesSteps({
             )}
           </>
         ) : (
-          <p class="mt-3 text-muted">A série e os outros meses ficam como estão.</p>
+          <p class="mt-3 text-muted">A repetição e os outros meses ficam como estão.</p>
         )}
         {!following && dateChanged && (
           <p class="mt-1.5">Data: {chipDate(draft.occurredOn, today)}</p>
@@ -465,15 +537,30 @@ function SeriesSteps({
     );
   }
 
+  const position = installmentOf(series, period);
   return (
     <StepSheet
-      title="Ajustar recorrência"
-      subtitle={`${series.description} · ${(FREQUENCY_LABELS[series.frequency] ?? series.frequency).toLowerCase()}`}
-      steps={STEPS}
+      title={installments ? "Ajustar parcelas" : "Ajustar repetição"}
+      subtitle={
+        installments && position !== null
+          ? `${series.description} · parcela ${position.k} de ${position.n}`
+          : `${series.description} · ${(FREQUENCY_LABELS[series.frequency] ?? series.frequency).toLowerCase()}`
+      }
+      steps={steps}
       validate={validate}
       renderStep={renderStep}
-      finishLabel={following && ending ? "Encerrar recorrência" : "Salvar ajustes"}
-      onFinish={() => onSave({ scope, draft, extras })}
+      finishLabel={
+        readjusting
+          ? "Confirmar reajuste"
+          : following && ending
+            ? installments
+              ? "Encerrar parcelas"
+              : "Encerrar repetição"
+            : "Salvar ajustes"
+      }
+      onFinish={() =>
+        onSave({ scope, draft, extras, readjust: readjusting ? readjust.input : null })
+      }
       onClose={onClose}
     />
   );

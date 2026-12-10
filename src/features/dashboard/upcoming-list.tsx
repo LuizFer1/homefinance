@@ -1,3 +1,5 @@
+import { isCompleteCard } from "../../domain/cards/card";
+import { invoiceMonthOf } from "../../domain/cards/invoice";
 import {
   INVOICE_WARNING_PERCENT,
   type UpcomingInvoice,
@@ -171,6 +173,15 @@ export function UpcomingList({
           : null;
         const method = methodRow && methodRow.deletedAt === null ? methodRow.name : null;
         const installment = series ? installmentOf(series, item.date) : null;
+        // Parcela no crédito: o dinheiro sai no vencimento da fatura, não neste dia. A lista
+        // segue por data de compra (o painel do hub faz o mesmo), e a linha diz de que fatura é.
+        const invoiceMonth =
+          installment !== null &&
+          methodRow &&
+          methodRow.deletedAt === null &&
+          isCompleteCard(methodRow)
+            ? invoiceMonthOf(item.date, methodRow.closingDay as number)
+            : null;
         const frequency = series
           ? (FREQUENCY_LABELS[series.frequency]?.toLowerCase() ?? null)
           : null;
@@ -186,7 +197,9 @@ export function UpcomingList({
               )}
               <DatePill date={item.date} next={index === 0} sheet={sheet} />
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-medium">{item.description}</span>
+                <span class="line-clamp-2 text-[15px] font-medium break-words">
+                  {item.description}
+                </span>
                 <span class="block text-[13px] text-muted">
                   {method === null ? shortDate(item.date, today) : method}
                   {item.estimated ? (
@@ -200,6 +213,11 @@ export function UpcomingList({
                       {installment !== null
                         ? `${method === null ? "" : " · "}parcela ${installment.k} de ${installment.n}`
                         : method !== null && frequency !== null && ` · ↻ ${frequency}`}
+                      {invoiceMonth !== null && (
+                        <span data-testid="upcoming-invoice-month">
+                          {" · "}entra na fatura de {monthLabelShort(invoiceMonth)}
+                        </span>
+                      )}
                     </>
                   )}
                 </span>

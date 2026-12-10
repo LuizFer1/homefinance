@@ -11,7 +11,7 @@ import { formatBRL } from "../../domain/money/money";
 import { adjustmentId } from "../../domain/recurrence/adjustments";
 import { occurrenceKey } from "../../domain/recurrence/schedule";
 import { HOLD_MS } from "../ui/hold-button";
-import { AdjustSheet } from "./adjust-sheet";
+import { type SeriesChange, SeriesSheet } from "./series-sheet";
 
 afterEach(cleanup);
 
@@ -79,56 +79,98 @@ function reajuste(fromPeriod: string, amountMinor: number): RecurrenceAdjustment
 
 const LANCADAS = [ocorrencia("2026-06"), ocorrencia("2026-07"), ocorrencia("2026-08")];
 
+/** O reajuste é um modo da etapa Valor do "Ajustar repetição": abre o sheet e escolhe "Reajustar". */
 function montar(state: AppState) {
-  const onConfirm = vi.fn();
-  const onRemove = vi.fn();
+  const onSave = vi.fn<(change: SeriesChange) => Promise<void>>(async () => {});
+  const onRemoveAdjustment = vi.fn();
   const onClose = vi.fn();
+  const ultima = LANCADAS[LANCADAS.length - 1] as Transaction;
   render(
-    <AdjustSheet
+    <SeriesSheet
       state={state}
-      recurrenceId={SALARIO.id}
+      record={ultima}
       today="2026-08-10"
-      onConfirm={onConfirm}
-      onRemove={onRemove}
+      paymentMethods={[]}
+      onSave={onSave}
+      onRemoveAdjustment={onRemoveAdjustment}
       onClose={onClose}
     />,
   );
-  return { onConfirm, onRemove, onClose };
+  fireEvent.click(screen.getByRole("radio", { name: "Reajustar" }));
+  return { onSave, onRemoveAdjustment, onClose };
 }
 
-describe("AdjustSheet", () => {
+const continuar = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+/** Da etapa Valor à prévia e confirma. */
+async function confirmar() {
+  continuar();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
+  });
+}
+
+describe("Reajustar (modo da etapa Valor)", () => {
   it("abre na próxima competência sem lançamento e mostra o valor vigente", () => {
     montar(estado(LANCADAS));
 
-    expect((screen.getByRole("radio", { name: "set/2026" }) as HTMLInputElement).checked).toBe(
+    expect((screen.getByRole("radio", { name: "Set 2026" }) as HTMLInputElement).checked).toBe(
       true,
     );
     expect(screen.getByText(brl(300_000))).toBeTruthy();
   });
 
-  it("valor novo mostra o percentual e confirma em centavos", () => {
-    const { onConfirm } = montar(estado(LANCADAS));
+  it("valor novo mostra o percentual na prévia e confirma em centavos", async () => {
+    const { onSave } = montar(estado(LANCADAS));
 
     fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "3500,00" } });
+    continuar();
     expect(screen.getByText("(+16,67%)")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
-    expect(onConfirm).toHaveBeenCalledWith({
-      recurrenceId: SALARIO.id,
-      fromPeriod: "2026-09",
-      amountMinor: 350_000,
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
+    });
+    expect(onSave.mock.calls[0]?.[0]).toMatchObject({
+      scope: "readjust",
+      readjust: { recurrenceId: SALARIO.id, fromPeriod: "2026-09", amountMinor: 350_000 },
     });
   });
 
-  it("percentual calcula o valor novo", () => {
-    const { onConfirm } = montar(estado(LANCADAS));
+  it("valor novo dez vezes menor que o vigente avisa na prévia, sem bloquear", async () => {
+    const { onSave } = montar(estado(LANCADAS));
+
+    // Salário de R$ 3.000,00: 30000 com a máscara de centavos é R$ 300,00.
+    fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "30000" } });
+    continuar();
+    expect(screen.getByRole("status").textContent).toContain("dez vezes menor");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it("reajuste normal não mostra o aviso de dez vezes", () => {
+    montar(estado(LANCADAS));
+
+    fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "3500,00" } });
+    continuar();
+
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+  });
+
+  it("percentual calcula o valor novo", async () => {
+    const { onSave } = montar(estado(LANCADAS));
 
     fireEvent.click(screen.getByRole("radio", { name: "Percentual" }));
     fireEvent.input(screen.getByLabelText("Percentual (%)"), { target: { value: "12" } });
+    continuar();
     expect(screen.getByText(brl(336_000))).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
-    expect(onConfirm).toHaveBeenCalledWith({
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
+    });
+    expect(onSave.mock.calls[0]?.[0].readjust).toEqual({
       recurrenceId: SALARIO.id,
       fromPeriod: "2026-09",
       amountMinor: 336_000,
@@ -138,50 +180,62 @@ describe("AdjustSheet", () => {
   it("retroativo resume o que atualiza e o que mantém", () => {
     montar(estado([ocorrencia("2026-06"), ocorrencia("2026-07"), ocorrencia("2026-08", 310_000)]));
 
-    fireEvent.click(screen.getByRole("radio", { name: "jul/2026" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Jul 2026" }));
     fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "3500,00" } });
+    continuar();
 
     expect(screen.getByText("Atualiza 1 lançamento já feito")).toBeTruthy();
     expect(screen.getByText("Mantém 1 editado à mão")).toBeTruthy();
   });
 
-  it("valor igual ao vigente não confirma", () => {
-    montar(estado(LANCADAS));
+  it("valor igual ao vigente não passa da etapa Valor e diz por quê", () => {
+    const { onSave } = montar(estado(LANCADAS));
 
     fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "3000,00" } });
+    continuar();
 
-    const confirmar = screen.getByRole("button", { name: "Confirmar reajuste" });
-    expect((confirmar as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("O valor novo é igual ao atual.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirmar reajuste" })).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("sem valor novo, continuar pede o valor", () => {
+    montar(estado(LANCADAS));
+
+    continuar();
+
+    expect(screen.getByText("Informe o valor novo.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirmar reajuste" })).toBeNull();
   });
 
   it("histórico remove o reajuste segurando a lixeira", () => {
     vi.useFakeTimers();
     const setembro = reajuste("2026-09", 350_000);
-    const { onRemove } = montar(estado(LANCADAS, [setembro]));
+    const { onRemoveAdjustment } = montar(estado(LANCADAS, [setembro]));
 
     const lixeira = screen.getByRole("button", {
-      name: "Excluir reajuste de set/2026 (segure para confirmar)",
+      name: "Excluir reajuste de Set 2026 (segure para confirmar)",
     });
     fireEvent.pointerDown(lixeira);
     act(() => {
       vi.advanceTimersByTime(HOLD_MS);
     });
 
-    expect(onRemove).toHaveBeenCalledWith(setembro.id);
+    expect(onRemoveAdjustment).toHaveBeenCalledWith(setembro.id);
     vi.useRealTimers();
   });
 
-  it("percentual acima do teto da máscara não confirma", () => {
+  it("percentual acima do teto da máscara não passa da etapa Valor", () => {
     montar(estado(LANCADAS));
 
     fireEvent.click(screen.getByRole("radio", { name: "Percentual" }));
     fireEvent.input(screen.getByLabelText("Percentual (%)"), {
       target: { value: "99999999999" },
     });
+    continuar();
 
-    const confirmar = screen.getByRole("button", { name: "Confirmar reajuste" });
-    expect((confirmar as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Valor acima do permitido.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirmar reajuste" })).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe("Valor acima do permitido.");
   });
 
   it("histórico lista do reajuste mais novo para o mais antigo", () => {
@@ -191,8 +245,8 @@ describe("AdjustSheet", () => {
       .getAllByRole("button", { name: /Excluir reajuste/ })
       .map((botao) => botao.getAttribute("aria-label"));
     expect(nomes).toEqual([
-      "Excluir reajuste de nov/2026 (segure para confirmar)",
-      "Excluir reajuste de set/2026 (segure para confirmar)",
+      "Excluir reajuste de Nov 2026 (segure para confirmar)",
+      "Excluir reajuste de Set 2026 (segure para confirmar)",
     ]);
   });
 
@@ -207,29 +261,40 @@ describe("AdjustSheet", () => {
     };
     montar(estado(LANCADAS, [velha, nova]));
 
-    const botoes = screen.getAllByRole("button", { name: /Excluir reajuste de set\/2026/ });
+    const botoes = screen.getAllByRole("button", { name: /Excluir reajuste de Set 2026/ });
     expect(botoes).toHaveLength(1);
     expect(screen.getByText(brl(360_000))).toBeTruthy();
     expect(screen.queryByText(brl(350_000))).toBeNull();
   });
 
-  it("percentual parte do valor já reajustado antes da competência", () => {
-    const { onConfirm } = montar(estado(LANCADAS, [reajuste("2026-09", 350_000)]));
+  it("percentual parte do valor já reajustado antes da competência", async () => {
+    const { onSave } = montar(estado(LANCADAS, [reajuste("2026-09", 350_000)]));
 
-    fireEvent.click(screen.getByRole("radio", { name: "out/2026" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Out 2026" }));
     fireEvent.click(screen.getByRole("radio", { name: "Percentual" }));
     fireEvent.input(screen.getByLabelText("Percentual (%)"), { target: { value: "10" } });
+    continuar();
 
-    // O histórico também mostra R$ 3.500,00; o resumo é a região `aria-live`.
     const resumo = within(document.querySelector("[aria-live]") as HTMLElement);
     expect(resumo.getByText(brl(350_000))).toBeTruthy();
     expect(resumo.getByText(brl(385_000))).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
-    expect(onConfirm).toHaveBeenCalledWith({
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar reajuste" }));
+    });
+    expect(onSave.mock.calls[0]?.[0].readjust).toEqual({
       recurrenceId: SALARIO.id,
       fromPeriod: "2026-10",
       amountMinor: 385_000,
     });
+  });
+
+  it("o reajuste não leva o rascunho da ocorrência nem dados da série", async () => {
+    const { onSave } = montar(estado(LANCADAS));
+    fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "3500,00" } });
+    await confirmar();
+
+    expect(onSave.mock.calls[0]?.[0].extras).toEqual({});
+    expect(onSave.mock.calls[0]?.[0].scope).toBe("readjust");
   });
 });

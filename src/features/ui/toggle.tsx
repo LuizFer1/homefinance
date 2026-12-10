@@ -25,7 +25,7 @@ export function Toggle({ checked, onChange, label, hint, class: className = "" }
       <span class="min-w-0">
         <span class="block text-[15px] font-medium text-fg">{label}</span>
         {hint !== undefined && (
-          <span class="mt-0.5 block text-[13px] leading-snug text-fg/55">{hint}</span>
+          <span class="mt-0.5 block text-[13px] leading-snug text-muted">{hint}</span>
         )}
       </span>
       <input

@@ -1,6 +1,7 @@
 import { EMERGENCY_MULTIPLES, type EmergencyMultiple } from "../../domain/model/reserve";
-import { digitsOf, maskDigits, minorOf } from "../../domain/money/mask";
-import { FIELD_SHEET, HINT, LABEL } from "../ui/field";
+import { minorOf } from "../../domain/money/mask";
+import { AmountField } from "../ui/amount-field";
+import { HINT, LABEL } from "../ui/field";
 import { brl, Money } from "../ui/money";
 import { Segmented } from "../ui/segmented";
 
@@ -58,21 +59,18 @@ export function EmergencyGoalCard({
     >
       {costMinor === null ? (
         <>
-          <label for="essential-cost" class={LABEL}>
+          <p aria-hidden="true" class={`${LABEL} text-center`}>
             {costLabel}
-          </label>
-          <input
+          </p>
+          <AmountField
             id="essential-cost"
-            inputMode="numeric"
-            autocomplete="off"
-            placeholder="0,00"
-            value={maskDigits(digits)}
-            onInput={(event) => onDigits(digitsOf(event.currentTarget))}
-            aria-describedby={costHint === undefined ? undefined : "essential-cost-hint"}
-            class={`${FIELD_SHEET} hf-num mt-2`}
+            label={costLabel}
+            digits={digits}
+            onDigits={onDigits}
+            describedBy={costHint === undefined ? undefined : "essential-cost-hint"}
           />
           {costHint !== undefined && (
-            <p id="essential-cost-hint" class={HINT}>
+            <p id="essential-cost-hint" class={`${HINT} text-center`}>
               {costHint}
             </p>
           )}

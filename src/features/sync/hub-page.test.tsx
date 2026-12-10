@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { HubLink } from "../../data/hub-link";
 import type { SyncSummary } from "../../sync/engine";
 import type { HubDeepLink } from "./deep-link";
-import { HubPage } from "./hub-page";
+import { HubPage, SYNCED_NOTICE_MS } from "./hub-page";
 import { BROWSER_DEPS, type QrScannerDeps } from "./qr-scanner";
 import type { SyncFailure, SyncStatus } from "./status";
 import type { SyncStore } from "./store";
@@ -139,6 +139,54 @@ describe("HubPage — não pareado", () => {
     );
     expect(screen.getAllByRole("link", { name: "Abrir o guia do certificado" }).length).toBe(2);
   });
+
+  it("o alerta de falha vem antes do botão Parear e do Ler o QR code, e recebe o foco", async () => {
+    // HUB-1: depois do "Ler o QR code" o alerta nascia abaixo da dobra e a tela não mudava.
+    const store = fakeStore();
+    store.pair.mockImplementation(async () => {
+      store.lastError.value = { kind: "unreachable", message: "Não foi possível falar com o hub." };
+      throw new Error("x");
+    });
+    montar(store);
+    irParaCodigo();
+    preencher("192.168.0.5", "ABCDEF");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Parear" }));
+
+    const alerta = await screen.findByRole("alert");
+    const parear = screen.getByRole("button", { name: "Parear" });
+    const qr = screen.getByRole("button", { name: "Ler o QR code" });
+    const ordem = Array.from(alerta.parentElement?.children ?? []);
+    expect(ordem.indexOf(alerta)).toBeGreaterThan(-1);
+    expect(ordem.indexOf(alerta)).toBeLessThan(ordem.indexOf(parear));
+    expect(ordem.indexOf(alerta)).toBeLessThan(ordem.indexOf(qr));
+    await waitFor(() => expect(document.activeElement).toBe(alerta));
+  });
+
+  it("código inválido também aparece acima do botão, e uma nova tentativa leva o foco de novo", async () => {
+    const store = fakeStore();
+    store.pair.mockImplementation(async () => {
+      store.lastError.value = {
+        kind: "invalid_token",
+        message: "Código inválido ou expirado. Gere outro no hub.",
+      };
+      throw new Error("x");
+    });
+    montar(store);
+    irParaCodigo();
+    preencher("192.168.0.5", "ABCDEF");
+    fireEvent.click(screen.getByRole("button", { name: "Parear" }));
+
+    let alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toContain("Código inválido");
+    await waitFor(() => expect(document.activeElement).toBe(alerta));
+
+    (screen.getByLabelText("Código") as HTMLInputElement).focus();
+    fireEvent.click(screen.getByRole("button", { name: "Parear" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("alert")));
+    alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toContain("Código inválido");
+  });
 });
 
 describe("HubPage — pareado", () => {
@@ -161,11 +209,63 @@ describe("HubPage — pareado", () => {
     expect(screen.getByText("192.168.0.5:7777")).toBeDefined();
     expect(screen.getByText("Este aparelho")).toBeDefined();
     expect(screen.getByText("Pixel")).toBeDefined();
-    expect(screen.getByRole("status").textContent).toMatch(/^Último sync: /);
-    expect(screen.getByText(/Enviados 2 · Recebidos 5/)).toBeDefined();
+    // O título do painel já diz "Sincronizado": a linha de baixo só diz quando.
+    expect(screen.getByText("Sincronizado")).toBeDefined();
+    expect(screen.getByRole("status").textContent).toMatch(/^(Hoje|Ontem|Em )/);
+    expect(screen.getByRole("status").textContent).not.toContain("Sincronizado");
+    expect(screen.getByText("2 registros enviados · 5 recebidos")).toBeDefined();
+    expect(screen.queryByText(/Enviados 2/)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Sincronizar agora" }));
     await waitFor(() => expect(store.sync).toHaveBeenCalledTimes(1));
+  });
+
+  it("os contadores dizem o que contam, no singular e no plural", () => {
+    const resumo = (pushed: number, pulled: number) => ({
+      pushed,
+      ignored: 0,
+      rejected: [],
+      pulled,
+      invalid: 0,
+      unknownTables: [],
+      epochReset: false,
+    });
+    montar(fakeStore({ link: LINK, lastSummary: resumo(1, 1) }));
+    expect(screen.getByText("1 registro enviado · 1 recebido")).toBeDefined();
+    cleanup();
+    montar(fakeStore({ link: LINK, lastSummary: resumo(77, 0) }));
+    expect(screen.getByText("77 registros enviados · 0 recebidos")).toBeDefined();
+  });
+
+  it("depois de sincronizar, um aviso passageiro diz Sincronizado agora e some sozinho", async () => {
+    vi.useFakeTimers();
+    try {
+      const store = fakeStore({ link: LINK });
+      montar(store);
+      expect(screen.queryByTestId("synced-notice")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Sincronizar agora" }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(screen.getByTestId("synced-notice").textContent).toBe("Sincronizado agora");
+
+      await vi.advanceTimersByTimeAsync(SYNCED_NOTICE_MS + 1);
+      expect(screen.queryByTestId("synced-notice")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sem aviso de sincronizado quando a rodada falhou", async () => {
+    const store = fakeStore({ link: LINK });
+    store.sync.mockImplementation(async () => {
+      store.lastError.value = { kind: "timeout", message: "Demorou." };
+      return null;
+    });
+    montar(store);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sincronizar agora" }));
+    await waitFor(() => expect(store.sync).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("synced-notice")).toBeNull();
   });
 
   it("hub fora de alcance no sincronizar agora repete o link do guia", async () => {
@@ -296,6 +396,14 @@ describe("HubPage — pareamento em etapas", () => {
   afterAll(() => {
     configure({ asyncUtilTimeout: 1000 });
     if (ready) Object.defineProperty(HTMLMediaElement.prototype, "readyState", ready);
+  });
+
+  it("Começar mora num rodapé colado acima da barra, e não no fim da página", () => {
+    montar(fakeStore());
+    const rodape = screen.getByTestId("pair-footer");
+    expect(rodape.className).toContain("sticky");
+    expect(rodape.className).toContain("--hf-nav-h");
+    expect(rodape.contains(screen.getByRole("button", { name: "Começar" }))).toBe(true);
   });
 
   it("começa em Antes de parear, 1 de 3, e avança para o QR", () => {

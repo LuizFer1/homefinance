@@ -52,23 +52,48 @@ function montar(over: Partial<SettingsPageProps> = {}) {
 }
 
 describe("SettingsPage", () => {
-  it("o cartao do perfil mostra cor e nome do aparelho", () => {
-    montar({ deviceName: "Pixel 8" });
-    expect(screen.getByText("Rosa · Pixel 8")).toBeTruthy();
+  it("o cartao do perfil mostra o nome do aparelho inteiro, sem a cor que a bolinha ja diz", () => {
+    montar({ deviceName: "Pixel 8 do quarto da Ana, com capa verde" });
+    const sub = screen.getByText("Pixel 8 do quarto da Ana, com capa verde");
+    // Quebra em vez de cortar: nada de truncate no nome do aparelho.
+    expect(sub.className).not.toContain("truncate");
+    expect(sub.className).toContain("[overflow-wrap:anywhere]");
+    expect(screen.queryByText(/Rosa/)).toBeNull();
   });
 
-  it("sem nome de aparelho mostra so a cor", () => {
+  it("sem nome de aparelho o cartao do perfil mostra so a cor", () => {
     montar();
     expect(screen.getByText("Rosa")).toBeTruthy();
   });
 
+  it("o cartao do perfil e so a seta, sem o texto Editar, mas o nome acessivel diz editar", () => {
+    const props = montar({ deviceName: "Pixel 8" });
+    const card = screen.getByRole("button", { name: /Editar perfil: Ana/ });
+    expect(Array.from(card.querySelectorAll("span")).some((s) => s.textContent === "Editar")).toBe(
+      false,
+    );
+    expect(card.querySelector("svg")).not.toBeNull();
+    fireEvent.click(card);
+    expect(props.onOpen).toHaveBeenCalledWith("profile");
+  });
+
+  it("as linhas de Dados e Cadastros cabem numa linha: Importar PDF sem selo e Faturas", () => {
+    montar({ onImportPdf: vi.fn() });
+    const pdf = screen.getByRole("button", { name: "Importar PDF" });
+    expect(pdf.textContent).toBe("Importar PDF");
+    const faturas = screen.getByRole("button", { name: /^Faturas/ });
+    expect(faturas.textContent).toBe("Faturas1 cartão");
+    expect(screen.queryByText("Faturas dos cartões")).toBeNull();
+    expect(screen.queryByText("Importar fatura ou extrato")).toBeNull();
+  });
+
   it("plurais certos de metas e cartoes", () => {
     montar({ budgetCount: 1, cardCount: 1 });
-    expect(screen.getByText("1 meta · valem todo mês")).toBeTruthy();
+    expect(screen.getByText("1 limite · valem todo mês")).toBeTruthy();
     expect(screen.getByText("1 cartão")).toBeTruthy();
     cleanup();
     montar({ budgetCount: 5, cardCount: 2 });
-    expect(screen.getByText("5 metas · valem todo mês")).toBeTruthy();
+    expect(screen.getByText("5 limites · valem todo mês")).toBeTruthy();
     expect(screen.getByText("2 cartões")).toBeTruthy();
   });
 
@@ -84,12 +109,63 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(screen.getByText("1 lançamento · sem nuvem")).toBeTruthy());
   });
 
+  it("linha do hub pareado: status curto, seta e sem Sincronizar agora na linha", () => {
+    const link = {
+      address: "192.168.0.5:7777",
+      name: "HubFinance",
+      key: "k",
+      epoch: "E",
+      deviceName: "Pixel",
+      cursor: 0,
+      tables: "",
+      lastSyncAt: null,
+      revoked: false,
+    };
+    const sync = {
+      ...SYNC,
+      link: signal(link),
+      lastSyncAt: signal(new Date(2026, 10, 30, 12, 51).toISOString()),
+    } as unknown as SyncStore;
+    const props = montar({ sync });
+    const row = screen.getByRole("button", { name: /Sincronizar com o hub/ });
+    expect(row.querySelector('[role="status"]')?.textContent).toMatch(
+      /^Sincronizado hoje, \d\d:\d\d$/,
+    );
+    // A seta continua: a linha abre o painel, e nada de botão solto ao lado.
+    expect(row.querySelector("svg")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sincronizar( agora)?$/ })).toBeNull();
+    fireEvent.click(row);
+    expect(props.onOpen).toHaveBeenCalledWith("hub");
+  });
+
+  it("com conta comercial: etiqueta da conta atual e contagem com o escopo dito", async () => {
+    const onSwitchBook = vi.fn();
+    montar({
+      book: "business",
+      businessName: "Padaria",
+      transactionCount: 30,
+      estimate: async () => null,
+      onSwitchBook,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Padaria · Comercial/ }));
+    expect(onSwitchBook).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.getByText("30 lançamentos nas duas contas · sem nuvem")).toBeTruthy(),
+    );
+  });
+
+  it("sem conta comercial nada muda: sem etiqueta e contagem sem escopo", async () => {
+    montar({ transactionCount: 30, estimate: async () => null });
+    expect(screen.queryByRole("button", { name: /trocar de conta/i })).toBeNull();
+    await waitFor(() => expect(screen.getByText("30 lançamentos · sem nuvem")).toBeTruthy());
+  });
+
   it("a linha de PDF chama onImportPdf", () => {
     const onImportPdf = vi.fn();
     montar({ onImportPdf });
-    fireEvent.click(screen.getByRole("button", { name: /importar extrato ou fatura/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Importar PDF" }));
     expect(onImportPdf).toHaveBeenCalledOnce();
     expect(screen.getByText("Exportar dados")).toBeTruthy();
-    expect(screen.getByText("Importar backup")).toBeTruthy();
+    expect(screen.getByText("Restaurar backup")).toBeTruthy();
   });
 });
