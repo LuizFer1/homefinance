@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it } from "vitest";
-import { useScrolled } from "./use-scrolled";
+import { useScrolled, useScrolledPast } from "./use-scrolled";
 
 afterEach(() => {
   cleanup();
@@ -43,5 +43,66 @@ describe("useScrolled", () => {
     render(<Probe />);
 
     expect(screen.getByTestId("probe").textContent).toBe("rolou");
+  });
+});
+
+describe("useScrolledPast", () => {
+  function Ancora({ bottom }: { bottom: number }) {
+    return (
+      <div
+        data-testid="ancora"
+        data-alvo=""
+        ref={(el) => {
+          if (el) el.getBoundingClientRect = () => ({ bottom }) as DOMRect;
+        }}
+      />
+    );
+  }
+  function Sonda({ ligado = true }: { ligado?: boolean }) {
+    return (
+      <p data-testid="passou">{useScrolledPast("[data-alvo]", ligado) ? "passou" : "a vista"}</p>
+    );
+  }
+  const texto = () => screen.getByTestId("passou").textContent;
+
+  it("só vale depois de rolar E de o elemento sair por cima (os dois, nunca um só)", () => {
+    render(
+      <>
+        <Ancora bottom={300} />
+        <Sonda />
+      </>,
+    );
+    // Rolou, mas o elemento ainda está na tela: o FAB ainda não entra (#161).
+    rolarPara(100);
+    expect(texto()).toBe("a vista");
+    cleanup();
+
+    render(
+      <>
+        <Ancora bottom={-4} />
+        <Sonda />
+      </>,
+    );
+    rolarPara(100);
+    expect(texto()).toBe("passou");
+    // No topo, mesmo com o elemento fora dos eixos (todos os retângulos zerados), não vale.
+    rolarPara(0);
+    expect(texto()).toBe("a vista");
+  });
+
+  it("sem o elemento, ou desligado, vale falso", () => {
+    render(<Sonda />);
+    rolarPara(300);
+    expect(texto()).toBe("a vista");
+    cleanup();
+
+    render(
+      <>
+        <Ancora bottom={-4} />
+        <Sonda ligado={false} />
+      </>,
+    );
+    rolarPara(300);
+    expect(texto()).toBe("a vista");
   });
 });

@@ -550,6 +550,7 @@ export function FilterBar({
           <button
             type="button"
             aria-label="Lançamento"
+            data-add-anchor=""
             onClick={onCompose}
             class={`${ROUND_BUTTON} bg-highlight text-on-highlight`}
           >
