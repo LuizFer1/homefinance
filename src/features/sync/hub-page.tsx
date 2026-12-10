@@ -318,9 +318,20 @@ function Before({ onStart }: { onStart: () => void }) {
           </Step>
         </ol>
       </div>
-      <Button class="mt-6 w-full" onClick={onStart}>
-        Começar
-      </Button>
+      {/*
+        A única ação da introdução ficava na segunda tela (a página tem mais de 1000 px em 360):
+        rodapé colado logo acima da barra de abas, como o dos sheets. `sticky` e não `fixed`:
+        o <main> carrega o transform do arraste, que ancoraria o `fixed` nele e não na janela.
+      */}
+      <div
+        data-testid="pair-footer"
+        class="sticky bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1px)] z-[5]
+          -mx-5 mt-6 border-t border-divider bg-surface px-5 py-3"
+      >
+        <Button class="w-full" onClick={onStart}>
+          Começar
+        </Button>
+      </div>
     </>
   );
 }
@@ -493,9 +504,27 @@ function PairWizard({
   );
 }
 
+/** Quanto tempo o aviso "Sincronizado agora" fica na tela depois de um toque em Sincronizar agora. */
+export const SYNCED_NOTICE_MS = 4000;
+
+/** "1 registro enviado" / "77 registros enviados": o número diz o quê, e concorda com ele. */
+function recordsText(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 function PairedCard({ sync }: { sync: SyncStore }) {
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Aviso passageiro de que o toque em Sincronizar agora valeu: sem ele, a tela de depois era
+  // igual à de antes (mesmo minuto, mesmos números) e a pessoa não sabia se algo aconteceu.
+  const [justSynced, setJustSynced] = useState(false);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
+    },
+    [],
+  );
   const link = sync.link.value;
   const syncing = sync.status.value === "syncing";
   const summary = sync.lastSummary.value;
@@ -503,8 +532,16 @@ function PairedCard({ sync }: { sync: SyncStore }) {
 
   async function handleSync() {
     setProblem(null);
+    setJustSynced(false);
+    if (noticeTimer.current !== null) clearTimeout(noticeTimer.current);
     try {
       await sync.sync();
+      // A rodada pode terminar sem lançar e ainda assim ter falhado (o motivo vai para
+      // `lastError`): só quem deu certo ganha o aviso.
+      if (sync.lastError.value === null) {
+        setJustSynced(true);
+        noticeTimer.current = setTimeout(() => setJustSynced(false), SYNCED_NOTICE_MS);
+      }
     } catch {
       setProblem(sync.lastError.value?.message ?? "Não foi possível sincronizar.");
     }
@@ -566,7 +603,8 @@ function PairedCard({ sync }: { sync: SyncStore }) {
         </div>
         {summary !== null && (
           <p class="mt-3 text-[13px] text-muted">
-            Enviados {summary.pushed} · Recebidos {summary.pulled}
+            {recordsText(summary.pushed, "registro enviado", "registros enviados")} ·{" "}
+            {recordsText(summary.pulled, "recebido", "recebidos")}
             {rejected > 0 && (
               <span class="text-danger-fg">
                 {" "}
@@ -591,6 +629,16 @@ function PairedCard({ sync }: { sync: SyncStore }) {
         >
           {syncing ? "Sincronizando…" : failed ? "Tentar de novo" : "Sincronizar agora"}
         </Button>
+        {justSynced && !failed && (
+          <p
+            role="status"
+            data-testid="synced-notice"
+            class="mt-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-income-fg"
+          >
+            <Icon name="check" size={16} />
+            Sincronizado agora
+          </p>
+        )}
         {showAlert && (
           <p role="alert" class={ALERT}>
             {problem}
