@@ -292,7 +292,7 @@ describe("ImportSheet", () => {
       "Estimativa que IFOOD *RESTAURANTE confirma",
     )) as HTMLSelectElement;
     expect(select.value).toBe("T-EST");
-    expect(screen.getByText(/confirma Delivery do mês · set\/2026/)).toBeDefined();
+    expect(screen.getByText(/confirma Delivery do mês · Set 2026/)).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Importar 2" }));
 

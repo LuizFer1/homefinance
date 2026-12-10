@@ -114,7 +114,7 @@ describe("Reajustar (modo da etapa Valor)", () => {
   it("abre na próxima competência sem lançamento e mostra o valor vigente", () => {
     montar(estado(LANCADAS));
 
-    expect((screen.getByRole("radio", { name: "set/2026" }) as HTMLInputElement).checked).toBe(
+    expect((screen.getByRole("radio", { name: "Set 2026" }) as HTMLInputElement).checked).toBe(
       true,
     );
     expect(screen.getByText(brl(300_000))).toBeTruthy();
@@ -180,7 +180,7 @@ describe("Reajustar (modo da etapa Valor)", () => {
   it("retroativo resume o que atualiza e o que mantém", () => {
     montar(estado([ocorrencia("2026-06"), ocorrencia("2026-07"), ocorrencia("2026-08", 310_000)]));
 
-    fireEvent.click(screen.getByRole("radio", { name: "jul/2026" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Jul 2026" }));
     fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "3500,00" } });
     continuar();
 
@@ -214,7 +214,7 @@ describe("Reajustar (modo da etapa Valor)", () => {
     const { onRemoveAdjustment } = montar(estado(LANCADAS, [setembro]));
 
     const lixeira = screen.getByRole("button", {
-      name: "Excluir reajuste de set/2026 (segure para confirmar)",
+      name: "Excluir reajuste de Set 2026 (segure para confirmar)",
     });
     fireEvent.pointerDown(lixeira);
     act(() => {
@@ -245,8 +245,8 @@ describe("Reajustar (modo da etapa Valor)", () => {
       .getAllByRole("button", { name: /Excluir reajuste/ })
       .map((botao) => botao.getAttribute("aria-label"));
     expect(nomes).toEqual([
-      "Excluir reajuste de nov/2026 (segure para confirmar)",
-      "Excluir reajuste de set/2026 (segure para confirmar)",
+      "Excluir reajuste de Nov 2026 (segure para confirmar)",
+      "Excluir reajuste de Set 2026 (segure para confirmar)",
     ]);
   });
 
@@ -261,7 +261,7 @@ describe("Reajustar (modo da etapa Valor)", () => {
     };
     montar(estado(LANCADAS, [velha, nova]));
 
-    const botoes = screen.getAllByRole("button", { name: /Excluir reajuste de set\/2026/ });
+    const botoes = screen.getAllByRole("button", { name: /Excluir reajuste de Set 2026/ });
     expect(botoes).toHaveLength(1);
     expect(screen.getByText(brl(360_000))).toBeTruthy();
     expect(screen.queryByText(brl(350_000))).toBeNull();
@@ -270,7 +270,7 @@ describe("Reajustar (modo da etapa Valor)", () => {
   it("percentual parte do valor já reajustado antes da competência", async () => {
     const { onSave } = montar(estado(LANCADAS, [reajuste("2026-09", 350_000)]));
 
-    fireEvent.click(screen.getByRole("radio", { name: "out/2026" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Out 2026" }));
     fireEvent.click(screen.getByRole("radio", { name: "Percentual" }));
     fireEvent.input(screen.getByLabelText("Percentual (%)"), { target: { value: "10" } });
     continuar();

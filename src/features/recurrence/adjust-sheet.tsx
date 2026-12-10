@@ -9,7 +9,7 @@ import {
   percentChange,
 } from "../../domain/money/adjust";
 import { MAX_MINOR, minorOf } from "../../domain/money/mask";
-import { monthLabelShort } from "../../domain/projections/periods";
+import { monthYearLabel } from "../../domain/projections/periods";
 import {
   type AdjustmentInput,
   type AdjustmentPlan,
@@ -33,9 +33,12 @@ const MODES = [
   { value: "percent", label: "Percentual" },
 ] as const;
 
-/** 'YYYY-MM' vira "jan/2027"; 'YYYY-MM-DD' (semanal/quinzenal) vira "05 jan/2027". */
+/**
+ * 'YYYY-MM' vira "Jan 2027", o mesmo rótulo do seletor de mês e do resto do app;
+ * 'YYYY-MM-DD' (semanal/quinzenal) vira "05 Jan 2027".
+ */
 export function periodLabel(period: string): string {
-  const month = `${monthLabelShort(period.slice(0, 7))}/${period.slice(0, 4)}`;
+  const month = monthYearLabel(period.slice(0, 7));
   return period.length === 10 ? `${period.slice(8, 10)} ${month}` : month;
 }
 
