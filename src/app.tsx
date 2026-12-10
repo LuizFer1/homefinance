@@ -61,6 +61,7 @@ import type { RecurrenceStore } from "./features/recurrence/store";
 import { RegistryPage } from "./features/registry/registry-page";
 import type { RegistryStore } from "./features/registry/store";
 import { DepositSheet } from "./features/reserves/deposit-sheet";
+import { EMERGENCY_LABEL } from "./features/reserves/format";
 import { ReserveDetail } from "./features/reserves/reserve-detail";
 import { ReserveForm, type ReserveFormStep } from "./features/reserves/reserve-form";
 import { ReservesPage } from "./features/reserves/reserves-page";
@@ -324,14 +325,15 @@ function AppContent({
   const sheetReserveGone = reserveSheet !== null && !isAlive(reservesById[reserveSheet.reserveId]);
   const formReserveGone =
     reserveForm !== null && reserveForm.id !== null && !isAlive(reservesById[reserveForm.id]);
-  // O título do sheet é o nome do diálogo: acompanha o que o formulário mostra no topo.
+  // O título do sheet é o nome do diálogo: acompanha o que o formulário mostra no topo
+  // ("Emergência", o mesmo rótulo do card), para o leitor de tela ouvir o que está na tela.
   const reserveFormTitle =
     reserveForm?.id != null
       ? reservesById[reserveForm.id]?.kind === "emergency"
-        ? "Reserva de emergência"
+        ? EMERGENCY_LABEL
         : "Editar caixinha"
       : reserveForm?.initialKind === "emergency"
-        ? "Reserva de emergência"
+        ? EMERGENCY_LABEL
         : "Nova caixinha";
   useEffect(() => {
     if (viewedReserveGone) setReserveView(RESERVE_LIST);
