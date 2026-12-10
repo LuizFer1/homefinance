@@ -94,11 +94,15 @@ function afterSentence(
   return `${text}.`;
 }
 
-/** O saldo total negativo não impede guardar, mas a prévia não pode esconder isso. */
-function negativeTotalWarning(before: number, after: number): string {
-  if (before >= 0) return "O saldo total ficaria negativo";
-  if (after < before) return "O saldo total já está negativo e ficaria ainda menor";
-  return "O saldo total continua negativo";
+/**
+ * O saldo total negativo não impede guardar, mas a prévia não pode esconder isso.
+ * Só se chama com valor > 0 (a etapa 1 recusa zero), então o total sempre cai: não
+ * existe o caso "continua negativo" sem mudar.
+ */
+function negativeTotalWarning(before: number): string {
+  return before >= 0
+    ? "O saldo total ficaria negativo"
+    : "O saldo total já está negativo e ficaria ainda menor";
 }
 
 /** 2c: guardar dinheiro do saldo do mês numa reserva (ou editar um guardado), em três etapas. */
@@ -293,7 +297,7 @@ export function DepositSheet({
             class="mt-3 flex items-start gap-2 text-[13px] text-warning-fg text-pretty"
           >
             <Icon name="warning-circle" size={16} class="mt-px shrink-0" />
-            <span>{negativeTotalWarning(totalBefore, totalAfter)}</span>
+            <span>{negativeTotalWarning(totalBefore)}</span>
           </p>
         )}
         <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent-900 px-3.5 py-3 text-sm text-accent-200 text-pretty">
