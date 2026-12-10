@@ -9,7 +9,6 @@ import { colorName, cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
-import { ignoreHandled } from "../session/session";
 import { describeHubStatus } from "../sync/status";
 import type { SyncStore } from "../sync/store";
 import { ThemeToggle } from "../theme/theme-toggle";
@@ -149,8 +148,6 @@ export function SettingsPage({
     lastError: sync.lastError.value,
     lastSyncAt: sync.lastSyncAt.value,
   });
-  const canSyncNow =
-    sync.link.value !== null && !sync.revoked.value && sync.status.value === "idle";
 
   return (
     <section aria-label="Configurações">
@@ -192,33 +189,17 @@ export function SettingsPage({
       </section>
 
       <Group label="Aplicativo">
-        <div class={ROW}>
-          <button
-            type="button"
-            class="hf-press flex min-w-0 flex-1 items-center gap-3.5 text-left"
-            onClick={() => onOpen("hub")}
-          >
-            <SettingsTile icon="wifi-high" />
-            <span class="min-w-0 flex-1">
-              <span class={TITLE}>Sincronizar com o hub</span>
-              <span role="status" class={SUB}>
-                {hubStatus}
-              </span>
+        {/* A linha inteira abre o painel do hub; "Sincronizar agora" mora lá, não aqui. */}
+        <button type="button" class={TAPPABLE} onClick={() => onOpen("hub")}>
+          <SettingsTile icon="wifi-high" />
+          <span class="min-w-0 flex-1">
+            <span class={TITLE}>Sincronizar com o hub</span>
+            <span role="status" class={SUB}>
+              {hubStatus}
             </span>
-            {!canSyncNow && <Chevron />}
-          </button>
-          {/* Atalho sem abrir a sub-tela: quem já pareou só quer mandar e buscar. */}
-          {canSyncNow && (
-            <button
-              type="button"
-              onClick={() => void sync.sync().catch(ignoreHandled)}
-              class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-accent
-                hover:bg-accent/15"
-            >
-              Sincronizar
-            </button>
-          )}
-        </div>
+          </span>
+          <Chevron />
+        </button>
         <button type="button" class={TAPPABLE} onClick={() => onOpen("help")}>
           <SettingsTile icon="question" />
           <span class="min-w-0 flex-1">

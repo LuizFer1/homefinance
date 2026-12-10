@@ -75,8 +75,37 @@ describe("describeHubStatus", () => {
       describeHubStatus({ ...base, lastError: { kind: "hub", message: "Erro interno do hub." } }),
     ).toBe("Erro interno do hub.");
     expect(describeHubStatus({ ...base, lastSyncAt: "2026-10-01T18:42:00.000Z" })).toMatch(
-      /^Último sync: /,
+      /^Sincronizado /,
     );
     expect(describeHubStatus(base)).toBe("Pareado. Ainda não sincronizou.");
+  });
+
+  // Datas locais (não UTC) para o teste valer em qualquer fuso do CI.
+  const NOW = new Date(2026, 11, 9, 15, 0);
+  const at = (y: number, m: number, d: number, h: number, min: number) =>
+    new Date(y, m - 1, d, h, min).toISOString();
+
+  it("diz hoje, ontem ou a data curta, sempre com a hora", () => {
+    const status = (lastSyncAt: string) => describeHubStatus({ ...base, lastSyncAt, now: NOW });
+    expect(status(at(2026, 12, 9, 12, 51))).toBe("Sincronizado hoje, 12:51");
+    expect(status(at(2026, 12, 8, 23, 5))).toBe("Sincronizado ontem, 23:05");
+    expect(status(at(2026, 12, 7, 9, 0))).toMatch(/^Sincronizado em 7 de dez\.?, 09:00$/);
+    expect(status(at(2025, 12, 31, 9, 0))).toMatch(/^Sincronizado em 31 de dez\.? de 2025, 09:00$/);
+  });
+
+  it("ontem vale a virada do mes e nunca soma a hoje", () => {
+    const now = new Date(2027, 0, 1, 8, 0);
+    expect(describeHubStatus({ ...base, lastSyncAt: at(2026, 12, 31, 20, 30), now })).toBe(
+      "Sincronizado ontem, 20:30",
+    );
+    expect(describeHubStatus({ ...base, lastSyncAt: at(2026, 12, 30, 20, 30), now })).not.toContain(
+      "ontem",
+    );
+  });
+
+  it("data ilegivel cai no texto de pareado", () => {
+    expect(describeHubStatus({ ...base, lastSyncAt: "lixo", now: NOW })).toBe(
+      "Pareado. Ainda não sincronizou.",
+    );
   });
 });

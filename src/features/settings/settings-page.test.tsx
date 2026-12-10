@@ -84,6 +84,35 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(screen.getByText("1 lançamento · sem nuvem")).toBeTruthy());
   });
 
+  it("linha do hub pareado: status curto, seta e sem Sincronizar agora na linha", () => {
+    const link = {
+      address: "192.168.0.5:7777",
+      name: "HubFinance",
+      key: "k",
+      epoch: "E",
+      deviceName: "Pixel",
+      cursor: 0,
+      tables: "",
+      lastSyncAt: null,
+      revoked: false,
+    };
+    const sync = {
+      ...SYNC,
+      link: signal(link),
+      lastSyncAt: signal(new Date().toISOString()),
+    } as unknown as SyncStore;
+    const props = montar({ sync });
+    const row = screen.getByRole("button", { name: /Sincronizar com o hub/ });
+    expect(row.querySelector('[role="status"]')?.textContent).toMatch(
+      /^Sincronizado hoje, \d\d:\d\d$/,
+    );
+    // A seta continua: a linha abre o painel, e nada de botão solto ao lado.
+    expect(row.querySelector("svg")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /^Sincronizar( agora)?$/ })).toBeNull();
+    fireEvent.click(row);
+    expect(props.onOpen).toHaveBeenCalledWith("hub");
+  });
+
   it("a linha de PDF chama onImportPdf", () => {
     const onImportPdf = vi.fn();
     montar({ onImportPdf });
