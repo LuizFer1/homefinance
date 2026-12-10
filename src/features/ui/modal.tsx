@@ -83,6 +83,8 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
         sm:mx-auto sm:max-w-md"
     >
       <div
+        // Quem rola é este contêiner: as fases de um sheet o acham por aqui para abrir no topo.
+        data-sheet-body=""
         class="max-h-[92dvh] overflow-y-auto rounded-t-[28px] bg-surface px-5
           shadow-[inset_0_0_0_1px_var(--color-divider),var(--hf-shadow)]"
       >

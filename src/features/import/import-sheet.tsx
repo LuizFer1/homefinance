@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { cardDetail, listCreditCards } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { detectDocumentKind, entriesPeriod } from "../../domain/import/detect";
@@ -213,6 +213,14 @@ export function ImportSheet({
   // Nome do arquivo para o subtítulo da revisão; só existe quando o seletor entrega um File.
   const [fileName, setFileName] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Marca o topo do corpo do sheet: quem rola é o contêiner do Modal, e não esta árvore.
+  const topMark = useRef<HTMLDivElement>(null);
+  // Cada fase abre no topo. Sem isto, rolar a revisão até o fim e tocar em "Importar" abria o
+  // resumo rolado até o rodapé, com título e contagem cortados pelo topo do sheet (#186).
+  useEffect(() => {
+    const body = topMark.current?.closest<HTMLElement>("[data-sheet-body]");
+    if (body) body.scrollTop = 0;
+  }, [phase.step]);
   const [pages, setPages] = useState(0);
   const [filter, setFilter] = useState<Filter>("all");
   // Linhas completadas à mão: sobrevivem a "Mês da fatura" e a "Ler como", que refazem as linhas.
@@ -417,6 +425,7 @@ export function ImportSheet({
   // arquivo nem voltar de um resumo que já gravou.
   const header = (current: number) => (
     <>
+      <div ref={topMark} aria-hidden="true" />
       <SheetHeader title="Importar fatura ou extrato" onClose={onClose} />
       <div class="mt-5">
         <Progress
@@ -766,7 +775,11 @@ export function ImportSheet({
             const linkable = estimates.filter((estimate) => estimate.kind === row.kind);
             const linked = linkable.find((estimate) => estimate.id === row.linkTo) ?? null;
             const minor = row.kind === "income" ? row.amountMinor : -row.amountMinor;
-            const category = categories.find((item) => item.id === row.categoryId) ?? null;
+            // Vinculada, a linha herda a categoria da série e o ícone mostra essa, e não a que a
+            // leitura do PDF adivinhou: com a adivinhada, "Posto Ipiranga" vinculado a uma conta de
+            // luz seguia com o carro (#178).
+            const shownCategoryId = linked !== null ? linked.categoryId : row.categoryId;
+            const category = categories.find((item) => item.id === shownCategoryId) ?? null;
             return (
               <li
                 key={`${index}-${row.rawDescription}`}
@@ -935,7 +948,7 @@ export function ImportSheet({
                       )}
                       <select
                         aria-label={`Categoria de ${row.description}`}
-                        value={row.categoryId ?? ""}
+                        value={shownCategoryId ?? ""}
                         // Vinculada, a linha herda a categoria da série.
                         disabled={row.existing || row.linkTo != null}
                         onChange={(event) =>

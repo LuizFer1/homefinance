@@ -217,6 +217,33 @@ describe("ImportSheet", () => {
     expect(plan.series).toHaveLength(1);
   });
 
+  it("cada fase abre no topo do sheet, mesmo com a revisão rolada até o fim (#186)", async () => {
+    const onImport = vi.fn().mockResolvedValue({ transactions: 3, series: 1, confirmed: 0 });
+    render(
+      // O Modal real rola neste contêiner; o teste usa o mesmo marcador.
+      <div data-sheet-body="">
+        <ImportSheet
+          state={stateWith()}
+          today="2026-10-01"
+          readPdf={() => Promise.resolve(itemsOf(LINES))}
+          onImport={onImport}
+          onClose={vi.fn()}
+        />
+      </div>,
+    );
+    pickFile();
+    await screen.findByRole("list", { name: "Lançamentos encontrados" });
+
+    const corpo = document.querySelector("[data-sheet-body]") as HTMLElement;
+    corpo.scrollTop = 666;
+    expect(corpo.scrollTop).toBe(666);
+
+    fireEvent.click(screen.getByRole("button", { name: "Importar 2" }));
+    await screen.findByText("3 lançamentos importados");
+
+    expect(corpo.scrollTop).toBe(0);
+  });
+
   it("pede a senha de PDF protegido e tenta de novo com ela", async () => {
     const readPdf = vi
       .fn<ReadPdf>()
@@ -327,6 +354,50 @@ describe("ImportSheet", () => {
     expect(plan.confirmations).toEqual([
       expect.objectContaining({ transactionId: "T-EST", amountMinor: 4590 }),
     ]);
+  });
+
+  it("vinculada à mão a uma série de outra categoria, o ícone e o seletor mostram a da série (#178)", async () => {
+    const CONTAS: Category = {
+      ...ALIVE,
+      id: "CONTAS",
+      name: "Contas",
+      icon: "lightning",
+      color: "sky",
+      kind: "expense",
+    };
+    // Série em Contas, e a linha do PDF adivinha Alimentação: sem vínculo automático (categorias
+    // diferentes), a pessoa vincula pelo seletor.
+    const luz: Transaction = {
+      ...PAST,
+      id: "T-LUZ",
+      description: "Conta de luz",
+      categoryId: "CONTAS",
+      occurredOn: "2026-09-10",
+      recurrenceId: "SERIE-LUZ",
+      occurrenceKey: "SERIE-LUZ:2026-09",
+      estimated: true,
+    };
+    renderSheet(
+      () => Promise.resolve(itemsOf(LINES)),
+      stateWith({
+        categories: { [FOOD.id]: FOOD, [CONTAS.id]: CONTAS },
+        transactions: { [PAST.id]: PAST, [luz.id]: luz },
+      }),
+    );
+    pickFile();
+
+    const vinculo = (await screen.findByLabelText(
+      "Estimativa que IFOOD *RESTAURANTE confirma",
+    )) as HTMLSelectElement;
+    const categoria = screen.getByLabelText("Categoria de IFOOD *RESTAURANTE") as HTMLSelectElement;
+    expect(categoria.value).toBe("ALIM");
+
+    fireEvent.change(vinculo, { target: { value: "T-LUZ" } });
+
+    const vinculada = screen.getByLabelText("Categoria de IFOOD *RESTAURANTE") as HTMLSelectElement;
+    expect(vinculada.disabled).toBe(true);
+    // O que a leitura adivinhou (Alimentação) deixa de aparecer: vale a categoria da série.
+    expect(vinculada.value).toBe("CONTAS");
   });
 
   it("lugar do id com outro fato: 'Talvez já importado', desmarcada e marcável; marcada vai para v2", async () => {
