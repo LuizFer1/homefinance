@@ -357,6 +357,11 @@ describe("previa", () => {
     // O exemplo usa só o que um app recém-criado tem: categoria e forma de pagamento padrão.
     expect(screen.getByText("Alimentação · Pix")).toBeDefined();
     expect(screen.getByText("Transporte · Dinheiro")).toBeDefined();
+    // Em 360px a coluna do texto tem uns 136px e "Transporte · Dinheiro" mede 131: a linha do
+    // exemplo usa a folga menor (px-3.5, gap-2.5) para a legenda não sair com reticências.
+    const linha = screen.getByText("Transporte · Dinheiro").parentElement?.parentElement;
+    expect(linha?.className).toContain("gap-2.5");
+    expect(linha?.parentElement?.className).toContain("px-3.5");
     expect(screen.queryByText(/Nubank/)).toBeNull();
     expect(screen.getByText(/mostra a categoria/i)).toBeDefined();
   });

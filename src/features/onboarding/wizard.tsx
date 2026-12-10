@@ -410,11 +410,11 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
                   <h2 class="text-[13px] font-semibold text-muted">Hoje</h2>
                   <StatusChip tone="outline">Exemplo</StatusChip>
                 </div>
-                <div class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]">
+                <div class="rounded-[20px] bg-surface px-3.5 shadow-[var(--hf-card-ring)]">
                   {SAMPLES.map((row, index) => (
                     <div
                       key={row.title}
-                      class={`flex min-h-16 items-center gap-3 py-3 ${
+                      class={`flex min-h-16 items-center gap-2.5 py-3 ${
                         index === 0 ? "border-b border-divider" : ""
                       }`}
                     >
