@@ -118,7 +118,21 @@ export function ProfilePage({
 
       <form onSubmit={handleSubmit} class="mt-6">
         <div class="flex flex-col items-center gap-3.5">
-          <span class="relative shrink-0">
+          {/* Um seletor só: o avatar e o botão são dois rótulos dele (`for`), e o selo de câmera
+              deixa de parecer um botão que não faz nada. */}
+          <input
+            id="profile-photo"
+            type="file"
+            accept="image/*"
+            aria-label="Escolher foto"
+            onChange={handleFile}
+            class="peer sr-only"
+          />
+          <label
+            for="profile-photo"
+            class="relative shrink-0 cursor-pointer rounded-full peer-focus-visible:outline-2
+              peer-focus-visible:outline-offset-4 peer-focus-visible:outline-accent"
+          >
             <Avatar name={trimmed || profile.name} color={color} avatar={avatar} size={112} />
             <span
               aria-hidden="true"
@@ -127,22 +141,12 @@ export function ProfilePage({
             >
               <Icon name="camera" size={18} />
             </span>
-          </span>
+          </label>
           <div class="min-w-0 text-center">
             <div class="flex flex-wrap justify-center gap-2">
-              <label
-                class={`${OUTLINE} cursor-pointer has-[:focus-visible]:outline-2
-                  has-[:focus-visible]:outline-accent`}
-              >
+              <label for="profile-photo" class={`${OUTLINE} cursor-pointer`}>
                 <Icon name="image" size={16} />
                 {avatar === null ? "Escolher foto" : "Trocar foto"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  aria-label="Escolher foto"
-                  onChange={handleFile}
-                  class="sr-only"
-                />
               </label>
               {avatar !== null && (
                 <Button variant="outline" onClick={() => setAvatar(null)}>

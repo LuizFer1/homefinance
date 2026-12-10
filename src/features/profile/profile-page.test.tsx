@@ -132,6 +132,24 @@ describe("ProfilePage", () => {
     expect(campo.getAttribute("aria-invalid")).toBeNull();
   });
 
+  it("o avatar inteiro e rotulo do mesmo seletor de arquivo do botao, sem segundo input", () => {
+    montar();
+    const inputs = document.querySelectorAll('input[type="file"]');
+    expect(inputs).toHaveLength(1);
+    const alvo = (inputs[0] as HTMLInputElement).id;
+    const rotulos = Array.from(document.querySelectorAll(`label[for="${alvo}"]`));
+    // O avatar (com o selo de câmera dentro) e o botão "Escolher foto".
+    expect(rotulos).toHaveLength(2);
+    const botao = rotulos.find((r) => r.textContent === "Escolher foto");
+    const avatar = rotulos.find((r) => r !== botao);
+    expect(botao).toBeDefined();
+    // Tocar no avatar abre o mesmo seletor.
+    const cliques = vi.fn();
+    inputs[0]?.addEventListener("click", cliques);
+    fireEvent.click(avatar as HTMLElement);
+    expect(cliques).toHaveBeenCalledOnce();
+  });
+
   it("troca e remove a foto", async () => {
     const { store, processFile } = montar();
 
