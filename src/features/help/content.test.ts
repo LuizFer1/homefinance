@@ -101,7 +101,7 @@ describe("conteúdo da ajuda", () => {
       const text = steps(copy?.variants?.[platform]);
       expect(text, platform).toContain("Exportar dados");
       expect(text.indexOf("Exportar dados"), platform).toBeLessThan(text.indexOf("Remova"));
-      expect(text, platform).toContain("Importar backup");
+      expect(text, platform).toContain("Restaurar backup");
     }
     expect(steps(copy?.variants?.iphone)).toContain("apaga os dados do app");
     expect(steps(copy?.variants?.android)).toContain("algumas vezes");
@@ -171,7 +171,7 @@ describe("conteúdo da ajuda", () => {
       const steps = (text?.steps ?? []).map((step) => `${step.title} ${step.detail ?? ""}`);
       return plainText([...(text?.answer ?? []), ...steps].join(" "));
     };
-    expect(all("recurrence-adjust")).toContain("Ajustar recorrência");
+    expect(all("recurrence-adjust")).toContain("Ajustar repetição");
     expect(all("recurrence-adjust")).toContain("Reajustar");
     expect(all("recurrence-adjust")).toContain("Ajustar parcelas");
     expect(all("recurrence-adjust")).not.toContain("Reajustar por percentual");
@@ -184,7 +184,7 @@ describe("conteúdo da ajuda", () => {
     expect(all("dashboard-pace")).toContain("mês anterior");
     expect(all("sync-pair")).toContain("QR code");
     expect(all("privacy-export")).toContain("Exportar dados");
-    expect(all("privacy-import")).toContain("Importar backup");
+    expect(all("privacy-import")).toContain("Restaurar backup");
     expect(all("import-how")).toContain("Seus dados");
   });
 
