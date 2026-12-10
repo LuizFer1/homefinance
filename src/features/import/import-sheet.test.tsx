@@ -276,6 +276,22 @@ describe("ImportSheet", () => {
     expect(screen.getByText("Já importado")).toBeDefined();
   });
 
+  it("parcela tem um selo só (3/10) no lugar de Nova, e a avulsa segue com Nova (#178)", async () => {
+    renderSheet(() => Promise.resolve(itemsOf(LINES)));
+    pickFile();
+    const lista = await screen.findByRole("list", { name: "Lançamentos encontrados" });
+
+    // Os dois selos juntos empurravam a categoria para uma terceira linha em 360px.
+    const linhas = within(lista).getAllByRole("listitem");
+    const parcela = linhas.find((li) => li.textContent?.includes("3/10"));
+    const avulsa = linhas.find((li) => li.textContent?.includes("IFOOD"));
+    if (parcela === undefined || avulsa === undefined) throw new Error("linhas não achadas");
+    expect(within(parcela).queryByText("Nova")).toBeNull();
+    // O leitor de tela ainda ouve que a parcela é nova.
+    expect(parcela.textContent).toContain("Nova, parcela");
+    expect(within(avulsa).getByText("Nova")).toBeDefined();
+  });
+
   it("sugere confirmar a estimativa da mesma categoria e mês, e a linha não vira lançamento", async () => {
     const estimada: Transaction = {
       ...PAST,
@@ -296,7 +312,12 @@ describe("ImportSheet", () => {
       "Estimativa que IFOOD *RESTAURANTE confirma",
     )) as HTMLSelectElement;
     expect(select.value).toBe("T-EST");
-    expect(screen.getByText(/confirma Delivery do mês · Set 2026/)).toBeDefined();
+    // Mesmo ano da linha: o selo diz só o mês, e o ano fica na opção do seletor.
+    expect(screen.getByText("confirma Delivery do mês · Set")).toBeDefined();
+    // Vinculada, a categoria é a da série: continua na linha, mas só como ícone e travada.
+    const categoria = screen.getByLabelText("Categoria de IFOOD *RESTAURANTE") as HTMLSelectElement;
+    expect(categoria.disabled).toBe(true);
+    expect(categoria.parentElement?.className).toContain("w-7");
 
     fireEvent.click(screen.getByRole("button", { name: "Importar 2" }));
 

@@ -832,8 +832,19 @@ export function ImportSheet({
                       {signedBRL(minor, "always")}
                     </span>
                   </div>
-                  <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-                    <span class="hf-num text-xs text-muted">{dayMonth(row.date)}</span>
+                  {/*
+                    Linha de meta: data, selo(s) e categoria. Em 360px (286 de conteúdo) parcela e
+                    estimativa vinculada quebravam a categoria para uma terceira linha e a linha
+                    passava de 100px (#178): a parcela troca o "Nova" pelo próprio selo, e a vinculada
+                    herda a categoria da série, então a categoria vira só o ícone e o selo encolhe
+                    com reticências em vez de empurrá-la para baixo.
+                  */}
+                  <div
+                    class={`flex items-center gap-x-1.5 gap-y-1 ${
+                      row.linkTo != null ? "flex-nowrap" : "flex-wrap"
+                    }`}
+                  >
+                    <span class="hf-num shrink-0 text-xs text-muted">{dayMonth(row.date)}</span>
                     {/*
                       Com estimativa candidata, o selo "Nova" é o próprio seletor (o texto é desenho
                       e o <select> transparente por cima recebe o toque): o seletor em linha própria
@@ -844,7 +855,7 @@ export function ImportSheet({
                     */}
                     {row.installment === null && !row.existing && linkable.length > 0 ? (
                       <span
-                        class={`relative inline-flex h-[22px] max-w-full items-center gap-1 rounded-full px-2.5 text-xs font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                        class={`relative inline-flex h-[22px] max-w-full min-w-0 items-center gap-1 rounded-full px-2.5 text-xs font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
                           linked !== null
                             ? "bg-accent-900 text-accent-200"
                             : "bg-income/[0.16] text-income-fg"
@@ -853,7 +864,16 @@ export function ImportSheet({
                         {linked !== null && <Icon name="check" size={12} class="shrink-0" />}
                         <span class="min-w-0 truncate">
                           {linked !== null
-                            ? `confirma ${linked.description} · ${periodLabel(linked.occurredOn.slice(0, 7))}`
+                            ? `confirma ${linked.description} · ${
+                                // Sem o ano quando é o mesmo da linha: no selo de 360px era o
+                                // que cortava ("Nov 20…"), e o mês já diz qual ocorrência é.
+                                linked.occurredOn.slice(0, 4) === row.date.slice(0, 4)
+                                  ? periodLabel(linked.occurredOn.slice(0, 7)).replace(
+                                      / \d{4}$/,
+                                      "",
+                                    )
+                                  : periodLabel(linked.occurredOn.slice(0, 7))
+                              }`
                             : row.maybe
                               ? "Vincular estimativa"
                               : "Nova"}
@@ -877,23 +897,30 @@ export function ImportSheet({
                       </span>
                     ) : (
                       !row.existing &&
-                      !row.maybe && (
+                      !row.maybe &&
+                      row.installment === null && (
                         <span class="inline-flex h-[22px] items-center rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold text-income-fg">
                           Nova
                         </span>
                       )
                     )}
-                    {/* Antes da categoria: o selo é curto e a categoria, que é a larga, quebra por último. */}
+                    {/* Antes da categoria: o selo é curto e a categoria, que é a larga, quebra por último.
+                        Parcela é sempre nova (só linha nova vira série), então o selo toma o lugar do
+                        "Nova" e o leitor de tela ainda ouve as duas coisas. */}
                     {row.installment !== null && (
-                      <span class="inline-flex h-[22px] items-center gap-1 rounded-full bg-accent-900 px-2.5 text-xs font-semibold text-accent-200">
+                      <span class="inline-flex h-[22px] shrink-0 items-center gap-1 rounded-full bg-accent-900 px-2.5 text-xs font-semibold text-accent-200">
                         <Icon name="repeat" size={12} />
+                        {!row.existing && !row.maybe && <span class="sr-only">Nova, parcela </span>}
                         {row.installment.k}/{row.installment.n}
                       </span>
                     )}
                     <label
-                      class="relative inline-flex h-7 max-w-[13rem] items-center gap-1.5 rounded-full
-                        bg-surface-2 pr-2.5 pl-1 text-[13px] font-semibold has-[:focus-visible]:outline-2
-                        has-[:focus-visible]:outline-accent"
+                      class={`relative inline-flex h-7 items-center rounded-full bg-surface-2 text-[13px]
+                        font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                          row.linkTo != null
+                            ? "w-7 shrink-0 justify-center"
+                            : "max-w-[13rem] gap-1.5 pr-2.5 pl-1"
+                        }`}
                     >
                       {category === null ? (
                         <DashedTile size={20} iconSize={12} />
@@ -914,8 +941,11 @@ export function ImportSheet({
                         onChange={(event) =>
                           patch(index, { categoryId: event.currentTarget.value || null })
                         }
-                        class="min-w-0 appearance-none bg-transparent pr-5 text-[13px] font-semibold
-                          text-fg outline-none"
+                        class={
+                          row.linkTo != null
+                            ? "absolute inset-0 size-full appearance-none opacity-0"
+                            : "min-w-0 appearance-none bg-transparent pr-5 text-[13px] font-semibold text-fg outline-none"
+                        }
                       >
                         <option value="">Sem categoria</option>
                         {categories.map((item) => (
@@ -924,11 +954,13 @@ export function ImportSheet({
                           </option>
                         ))}
                       </select>
-                      <Icon
-                        name="caret-down"
-                        size={14}
-                        class="pointer-events-none absolute right-2.5 text-muted"
-                      />
+                      {row.linkTo == null && (
+                        <Icon
+                          name="caret-down"
+                          size={14}
+                          class="pointer-events-none absolute right-2.5 text-muted"
+                        />
+                      )}
                     </label>
                     {row.note !== null &&
                       (row.existing || row.maybe ? (
