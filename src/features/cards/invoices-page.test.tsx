@@ -159,6 +159,24 @@ describe("InvoicesPage: pagamento", () => {
     expect(screen.getByRole("radio", { name: "Ago · vencida" })).toBeDefined();
   });
 
+  it("Pagar fatura é o botão primário e a nota da estimativa não é laranja (FAT-2)", () => {
+    comStore();
+    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
+    const pagar = screen.getByRole("button", { name: "Pagar fatura" });
+    expect(pagar.className).toContain("bg-highlight");
+    expect(pagar.className).not.toMatch(/(^| )bg-surface-2/);
+    fireEvent.click(screen.getByRole("radio", { name: "Nov · aberta" }));
+    const nota = screen.getByTestId("invoice-estimate");
+    expect(nota.className).toContain("text-muted");
+    expect(nota.className).not.toContain("warning");
+  });
+
+  it("a compra mostra a data antes da categoria, que é o que a linha corta primeiro (FAT-2)", () => {
+    comStore();
+    const linha = screen.getByText(/Sem categoria/);
+    expect(linha.textContent).toMatch(/^.+, \d{1,2} \S+ · Sem categoria$/);
+  });
+
   it("registra o pagamento em três etapas, com o total preenchido e a prévia", async () => {
     const store = comStore();
     fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));

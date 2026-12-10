@@ -94,8 +94,9 @@ function PurchaseRow({
         <span class="line-clamp-2 block text-[15px] font-medium break-words">
           {item.description}
         </span>
+        {/* A data vem antes: se a linha cortar, corta o nome da categoria, não o dia da compra. */}
         <span class="mt-0.5 block truncate text-[13px] text-muted">
-          {category?.name ?? "Sem categoria"} · {shortDate(item.occurredOn, today)}
+          {shortDate(item.occurredOn, today)} · {category?.name ?? "Sem categoria"}
         </span>
       </span>
       <span class={`hf-num shrink-0 text-[15px] font-semibold ${refund ? "text-income-fg" : ""}`}>
@@ -280,7 +281,7 @@ export function InvoicesPage({
               </div>
               {/* O valor aberto muda a cada compra e ainda não é o que o banco fecha. */}
               {invoice.status === "open" && (
-                <p data-testid="invoice-estimate" class="text-[13px] text-warning-fg">
+                <p data-testid="invoice-estimate" class="text-[13px] text-muted">
                   Estimativa, pode mudar até o fechamento
                 </p>
               )}
@@ -318,12 +319,7 @@ export function InvoicesPage({
                 </div>
               )}
               {store !== undefined && invoice.status !== "paid" && invoice.totalMinor > 0 && (
-                <Button
-                  variant="secondary"
-                  icon="check"
-                  iconSide="left"
-                  onClick={() => setPaying(true)}
-                >
+                <Button icon="check" iconSide="left" onClick={() => setPaying(true)}>
                   Pagar fatura
                 </Button>
               )}
