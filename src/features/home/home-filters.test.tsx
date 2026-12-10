@@ -224,9 +224,6 @@ describe("importar na Início", () => {
 });
 
 describe("filtros", () => {
-  const sheetSubtitle = () =>
-    screen.getByText(/^(Tipo( e pessoa)?|Categoria|Forma de pagamento)$/, { selector: "p" });
-
   it("'Ver N lançamentos' é o primário já na etapa 1: filtrar só por tipo não passa pelas outras", () => {
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
@@ -250,44 +247,14 @@ describe("filtros", () => {
     expect(rows()).toHaveLength(2);
   });
 
-  it("o subtítulo diz só 'Tipo' com um perfil, e 'Tipo e pessoa' com mais de um", () => {
+  it("o titulo e fixo: o nome da etapa nao vira subtitulo, so aria-label do Progress (#179, TRV-5)", () => {
     renderHome();
     fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
-    expect(sheetSubtitle().textContent).toBe("Tipo");
-    cleanup();
-
-    const duas = {
-      ...state,
-      users: {
-        u1: { ...ALIVE, id: "u1", name: "Ana", color: "sky" as const, avatar: null },
-        u2: { ...ALIVE, id: "u2", name: "Beto", color: "rose" as const, avatar: null },
-      },
-    };
-    render(
-      <HomePage
-        items={Object.values(state.transactions)}
-        state={duas}
-        profile={null}
-        today="2026-09-20"
-        hour={10}
-        onCompose={vi.fn()}
-        onImport={vi.fn()}
-        onEdit={vi.fn()}
-        onConfirm={vi.fn()}
-        onOpenProfile={vi.fn()}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
-    expect(sheetSubtitle().textContent).toBe("Tipo e pessoa");
-  });
-
-  it("as etapas seguintes têm título no singular", () => {
-    renderHome();
-    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(screen.queryByText(/^(Tipo e pessoa|Forma de pagamento)$/, { selector: "p" })).toBeNull();
+    expect(screen.queryByText("Tipo", { selector: "p" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    expect(sheetSubtitle().textContent).toBe("Categoria");
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    expect(sheetSubtitle().textContent).toBe("Forma de pagamento");
+    expect(screen.queryByText("Categoria", { selector: "p" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Categoria" })).toBeDefined();
   });
 
   it("com Despesas a etapa 2 não oferece categoria só de receita, e com Receitas não oferece despesa", () => {

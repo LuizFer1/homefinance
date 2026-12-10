@@ -54,7 +54,7 @@ describe("HomePage · saudação (INI-7)", () => {
     expect(periodo?.textContent).toBe("Bom dia, ");
     expect(periodo?.className).toContain("block");
     expect(nome?.textContent).toBe("Luiz Fernando");
-    expect(nome?.className).toContain("block");
+    expect(nome?.className).toContain("line-clamp-2");
     expect(titulo.textContent).toBe("Bom dia, Luiz Fernando");
   });
 
