@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_APP_STATE } from "../model/app-state";
 import type { Category } from "../model/category";
 import { ALIVE, DELETED_AT } from "../model/row.fake";
-import { emergencyTarget, essentialCost, findEssentialCategoryIds } from "./essential";
+import {
+  emergencyTarget,
+  essentialCost,
+  findEssentialCategoryIds,
+  hasClosedMonth,
+} from "./essential";
 import { reserve, stateOf, tx } from "./fixtures.fake";
 
 const cat = (id: string, name: string, extra: Partial<Category> = {}): Category => ({
@@ -119,5 +124,22 @@ describe("emergencyTarget", () => {
     const r = reserve("E", { kind: "emergency", multiple: 6, essentialCategoryIds: [] });
     expect(emergencyTarget(stateOf({}), r, today)).toBeNull();
     expect(emergencyTarget(state, r, today)).toBeNull();
+  });
+});
+
+describe("hasClosedMonth", () => {
+  it("só lançamentos do mês atual: não há mês fechado, e o custo também não sai", () => {
+    const state = stateOf({ transactions: [tx("T1", "expense", 10_000, "2026-10-02", "MOR")] });
+    expect(hasClosedMonth(state, "2026-10-15")).toBe(false);
+    expect(essentialCost(state, ["MOR"], "2026-10-15")).toBeNull();
+  });
+
+  it("com lançamento em mês anterior, há mês fechado", () => {
+    const state = stateOf({ transactions: [tx("T1", "expense", 10_000, "2026-09-30", "MOR")] });
+    expect(hasClosedMonth(state, "2026-10-15")).toBe(true);
+  });
+
+  it("sem lançamento nenhum, não há", () => {
+    expect(hasClosedMonth(stateOf({}), "2026-10-15")).toBe(false);
   });
 });

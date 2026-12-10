@@ -692,6 +692,7 @@ function AppContent({
         onDeposit={(id) => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
         onWithdraw={(id) => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
         onEdit={(id) => setReserveForm({ id, initialKind: "emergency" })}
+        business={activeBook === "business"}
         onCreateEmergency={(multiple, essentialOverrideMinor) => {
           void reserves
             .create(

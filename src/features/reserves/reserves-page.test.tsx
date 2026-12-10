@@ -202,6 +202,59 @@ describe("ReservesPage", () => {
   });
 });
 
+describe("ReservesPage — vazio explica o custo essencial (RSV-9)", () => {
+  afterEach(cleanup);
+
+  const LIST = "Moradia, Alimentação, Transporte, Contas e Saúde";
+
+  it("a régua tem título", () => {
+    render(<ReservesPage state={stateOf({})} today="2026-09-20" {...noop} />);
+    expect(screen.getByText("Meses de gasto essencial guardados")).toBeDefined();
+  });
+
+  it("com custo pelos lançamentos, diz de quais categorias e que só entram meses fechados", () => {
+    render(<ReservesPage state={ONLY_TRANSACTIONS} today="2026-09-20" {...noop} />);
+    expect(
+      screen.getByText(
+        `Calculamos pelo que você gastou em ${LIST} nos meses já fechados; o mês atual fica de fora.`,
+      ),
+    ).toBeDefined();
+  });
+
+  it("só lançamentos do mês atual: explica que ainda não há mês fechado, não importa quantos", () => {
+    const state = stateOf({
+      transactions: Array.from({ length: 31 }, (_, i) =>
+        tx(`c${i}`, "expense", 10_000, "2026-09-05", MOR),
+      ),
+    });
+    render(<ReservesPage state={withCategory(state)} today="2026-09-20" {...noop} />);
+    expect(screen.getByText(/ainda não há um mês fechado, então digite o valor/)).toBeDefined();
+    expect(screen.getByLabelText("Quanto você gasta com o essencial por mês?")).toBeDefined();
+  });
+
+  it("mês fechado sem gasto essencial: o motivo é outro", () => {
+    const state = stateOf({
+      transactions: [tx("x1", "expense", 50_000, "2026-05-05", "OUTRA")],
+    });
+    render(<ReservesPage state={state} today="2026-09-20" {...noop} />);
+    expect(
+      screen.getByText(`Não há gastos em ${LIST} nos meses já fechados, então digite o valor.`),
+    ).toBeDefined();
+    expect(screen.queryByText(/ainda não há um mês fechado/)).toBeNull();
+  });
+
+  it("conta comercial: texto e pergunta do negócio, sem a lista da casa", () => {
+    render(<ReservesPage state={stateOf({})} today="2026-09-20" {...noop} business />);
+    expect(screen.getByText(/segura o negócio num imprevisto/)).toBeDefined();
+    expect(screen.queryByText(/um mês sem renda/)).toBeNull();
+    expect(screen.getByLabelText("Quanto o negócio gasta por mês para funcionar?")).toBeDefined();
+    expect(
+      screen.getByText(/As categorias essenciais da casa não valem para o negócio/),
+    ).toBeDefined();
+    expect(screen.queryByText(new RegExp(LIST))).toBeNull();
+  });
+});
+
 describe("ReservesPage — bordas", () => {
   afterEach(cleanup);
 

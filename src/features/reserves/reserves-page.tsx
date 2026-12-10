@@ -13,6 +13,7 @@ import {
   emergencyTarget,
   essentialCost,
   findEssentialCategoryIds,
+  hasClosedMonth,
 } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
 import { Icon } from "../icons/icon";
@@ -35,6 +36,8 @@ export interface ReservesPageProps {
   onEdit: (id: Ulid) => void;
   /** Estado vazio: cria a emergência direto com o múltiplo escolhido (e o custo manual, se houver). */
   onCreateEmergency: (multiple: EmergencyMultiple, essentialOverrideMinor: number | null) => void;
+  /** Conta comercial ativa: o estado vazio fala do negócio, não da casa. */
+  business?: boolean;
 }
 
 interface RowProps {
@@ -257,6 +260,7 @@ export function ReservesPage({
   onWithdraw,
   onEdit,
   onCreateEmergency,
+  business = false,
 }: ReservesPageProps) {
   const emergency = emergencyOf(state);
   // `listReserves` traz a emergência na frente; as caixinhas são o resto.
@@ -283,6 +287,8 @@ export function ReservesPage({
           costMinor={usableCost}
           onCreateEmergency={onCreateEmergency}
           onCreateGoal={() => onNew("goal")}
+          business={business}
+          hasClosedMonth={hasClosedMonth(state, today)}
         />
       ) : (
         <div class="mt-5 flex flex-col gap-4">
