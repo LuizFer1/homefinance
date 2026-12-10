@@ -197,7 +197,9 @@ export function UpcomingList({
               )}
               <DatePill date={item.date} next={index === 0} sheet={sheet} />
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-medium">{item.description}</span>
+                <span class="line-clamp-2 block text-[15px] font-medium break-words">
+                  {item.description}
+                </span>
                 <span class="block text-[13px] text-muted">
                   {method === null ? shortDate(item.date, today) : method}
                   {item.estimated ? (

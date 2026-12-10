@@ -89,7 +89,11 @@ function PurchaseRow({
         iconSize={20}
       />
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[15px] font-medium">{item.description}</span>
+        {/* Duas linhas, como na lista do Início: o valor com sinal e centavos ao lado cortava a
+            descrição em 12 a 15 letras (#162). */}
+        <span class="line-clamp-2 block text-[15px] font-medium break-words">
+          {item.description}
+        </span>
         <span class="mt-0.5 block truncate text-[13px] text-muted">
           {category?.name ?? "Sem categoria"} · {shortDate(item.occurredOn, today)}
         </span>
