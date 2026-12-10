@@ -138,7 +138,7 @@ describe("ImportSheet", () => {
         .getByRole("list", { name: "Etapas" })
         .querySelector("[aria-current='step']")
         ?.getAttribute("aria-label");
-    const titulo = () => screen.getByText("Importar extrato ou fatura");
+    const titulo = () => screen.getByText("Importar fatura ou extrato");
 
     it("a escolha tem Progress de três etapas, título fixo e Escolher PDF no rodapé com Cancelar", () => {
       const { onClose } = renderSheet(vi.fn());

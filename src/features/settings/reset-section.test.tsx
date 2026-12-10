@@ -9,7 +9,7 @@ function digitar(valor: string) {
 }
 
 function botao() {
-  return screen.getByRole("button", { name: /resetar conta/i });
+  return screen.getByRole("button", { name: /apagar tudo deste aparelho/i });
 }
 
 describe("ResetSection", () => {

@@ -700,7 +700,7 @@ describe("navegacao", () => {
 });
 
 describe("modal de lançamento", () => {
-  it("reajustar a série é um modo do Ajustar recorrência: mesmo sheet, grava o reajuste", async () => {
+  it("reajustar a série é um modo do Ajustar repetição: mesmo sheet, grava o reajuste", async () => {
     const db = await cadastrado();
     const stores = buildStores(db);
     render(<App {...stores} today="2026-08-08" hour={9} />);
@@ -731,13 +731,13 @@ describe("modal de lançamento", () => {
     );
 
     await abrirEdicao("Aluguel");
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar repetição" }));
     await waitFor(() =>
-      expect(screen.getByRole("dialog", { name: "Ajustar recorrência" })).toBeDefined(),
+      expect(screen.getByRole("dialog", { name: "Ajustar repetição" })).toBeDefined(),
     );
     fireEvent.click(screen.getByRole("radio", { name: "Reajustar" }));
     // Nada de trocar de sheet no meio: o diálogo é o mesmo e o título não muda.
-    expect(screen.getByRole("dialog", { name: "Ajustar recorrência" })).toBeDefined();
+    expect(screen.getByRole("dialog", { name: "Ajustar repetição" })).toBeDefined();
     fireEvent.input(screen.getByLabelText("Valor novo"), { target: { value: "165000" } });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar reajuste" }));
@@ -747,7 +747,7 @@ describe("modal de lançamento", () => {
       expect(reajuste).toMatchObject({ amountMinor: 165_000 });
     });
     await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "Ajustar recorrência" })).toBeNull(),
+      expect(screen.queryByRole("dialog", { name: "Ajustar repetição" })).toBeNull(),
     );
   });
 
@@ -841,8 +841,8 @@ describe("modal de lançamento", () => {
 
     // Série variável abre o ajuste, mas não tem reajuste.
     await abrirEdicao("Conta de luz");
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar recorrência" }));
-    await screen.findByRole("dialog", { name: "Ajustar recorrência" });
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar repetição" }));
+    await screen.findByRole("dialog", { name: "Ajustar repetição" });
     expect(screen.queryByRole("radio", { name: "Reajustar" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
 
@@ -1228,10 +1228,10 @@ describe("perfil e reset nas configuracoes", () => {
     expect(await screen.findByText("Turquesa · Pixel da Ana")).toBeDefined();
   });
 
-  it("importar extrato ou fatura abre o dialogo de PDF", async () => {
+  it("importar fatura ou extrato abre o dialogo de PDF", async () => {
     await emAjustes();
-    fireEvent.click(await screen.findByRole("button", { name: /importar extrato ou fatura/i }));
-    expect(await screen.findByRole("dialog", { name: "Importar PDF" })).toBeDefined();
+    fireEvent.click(await screen.findByRole("button", { name: /importar fatura ou extrato/i }));
+    expect(await screen.findByRole("dialog", { name: "Importar fatura ou extrato" })).toBeDefined();
   });
 
   it("exporta os dados em duas etapas: aviso e depois o download", async () => {
@@ -1252,8 +1252,8 @@ describe("perfil e reset nas configuracoes", () => {
   it("abre a importacao em Seus dados, em duas etapas, sem gravar nada", async () => {
     await emAjustes();
 
-    fireEvent.click(screen.getByRole("button", { name: /^importar backup/i }));
-    const sheet = screen.getByRole("dialog", { name: "Importar dados" });
+    fireEvent.click(screen.getByRole("button", { name: /^restaurar backup/i }));
+    const sheet = screen.getByRole("dialog", { name: "Restaurar backup" });
 
     expect(within(sheet).getByLabelText("Escolher arquivo")).toBeDefined();
     expect(within(sheet).getByRole("list", { name: "Etapas" }).children).toHaveLength(2);
@@ -1265,11 +1265,10 @@ describe("perfil e reset nas configuracoes", () => {
     await emAjustes(onReset);
 
     // A zona de risco abre um sheet próprio; a confirmação mora nele.
-    fireEvent.click(screen.getByRole("button", { name: /resetar conta/i }));
-    const botao = within(screen.getByRole("dialog", { name: "Resetar conta" })).getByRole(
-      "button",
-      { name: /^resetar conta$/i },
-    );
+    fireEvent.click(screen.getByRole("button", { name: /apagar tudo deste aparelho/i }));
+    const botao = within(
+      screen.getByRole("dialog", { name: "Apagar tudo deste aparelho" }),
+    ).getByRole("button", { name: /^apagar tudo deste aparelho$/i });
     // O botão fica ativo, mas sem o texto exato o toque só explica o que falta.
     fireEvent.click(botao);
     expect(onReset).not.toHaveBeenCalled();
@@ -1286,10 +1285,10 @@ describe("perfil e reset nas configuracoes", () => {
       throw new Error("Banco bloqueado por outra aba");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /resetar conta/i }));
-    const sheet = within(screen.getByRole("dialog", { name: "Resetar conta" }));
+    fireEvent.click(screen.getByRole("button", { name: /apagar tudo deste aparelho/i }));
+    const sheet = within(screen.getByRole("dialog", { name: "Apagar tudo deste aparelho" }));
     fireEvent.input(screen.getByLabelText(/digite apagar/i), { target: { value: "APAGAR" } });
-    fireEvent.click(sheet.getByRole("button", { name: /^resetar conta$/i }));
+    fireEvent.click(sheet.getByRole("button", { name: /^apagar tudo deste aparelho$/i }));
 
     expect((await sheet.findByRole("alert")).textContent).toContain(
       "Banco bloqueado por outra aba",

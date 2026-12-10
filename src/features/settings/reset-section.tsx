@@ -30,7 +30,7 @@ const CONFIRMATION = "APAGAR";
 export function ResetSection({ onReset, onClose }: ResetSectionProps) {
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  // Tocou em "Resetar conta" sem o texto exato: o erro mora sob o campo e some quando ele
+  // Tocou em "Apagar tudo deste aparelho" sem o texto exato: o erro mora sob o campo e some quando ele
   // é corrigido. O botão fica ativo (um botão mudo não explica nada); apagar só acontece
   // com o texto exato, conferido aqui e não pelo estado do botão.
   const [blocked, setBlocked] = useState(false);
@@ -95,7 +95,7 @@ export function ResetSection({ onReset, onClose }: ResetSectionProps) {
           Cancelar
         </Button>
         <Button variant="danger" onClick={handleReset} class="flex-1">
-          Resetar conta
+          Apagar tudo deste aparelho
         </Button>
       </div>
     </div>

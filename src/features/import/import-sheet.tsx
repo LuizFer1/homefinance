@@ -407,7 +407,7 @@ export function ImportSheet({
   // a revisão sem arquivo nem voltar de um resumo que já gravou.
   const header = (subtitle: string | undefined, current: number) => (
     <>
-      <SheetHeader title="Importar extrato ou fatura" subtitle={subtitle} onClose={onClose} />
+      <SheetHeader title="Importar fatura ou extrato" subtitle={subtitle} onClose={onClose} />
       <div class="mt-5">
         <Progress
           steps={IMPORT_STEPS}

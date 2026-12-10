@@ -257,7 +257,7 @@ export function SettingsPage({
           <span class="min-w-0 flex-1">
             <span class={TITLE}>Orçamento por categoria</span>
             <span class={SUB}>
-              {budgetCount} {budgetCount === 1 ? "meta" : "metas"} · valem todo mês
+              {budgetCount} {budgetCount === 1 ? "limite" : "limites"} · valem todo mês
             </span>
           </span>
           <Chevron />
@@ -276,7 +276,7 @@ export function SettingsPage({
         {onImportPdf !== undefined && (
           <button type="button" class={TAPPABLE} onClick={onImportPdf}>
             <SettingsTile icon="file-text" />
-            <span class="min-w-0 flex-1 text-[15px] font-medium">Importar extrato ou fatura</span>
+            <span class="min-w-0 flex-1 text-[15px] font-medium">Importar fatura ou extrato</span>
             <span class={COUNT}>PDF</span>
             <Chevron />
           </button>
@@ -292,7 +292,7 @@ export function SettingsPage({
         <button type="button" class={TAPPABLE} onClick={() => setImporting(true)}>
           <SettingsTile icon="upload-simple" />
           <span class="min-w-0 flex-1">
-            <span class={TITLE}>Importar backup</span>
+            <span class={TITLE}>Restaurar backup</span>
             <span class={SUB}>Restaura um arquivo exportado, sem apagar o que já está aqui.</span>
           </span>
           <Chevron />
@@ -320,8 +320,8 @@ export function SettingsPage({
         <button type="button" class={TAPPABLE} onClick={() => setResetting(true)}>
           <SettingsTile icon="trash" danger />
           <span class="min-w-0 flex-1">
-            <span class={`${TITLE} text-danger-fg`}>Resetar conta</span>
-            <span class={SUB}>Apaga tudo deste aparelho. Pede confirmação.</span>
+            <span class={`${TITLE} text-danger-fg`}>Apagar tudo deste aparelho</span>
+            <span class={SUB}>Sem desfazer. Pede confirmação.</span>
           </span>
           <Chevron />
         </button>
@@ -346,7 +346,7 @@ export function SettingsPage({
         )}
       </Modal>
 
-      <Modal open={importing} title="Importar dados" onClose={() => setImporting(false)}>
+      <Modal open={importing} title="Restaurar backup" onClose={() => setImporting(false)}>
         {importing && (
           <ImportSheet
             onPrepare={onImportPrepare}
@@ -356,10 +356,14 @@ export function SettingsPage({
         )}
       </Modal>
 
-      <Modal open={resetting} title="Resetar conta" onClose={() => setResetting(false)}>
+      <Modal
+        open={resetting}
+        title="Apagar tudo deste aparelho"
+        onClose={() => setResetting(false)}
+      >
         {resetting && (
           <>
-            <SheetHeader title="Resetar conta" onClose={() => setResetting(false)} />
+            <SheetHeader title="Apagar tudo deste aparelho" onClose={() => setResetting(false)} />
             <ResetSection onReset={onReset} onClose={() => setResetting(false)} />
           </>
         )}

@@ -64,11 +64,11 @@ describe("SettingsPage", () => {
 
   it("plurais certos de metas e cartoes", () => {
     montar({ budgetCount: 1, cardCount: 1 });
-    expect(screen.getByText("1 meta · valem todo mês")).toBeTruthy();
+    expect(screen.getByText("1 limite · valem todo mês")).toBeTruthy();
     expect(screen.getByText("1 cartão")).toBeTruthy();
     cleanup();
     montar({ budgetCount: 5, cardCount: 2 });
-    expect(screen.getByText("5 metas · valem todo mês")).toBeTruthy();
+    expect(screen.getByText("5 limites · valem todo mês")).toBeTruthy();
     expect(screen.getByText("2 cartões")).toBeTruthy();
   });
 
@@ -138,9 +138,9 @@ describe("SettingsPage", () => {
   it("a linha de PDF chama onImportPdf", () => {
     const onImportPdf = vi.fn();
     montar({ onImportPdf });
-    fireEvent.click(screen.getByRole("button", { name: /importar extrato ou fatura/i }));
+    fireEvent.click(screen.getByRole("button", { name: /importar fatura ou extrato/i }));
     expect(onImportPdf).toHaveBeenCalledOnce();
     expect(screen.getByText("Exportar dados")).toBeTruthy();
-    expect(screen.getByText("Importar backup")).toBeTruthy();
+    expect(screen.getByText("Restaurar backup")).toBeTruthy();
   });
 });

@@ -291,8 +291,8 @@ export function OnboardingWizard({ onComplete, processFile }: OnboardingWizardPr
               <div class={`${NOTE} mt-[22px]`}>
                 <Icon name="lock-simple" size={20} class="mt-0.5 shrink-0 text-accent" />
                 <p>
-                  <b class="font-semibold text-fg">Fica só neste aparelho.</b> Sem conta, sem e-mail
-                  e sem senha. Você pode mudar depois.
+                  <b class="font-semibold text-fg">Fica só neste aparelho.</b> Sem cadastro, sem
+                  e-mail e sem senha. Você pode mudar depois.
                 </p>
               </div>
             </>

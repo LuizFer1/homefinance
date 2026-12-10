@@ -194,7 +194,7 @@ const RESERVE_LIST: ReserveView = { kind: "list" };
 
 /** Nome do sheet de ajuste da série: compra parcelada não é "recorrência" para quem a lê. */
 function seriesTitle(series: Recurrence | undefined): string {
-  return series?.installments != null ? "Ajustar parcelas" : "Ajustar recorrência";
+  return series?.installments != null ? "Ajustar parcelas" : "Ajustar repetição";
 }
 
 function reserveSheetTitle(sheet: ReserveSheet | null): string {
@@ -1029,7 +1029,11 @@ function AppContent({
           </div>
         )}
 
-      <Modal open={importing} title="Importar PDF" onClose={() => setImporting(false)}>
+      <Modal
+        open={importing}
+        title="Importar fatura ou extrato"
+        onClose={() => setImporting(false)}
+      >
         {/* Montada só enquanto aberta: fechar descarta a revisão pela metade. */}
         {importing && (
           <ImportSheet

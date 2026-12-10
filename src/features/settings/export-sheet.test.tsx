@@ -38,7 +38,7 @@ describe("ExportSheet", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByText("homefinance-2026-10-21.json")).toBeTruthy();
-    expect(screen.getByText("Metas por categoria")).toBeTruthy();
+    expect(screen.getByText("Limites por categoria")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /baixar arquivo/i }));
     await waitFor(() => expect(screen.getByRole("status")).toBeTruthy());

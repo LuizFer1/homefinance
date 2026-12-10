@@ -285,7 +285,7 @@ export function ReservesPage({
       ) : (
         <div class="mt-5 flex flex-col gap-4">
           <section
-            aria-label="Total separado"
+            aria-label="Guardado nas reservas"
             class="relative flex flex-col gap-4 overflow-hidden rounded-[24px] bg-highlight p-5 text-on-highlight"
           >
             <svg
@@ -301,7 +301,7 @@ export function ReservesPage({
               />
             </svg>
             <div class="relative">
-              <h2 class="text-sm font-medium text-on-highlight-muted">Total separado</h2>
+              <h2 class="text-sm font-medium text-on-highlight-muted">Guardado nas reservas</h2>
               <p class="mt-1.5">
                 <Money
                   minor={total}

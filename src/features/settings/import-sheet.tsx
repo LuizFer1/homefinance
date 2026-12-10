@@ -119,13 +119,13 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
       if (cause instanceof StaleRowsError) {
         // O banco mudou depois da leitura: a prévia está velha. Nada foi gravado.
         setProblem(
-          "Os dados mudaram em outra aba ou no sync. Nada foi importado. Escolha o arquivo de novo para recalcular a prévia.",
+          "Os dados mudaram em outra aba ou na sincronização. Nada foi restaurado. Escolha o arquivo de novo para recalcular a prévia.",
         );
         setPlan(null);
         setDir("back");
         setStep("Arquivo");
       } else {
-        setProblem(`Não foi possível importar. ${describeError(cause)}`);
+        setProblem(`Não foi possível restaurar. ${describeError(cause)}`);
       }
     } finally {
       setBusy(false);
@@ -138,7 +138,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
 
   return (
     <div class="flex flex-col">
-      <SheetHeader title="Importar dados" onClose={onClose} />
+      <SheetHeader title="Restaurar backup" onClose={onClose} />
 
       <div class="mt-5">
         <Progress
@@ -150,7 +150,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
       </div>
 
       <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{step === "Arquivo" ? "Escolha o arquivo" : "Prévia da importação"}</h3>
+        <h3 class={LABEL}>{step === "Arquivo" ? "Escolha o arquivo" : "Prévia da restauração"}</h3>
         <div class="flex gap-1">
           <button
             type="button"
@@ -189,7 +189,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
                 <p class="text-[15px] font-semibold">Arquivo gerado em Exportar</p>
                 <p class="mt-2 text-sm leading-normal text-muted text-pretty">
                   Escolha o arquivo JSON do HomeFinance. Nada é gravado antes de você conferir a
-                  prévia e confirmar. Importar não apaga o que já está neste aparelho: só entra o
+                  prévia e confirmar. Restaurar não apaga o que já está neste aparelho: só entra o
                   que o arquivo tem de novo ou de mais recente.
                 </p>
               </div>
@@ -215,7 +215,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
               )}
               {done !== null && (
                 <p role="status" class="mt-3 text-sm text-income-fg">
-                  {plural(done, "item importado", "itens importados")}.
+                  {plural(done, "item restaurado", "itens restaurados")}.
                 </p>
               )}
               {problem !== null && (
@@ -308,7 +308,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
             disabled={busy || plan.total === 0}
             onClick={run}
           >
-            {plan.total === 0 ? "Nada para importar" : "Importar"}
+            {plan.total === 0 ? "Nada para restaurar" : "Restaurar"}
           </Button>
         )}
       </SheetFooter>

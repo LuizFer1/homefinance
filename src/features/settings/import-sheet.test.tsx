@@ -56,17 +56,17 @@ describe("ImportSheet", () => {
 
     choose();
 
-    expect(await screen.findByText("Prévia da importação")).toBeTruthy();
-    expect(screen.getByText("Metas por categoria")).toBeTruthy();
+    expect(await screen.findByText("Prévia da restauração")).toBeTruthy();
+    expect(screen.getByText("Limites por categoria")).toBeTruthy();
     expect(screen.getByText("3 novas")).toBeTruthy();
     expect(screen.queryByText(/ignoradas|apagadas|atualizadas/)).toBeNull();
     expect(screen.getByText(/2 já estavam aqui/)).toBeTruthy();
     expect(onApply).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Importar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restaurar" }));
 
     await waitFor(() => expect(onApply).toHaveBeenCalledOnce());
-    expect((await screen.findByRole("status")).textContent).toMatch(/3 itens importados/);
+    expect((await screen.findByRole("status")).textContent).toMatch(/3 itens restaurados/);
   });
 
   it("lista so os tipos que mudam, com genero certo, e nao mostra zeros", async () => {
@@ -79,7 +79,7 @@ describe("ImportSheet", () => {
 
     expect(await screen.findByText("Perfis")).toBeTruthy();
     expect(screen.getByText("1 novo · 1 atualizado")).toBeTruthy();
-    expect(screen.getByText("Metas por categoria")).toBeTruthy();
+    expect(screen.getByText("Limites por categoria")).toBeTruthy();
     expect(screen.queryByText("Categorias")).toBeNull();
     expect(screen.queryByText(/0 novas|0 atualizadas|0 apagadas/)).toBeNull();
     expect(screen.getByText(/7 já estavam aqui/)).toBeTruthy();
@@ -100,7 +100,7 @@ describe("ImportSheet", () => {
     choose();
 
     const button = (await screen.findByRole("button", {
-      name: /nada para importar/i,
+      name: /nada para restaurar/i,
     })) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
   });
@@ -109,7 +109,7 @@ describe("ImportSheet", () => {
     open({ apply: () => Promise.reject(new StaleRowsError()) });
 
     choose();
-    fireEvent.click(await screen.findByRole("button", { name: "Importar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restaurar" }));
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/mudaram em outra aba/);
     expect(screen.getByText("Escolha o arquivo")).toBeTruthy();
