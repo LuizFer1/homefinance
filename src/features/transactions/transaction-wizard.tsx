@@ -772,7 +772,8 @@ export function TransactionWizard({
                     text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
                   >
                     <Icon name="repeat" size={14} />
-                    Ajustar repetição
+                    {/* O sheet que abre se chama "Ajustar parcelas" numa compra parcelada. */}
+                    {installment != null ? "Ajustar parcelas" : "Ajustar repetição"}
                   </button>
                 </div>
               )}
