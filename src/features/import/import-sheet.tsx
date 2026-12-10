@@ -833,9 +833,60 @@ export function ImportSheet({
                   </div>
                   <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                     <span class="hf-num text-xs text-muted">{dayMonth(row.date)}</span>
-                    {!row.existing && !row.maybe && (
-                      <span class="inline-flex h-[22px] items-center rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold text-income-fg">
-                        Nova
+                    {/*
+                      Com estimativa candidata, o selo "Nova" é o próprio seletor (o texto é desenho
+                      e o <select> transparente por cima recebe o toque): o seletor em linha própria
+                      acrescentava uns 36px a cada linha e a revisão passava de 110px (#178). Sem
+                      candidata ou sendo parcela, segue o selo de sempre. Só avulsa vincula (parcela vira repetição
+                      própria); a sugestão já vem marcada quando há uma candidata só, e o seletor é o
+                      caminho manual e o jeito de desfazer.
+                    */}
+                    {row.installment === null && !row.existing && linkable.length > 0 ? (
+                      <span
+                        class={`relative inline-flex h-[22px] max-w-full items-center gap-1 rounded-full px-2.5 text-xs font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent ${
+                          linked !== null
+                            ? "bg-accent-900 text-accent-200"
+                            : "bg-income/[0.16] text-income-fg"
+                        }`}
+                      >
+                        {linked !== null && <Icon name="check" size={12} class="shrink-0" />}
+                        <span class="min-w-0 truncate">
+                          {linked !== null
+                            ? `confirma ${linked.description} · ${periodLabel(linked.occurredOn.slice(0, 7))}`
+                            : row.maybe
+                              ? "Vincular estimativa"
+                              : "Nova"}
+                        </span>
+                        <Icon name="caret-down" size={10} class="shrink-0" />
+                        <select
+                          aria-label={`Estimativa que ${row.description} confirma`}
+                          value={row.linkTo ?? ""}
+                          onChange={(event) => link(index, event.currentTarget.value || null)}
+                          class="absolute inset-0 size-full cursor-pointer opacity-0"
+                        >
+                          <option value="">Lançamento novo</option>
+                          {linkable.map((estimate) => (
+                            <option key={estimate.id} value={estimate.id}>
+                              Confirma {estimate.description} ·{" "}
+                              {periodLabel(estimate.occurredOn.slice(0, 7))} · ~
+                              {brl(estimate.amountMinor)}
+                            </option>
+                          ))}
+                        </select>
+                      </span>
+                    ) : (
+                      !row.existing &&
+                      !row.maybe && (
+                        <span class="inline-flex h-[22px] items-center rounded-full bg-income/[0.16] px-2.5 text-xs font-semibold text-income-fg">
+                          Nova
+                        </span>
+                      )
+                    )}
+                    {/* Antes da categoria: o selo é curto e a categoria, que é a larga, quebra por último. */}
+                    {row.installment !== null && (
+                      <span class="inline-flex h-[22px] items-center gap-1 rounded-full bg-accent-900 px-2.5 text-xs font-semibold text-accent-200">
+                        <Icon name="repeat" size={12} />
+                        {row.installment.k}/{row.installment.n}
                       </span>
                     )}
                     <label
@@ -878,12 +929,6 @@ export function ImportSheet({
                         class="pointer-events-none absolute right-2.5 text-muted"
                       />
                     </label>
-                    {row.installment !== null && (
-                      <span class="inline-flex h-[22px] items-center gap-1 rounded-full bg-accent-900 px-2.5 text-xs font-semibold text-accent-200">
-                        <Icon name="repeat" size={12} />
-                        {row.installment.k}/{row.installment.n}
-                      </span>
-                    )}
                     {row.note !== null &&
                       (row.existing || row.maybe ? (
                         <span class="inline-flex h-[22px] items-center rounded-full bg-surface-2 px-2.5 text-xs font-semibold">
@@ -893,38 +938,6 @@ export function ImportSheet({
                         <span class="text-xs text-muted">{row.note}</span>
                       ))}
                   </div>
-                  {/*
-                    Só avulsa: parcela vira repetição própria. A sugestão já vem
-                    marcada quando há uma candidata só; o seletor é o caminho
-                    manual e o jeito de desfazer.
-                  */}
-                  {row.installment === null && !row.existing && linkable.length > 0 && (
-                    <div class="flex flex-wrap items-center gap-2">
-                      <select
-                        aria-label={`Estimativa que ${row.description} confirma`}
-                        value={row.linkTo ?? ""}
-                        onChange={(event) => link(index, event.currentTarget.value || null)}
-                        class="h-8 max-w-[15rem] rounded-full bg-surface-2 px-3 text-[13px]
-                          font-semibold text-fg"
-                      >
-                        <option value="">Lançamento novo</option>
-                        {linkable.map((estimate) => (
-                          <option key={estimate.id} value={estimate.id}>
-                            Confirma {estimate.description} ·{" "}
-                            {periodLabel(estimate.occurredOn.slice(0, 7))} · ~
-                            {brl(estimate.amountMinor)}
-                          </option>
-                        ))}
-                      </select>
-                      {linked !== null && (
-                        <span class="inline-flex items-center gap-1 text-xs text-accent-300">
-                          <Icon name="check" size={12} />
-                          confirma {linked.description} ·{" "}
-                          {periodLabel(linked.occurredOn.slice(0, 7))}
-                        </span>
-                      )}
-                    </div>
-                  )}
                 </div>
               </li>
             );
