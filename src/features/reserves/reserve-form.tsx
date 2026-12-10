@@ -34,7 +34,7 @@ import { Toggle } from "../ui/toggle";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { AccentIconBox } from "./accent-icon-box";
 import { EmergencyGoalCard } from "./emergency-goal-card";
-import { dayOfDate, deadlineLabel, monthName } from "./format";
+import { dayOfDate, deadlineLabel, EMERGENCY_LABEL, monthName } from "./format";
 import type { ReserveInput } from "./store";
 
 export interface ReserveFormProps {
@@ -389,8 +389,9 @@ export function ReserveForm({
       : emergency
         ? "Salvar reserva"
         : "Salvar caixinha";
+  // "Reserva de emergência" não cabe no título ao lado do fechar e do excluir.
   const title = emergency
-    ? "Reserva de emergência"
+    ? EMERGENCY_LABEL
     : editing === null
       ? "Nova caixinha"
       : "Editar caixinha";

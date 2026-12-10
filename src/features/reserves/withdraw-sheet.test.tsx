@@ -187,7 +187,7 @@ describe("WithdrawSheet", () => {
     const { onSubmit } = setup({ state });
     fireEvent.input(amount(), { target: { value: "10000" } });
     next();
-    fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Emergência/ }));
     fireEvent.click(screen.getByRole("button", { name: /Viagem de férias/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Carro" }));
     fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));

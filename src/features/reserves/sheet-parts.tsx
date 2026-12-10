@@ -1,13 +1,14 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import type { AppState } from "../../domain/model/app-state";
-import { EMERGENCY_NAME, type Reserve } from "../../domain/model/reserve";
+import type { Reserve } from "../../domain/model/reserve";
 import { actsAsEmergency, listReserves, reserveBalance } from "../../domain/reserves/balances";
 import { Icon } from "../icons/icon";
 import { LABEL } from "../ui/field";
 import { brl } from "../ui/money";
 import { IconTile } from "../ui/tile";
 import { AccentIconBox } from "./accent-icon-box";
+import { reserveLabel } from "./format";
 
 /**
  * "Guardar em" / "Retirar de": a reserva do sheet num cartão `surface-2`, com o
@@ -44,7 +45,7 @@ export function SheetSubtitle({
           />
         )}
         <span class="min-w-0 flex-1 truncate text-[15px] font-medium">
-          {isEmergency ? "Reserva de emergência" : reserve.name}
+          {reserveLabel(reserve, isEmergency)}
         </span>
         {balance !== undefined && (
           <span class="hf-num text-sm font-medium text-muted">{brl(balance)}</span>
@@ -96,7 +97,7 @@ export function ReservePicker({
   const [open, setOpen] = useState(false);
   const locked = lockedHint !== undefined;
   const options = listReserves(state);
-  const nameOf = (r: Reserve) => (actsAsEmergency(state, r) ? EMERGENCY_NAME : r.name);
+  const nameOf = (r: Reserve) => reserveLabel(r, actsAsEmergency(state, r));
   const balanceOf = (r: Reserve) => reserveBalance(state, r.id);
 
   return (

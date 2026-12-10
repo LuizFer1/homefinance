@@ -450,6 +450,12 @@ describe("ReserveForm: emergência", () => {
     );
   });
 
+  it("o título do sheet da emergência é 'Emergência', curto o bastante para não cortar", () => {
+    mount({ editing: EMERGENCY, initialKind: "emergency" });
+    expect(screen.getByRole("heading", { name: "Emergência" })).toBeDefined();
+    expect(screen.queryByText("Reserva de emergência")).toBeNull();
+  });
+
   it("editar emergência: só múltiplo e depósito mensal, e excluir com aviso", () => {
     const { onSubmit } = mount({ editing: EMERGENCY, initialKind: "emergency" });
     expect(etapas()).toEqual(["Meses", "Depósito"]);

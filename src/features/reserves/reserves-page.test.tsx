@@ -101,13 +101,20 @@ describe("ReservesPage", () => {
     expect(screen.getByTestId("reserves-emergency-total").className).not.toContain("truncate");
   });
 
+  it("o cartão da emergência com o nome padrão mostra 'Emergência', sem mudar o nome gravado", () => {
+    render(<ReservesPage state={STATE} today="2026-09-20" {...noop} />);
+    const open = screen.getByRole("button", { name: /^Emergência/ });
+    expect(open.textContent).toBe("Emergência");
+    expect(STATE.reserves[EMERGENCY_ID]?.name).toBe("Reserva de emergência");
+  });
+
   it("tocar na emergência abre o detalhe; Nova caixinha abre o formulário de caixinha", () => {
     const onOpen = vi.fn();
     const onNew = vi.fn();
     render(
       <ReservesPage state={STATE} today="2026-09-20" {...noop} onOpen={onOpen} onNew={onNew} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Emergência/ }));
     expect(onOpen).toHaveBeenCalledWith(EMERGENCY_ID);
     fireEvent.click(screen.getByRole("button", { name: "Nova caixinha" }));
     expect(onNew).toHaveBeenCalledWith("goal");

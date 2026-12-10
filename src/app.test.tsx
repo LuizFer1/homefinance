@@ -1396,7 +1396,7 @@ describe("reservas", () => {
       target: { value: "300000" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Criar reserva de emergência" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Reserva de emergência/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Emergência/ }));
     expect(await screen.findByRole("button", { name: "Guardar" })).toBeDefined();
     expect(screen.getByRole("heading", { name: "Reserva de emergência" })).toBeDefined();
   });

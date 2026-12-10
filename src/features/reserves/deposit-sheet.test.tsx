@@ -313,7 +313,7 @@ describe("DepositSheet", () => {
       const { onSubmit } = setup({ state: TWO });
       fireEvent.input(amount(), { target: { value: "30000" } });
       next();
-      fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Emergência/ }));
       const trip = screen.getByRole("button", { name: /Viagem de férias/ });
       expect(trip.textContent).toContain("6.480,00");
       fireEvent.click(trip);
@@ -329,7 +329,7 @@ describe("DepositSheet", () => {
       setup({ state: TWO });
       fireEvent.input(amount(), { target: { value: "30000" } });
       next();
-      fireEvent.click(screen.getByRole("button", { name: /Reserva de emergência/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Emergência/ }));
       fireEvent.click(screen.getByRole("button", { name: /Viagem de férias/ }));
       next();
       // 6.480,00 + 300,00 e sem meses de cobertura (não é a emergência).
@@ -342,7 +342,7 @@ describe("DepositSheet", () => {
       setup({ state: TWO, editing: auto });
       next();
       expect(screen.getByText("Depósito automático de Reserva de emergência")).toBeDefined();
-      const picker = screen.getByRole("button", { name: /Reserva de emergência/ });
+      const picker = screen.getByRole("button", { name: /Emergência/ });
       expect((picker as HTMLButtonElement).disabled).toBe(true);
     });
 

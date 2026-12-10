@@ -21,7 +21,7 @@ import { brl, FitAmount, Money, signedBRL, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
 import { EmptyState } from "./empty-state";
-import { deadlineLabel, monthName } from "./format";
+import { deadlineLabel, monthName, reserveLabel } from "./format";
 import { goalAriaLabel, MeterGoal, MonthsMeter } from "./months-meter";
 
 export interface ReservesPageProps {
@@ -82,7 +82,9 @@ function EmergencyCard({
           >
             <Icon name="lifebuoy" size={16} />
           </span>
-          <span class="min-w-0 flex-1 truncate text-base font-semibold">{reserve.name}</span>
+          <span class="min-w-0 flex-1 truncate text-base font-semibold">
+            {reserveLabel(reserve, true)}
+          </span>
           <Icon name="caret-right" size={18} class="shrink-0 text-muted" />
         </button>
         <button
