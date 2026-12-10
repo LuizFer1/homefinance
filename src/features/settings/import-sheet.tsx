@@ -30,7 +30,6 @@ const FEMININE: ReadonlySet<TableName> = new Set<TableName>([
   "paymentMethods",
   "recurrences",
   "reserves",
-  "budgets",
   "books",
   "debts",
 ]);

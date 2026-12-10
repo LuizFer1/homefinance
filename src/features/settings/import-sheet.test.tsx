@@ -79,7 +79,7 @@ describe("ImportSheet", () => {
 
     expect(await screen.findByText("Prévia da restauração")).toBeTruthy();
     expect(screen.getByText("Limites por categoria")).toBeTruthy();
-    expect(screen.getByText("3 novas")).toBeTruthy();
+    expect(screen.getByText("3 novos")).toBeTruthy();
     expect(screen.queryByText(/ignoradas|apagadas|atualizadas/)).toBeNull();
     expect(screen.getByText(/2 já estavam aqui/)).toBeTruthy();
     expect(onApply).not.toHaveBeenCalled();

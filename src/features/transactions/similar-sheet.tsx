@@ -157,7 +157,12 @@ export function SimilarSheet({ state, query, onApply, onClose }: SimilarSheetPro
                   <p class="flex items-center gap-2.5 rounded-2xl bg-warning/12 px-3.5 py-3 text-sm">
                     <Icon name="warning" size={18} class="shrink-0 text-warning" />
                     <span class="flex-1">
-                      Outros {count(items.length)} de <b>{query.description}</b> não estão em{" "}
+                      {items.length === 1 ? (
+                        <>Outro lançamento</>
+                      ) : (
+                        <>Outros {count(items.length)}</>
+                      )}{" "}
+                      de <b>{query.description}</b> {items.length === 1 ? "não está" : "não estão"} em{" "}
                       <b>{category.name}</b>.
                     </span>
                   </p>
