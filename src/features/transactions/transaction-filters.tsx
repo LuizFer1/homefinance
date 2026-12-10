@@ -472,9 +472,16 @@ export function FilterBar({
   const total = items.length;
   // "Filtrados de 12" não dizia quantos sobraram; "2 de 12 lançamentos" diz.
   const matches = hasFilters(filters) ? filterTransactions(items, filters, state).length : total;
+  const noun = total === 1 ? "lançamento" : "lançamentos";
+  const filteredCount = `${matches} de ${total}`;
+  const countText = !hasFilters(filters)
+    ? `${total} ${noun}`
+    : filteredCount.length > 8
+      ? filteredCount
+      : `${filteredCount} ${noun}`;
 
   return (
-    <section aria-label="Busca e filtros" class="mt-6">
+    <section aria-label="Busca e filtros" class="mt-6 snug:mt-3">
       {/*
         Com o "+" são quatro botões de 44 px na linha de 320: o título vai a 19 px e as folgas a 4 px
         para "Lançamentos" caber sem cortar em 360. O rótulo de Filtros só volta onde sobra largura.
@@ -486,10 +493,15 @@ export function FilterBar({
           >
             Lançamentos
           </h2>
-          <p class="mt-0.5 truncate text-[13px] text-muted">
-            {hasFilters(filters)
-              ? `${matches} de ${total} ${total === 1 ? "lançamento" : "lançamentos"}`
-              : `${total} ${total === 1 ? "lançamento" : "lançamentos"}`}
+          {/*
+            Com o "+" a coluna do título mede 128px em 360 e "21 de 24 lançamentos" tinha 135px em
+            13px: a contagem filtrada saía com reticências (#161). Em 12px cabe (cerca de 125px);
+            e com contagens de três dígitos o substantivo cai, já que o título logo acima diz o quê.
+          */}
+          <p
+            class={`mt-0.5 truncate text-muted ${onCompose === undefined ? "text-[13px]" : "text-xs"}`}
+          >
+            {countText}
           </p>
         </div>
         {onImport !== undefined && (

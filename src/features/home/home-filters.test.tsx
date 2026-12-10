@@ -155,6 +155,22 @@ describe("busca na Início", () => {
     expect(screen.queryByText(/Filtrados de/)).toBeNull();
   });
 
+  it("com contagens de três dígitos a legenda perde o substantivo, para caber na coluna do título", () => {
+    // 1234 lançamentos, 100 deles com "padaria": "100 de 1234 lançamentos" não cabe em 128px.
+    const muitos = Array.from({ length: 1_234 }, (_, i) =>
+      tx(`m${i}`, "expense", 100, "2026-09-05", CAT, {
+        description: i < 100 ? `Padaria ${i}` : `Mercado ${i}`,
+      }),
+    );
+    renderHome(muitos);
+    expect(screen.getByText("1234 lançamentos")).toBeDefined();
+
+    search("padaria");
+
+    expect(screen.getByText("100 de 1234")).toBeDefined();
+    expect(screen.queryByText(/100 de 1234 lançamentos/)).toBeNull();
+  });
+
   it("sem lançamento algum não mostra a busca: vale o estado vazio", () => {
     renderHome([]);
     expect(screen.queryByLabelText("Buscar lançamentos")).toBeNull();

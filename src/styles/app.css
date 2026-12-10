@@ -15,6 +15,12 @@
  * 360x800 e 375x812; `shorter` cobre 360x740 e menos.
  */
 @custom-variant short (@media (max-height: 830px));
+/*
+ * `snug` cobre 360x776 e 360x740: com pendência em "A confirmar" o "+" da linha de Lançamentos
+ * nascia atrás da barra de abas (#161). Abaixo de 790 px de altura o Início aperta os espaços para
+ * o "+" caber inteiro na primeira dobra; 800 px (e mais) já cabe e não muda.
+ */
+@custom-variant snug (@media (max-height: 790px));
 @custom-variant shorter (@media (max-height: 760px));
 
 /*

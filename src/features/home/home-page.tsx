@@ -100,7 +100,7 @@ function MonthCard({
   return (
     <section
       aria-label={`Resumo de ${monthName(month)}`}
-      class="mt-6 rounded-lg bg-surface p-4 shorter:mt-4"
+      class="mt-6 rounded-lg bg-surface p-4 snug:mt-4 shorter:py-3"
     >
       {/*
         Cada número diz o que é logo abaixo ("entrou", "saiu"): antes só o leitor de tela sabia, e a
@@ -178,7 +178,7 @@ function MonthCard({
         `compactBRL`, que respeita "Ocultar valores".
       */}
       {spend.segments.length > 0 && (
-        <div class="mt-2.5 flex items-end justify-between gap-3">
+        <div class="mt-2.5 flex items-end justify-between gap-3 shorter:mt-1.5">
           <ul
             aria-label="Despesa por cartão"
             data-testid="card-legend"
@@ -222,12 +222,12 @@ function MonthCard({
         linha só diz quanto disso ainda é palpite.
       */}
       {estimatedMinor > 0 && (
-        <p data-testid="month-estimated" class="mt-2.5 text-xs text-muted">
+        <p data-testid="month-estimated" class="mt-2.5 text-xs text-muted shorter:mt-1.5">
           Inclui <span class="hf-num">~{brl(estimatedMinor)}</span> estimado
         </p>
       )}
       {saved !== 0 && (
-        <p data-testid="month-saved" class="mt-2.5 text-xs text-muted">
+        <p data-testid="month-saved" class="mt-2.5 text-xs text-muted shorter:mt-1.5">
           <SavedText minor={saved} />
         </p>
       )}
@@ -244,7 +244,10 @@ function ExpenseComparison({ percent, previousMonth }: { percent: number; previo
   const name = monthName(previousMonth).toLocaleLowerCase("pt-BR");
   const tone = percent > 0 ? "text-warning-fg" : percent < 0 ? "text-income-fg" : "text-fg/65";
   return (
-    <p data-testid="month-comparison" class={`mt-2.5 flex items-center gap-1.5 text-xs ${tone}`}>
+    <p
+      data-testid="month-comparison"
+      class={`mt-2.5 flex items-center gap-1.5 text-xs shorter:mt-1.5 ${tone}`}
+    >
       {percent !== 0 && <Icon name={percent > 0 ? "trend-up" : "trend-down"} size={14} />}
       <span>
         {percent === 0 ? (
@@ -276,7 +279,10 @@ function PendingEstimates({
   if (pending.length === 0) return null;
 
   return (
-    <section aria-label="A confirmar" class="mt-3.5 rounded-lg bg-surface p-4">
+    <section
+      aria-label="A confirmar"
+      class="mt-3.5 rounded-lg bg-surface p-4 snug:mt-2.5 snug:py-3"
+    >
       <h2 class="hf-label">A confirmar ({pending.length})</h2>
       <ul class="mt-1">
         {pending.map((record) => (
@@ -374,7 +380,7 @@ function AttentionChips({
     .join(" · ");
 
   return (
-    <ul aria-label="Pendências" class="mt-2 -mb-1 flex flex-wrap gap-x-1.5">
+    <ul aria-label="Pendências" class="mt-2 -mb-1 flex flex-wrap gap-x-1.5 shorter:mt-1">
       {showBudgets && (
         <li>
           <button
@@ -534,7 +540,7 @@ export function HomePage({
 
       {banner !== undefined && banner !== false && <div class="mt-4">{banner}</div>}
 
-      <div class="mt-5 flex items-center justify-between gap-3 shorter:mt-4">
+      <div class="mt-5 flex items-center justify-between gap-3 snug:mt-4">
         <p class="hf-label">Saldo total</p>
         {onAdjustBalance !== undefined && (
           <button

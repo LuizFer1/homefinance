@@ -81,7 +81,7 @@ import { Fab } from "./features/ui/fab";
 import { humanError, knownError, stripUrls } from "./features/ui/human-error";
 import { Modal } from "./features/ui/modal";
 import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
-import { useScrolled, useScrolledPast } from "./features/ui/use-scrolled";
+import { useAnchorOutOfSight, useScrolled } from "./features/ui/use-scrolled";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
 import { UpdateBanner } from "./features/update/update-banner";
@@ -467,8 +467,8 @@ function AppContent({
   const modalOpen = composing !== null || editing !== null;
   const keyboardOpen = useKeyboardOpen();
   const scrolled = useScrolled();
-  // No Início o FAB só entra quando o "+" da linha de Lançamentos saiu da tela por cima (#161).
-  const pastAddRow = useScrolledPast("[data-add-anchor]", currentScreen === "inicio");
+  // No Início o FAB só entra quando o "+" da linha de Lançamentos não está inteiro à vista (#161).
+  const addRowOutOfSight = useAnchorOutOfSight("[data-add-anchor]", currentScreen === "inicio");
 
   function goToScreen(id: ScreenId) {
     setScreen(id);
@@ -1027,7 +1027,8 @@ function AppContent({
       </nav>
 
       {/*
-        FAB: no Resumo, e no Início só depois que o "+" da linha de Lançamentos sai da tela; nunca sobre um sheet, o teclado ou a tela de
+        FAB: no Resumo, e no Início só quando o "+" da linha de Lançamentos
+        não está inteiro à vista (abaixo da barra de abas ou rolado para cima); nunca sobre um sheet, o teclado ou a tela de
         erro. Sem nenhum lançamento o Início já tem o "Primeiro lançamento" no meio da tela: um
         segundo botão para a mesma ação, 200px abaixo, só confundia (#180, INI-7). Com lista, no topo
         o "+" mora na linha de Lançamentos (FilterBar): o FAB flutuante parava sobre a coluna dos
@@ -1035,7 +1036,7 @@ function AppContent({
         rolar ele aparece, recolhido no "+" (a pílula com texto cobria a coluna dos valores, INI-3).
       */}
       {(currentScreen === "dashboard" ||
-        (currentScreen === "inicio" && items.length > 0 && pastAddRow)) &&
+        (currentScreen === "inicio" && items.length > 0 && addRowOutOfSight)) &&
         !screenFailed &&
         !keyboardOpen &&
         !anySheetOpen && (
