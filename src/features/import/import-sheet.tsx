@@ -411,12 +411,13 @@ export function ImportSheet({
     }
   }
 
-  // O título é fixo nas três fases (como em todo sheet de etapas); o que muda de uma fase para
-  // outra é o subtítulo e o `Progress`. `maxReachable` = a etapa atual: não dá para pular para
-  // a revisão sem arquivo nem voltar de um resumo que já gravou.
-  const header = (subtitle: string | undefined, current: number) => (
+  // O título é fixo nas três fases (como em todo sheet de etapas), sem o nome da etapa como
+  // subtítulo: ele mora só no aria-label do `Progress` (#179, TRV-5). O que muda de uma fase para
+  // outra é o `Progress`. `maxReachable` = a etapa atual: não dá para pular para a revisão sem
+  // arquivo nem voltar de um resumo que já gravou.
+  const header = (current: number) => (
     <>
-      <SheetHeader title="Importar fatura ou extrato" subtitle={subtitle} onClose={onClose} />
+      <SheetHeader title="Importar fatura ou extrato" onClose={onClose} />
       <div class="mt-5">
         <Progress
           steps={IMPORT_STEPS}
@@ -454,7 +455,7 @@ export function ImportSheet({
   if (phase.step === "reading") {
     return (
       <div>
-        {header("Lendo o arquivo", 0)}
+        {header(0)}
         <p class="py-10 text-center text-muted" role="status">
           Lendo o PDF...
         </p>
@@ -473,7 +474,7 @@ export function ImportSheet({
           void read(file, input instanceof HTMLInputElement ? input.value : "");
         }}
       >
-        {header("Senha do PDF · o arquivo está protegido", 0)}
+        {header(0)}
         <div>
           <label class={LABEL} for="pdf-password">
             Senha do PDF
@@ -509,7 +510,7 @@ export function ImportSheet({
     } = phase.summary;
     return (
       <div>
-        {header("Resumo da importação", 2)}
+        {header(2)}
         <p class="mt-4 flex items-center gap-2.5 text-sm font-semibold" role="status">
           <Icon name="check" size={18} class="shrink-0 text-income-fg" />
           {transactions === 0 && confirmed === 0
@@ -717,7 +718,7 @@ export function ImportSheet({
       detected !== null && detected !== doc && (detected === "account" || cards.length > 0);
     return (
       <div>
-        {header(fileName ?? "Revisar linha a linha: confira antes de salvar", 1)}
+        {header(1)}
         <div class="mt-4">
           <RecognizedAs
             kind={doc}
@@ -986,7 +987,7 @@ export function ImportSheet({
   }
   return (
     <div>
-      {header("Tipo, forma de pagamento e arquivo", 0)}
+      {header(0)}
       <div class="mt-4 space-y-5">
         <Segmented
           name="import-doc"

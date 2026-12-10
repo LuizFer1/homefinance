@@ -145,6 +145,8 @@ describe("ImportSheet", () => {
       expect(etapas()).toEqual(["Arquivo", "Revisar", "Resumo"]);
       expect(atual()).toBe("Arquivo");
       expect(titulo()).toBeDefined();
+      // Sem subtítulo com o nome da etapa: ele mora só no aria-label do Progress (#179, TRV-5).
+      expect(screen.queryByText("Tipo, forma de pagamento e arquivo")).toBeNull();
       // O primário é o do rodapé, não um botão solto no corpo.
       const escolher = screen.getByRole("button", { name: "Escolher PDF" });
       expect(escolher.className).toContain("bg-highlight");
@@ -162,6 +164,7 @@ describe("ImportSheet", () => {
       await screen.findByRole("list", { name: "Lançamentos encontrados" });
       expect(titulo()).toBeDefined();
       expect(screen.queryByText("Revisar linha a linha")).toBeNull();
+      expect(screen.queryByText("Revisar linha a linha: confira antes de salvar")).toBeNull();
       expect(atual()).toBe("Revisar");
 
       onImport.mockResolvedValue({ transactions: 3, series: 1, confirmed: 0 });
@@ -169,6 +172,7 @@ describe("ImportSheet", () => {
       await screen.findByLabelText("Resumo da importação");
       expect(titulo()).toBeDefined();
       expect(atual()).toBe("Resumo");
+      expect(screen.queryByText("Resumo da importação", { selector: "p" })).toBeNull();
       expect(screen.getByRole("button", { name: "Concluir" })).toBeDefined();
     });
 

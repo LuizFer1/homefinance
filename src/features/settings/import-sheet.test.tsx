@@ -38,6 +38,14 @@ function open(over: {
   return { onPrepare, onApply, onClose };
 }
 
+/** A etapa atual só existe no `aria-current` do Progress: não há subtítulo com o nome dela (#179). */
+function etapa() {
+  return screen
+    .getByRole("list", { name: "Etapas" })
+    .querySelector("[aria-current='step']")
+    ?.getAttribute("aria-label");
+}
+
 function choose() {
   fireEvent.change(screen.getByLabelText("Escolher arquivo"), { target: { files: [FILE] } });
 }
@@ -46,7 +54,11 @@ describe("ImportSheet", () => {
   it("comeca na escolha do arquivo e a previa nao esta alcancavel", () => {
     open({});
 
-    expect(screen.getByText("Escolha o arquivo")).toBeTruthy();
+    expect(etapa()).toBe("Arquivo");
+    // Sem o nome da etapa numa segunda linha: as setas dividem a linha do Progress (#179, TRV-5).
+    expect(screen.queryByText("Escolha o arquivo")).toBeNull();
+    const linhaDoProgress = screen.getByRole("list", { name: "Etapas" }).parentElement;
+    expect(linhaDoProgress?.contains(screen.getByLabelText("Próxima etapa"))).toBe(true);
     expect(screen.queryByRole("button", { name: /^importar/i })).toBeNull();
     expect((screen.getByLabelText("Próxima etapa") as HTMLButtonElement).disabled).toBe(true);
   });
@@ -77,7 +89,7 @@ describe("ImportSheet", () => {
 
     choose();
 
-    expect(await screen.findByText("Prévia da restauração")).toBeTruthy();
+    await waitFor(() => expect(etapa()).toBe("Prévia"));
     expect(screen.getByText("Limites por categoria")).toBeTruthy();
     expect(screen.getByText("3 novos")).toBeTruthy();
     expect(screen.queryByText(/ignoradas|apagadas|atualizadas/)).toBeNull();
@@ -116,7 +128,7 @@ describe("ImportSheet", () => {
     choose();
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/JSON válido/);
-    expect(screen.getByText("Escolha o arquivo")).toBeTruthy();
+    expect(etapa()).toBe("Arquivo");
   });
 
   it("sem nada novo, o botao fica desabilitado e diz isso", async () => {
@@ -137,7 +149,7 @@ describe("ImportSheet", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Restaurar" }));
 
     expect((await screen.findByRole("alert")).textContent).toMatch(/mudaram em outra aba/);
-    expect(screen.getByText("Escolha o arquivo")).toBeTruthy();
+    expect(etapa()).toBe("Arquivo");
   });
 
   it("mostra tabelas desconhecidas como ignoradas", async () => {

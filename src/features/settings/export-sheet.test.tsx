@@ -25,6 +25,24 @@ describe("ExportSheet", () => {
     expect(onExport).not.toHaveBeenCalled();
   });
 
+  it("o nome da etapa so existe no aria-label do Progress; as setas dividem a linha dele (#179)", () => {
+    open();
+
+    expect(screen.queryByText("Antes de baixar")).toBeNull();
+    const linha = screen.getByRole("list", { name: "Etapas" }).parentElement;
+    expect(linha?.contains(screen.getByLabelText("Próxima etapa"))).toBe(true);
+    expect(linha?.contains(screen.getByLabelText("Etapa anterior"))).toBe(true);
+    expect(
+      screen
+        .getByRole("list", { name: "Etapas" })
+        .querySelector("[aria-current='step']")
+        ?.getAttribute("aria-label"),
+    ).toBe("Aviso");
+    fireEvent.click(screen.getByLabelText("Próxima etapa"));
+    expect(screen.queryByText("Prévia do arquivo")).toBeNull();
+    expect(screen.getByText("homefinance-2026-10-21.json")).toBeTruthy();
+  });
+
   it("a etapa 1 cancela e o Continuar vai sem seta", () => {
     const onClose = vi.fn();
     render(<ExportSheet state={STATE} today="2026-10-21" onExport={vi.fn()} onClose={onClose} />);

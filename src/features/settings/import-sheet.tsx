@@ -5,9 +5,10 @@ import { TABLE_NAMES, type TableName } from "../../domain/model/app-state";
 import { Icon } from "../icons/icon";
 import { describeError, StaleRowsError } from "../session/session";
 import { Button } from "../ui/button";
-import { HINT, LABEL } from "../ui/field";
+import { HINT } from "../ui/field";
 import { FooterBack, SheetFooter, SheetHeader } from "../ui/modal";
 import { Progress } from "../ui/progress";
+import { StepCarets } from "../ui/step-carets";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { TABLE_LABELS } from "./export-sheet";
 
@@ -147,31 +148,14 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
           current={index}
           maxReachable={maxReachable}
           onGo={(i) => goTo(STEPS[i] ?? step)}
+          aside={
+            <StepCarets
+              current={index}
+              maxReachable={maxReachable}
+              onGo={(i) => goTo(STEPS[i] ?? step)}
+            />
+          }
         />
-      </div>
-
-      <div class="mt-4 flex items-center justify-between">
-        <h3 class={LABEL}>{step === "Arquivo" ? "Escolha o arquivo" : "Prévia da restauração"}</h3>
-        <div class="flex gap-1">
-          <button
-            type="button"
-            aria-label="Etapa anterior"
-            disabled={index === 0}
-            onClick={() => goTo(STEPS[index - 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-left" size={18} />
-          </button>
-          <button
-            type="button"
-            aria-label="Próxima etapa"
-            disabled={index >= maxReachable}
-            onClick={() => goTo(STEPS[index + 1] ?? step)}
-            class="hf-press grid size-9 place-items-center rounded-lg text-fg/75 enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-          >
-            <Icon name="caret-right" size={18} />
-          </button>
-        </div>
       </div>
 
       <div
@@ -183,7 +167,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-2">
+        <div key={step} data-dir={dir} class="hf-step mt-5">
           {step === "Arquivo" && (
             <>
               <div class="rounded-2xl bg-surface-2 px-4 py-3.5">
