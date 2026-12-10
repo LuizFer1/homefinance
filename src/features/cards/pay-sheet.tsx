@@ -102,7 +102,8 @@ export function PaySheet({ card, invoice, today, onSubmit, onClose }: PaySheetPr
 
   return (
     <form onSubmit={(event) => void submit(event)} class="flex flex-col">
-      <SheetHeader title="Pagar fatura" subtitle={current} onClose={onClose} />
+      {/* Título fixo: o nome da etapa mora só no aria-label do Progress (#179, TRV-5). */}
+      <SheetHeader title="Pagar fatura" onClose={onClose} />
 
       <div class="mt-2.5">
         <Progress

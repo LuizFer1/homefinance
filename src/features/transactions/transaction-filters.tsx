@@ -85,16 +85,6 @@ function activeCount(filters: TransactionFilters): number {
 const STEPS = ["Tipo", "Categoria", "Pagamento"] as const;
 type Step = (typeof STEPS)[number];
 
-/**
- * Subtítulo do sheet: diz o que a etapa decide, como na prancha. Singular porque a escolha é
- * única (rádio), e "Tipo e pessoa" só quando há mais de um perfil: com um só, "pessoa" prometia
- * um campo que não aparece (`users.length > 1`).
- */
-function subtitleOf(step: Step, withPeople: boolean): string {
-  if (step === "Tipo") return withPeople ? "Tipo e pessoa" : "Tipo";
-  return step === "Categoria" ? "Categoria" : "Forma de pagamento";
-}
-
 /** Indicador de rádio de 22px, o mesmo do `MethodRow`. */
 function RadioDot({ checked }: { checked: boolean }) {
   return (
@@ -225,8 +215,8 @@ export function FilterSheet({ state, items, filters, onChange, onClose }: Filter
   return (
     <div class="flex flex-col">
       <SheetHeader title="Filtros" onClose={onClose} />
-      <div class="-mt-1 flex items-center justify-between gap-3">
-        <p class="min-w-0 text-sm text-muted">{subtitleOf(step, users.length > 1)}</p>
+      {/* Sem subtítulo: o nome da etapa mora só no aria-label do Progress, como nos outros sheets (#179, TRV-5). */}
+      <div class="-mt-1 flex items-center justify-end gap-3">
         {/* Limpar saiu do rodapé: ali o lugar é do "Ver N lançamentos" e do "Continuar". */}
         <button
           type="button"
