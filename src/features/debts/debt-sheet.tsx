@@ -13,7 +13,7 @@ import { SummaryChip } from "../ui/summary-chip";
 import { Toggle } from "../ui/toggle";
 import type { DebtInput } from "./store";
 
-const STEPS = ["Dívida", "Valores", "Vencimento", "Prévia"] as const;
+const STEPS = ["Dívida", "Valores", "Prévia"] as const;
 
 export interface DebtSheetProps {
   /** Dívida em edição, ou nula para uma nova. */
@@ -27,10 +27,11 @@ export interface DebtSheetProps {
 }
 
 /**
- * Cadastro e edição de uma dívida do negócio em quatro etapas: nome e credor, valor
- * original e saldo atual, vencimento (opcional) e a prévia. O saldo não pode passar
+ * Cadastro e edição de uma dívida do negócio em três etapas: nome e credor, valores
+ * (original, saldo atual e vencimento opcional) e a prévia. O saldo não pode passar
  * do valor original — não há juros calculados aqui, então um saldo maior quase
- * sempre é erro de digitação. Zero vale: a dívida quitada fica no cadastro.
+ * sempre é erro de digitação. Zero vale: a dívida quitada fica no cadastro, e a pessoa a
+ * marca em "Já quitada" em vez de saber que campo vazio quer dizer quitada.
  */
 export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtSheetProps) {
   const [name, setName] = useState(editing?.name ?? "");
@@ -41,16 +42,19 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
   // `null`: dívida nova cujo saldo ainda acompanha o valor original (quem acaba de
   // contrair a dívida deve tudo). Mexer no campo solta o acompanhamento; campo vazio
   // depois disso é saldo zero (quitada) — o campo de dinheiro não digita "0", ele
-  // normaliza para vazio, então esta é a única forma de dizer "quitada".
+  // normaliza para vazio, então campo vazio segue sendo lido como quitada (dívida gravada
+  // assim por uma versão anterior, ou apagada à mão); o interruptor "Já quitada" é o caminho
+  // à vista para dizer isso.
   const [balanceTyped, setBalanceTyped] = useState<string | null>(
     editing === null ? null : editing.balanceMinor === 0 ? "" : String(editing.balanceMinor),
   );
+  const [paid, setPaid] = useState(editing !== null && editing.balanceMinor === 0);
   const [hasDue, setHasDue] = useState(editing?.dueOn != null);
   const [dueOn, setDueOn] = useState(editing?.dueOn ?? today);
 
   const trimmed = name.trim();
   const trimmedCreditor = creditor.trim();
-  const balanceDigits = balanceTyped ?? principalDigits;
+  const balanceDigits = paid ? "" : (balanceTyped ?? principalDigits);
   const principalMinor = minorOf(principalDigits);
   const balanceMinor = minorOf(balanceDigits);
   const amountsProblem = debtAmountsProblem(principalMinor, balanceMinor);
@@ -126,23 +130,32 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
                 onDigits={setPrincipalDigits}
                 error={error("debt-principal")}
               />
-              <MoneyField
-                id="debt-balance"
-                label="Saldo atual"
-                digits={balanceDigits}
-                onDigits={setBalanceTyped}
-                // Saldo maior que o original avisa enquanto digita, sob o próprio campo.
-                error={orderProblem ?? error("debt-balance")}
+              <Toggle
+                checked={paid}
+                onChange={(checked) => {
+                  setPaid(checked);
+                  // Desmarcar volta o saldo a acompanhar o valor original: sem isto, a dívida
+                  // gravada com saldo zero continuaria zerada com o interruptor desligado.
+                  if (!checked) setBalanceTyped(null);
+                }}
+                label="Já quitada"
+                hint="O saldo fica em zero e a dívida continua no cadastro."
               />
-              <p class={HINT}>
-                O saldo é o que ainda falta pagar e começa igual ao valor original. Deixe vazio se a
-                dívida já foi quitada.
-              </p>
-            </div>
-          )}
-
-          {step === "Vencimento" && (
-            <div class="space-y-4">
+              {!paid && (
+                <>
+                  <MoneyField
+                    id="debt-balance"
+                    label="Saldo atual"
+                    digits={balanceDigits}
+                    onDigits={setBalanceTyped}
+                    // Saldo maior que o original avisa enquanto digita, sob o próprio campo.
+                    error={orderProblem ?? error("debt-balance")}
+                  />
+                  <p class={HINT}>
+                    O saldo é o que ainda falta pagar e começa igual ao valor original.
+                  </p>
+                </>
+              )}
               <Toggle
                 checked={hasDue}
                 onChange={setHasDue}
@@ -168,9 +181,11 @@ export function DebtSheet({ editing, today, onSubmit, onDelete, onClose }: DebtS
                 title={trimmed}
                 context={trimmedCreditor === "" ? undefined : trimmedCreditor}
                 trailing={brl(balanceMinor)}
+                wrap
               />
               <p class={HINT}>
-                Saldo de {brl(balanceMinor)} sobre {brl(principalMinor)} originais.{" "}
+                {balanceMinor === 0 ? "Já quitada. " : ""}Saldo de {brl(balanceMinor)} sobre{" "}
+                {brl(principalMinor)} originais.{" "}
                 {hasDue ? `Vence: ${dayLabel(dueOn, today)}.` : "Sem vencimento."} Entra nas dívidas
                 totais do negócio e não muda receitas, despesas nem o resultado do mês.
               </p>
