@@ -11,6 +11,7 @@ import {
   findCategory,
   findUser,
   groupByDay,
+  hasSeveralUsers,
   resolveCategoryName,
   resolvePaymentMethodName,
 } from "../../domain/projections/selectors";
@@ -97,21 +98,24 @@ function DayHeading({ group, today }: { group: DayGroup; today: string }) {
   );
 }
 
-const TAG = "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold";
+const TAG = "shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-4 font-semibold";
 
 function Row({
   item,
   state,
   currentUserId,
+  showAuthor,
   onEdit,
 }: {
   item: Transaction;
   state: AppState;
   currentUserId: Ulid | null;
+  /** Há mais de uma pessoa: só então "quem lançou" informa algo (INI-5). */
+  showAuthor: boolean;
   onEdit: (record: Transaction) => void;
 }) {
   const category = findCategory(state, item.categoryId);
-  const author = findUser(state, item.userId);
+  const author = showAuthor ? findUser(state, item.userId) : null;
   const detail = metadata(state, item);
   const income = item.kind === "income";
   const reportState =
@@ -149,22 +153,42 @@ function Row({
               shape="circle"
             />
           )}
-          <AuthorBadge
-            name={author?.name ?? "?"}
-            color={author?.color ?? NEUTRAL_TOKEN}
-            avatar={author?.avatar ?? null}
-          />
+          {showAuthor && (
+            <AuthorBadge
+              name={author?.name ?? "?"}
+              color={author?.color ?? NEUTRAL_TOKEN}
+              avatar={author?.avatar ?? null}
+            />
+          )}
         </span>
 
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">{item.description}</span>
+          {/*
+            Duas linhas, não uma: com o valor (sinal e centavos) ao lado sobravam 12 a 15 letras
+            em 345 px, e três "Uber" ou "Padaria" ficavam idênticos. A linha é `min-h`, então
+            cresce sem empurrar o valor; `break-words` cobre a palavra única sem espaço.
+          */}
+          <span
+            data-testid="row-description"
+            class="line-clamp-2 block text-[15px] font-medium break-words"
+          >
+            {item.description}
+          </span>
           {/*
             Selos e meta na mesma linha, como "Transferência" na prancha: o
             título fica com a largura toda. Sem categoria a meta abre com o aviso,
             e a forma de pagamento entra só se existir.
+
+            A linha quebra e esconde o que sobra (`h-5` + `overflow-hidden`): o detalhe é um
+            item só, então ou cabe inteiro ao lado do aviso ou some inteiro. Antes ele
+            encolhia com reticências até sobrar "· …" solto (INI-4). Sozinho na linha, o
+            detalhe ainda corta com reticências, como na categoria longa.
           */}
           {(unclassified || item.estimated === true || reportState !== null || detail !== "") && (
-            <span class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-muted">
+            <span
+              data-testid="row-meta"
+              class="mt-0.5 flex h-5 min-w-0 flex-wrap items-center gap-x-1.5 overflow-hidden text-[13px] text-muted"
+            >
               {item.estimated === true && (
                 <span class={`${TAG} bg-surface-3 text-muted`}>Estimado</span>
               )}
@@ -179,7 +203,7 @@ function Row({
                 </span>
               )}
               {detail !== "" && (
-                <span class="truncate">
+                <span data-testid="row-detail" class="max-w-full truncate">
                   {unclassified ? "· " : ""}
                   {detail}
                 </span>
@@ -210,7 +234,8 @@ function Row({
             O selo é só a inicial e fica fora da árvore de acessibilidade. O nome
             vai num span escondido, ligado ao botão por `aria-describedby`: sem a
             ligação ele seria texto solto, fora da descrição da linha. Sem autor
-            (histórico antigo) não há nome a mostrar.
+            (histórico antigo) não há nome a mostrar. Com uma pessoa só, nem selo nem nome: o
+            mesmo "Você" em toda linha era ruído (INI-5).
           */}
           {author !== null && (
             <span id={authorId} data-testid="author-name" class="sr-only">
@@ -232,6 +257,8 @@ export function TransactionList({
   onCompose,
   flat = false,
 }: TransactionListProps) {
+  const showAuthor = hasSeveralUsers(state);
+
   if (items.length === 0) {
     return (
       <section
@@ -265,6 +292,7 @@ export function TransactionList({
             item={item}
             state={state}
             currentUserId={currentUserId}
+            showAuthor={showAuthor}
             onEdit={onEdit}
           />
         ))}
@@ -284,6 +312,7 @@ export function TransactionList({
                 item={item}
                 state={state}
                 currentUserId={currentUserId}
+                showAuthor={showAuthor}
                 onEdit={onEdit}
               />
             ))}
