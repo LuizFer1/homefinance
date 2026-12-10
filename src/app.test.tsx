@@ -1106,12 +1106,34 @@ describe("as quatro telas", () => {
     expect(screen.getByRole("button", { name: "Primeiro lançamento" })).toBeDefined();
   });
 
-  it("com lançamento o FAB volta ao Início, recolhido para só o mais (INI-3)", async () => {
+  it("com lançamento o Início tem o + na linha de Lançamentos e o FAB só aparece ao rolar (#161, INI-3)", async () => {
     await pronto();
     await addTransaction("Padaria", "9,90");
 
+    // No topo o "+" mora na linha da lista: o FAB flutuante cobria o primeiro lançamento.
     const botao = screen.getByRole("button", { name: "Lançamento" });
-    expect(botao.getAttribute("data-compact")).toBe("true");
+    expect(botao.hasAttribute("data-compact")).toBe(false);
+    expect(botao.closest('section[aria-label="Busca e filtros"]')).not.toBeNull();
+
+    act(() => {
+      window.scrollY = 300;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    const flutuante = screen
+      .getAllByRole("button", { name: "Lançamento" })
+      .find((el) => el.hasAttribute("data-compact"));
+    expect(flutuante?.getAttribute("data-compact")).toBe("true");
+
+    act(() => {
+      window.scrollY = 0;
+      window.dispatchEvent(new Event("scroll"));
+    });
+    expect(
+      screen
+        .getAllByRole("button", { name: "Lançamento" })
+        .some((el) => el.hasAttribute("data-compact")),
+    ).toBe(false);
+
     // O Resumo não tem lista: a pílula com texto fica até a página rolar.
     fireEvent.click(naBarra().getByRole("button", { name: "Resumo" }));
     expect(screen.getByRole("button", { name: "Lançamento" }).getAttribute("data-compact")).toBe(

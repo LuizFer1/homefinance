@@ -385,3 +385,27 @@ describe("filtros", () => {
     expect(rows()).toHaveLength(4);
   });
 });
+
+describe("lançar na primeira dobra do Início (#161)", () => {
+  it("o + fica na linha de Lançamentos, e não num botão flutuante sobre a lista", () => {
+    const onCompose = vi.fn();
+    render(
+      <HomePage
+        items={Object.values(state.transactions)}
+        state={state}
+        profile={null}
+        today="2026-09-20"
+        hour={10}
+        onCompose={onCompose}
+        onImport={vi.fn()}
+        onEdit={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenProfile={vi.fn()}
+      />,
+    );
+
+    const barra = screen.getByRole("region", { name: "Busca e filtros" });
+    fireEvent.click(within(barra).getByRole("button", { name: "Lançamento" }));
+    expect(onCompose).toHaveBeenCalledWith("expense");
+  });
+});

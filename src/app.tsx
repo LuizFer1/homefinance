@@ -1025,14 +1025,15 @@ function AppContent({
       </nav>
 
       {/*
-        FAB: só em Início e Resumo, e nunca sobre um sheet, o teclado ou a tela de erro. Sem
-        nenhum lançamento o Início já tem o "Primeiro lançamento" no meio da tela: um segundo
-        botão para a mesma ação, 200px abaixo, só confundia (#180, INI-7). Com lista no Início,
-        ou ao rolar, vira só o "+": a pílula com texto cobria "Limpar filtros", a busca e a
-        coluna dos valores (INI-3).
+        FAB: no Resumo, e no Início só depois de rolar; nunca sobre um sheet, o teclado ou a tela de
+        erro. Sem nenhum lançamento o Início já tem o "Primeiro lançamento" no meio da tela: um
+        segundo botão para a mesma ação, 200px abaixo, só confundia (#180, INI-7). Com lista, no topo
+        o "+" mora na linha de Lançamentos (FilterBar): o FAB flutuante parava sobre a coluna dos
+        valores e cobria o primeiro lançamento e os chips de pendência na primeira dobra (#161); ao
+        rolar ele aparece, recolhido no "+" (a pílula com texto cobria a coluna dos valores, INI-3).
       */}
-      {(currentScreen === "inicio" || currentScreen === "dashboard") &&
-        !(currentScreen === "inicio" && items.length === 0) &&
+      {(currentScreen === "dashboard" ||
+        (currentScreen === "inicio" && items.length > 0 && scrolled)) &&
         !screenFailed &&
         !keyboardOpen &&
         !anySheetOpen && (

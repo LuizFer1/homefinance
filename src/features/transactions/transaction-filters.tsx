@@ -433,6 +433,12 @@ export interface FilterBarProps {
   onSheetOpen: (open: boolean) => void;
   /** Abre a importação de PDF. Sem ele, o ícone ao lado de Filtros não aparece. */
   onImport?: () => void;
+  /**
+   * Abre o lançamento. É o "+" da primeira dobra do Início: lá o FAB flutuante ficava sobre a
+   * coluna dos valores e cobria o primeiro lançamento, então no topo ele cede o lugar a este
+   * botão, que ocupa espaço próprio na linha em vez de pairar sobre a lista (#161).
+   */
+  onCompose?: () => void;
 }
 
 /** Botão redondo de 44 px só com ícone, para as ações ao lado de Filtros. */
@@ -452,6 +458,7 @@ export function FilterBar({
   sheetOpen,
   onSheetOpen,
   onImport,
+  onCompose,
 }: FilterBarProps) {
   // Aberto à mão ou porque já há texto: um recorte ativo nunca fica escondido atrás da lupa.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -468,9 +475,17 @@ export function FilterBar({
 
   return (
     <section aria-label="Busca e filtros" class="mt-6">
-      <div class="flex items-center gap-2">
+      {/*
+        Com o "+" são quatro botões de 44 px na linha de 320: o título vai a 19 px e as folgas a 4 px
+        para "Lançamentos" caber sem cortar em 360. O rótulo de Filtros só volta onde sobra largura.
+      */}
+      <div class={`flex items-center ${onCompose === undefined ? "gap-2" : "gap-1"}`}>
         <div class="min-w-0 flex-1">
-          <h2 class="text-xl font-bold tracking-[-0.01em] whitespace-nowrap">Lançamentos</h2>
+          <h2
+            class={`${onCompose === undefined ? "text-xl" : "text-[19px]"} font-bold tracking-[-0.01em] whitespace-nowrap`}
+          >
+            Lançamentos
+          </h2>
           <p class="mt-0.5 truncate text-[13px] text-muted">
             {hasFilters(filters)
               ? `${matches} de ${total} ${total === 1 ? "lançamento" : "lançamentos"}`
@@ -508,29 +523,39 @@ export function FilterBar({
           type="button"
           aria-label={count > 0 ? `Filtros (${count} ativos)` : "Filtros"}
           onClick={() => onSheetOpen(true)}
-          // Abaixo de 400 px o rótulo some e fica o ícone de 44 px: com importar e buscar ao lado,
-          // "Lançamentos" não cabe na linha de 320 px com o botão por extenso (#161). O nome
-          // acessível continua no aria-label, e o número de filtros vira selo no canto.
+          // Abaixo de 440 px o rótulo some e fica o ícone de 44 px: com importar, buscar e o "+" ao
+          // lado, "Lançamentos" não cabe na linha por extenso (#161). O nome acessível continua no
+          // aria-label, e o número de filtros vira selo no canto.
           class={`hf-press relative inline-flex h-11 w-11 shrink-0 items-center justify-center
-            rounded-full text-sm font-semibold min-[400px]:w-auto min-[400px]:gap-2
-            min-[400px]:px-4 ${
+            rounded-full text-sm font-semibold min-[440px]:w-auto min-[440px]:gap-2
+            min-[440px]:px-4 ${
               count > 0
                 ? "bg-accent-900 text-accent-300"
                 : "bg-surface text-fg shadow-[var(--hf-card-ring)]"
             }`}
         >
           <Icon name="sliders-horizontal" size={18} />
-          <span class="hidden min-[400px]:inline">Filtros</span>
+          <span class="hidden min-[440px]:inline">Filtros</span>
           {count > 0 && (
             <span
               aria-hidden="true"
               class="hf-num absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full
-                bg-accent px-1.5 text-xs font-bold text-bg min-[400px]:static min-[400px]:ml-0"
+                bg-accent px-1.5 text-xs font-bold text-bg min-[440px]:static min-[440px]:ml-0"
             >
               {count}
             </span>
           )}
         </button>
+        {onCompose !== undefined && (
+          <button
+            type="button"
+            aria-label="Lançamento"
+            onClick={onCompose}
+            class={`${ROUND_BUTTON} bg-highlight text-on-highlight`}
+          >
+            <Icon name="plus" size={20} />
+          </button>
+        )}
       </div>
 
       {searchShown && (

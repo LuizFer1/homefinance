@@ -590,6 +590,7 @@ export function HomePage({
           sheetOpen={filtersOpen}
           onSheetOpen={setFiltersOpen}
           onImport={onImport}
+          onCompose={() => onCompose("expense")}
         />
       )}
 
