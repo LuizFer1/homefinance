@@ -548,7 +548,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "O que são O que o negócio tem, O que deve e Sobra?",
     answer: [
       "**O que o negócio tem** é a soma dos seus bens: investimentos, estoque e equipamentos (o que a contabilidade chama de capital aplicado). Mostra quanto o negócio tem hoje, e não depende do mês escolhido.",
-      "**O que deve** é a soma dos saldos que ainda faltam pagar. Na aba Negócio, **Sobra (tem − deve)** é o que o negócio tem menos o que deve, e fica negativa quando as dívidas passam do que ele tem. É patrimônio, não resultado. O painel do hub mostra os mesmos números com os nomes Capital aplicado e Livre de dívidas.",
+      "**O que deve** é a soma dos saldos que ainda faltam pagar. Na aba Negócio, **Sobra (tem − deve)** é o que o negócio tem menos o que deve, e fica negativa quando as dívidas passam do que ele tem. É patrimônio, não resultado. O painel do hub mostra o mesmo número com o nome Sobra (tem − deve).",
     ],
   },
   "accounts-panel": {

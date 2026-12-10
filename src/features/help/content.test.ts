@@ -197,6 +197,9 @@ describe("conteúdo da ajuda", () => {
     expect(text("accounts-capital")).toContain("O que o negócio tem");
     expect(text("accounts-capital")).toContain("O que deve");
     expect(text("accounts-capital")).toContain("Sobra (tem − deve)");
+    // O painel do hub trocou Capital aplicado e Livre de dívidas por Sobra (tem − deve).
+    expect(text("accounts-capital")).not.toContain("Livre de dívidas");
+    expect(text("accounts-capital")).toContain("o mesmo número com o nome Sobra (tem − deve)");
     expect(text("accounts-debts")).toContain("Já quitada");
     expect(text("accounts-panel")).toContain("o que o negócio tem");
     expect(text("accounts-not-spending")).toContain("nunca entram em receitas, despesas");
