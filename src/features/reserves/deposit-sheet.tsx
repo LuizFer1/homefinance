@@ -6,7 +6,12 @@ import type { Reserve, ReserveMovement } from "../../domain/model/reserve";
 import { EMERGENCY_NAME } from "../../domain/model/reserve";
 import { MAX_MINOR, minorOf, onlyDigits } from "../../domain/money/mask";
 import { monthOf } from "../../domain/projections/periods";
-import { actsAsEmergency, monthBalance, reserveBalance } from "../../domain/reserves/balances";
+import {
+  actsAsEmergency,
+  availableBalance,
+  monthBalance,
+  reserveBalance,
+} from "../../domain/reserves/balances";
 import { hasDeposit } from "../../domain/reserves/deposits";
 import { emergencyTarget } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/reserves/goals";
@@ -60,6 +65,13 @@ const STEPS = ["Valor", "Detalhes", "Prévia"] as const;
 
 const NEGATIVE_MESSAGE = "A reserva ficaria negativa";
 
+/** O saldo total negativo não impede guardar, mas a prévia não pode esconder isso. */
+function negativeTotalWarning(before: number, after: number): string {
+  if (before >= 0) return "O saldo total ficaria negativo";
+  if (after < before) return "O saldo total já está negativo e ficaria ainda menor";
+  return "O saldo total continua negativo";
+}
+
 /** 2c: guardar dinheiro do saldo do mês numa reserva (ou editar um guardado), em três etapas. */
 export function DepositSheet({
   state,
@@ -87,6 +99,10 @@ export function DepositSheet({
     monthBalance(state, month) +
     (editing !== null && monthOf(editing.occurredOn) === month ? editing.amountMinor : 0);
   const over = amount > monthAvailable;
+  // O "Saldo total" é o do Início, da mesma função: o guardado em edição já foi
+  // descontado dele, então volta antes de descontar o valor novo (como acima).
+  const totalBefore = availableBalance(state) + (editing?.amountMinor ?? 0);
+  const totalAfter = totalBefore - amount;
   const emergency = actsAsEmergency(state, target);
   const goal = emergency ? emergencyTarget(state, target, today) : null;
   const balance = reserveBalance(state, target.id);
@@ -235,10 +251,22 @@ export function DepositSheet({
               {monthName(month)}
             </div>
             <div class="hf-num text-[13px] text-muted">
-              {brl(monthAvailable)} → fica {brl(monthAvailable - amount)}
+              Saldo do mês: de {brl(monthAvailable)} para {brl(monthAvailable - amount)}
+            </div>
+            <div class="hf-num text-[13px] text-muted">
+              Saldo total: de {brl(totalBefore)} para {brl(totalAfter)}
             </div>
           </div>
         </div>
+        {totalAfter < 0 && (
+          <p
+            role="status"
+            class="mt-3 flex items-start gap-2 text-[13px] text-warning-fg text-pretty"
+          >
+            <Icon name="warning-circle" size={16} class="mt-px shrink-0" />
+            <span>{negativeTotalWarning(totalBefore, totalAfter)}</span>
+          </p>
+        )}
         <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent-900 px-3.5 py-3 text-sm text-accent-200 text-pretty">
           <Icon name="info" size={18} class="mt-px shrink-0" />
           <span>

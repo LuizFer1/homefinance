@@ -61,7 +61,7 @@ describe("DepositSheet", () => {
     expect(screen.getByRole("button", { name: "Etapa anterior" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
     next();
-    expect(screen.getByText(/fica R\$\s?2\.517,60/)).toBeDefined();
+    expect(screen.getByText(/Saldo do mês: de R\$\s?3\.017,60 para R\$\s?2\.517,60/)).toBeDefined();
     expect(screen.getByText(/cobre/).textContent).toContain("4,0 meses");
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     expect(onSubmit).toHaveBeenCalledWith(
@@ -73,6 +73,46 @@ describe("DepositSheet", () => {
       },
       undefined,
     );
+  });
+
+  it("prévia com saldo total negativo: mostra os dois saldos e avisa, mas deixa guardar", () => {
+    // Total do Início: 3.017,60 de setembro menos os 15.420,00 já guardados.
+    const { onSubmit } = setup();
+    fireEvent.input(amount(), { target: { value: "50000" } });
+    toPreview();
+    expect(
+      screen.getByText(/Saldo total: de -R\$\s?12\.402,40 para -R\$\s?12\.902,40/),
+    ).toBeDefined();
+    expect(screen.getByRole("status").textContent).toContain("já está negativo");
+    expect(save().disabled).toBe(false);
+    fireEvent.click(save());
+    expect(onSubmit).toHaveBeenCalled();
+  });
+
+  it("saldo total que passa de positivo para negativo avisa que ficaria negativo", () => {
+    const state = stateOf({
+      transactions: [tx("salario", "income", 100_000, "2026-09-05")],
+      reserves: [EMERGENCY],
+      movements: [],
+    });
+    setup({ state });
+    fireEvent.input(amount(), { target: { value: "150000" } });
+    toPreview();
+    expect(screen.getByText(/Saldo total: de R\$\s?1\.000,00 para -R\$\s?500,00/)).toBeDefined();
+    expect(screen.getByRole("status").textContent).toBe("O saldo total ficaria negativo");
+  });
+
+  it("saldo total que continua positivo: sem aviso", () => {
+    const state = stateOf({
+      transactions: [tx("salario", "income", 500_000, "2026-09-05")],
+      reserves: [EMERGENCY],
+      movements: [],
+    });
+    setup({ state });
+    fireEvent.input(amount(), { target: { value: "50000" } });
+    toPreview();
+    expect(screen.getByText(/Saldo total: de R\$\s?5\.000,00 para R\$\s?4\.500,00/)).toBeDefined();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("valor zero não avança da primeira etapa", () => {
