@@ -105,7 +105,7 @@ function AssetRow({
       >
         <RowTile icon={meta.icon} />
         <span class="min-w-0 flex-1">
-          <span class="line-clamp-2 block text-[15px] font-medium [overflow-wrap:anywhere]">
+          <span class="line-clamp-2 text-[15px] font-medium [overflow-wrap:anywhere]">
             {asset.name}
           </span>
           <span class="block truncate text-[13px] text-muted">
@@ -158,7 +158,7 @@ function DebtRow({
         <span class="flex items-start gap-3">
           <RowTile icon="bank" />
           <span class="min-w-0 flex-1">
-            <span class="line-clamp-2 block text-[15px] font-medium [overflow-wrap:anywhere]">
+            <span class="line-clamp-2 text-[15px] font-medium [overflow-wrap:anywhere]">
               {debt.name}
             </span>
             <span class="block truncate text-[13px] text-muted">

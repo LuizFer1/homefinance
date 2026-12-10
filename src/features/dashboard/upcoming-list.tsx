@@ -197,7 +197,7 @@ export function UpcomingList({
               )}
               <DatePill date={item.date} next={index === 0} sheet={sheet} />
               <span class="min-w-0 flex-1">
-                <span class="line-clamp-2 block text-[15px] font-medium break-words">
+                <span class="line-clamp-2 text-[15px] font-medium break-words">
                   {item.description}
                 </span>
                 <span class="block text-[13px] text-muted">

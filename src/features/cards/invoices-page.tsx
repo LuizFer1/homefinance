@@ -91,7 +91,7 @@ function PurchaseRow({
       <span class="min-w-0 flex-1">
         {/* Duas linhas, como na lista do Início: o valor com sinal e centavos ao lado cortava a
             descrição em 12 a 15 letras (#162). */}
-        <span class="line-clamp-2 block text-[15px] font-medium break-words">
+        <span class="line-clamp-2 text-[15px] font-medium break-words">
           {item.description}
         </span>
         {/* A data vem antes: se a linha cortar, corta o nome da categoria, não o dia da compra. */}

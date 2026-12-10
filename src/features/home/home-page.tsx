@@ -505,7 +505,7 @@ export function HomePage({
               linhas antes de cortar, e o espaço depois da vírgula mantém o texto lido inteiro.
             */}
             <span class="block">{name === null ? greeting.period : `${greeting.period}, `}</span>
-            {name !== null && <span class="line-clamp-2 block">{name}</span>}
+            {name !== null && <span class="line-clamp-2">{name}</span>}
           </h1>
         )}
         {onSwitchBook !== undefined && (

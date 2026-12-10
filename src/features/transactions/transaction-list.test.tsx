@@ -291,6 +291,8 @@ describe("descricao", () => {
     expect(descricao.textContent).toBe("Freela de design de logotipo");
     expect(descricao.className).toContain("line-clamp-2");
     expect(descricao.className).not.toContain("truncate");
+    // `block` depois do clamp devolve `display:block` e o teto de 2 linhas deixa de valer.
+    expect(descricao.className.split(/\s+/)).not.toContain("block");
   });
 
   it("palavra longa sem espaco tambem quebra, sem estourar a linha", () => {

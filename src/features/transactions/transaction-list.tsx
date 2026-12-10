@@ -170,7 +170,7 @@ function Row({
           */}
           <span
             data-testid="row-description"
-            class="line-clamp-2 block text-[15px] font-medium break-words"
+            class="line-clamp-2 text-[15px] font-medium break-words"
           >
             {item.description}
           </span>
