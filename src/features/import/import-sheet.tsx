@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { cardDetail, listCreditCards } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { detectDocumentKind, entriesPeriod } from "../../domain/import/detect";
@@ -84,14 +84,30 @@ type Step =
   | { step: "review" }
   | { step: "done"; result: ImportResult; summary: ImportSummary };
 
-/** As três contagens do resumo final; o que o usuário desmarcou não entra em nenhuma. */
+/**
+ * As quatro contagens do resumo final, todas em linhas do arquivo: somam `rows + skipped`,
+ * para a conta fechar à vista. `imported` não é `result.transactions`: uma parcela vira uma
+ * série e várias transações, e uma estimativa confirmada nem vira transação nova.
+ */
 interface ImportSummary {
   imported: number;
   /** Linhas cujo id já estava no banco (reimportação, ou apagada depois). */
   existing: number;
   skipped: SkippedLine[];
+  /** Linhas novas que a pessoa desmarcou na revisão: ficaram de fora de propósito. */
+  deselected: number;
   /** Importadas agora sem categoria: o Classificar do resumo trabalha só nelas. */
   uncategorized: Ulid[];
+  /**
+   * Parcelamentos importados sem categoria. Não entram em `uncategorized`: o Classificar
+   * trabalha com transações, e a série ainda não é uma (a categoria dela se muda na repetição).
+   */
+  uncategorizedSeries: number;
+}
+
+/** "1 importada" / "2 importadas": o rótulo do quadro concorda com o número. */
+function agree(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
 }
 
 /** Filtro de exibição da revisão: não mexe na seleção nem no que é gravado. */
@@ -204,19 +220,11 @@ export function ImportSheet({
   const [completing, setCompleting] = useState<SkippedLine | null>(null);
   // Linha da revisão em edição (índice em `rows`), ou nenhuma. Uma por vez.
   const [editing, setEditing] = useState<number | null>(null);
-  // "Trocar" volta à escolha e abre o seletor assim que o input existir de novo.
-  const pickAfterChoose = useRef(false);
 
   const categoryIndex = useMemo(() => buildCategoryIndex(state), [state]);
   const estimates = pendingEstimates(state);
   const needsCard = doc === "card" && methodId === null;
   const detected = useMemo(() => detectDocumentKind(lines), [lines]);
-
-  useEffect(() => {
-    if (phase.step !== "choose" || !pickAfterChoose.current) return;
-    pickAfterChoose.current = false;
-    fileInput.current?.click();
-  }, [phase.step]);
 
   function buildRows(
     source: string[],
@@ -388,10 +396,12 @@ export function ImportSheet({
         result,
         // `existing` vem da revisão (o estado em memória já mudou com a gravação).
         summary: {
-          imported: result.transactions + result.confirmed,
+          imported: rows.filter((row) => row.selected && !row.existing).length,
           existing: rows.filter((row) => row.existing).length,
           skipped,
+          deselected: rows.filter((row) => !row.selected && !row.existing).length,
           uncategorized,
+          uncategorizedSeries: plan.series.filter((item) => item.draft.categoryId == null).length,
         },
       });
     } catch (cause) {
@@ -489,7 +499,14 @@ export function ImportSheet({
 
   if (phase.step === "done") {
     const { transactions, series, confirmed } = phase.result;
-    const { imported, existing, skipped: unread, uncategorized } = phase.summary;
+    const {
+      imported,
+      existing,
+      skipped: unread,
+      deselected,
+      uncategorized,
+      uncategorizedSeries,
+    } = phase.summary;
     return (
       <div>
         {header("Resumo da importação", 2)}
@@ -502,32 +519,39 @@ export function ImportSheet({
               : `${transactions} ${transactions === 1 ? "lançamento importado" : "lançamentos importados"}`}
         </p>
         <div class="mt-4">
-          <FileCard
-            name={fileName}
-            pages={pages}
-            onChange={() => {
-              pickAfterChoose.current = true;
-              setPhase({ step: "choose" });
-            }}
-          />
+          {/* Já gravado: trocar o arquivo agora seria recomeçar, e o que entrou já entrou. */}
+          <FileCard name={fileName} pages={pages} />
         </div>
         <div class="mt-4">
           {/* Já gravado: a discordância da detecção só importa antes de salvar. */}
           <RecognizedAs kind={doc} detected={null} period={entriesPeriod(rows)} />
         </div>
-        <dl class="mt-4 grid grid-cols-3 gap-2" aria-label="Resumo da importação">
-          <SummaryCount label="importadas" value={imported} icon="check" tone="text-income-fg" />
+        {/* As linhas do arquivo, uma só vez cada: os quatro quadros somam o que a revisão listou. */}
+        <p class={`${LABEL} mt-4`}>Linhas do arquivo</p>
+        <dl class="mt-2 grid grid-cols-2 gap-2" aria-label="Resumo da importação">
           <SummaryCount
-            label="já existiam, puladas"
+            label={agree(imported, "importada", "importadas")}
+            value={imported}
+            icon="check"
+            tone="text-income-fg"
+          />
+          <SummaryCount
+            label={agree(existing, "já existia, pulada", "já existiam, puladas")}
             value={existing}
             icon="repeat"
             tone="text-fg"
           />
           <SummaryCount
-            label="não interpretadas"
+            label={agree(unread.length, "não interpretada", "não interpretadas")}
             value={unread.length}
             icon="warning"
             tone="text-warning-fg"
+          />
+          <SummaryCount
+            label={agree(deselected, "desmarcada", "desmarcadas")}
+            value={deselected}
+            icon="circle-dashed"
+            tone="text-muted"
           />
         </dl>
         {transactions > 0 && confirmed > 0 && (
@@ -541,6 +565,15 @@ export function ImportSheet({
             {series}{" "}
             {series === 1 ? "parcelamento virou repetição" : "parcelamentos viraram repetições"}: as
             próximas parcelas aparecem nos meses seguintes.
+          </p>
+        )}
+        {uncategorizedSeries > 0 && (
+          <p class={HINT}>
+            {uncategorizedSeries}{" "}
+            {uncategorizedSeries === 1
+              ? "parcelamento também está sem categoria"
+              : "parcelamentos também estão sem categoria"}
+            : o Classificar não os alcança, ajuste na repetição.
           </p>
         )}
         {unread.length > 0 && (
@@ -557,10 +590,12 @@ export function ImportSheet({
             <div class="min-w-0 flex-1">
               <p class="text-sm font-semibold">
                 {uncategorized.length}{" "}
-                {uncategorized.length === 1 ? "ficou sem categoria" : "ficaram sem categoria"}
+                {uncategorized.length === 1
+                  ? "lançamento ficou sem categoria"
+                  : "lançamentos ficaram sem categoria"}
               </p>
               <p class="mt-0.5 text-[13px] leading-[1.3] text-muted">
-                Os parecidos também estavam sem categoria
+                Ao escolher a categoria de um, dá para aplicá-la aos parecidos.
               </p>
             </div>
             <button

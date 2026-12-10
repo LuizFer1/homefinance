@@ -428,9 +428,14 @@ describe("ImportSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
 
     const summary = await screen.findByLabelText("Resumo da importação");
-    expect(summary.textContent).toContain("importadas1");
-    expect(summary.textContent).toContain("já existiam, puladas1");
+    // Quatro quadros em linhas do arquivo, cada um concordando com o seu número.
+    expect(summary.textContent).toContain("importada1");
+    expect(summary.textContent).toContain("já existia, pulada1");
     expect(summary.textContent).toContain("não interpretadas2");
+    expect(summary.textContent).toContain("desmarcada1");
+    // A conta fecha: 1 + 1 + 2 + 1 = as 3 linhas da revisão mais as 2 que não foram lidas.
+    const numeros = Array.from(summary.querySelectorAll("dd")).map((dd) => Number(dd.textContent));
+    expect(numeros.reduce((a, b) => a + b, 0)).toBe(5);
     const unread = screen.getByRole("list", { name: "Linhas não interpretadas" });
     expect(unread.textContent).toContain("99/99 LOJA QUEBRADA 10,00");
     expect(unread.textContent).toContain("Data inválida");
@@ -451,6 +456,7 @@ describe("ImportSheet", () => {
     expect(summary.textContent).toContain("importadas0");
     expect(summary.textContent).toContain("já existiam, puladas3");
     expect(summary.textContent).toContain("não interpretadas0");
+    expect(summary.textContent).toContain("desmarcadas0");
     const plan = onImport.mock.calls[0]?.[0];
     expect(plan.transactions).toHaveLength(0);
     expect(plan.series).toHaveLength(0);
@@ -542,14 +548,60 @@ describe("ImportSheet", () => {
       expect(screen.getByLabelText("Importar PIX ENVIADO M SOUZA")).toBeDefined();
     });
 
-    it("resumo traz o cartão do arquivo, e Trocar volta à escolha", async () => {
+    it("resumo traz o cartão do arquivo, e já concluído não oferece Trocar", async () => {
       const { onImport } = await openReview(LINES);
       onImport.mockResolvedValue({ transactions: 3, series: 1, confirmed: 0 });
+      // Antes de gravar, o cartão do arquivo ainda não existe no resumo: na revisão o Voltar basta.
       fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
       await screen.findByLabelText("Resumo da importação");
       expect(screen.getByText(/1 página · lido neste aparelho/)).toBeDefined();
-      fireEvent.click(screen.getByRole("button", { name: "Trocar" }));
-      expect(await screen.findByRole("button", { name: "Escolher PDF" })).toBeDefined();
+      expect(screen.queryByRole("button", { name: "Trocar" })).toBeNull();
+    });
+
+    it("os quatro quadros somam as linhas da revisão, com parcela, desmarcada e já existente", async () => {
+      const unread = "99/99 LOJA QUEBRADA 10,00";
+      const lines = [...LINES, unread];
+      const state = stateWith(importedBefore([LINES[0] ?? "", LINES[1] ?? ""]));
+      const { onImport } = await openReview(lines, state);
+      // A parcela vira série e várias transações; a contagem do resumo é por linha.
+      onImport.mockResolvedValue({ transactions: 4, series: 1, confirmed: 0 });
+      fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
+      const summary = await screen.findByLabelText("Resumo da importação");
+      const numeros = Array.from(summary.querySelectorAll("dd")).map((dd) =>
+        Number(dd.textContent),
+      );
+      // importada (parcela) · já existia (IFOOD) · não interpretada · desmarcada (pagamento)
+      expect(numeros).toEqual([1, 1, 1, 1]);
+      expect(numeros.reduce((a, b) => a + b, 0)).toBe(4);
+    });
+
+    it("parcelamento sem categoria é dito à parte, porque o Classificar só alcança transações", async () => {
+      const onClassify = vi.fn();
+      const onImport = vi.fn().mockResolvedValue({ transactions: 2, series: 1, confirmed: 0 });
+      render(
+        <ImportSheet
+          state={stateWith()}
+          today="2026-10-01"
+          readPdf={() =>
+            Promise.resolve(
+              itemsOf([
+                "Vencimento 10/10/2026",
+                "20/09 LOJA SEM HISTORICO 10,00",
+                "15/07 PARCELA SEM HISTORICO 03/10 150,00",
+              ]),
+            )
+          }
+          onImport={onImport}
+          onClassify={onClassify}
+          onClose={vi.fn()}
+        />,
+      );
+      pickFile();
+      await screen.findByRole("list", { name: "Lançamentos encontrados" });
+      fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
+      await screen.findByLabelText("Resumo da importação");
+      expect(screen.getByText(/1 lançamento ficou sem categoria/)).toBeDefined();
+      expect(screen.getByText(/1 parcelamento também está sem categoria/)).toBeDefined();
     });
 
     async function completeLine(index: number, value: string) {
@@ -637,7 +689,7 @@ describe("ImportSheet", () => {
       await screen.findByRole("list", { name: "Lançamentos encontrados" });
       fireEvent.click(screen.getByRole("button", { name: /^Importar/ }));
       await screen.findByLabelText("Resumo da importação");
-      expect(screen.getByText(/1 ficou sem categoria/)).toBeDefined();
+      expect(screen.getByText(/1 lançamento ficou sem categoria/)).toBeDefined();
       fireEvent.click(screen.getByRole("button", { name: "Classificar" }));
       const plan = onImport.mock.calls[0]?.[0];
       expect(onClassify).toHaveBeenCalledWith([plan.transactions[0].id]);
