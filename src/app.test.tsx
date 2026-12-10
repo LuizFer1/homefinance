@@ -1982,7 +1982,6 @@ describe("painel comercial", () => {
     fireEvent.click(within(sheet).getByRole("radio", { name: "Equipamento" }));
     digitar("Valor atual", "450000");
     proxima();
-    proxima();
     fireEvent.click(within(sheet).getByRole("button", { name: "Salvar bem" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Novo bem" })).toBeNull());
@@ -2011,7 +2010,6 @@ describe("painel comercial", () => {
     digitar("Valor original", "900000");
     digitar("Saldo atual", "700000");
     proxima();
-    proxima();
     fireEvent.click(within(sheet).getByRole("button", { name: "Salvar dívida" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nova dívida" })).toBeNull());
     expect(texto(screen.getByTestId("business-debt-total"))).toMatch(/^R\$ 7.000,00/);
@@ -2021,7 +2019,6 @@ describe("painel comercial", () => {
     sheet = await screen.findByRole("dialog", { name: "Editar dívida" });
     proxima();
     digitar("Saldo atual", "500000");
-    proxima();
     proxima();
     fireEvent.click(within(sheet).getByRole("button", { name: "Salvar dívida" }));
     await waitFor(() =>
@@ -2050,8 +2047,8 @@ describe("painel comercial", () => {
     await screen.findByRole("dialog", { name: "Novo bem" });
     digitar("Nome do bem", "CDB");
     proxima();
+    fireEvent.click(screen.getByRole("radio", { name: "Investimento" }));
     digitar("Valor atual", "100000");
-    proxima();
     proxima();
     fireEvent.click(screen.getByRole("button", { name: "Salvar bem" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Novo bem" })).toBeNull());
