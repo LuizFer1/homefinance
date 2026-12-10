@@ -98,7 +98,7 @@ function MonthCard({
   const comparison = previousMonthComparison(items, month, today);
 
   return (
-    <section aria-label={`Resumo de ${monthName(month)}`} class="mt-6 rounded-lg bg-surface p-4">
+    <section aria-label={`Resumo de ${monthName(month)}`} class="mt-6 rounded-lg bg-surface p-4 shorter:mt-4">
       {/*
         Cada número diz o que é logo abaixo ("entrou", "saiu"): antes só o leitor de tela sabia, e a
         cor era a única pista (#180, INI-6). Sem sinal com "Ocultar valores": "+" e "−" revelariam
@@ -277,7 +277,7 @@ function PendingEstimates({
       <h2 class="hf-label">A confirmar ({pending.length})</h2>
       <ul class="mt-1">
         {pending.map((record) => (
-          <li key={record.id} class="flex items-center gap-3 py-2">
+          <li key={record.id} class="flex items-center gap-3">
             <span class="min-w-0 flex-1">
               <span class="block truncate text-sm font-medium">{record.description}</span>
               <span class="mt-0.5 block text-xs text-muted">
@@ -333,7 +333,8 @@ function budgetChipParts(overCount: number, nearCount: number) {
 /**
  * Pendências do Início numa linha de etiquetas tocáveis ("1 passou · 1 perto", "9 sem
  * categoria"), cada uma levando ao que abria quando eram dois blocos de largura inteira.
- * Os blocos empurravam o primeiro lançamento para fora da primeira dobra (#161).
+ * Os blocos empurravam o primeiro lançamento para fora da primeira dobra (#161). Margem e fonte
+ * enxutas para os dois chips caberem na mesma linha em 360px: empilhados eram 88px de pendência.
  *
  * A gravidade do limite não vive só na cor: o ícone muda (círculo de alerta quando passou) e
  * o texto lido pelo leitor de tela cita os limites ("Lazer passou do limite"). Só nomes e porcentagem,
@@ -368,7 +369,7 @@ function AttentionChips({
     .join(" · ");
 
   return (
-    <ul aria-label="Pendências" class="mt-2 -mb-1 flex flex-wrap gap-x-2">
+    <ul aria-label="Pendências" class="mt-2 -mb-1 flex flex-wrap gap-x-1.5">
       {showBudgets && (
         <li>
           <button
@@ -379,7 +380,7 @@ function AttentionChips({
             class="hf-press inline-flex min-h-11 items-center"
           >
             <span
-              class={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold ${
+              class={`inline-flex h-9 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-semibold ${
                 over
                   ? "border-expense/40 bg-expense/10 text-expense-fg"
                   : "border-warning/35 bg-warning/10 text-warning"
@@ -401,7 +402,7 @@ function AttentionChips({
             class="hf-press inline-flex min-h-11 items-center"
           >
             <span
-              class="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3 text-sm
+              class="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-2.5 text-[13px]
                 font-semibold shadow-[var(--hf-card-ring)]"
             >
               <Icon name="tag" size={16} class="text-muted" />
@@ -528,7 +529,7 @@ export function HomePage({
 
       {banner !== undefined && banner !== false && <div class="mt-4">{banner}</div>}
 
-      <div class="mt-5 flex items-center justify-between gap-3">
+      <div class="mt-5 flex items-center justify-between gap-3 shorter:mt-4">
         <p class="hf-label">Saldo total</p>
         {onAdjustBalance !== undefined && (
           <button
