@@ -44,6 +44,7 @@ function fakeStore(over: Over = {}) {
     init: vi.fn(async () => {}),
     pair: vi.fn(async () => {}),
     sync: vi.fn(async () => null),
+    changeAddress: vi.fn(async (_address: string) => {}),
     unpair: vi.fn(async () => {}),
   };
   return store as unknown as SyncStore & typeof store;
@@ -658,5 +659,115 @@ describe("BROWSER_DEPS.createDetector", () => {
     await BROWSER_DEPS.createDetector();
     expect(native).toHaveBeenCalledTimes(1);
     g.BarcodeDetector = before;
+  });
+});
+
+describe("HubPage — mudar endereço", () => {
+  const UNREACHABLE: SyncFailure = { kind: "unreachable", message: "Não foi possível falar." };
+
+  function abrirSheet() {
+    fireEvent.click(screen.getByRole("button", { name: "Mudar endereço" }));
+  }
+
+  it("endereço → prévia antigo/novo → Testar e salvar chama changeAddress normalizado", async () => {
+    const store = fakeStore({ link: LINK });
+    montar(store);
+    abrirSheet();
+
+    fireEvent.input(screen.getByLabelText("Endereço novo do hub"), {
+      target: { value: "192.168.0.6" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+
+    expect(screen.getByText("192.168.0.5:7777", { selector: "dd" })).toBeTruthy();
+    expect(screen.getByText("192.168.0.6:7777", { selector: "dd" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Testar e salvar" }));
+    await waitFor(() => expect(store.changeAddress).toHaveBeenCalledWith("192.168.0.6:7777"));
+  });
+
+  it("o mesmo endereço ou um da internet não deixam avançar", () => {
+    const store = fakeStore({ link: LINK });
+    montar(store);
+    abrirSheet();
+    const field = screen.getByLabelText("Endereço novo do hub");
+
+    fireEvent.input(field, { target: { value: "192.168.0.5:7777" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText(/Esse já é o endereço gravado/)).toBeTruthy();
+
+    fireEvent.input(field, { target: { value: "evil.example:443" } });
+    expect(screen.getByText(/rede de casa/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Testar e salvar" })).toBeNull();
+  });
+
+  it("outro hub: mostra a recusa e o sheet fica aberto", async () => {
+    const store = fakeStore({ link: LINK });
+    store.changeAddress.mockRejectedValue(
+      Object.assign(new Error("cru"), { name: "SyncError", kind: "other_hub" }),
+    );
+    montar(store);
+    abrirSheet();
+    fireEvent.input(screen.getByLabelText("Endereço novo do hub"), {
+      target: { value: "192.168.0.6:7777" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Testar e salvar" }));
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/é outro hub/);
+    expect(screen.getByRole("button", { name: "Testar e salvar" })).toBeTruthy();
+  });
+
+  it("fora de alcance no teste: oferece o guia do certificado do endereço novo", async () => {
+    const store = fakeStore({ link: LINK });
+    store.changeAddress.mockRejectedValue(
+      Object.assign(new Error("cru"), { name: "SyncError", kind: "unreachable" }),
+    );
+    montar(store);
+    abrirSheet();
+    fireEvent.input(screen.getByLabelText("Endereço novo do hub"), {
+      target: { value: "192.168.0.6:7777" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Testar e salvar" }));
+
+    const guide = await screen.findByRole("link", { name: "Abrir o guia do certificado" });
+    expect(guide.getAttribute("href")).toBe("http://192.168.0.6:7778/");
+  });
+
+  it("deep link sem token num aparelho pareado abre direto na prévia", () => {
+    const store = fakeStore({
+      link: LINK,
+      deepLink: { address: "192.168.0.6:7777", token: null },
+    });
+    montar(store);
+
+    expect(screen.getByRole("button", { name: "Testar e salvar" })).toBeTruthy();
+    expect(screen.getByText("192.168.0.6:7777", { selector: "dd" })).toBeTruthy();
+    expect(store.pendingDeepLink.value).toBeNull();
+  });
+
+  it("deep link sem token sem pareamento abre o pareamento com o endereço preenchido", () => {
+    const store = fakeStore({ deepLink: { address: "192.168.0.6:7777", token: null } });
+    montar(store);
+
+    expect((screen.getByLabelText("Endereço do hub") as HTMLInputElement).value).toBe(
+      "192.168.0.6:7777",
+    );
+    expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("");
+  });
+
+  it("hub fora de alcance sugere atualizar o endereço, com atalho para o sheet", () => {
+    const store = fakeStore({ link: LINK, lastError: UNREACHABLE });
+    montar(store);
+
+    expect(screen.getByText(/Se o IP do computador mudou, atualize o endereço/)).toBeTruthy();
+    const shortcuts = screen.getAllByRole("button", { name: "Mudar endereço" });
+    fireEvent.click(shortcuts[0] as HTMLElement);
+    expect(screen.getByLabelText("Endereço novo do hub")).toBeTruthy();
+  });
+
+  it("sem erro de rede, a dica não aparece", () => {
+    montar(fakeStore({ link: LINK }));
+    expect(screen.queryByText(/Se o IP do computador mudou/)).toBeNull();
   });
 });
