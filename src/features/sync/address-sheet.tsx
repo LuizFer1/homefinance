@@ -1,8 +1,10 @@
 import { useState } from "preact/hooks";
 import { TextField } from "../business/fields";
+import { Button } from "../ui/button";
 import { HINT } from "../ui/field";
 import { type StepProblem, StepSheet } from "../ui/step-sheet";
 import { addressProblem, caGuideUrl, normalizeAddress } from "./address";
+import { QrScanner, type QrScannerDeps } from "./qr-scanner";
 import { describeFailure } from "./status";
 
 const STEPS = ["Endereço", "Conferir"] as const;
@@ -16,6 +18,14 @@ export interface AddressSheetProps {
   /** `SyncStore.changeAddress`: confere a epoch no endereço novo e só então grava. */
   onSave: (address: string) => Promise<void>;
   onClose: () => void;
+  /**
+   * O QR de endereço novo do hub, lido pela câmera do app. Quem chama remonta o
+   * sheet com o endereço lido, já na prévia — o mesmo caminho do deep link.
+   */
+  onScanned: (address: string) => void;
+  /** Só o teste troca a câmera. */
+  scannerDeps?: QrScannerDeps;
+  onStale?: () => void;
 }
 
 /**
@@ -24,8 +34,18 @@ export interface AddressSheetProps {
  * A prévia mostra antigo → novo, porque o toque em "Testar e salvar" fala com a
  * rede: a pessoa confere antes para onde a chave vai.
  */
-export function AddressSheet({ current, initial, onSave, onClose }: AddressSheetProps) {
+export function AddressSheet({
+  current,
+  initial,
+  onSave,
+  onClose,
+  onScanned,
+  scannerDeps,
+  onStale,
+}: AddressSheetProps) {
   const [address, setAddress] = useState(initial ?? "");
+  // A câmera só liga a pedido: abrir o sheet para digitar não acende a luz de privacidade.
+  const [scanning, setScanning] = useState(false);
   // Falha de rede ou TLS no último teste: o guia do certificado do endereço novo é o próximo passo.
   const [unreachable, setUnreachable] = useState(false);
   const normalized = normalizeAddress(address);
@@ -86,6 +106,30 @@ export function AddressSheet({ current, initial, onSave, onClose }: AddressSheet
                 Está na janela do HubFinance no computador, em Conexão. Este aparelho continua
                 pareado: só o endereço muda.
               </p>
+              {scanning ? (
+                <div class="mt-4">
+                  <QrScanner
+                    deps={scannerDeps}
+                    onStale={onStale}
+                    onLink={(link) => {
+                      // Um QR de pareamento (com código) também traz o endereço; o código
+                      // não serve aqui, e o aparelho continua com a chave que tem.
+                      setScanning(false);
+                      onScanned(link.address);
+                    }}
+                  />
+                </div>
+              ) : (
+                <Button
+                  variant="secondary"
+                  icon="qr-code"
+                  iconSide="left"
+                  class="mt-4 w-full"
+                  onClick={() => setScanning(true)}
+                >
+                  Ler o QR code
+                </Button>
+              )}
             </>
           )}
           {step === "Conferir" && (

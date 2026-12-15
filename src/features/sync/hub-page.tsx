@@ -805,10 +805,15 @@ export function HubPage({
       >
         {addressSheet !== null && link !== null && (
           <AddressSheet
+            // O QR lido remonta o sheet: o estado inicial (e a etapa) só é lido na montagem.
+            key={addressSheet}
             current={link.address}
             initial={addressSheet === "" ? undefined : addressSheet}
             onSave={(address) => sync.changeAddress(address)}
             onClose={() => setAddressSheet(null)}
+            onScanned={setAddressSheet}
+            scannerDeps={scannerDeps}
+            onStale={onStale}
           />
         )}
       </Modal>

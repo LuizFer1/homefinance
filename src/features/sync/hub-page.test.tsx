@@ -399,6 +399,32 @@ describe("HubPage — pareamento em etapas", () => {
     if (ready) Object.defineProperty(HTMLMediaElement.prototype, "readyState", ready);
   });
 
+  const NO_TOKEN_QR = "https://luizfer1.github.io/homefinance/#hub=192.168.0.6:7777";
+
+  it("QR de endereço novo lido no sheet de um aparelho pareado vai direto à prévia", async () => {
+    const store = fakeStore({ link: LINK });
+    montarEtapas(store, fakeCamera(NO_TOKEN_QR).deps);
+    fireEvent.click(screen.getByRole("button", { name: "Mudar endereço" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ler o QR code" }));
+
+    const salvar = await screen.findByRole("button", { name: "Testar e salvar" });
+    expect(screen.getByText("192.168.0.6:7777", { selector: "dd" })).toBeTruthy();
+    fireEvent.click(salvar);
+    await waitFor(() => expect(store.changeAddress).toHaveBeenCalledWith("192.168.0.6:7777"));
+  });
+
+  it("QR de endereço novo lido sem pareamento preenche o endereço e pede o código", async () => {
+    montarEtapas(fakeStore(), fakeCamera(NO_TOKEN_QR).deps);
+    fireEvent.click(screen.getByRole("button", { name: "Começar" }));
+
+    const endereco = (await screen.findByLabelText("Endereço do hub")) as HTMLInputElement;
+    expect(endereco.value).toBe("192.168.0.6:7777");
+    expect((screen.getByLabelText("Código") as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("button", { name: "Parear" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
   it("Começar mora num rodapé colado acima da barra, e não no fim da página", () => {
     montar(fakeStore());
     const rodape = screen.getByTestId("pair-footer");
