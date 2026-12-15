@@ -51,6 +51,12 @@ export interface PullResponse {
   hasMore: boolean;
 }
 
+/** `GET /v1/me`: quem este aparelho é para o hub. Só os campos que o app lê. */
+export interface MeResponse {
+  name: string;
+  epoch: string;
+}
+
 export interface ErrorBody {
   error: string;
   message: string;
@@ -127,4 +133,8 @@ export function isPullResponse(value: unknown): value is PullResponse {
     typeof value.cursor === "number" &&
     typeof value.hasMore === "boolean"
   );
+}
+
+export function isMeResponse(value: unknown): value is MeResponse {
+  return isRecord(value) && typeof value.name === "string" && typeof value.epoch === "string";
 }
