@@ -19,6 +19,9 @@ describe("parseHubDeepLink", () => {
       token: null,
     });
     expect(parseHubDeepLink("#hub=evil.example:443")).toBeNull();
+    // `010.1.2.3` passaria como 10/8, mas o `fetch` iria para 8.1.2.3.
+    expect(parseHubDeepLink("#hub=010.1.2.3:7777")).toBeNull();
+    expect(parseHubDeepLink("#hub=192.168.0.010:7777&token=ABCDEF")).toBeNull();
     // Token presente e inválido não vira "sem token".
     expect(parseHubDeepLink("#hub=192.168.0.6:7777&token=")).toBeNull();
   });

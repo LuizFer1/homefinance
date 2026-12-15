@@ -23,6 +23,8 @@ describe("parseHubQr", () => {
       token: null,
     });
     expect(parseHubQr("https://luizfer1.github.io/homefinance/#hub=evil.example:443")).toBeNull();
+    expect(parseHubQr("https://luizfer1.github.io/homefinance/#hub=172.016.0.1:7777")).toBeNull();
+    expect(parseHubQr("https://x.io/app/#hub=010.1.2.3:7777&token=ABC234")).toBeNull();
   });
 
   it("lê o link do app com #hub e token", () => {
