@@ -126,6 +126,15 @@ export async function resetForEpoch(db: HomeFinanceDb, epoch: string): Promise<v
   });
 }
 
+/**
+ * Troca só o endereço (o DHCP do roteador mudou o IP do computador). Chave,
+ * epoch, cursor e nome ficam: é o mesmo hub, e recomeçar do zero aqui criaria
+ * o trabalho de um pareamento novo sem motivo. Quem chama já conferiu a epoch.
+ */
+export async function writeHubAddress(db: HomeFinanceDb, address: string): Promise<void> {
+  await db.meta.put({ key: HUB_KEYS.address, value: address });
+}
+
 export async function markRevoked(db: HomeFinanceDb): Promise<void> {
   await db.meta.put({ key: HUB_KEYS.revoked, value: "1" });
 }

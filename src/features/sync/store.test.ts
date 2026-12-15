@@ -131,6 +131,37 @@ describe("createSyncStore", () => {
     expect(store.lastError.value?.kind).toBe("unreachable");
   });
 
+  it("changeAddress confere a epoch, grava o endereço novo e já sincroniza", async () => {
+    const store = build();
+    await store.init();
+    await store.pair({ address: ADDRESS, token: hub.issueToken(), deviceName: "X" });
+    hub.failNext("network");
+    await store.sync().catch(() => {});
+    expect(store.lastError.value?.kind).toBe("unreachable");
+    const key = store.link.value?.key;
+
+    await store.changeAddress("192.168.0.6:7777");
+
+    expect(store.link.value).toMatchObject({ address: "192.168.0.6:7777", key });
+    expect(store.lastError.value).toBeNull();
+    // Conferiu antes de gravar, e a rodada seguinte já saiu (nada sujo: só o pull).
+    const paths = hub.calls.slice(-2).map((call) => call.path.split("?")[0]);
+    expect(paths).toEqual(["/v1/me", "/v1/pull"]);
+    expect(hub.devices()).toHaveLength(1);
+  });
+
+  it("changeAddress num hub de outra epoch rejeita e não troca nada", async () => {
+    const store = build();
+    await store.init();
+    await store.pair({ address: ADDRESS, token: hub.issueToken(), deviceName: "X" });
+    hub.recreate(true);
+
+    await expect(store.changeAddress("192.168.0.6:7777")).rejects.toMatchObject({
+      kind: "other_hub",
+    });
+    expect(store.link.value?.address).toBe(ADDRESS);
+  });
+
   it("automático respeita o intervalo; manual não", async () => {
     const store = build();
     await store.init();

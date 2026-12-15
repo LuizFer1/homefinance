@@ -1,9 +1,11 @@
 import { hubBaseUrl } from "../features/sync/address";
 import {
   type ErrorBody,
+  isMeResponse,
   isPairResponse,
   isPullResponse,
   isPushResponse,
+  type MeResponse,
   type PairRequest,
   type PairResponse,
   type PullQuery,
@@ -22,6 +24,8 @@ export type SyncErrorKind =
   | "invalid_token"
   | "unauthorized"
   | "epoch_mismatch"
+  /** O endereço novo responde, mas com outra epoch: outro hub ou banco apagado. */
+  | "other_hub"
   /** Outro 4xx/5xx; `message` é a do hub ou "O hub respondeu N." */
   | "hub"
   /** 2xx fora do formato, 409 sem epoch, cursor que não avança. */
@@ -56,6 +60,7 @@ export interface HubTransport {
   pair: (address: string, body: PairRequest) => Promise<PairResponse>;
   push: (address: string, key: string, body: PushRequest) => Promise<PushResponse>;
   pull: (address: string, key: string, query: PullQuery) => Promise<PullResponse>;
+  me: (address: string, key: string) => Promise<MeResponse>;
 }
 
 export interface HubTransportDeps {
@@ -159,5 +164,7 @@ export function createHubTransport({
         guard: isPullResponse,
       });
     },
+    me: (address, key) =>
+      request("GET", `${hubBaseUrl(address)}/v1/me`, { key, guard: isMeResponse }),
   };
 }

@@ -74,6 +74,12 @@ export interface SyncStore {
    * `lastError`); o manual ignora o intervalo e rejeita. Null = não rodou.
    */
   sync: (options?: { auto?: boolean }) => Promise<SyncSummary | null>;
+  /**
+   * Troca o endereço do hub pareado depois de conferir, no endereço novo, que é
+   * o mesmo hub (mesma epoch). Rejeita com a causa sem gravar nada; deu certo,
+   * dispara uma rodada (a falha dela fica em `lastError`).
+   */
+  changeAddress: (address: string) => Promise<void>;
   unpair: () => Promise<void>;
 }
 
@@ -198,6 +204,18 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
     await sync().catch(ignoreHandled);
   }
 
+  async function changeAddress(address: string): Promise<void> {
+    // A rodada em voo ainda fala com o endereço antigo; deixá-la terminar evita
+    // que o `init` dela pinte de volta a ligação velha por cima da nova.
+    await settle();
+    const { mod, transport } = await loadModule();
+    await mod.changeHubAddress({ db: deps.db, transport }, address);
+    // O erro antigo era do endereço velho: não vale para o novo.
+    lastError.value = null;
+    await init();
+    await sync().catch(ignoreHandled);
+  }
+
   async function unpair(): Promise<void> {
     // Desconectar não precisa do chunk nem de rede: é só apagar chaves locais.
     await settle();
@@ -222,6 +240,7 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
     init,
     pair,
     sync,
+    changeAddress,
     unpair,
   };
 }

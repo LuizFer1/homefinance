@@ -4,11 +4,13 @@ import { Icon } from "../icons/icon";
 import { ignoreHandled } from "../session/session";
 import { Button } from "../ui/button";
 import { FIELD_ERROR, FIELD_PAGE, HINT, LABEL } from "../ui/field";
+import { Modal } from "../ui/modal";
 import { PageHeader } from "../ui/page-header";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { addressProblem, caGuideUrl, normalizeAddress, normalizeToken } from "./address";
+import { AddressSheet } from "./address-sheet";
 import type { HubDeepLink } from "./deep-link";
 import { QrScanner, type QrScannerDeps } from "./qr-scanner";
 import { describeHubStatus, lastSyncWhen } from "./status";
@@ -512,7 +514,7 @@ function recordsText(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function PairedCard({ sync }: { sync: SyncStore }) {
+function PairedCard({ sync, onChangeAddress }: { sync: SyncStore; onChangeAddress: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Aviso passageiro de que o toque em Sincronizar agora valeu: sem ele, a tela de depois era
@@ -651,6 +653,18 @@ function PairedCard({ sync }: { sync: SyncStore }) {
             )}
           </p>
         )}
+        {/*
+          Hub fora de alcance costuma ser o DHCP do roteador trocando o IP do computador: a dica
+          leva direto à troca de endereço, em vez de a pessoa desparear e parear de novo.
+        */}
+        {offline && !syncing && (
+          <p class={HINT}>
+            Se o IP do computador mudou, atualize o endereço.{" "}
+            <button type="button" class={`hf-press ${LINK}`} onClick={onChangeAddress}>
+              Mudar endereço
+            </button>
+          </p>
+        )}
       </div>
 
       <dl class={`${CARD} mt-3 rounded-[20px] divide-y divide-divider px-4`}>
@@ -660,7 +674,18 @@ function PairedCard({ sync }: { sync: SyncStore }) {
         </div>
         <div class="flex min-h-[52px] items-center justify-between gap-4">
           <dt class="shrink-0 text-sm text-muted">Endereço</dt>
-          <dd class="hf-num min-w-0 truncate text-sm font-medium">{link.address}</dd>
+          <dd class="flex min-w-0 items-center gap-3">
+            <span class="hf-num min-w-0 truncate text-sm font-medium">{link.address}</span>
+            <button
+              type="button"
+              aria-label="Mudar endereço"
+              disabled={syncing}
+              onClick={onChangeAddress}
+              class={`hf-press shrink-0 text-sm disabled:opacity-50 ${LINK}`}
+            >
+              Mudar
+            </button>
+          </dd>
         </div>
         <div class="flex min-h-[52px] items-center justify-between gap-4">
           <dt class="shrink-0 text-sm text-muted">Este aparelho</dt>
@@ -725,6 +750,13 @@ export function HubPage({
   // a tela ainda é do assistente (etapa Pronto), e não do cartão de hub pareado.
   const [fresh, setFresh] = useState(false);
   const showWizard = link === null || revoked || fresh;
+  // Sheet "Mudar endereço": null = fechado; o texto é o endereço já preenchido ("" = em branco).
+  // O QR de endereço novo (link sem token) num aparelho pareado abre o sheet direto na prévia.
+  const [addressSheet, setAddressSheet] = useState<string | null>(() =>
+    initial !== null && initial.token === null && link !== null && !revoked
+      ? initial.address
+      : null,
+  );
 
   return (
     <section aria-label="Hub de sincronização">
@@ -763,8 +795,23 @@ export function HubPage({
           )}
         </>
       ) : (
-        <PairedCard sync={sync} />
+        <PairedCard sync={sync} onChangeAddress={() => setAddressSheet("")} />
       )}
+
+      <Modal
+        open={addressSheet !== null && link !== null}
+        title="Mudar endereço"
+        onClose={() => setAddressSheet(null)}
+      >
+        {addressSheet !== null && link !== null && (
+          <AddressSheet
+            current={link.address}
+            initial={addressSheet === "" ? undefined : addressSheet}
+            onSave={(address) => sync.changeAddress(address)}
+            onClose={() => setAddressSheet(null)}
+          />
+        )}
+      </Modal>
     </section>
   );
 }

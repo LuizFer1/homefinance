@@ -17,6 +17,8 @@ const MESSAGES: Partial<Record<SyncFailureKind, string>> = {
   timeout: "O hub demorou demais para responder.",
   unauthorized: "Este aparelho foi removido do hub. Pareie de novo.",
   invalid_token: "Código inválido ou expirado. Gere outro no hub.",
+  other_hub:
+    "Esse endereço responde, mas é outro hub (ou o banco do hub foi apagado). O endereço não foi trocado.",
   protocol: "Resposta inesperada do hub. Atualize o app e o hub.",
 };
 

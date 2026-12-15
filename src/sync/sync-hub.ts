@@ -6,6 +6,7 @@
  * renomear lá.
  */
 
+export { changeHubAddress } from "./address-change";
 export type { RejectedRow, SyncSummary } from "./engine";
 export { runSync } from "./engine";
 export type { PairInput } from "./pairing";
