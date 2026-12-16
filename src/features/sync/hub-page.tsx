@@ -506,6 +506,9 @@ function PairWizard({
   );
 }
 
+/** Rodada aberta há mais que isto já mostra a dica de IP trocado. */
+export const SLOW_SYNC_MS = 5000;
+
 /** Sheet "Mudar endereço" aberto: `seq` muda a cada abertura e remonta o sheet. */
 interface Sheet {
   address: string;
@@ -536,6 +539,15 @@ function PairedCard({ sync, onChangeAddress }: { sync: SyncStore; onChangeAddres
   const link = sync.link.value;
   const syncing = sync.status.value === "syncing";
   const summary = sync.lastSummary.value;
+  // Rodada que demora já é sinal de IP morto: no boot com o IP antigo ela fica presa até o
+  // timeout (30 s), sem erro ainda para mostrar. A dica não espera por ele.
+  const [slowSync, setSlowSync] = useState(false);
+  useEffect(() => {
+    setSlowSync(false);
+    if (!syncing) return;
+    const timer = setTimeout(() => setSlowSync(true), SLOW_SYNC_MS);
+    return () => clearTimeout(timer);
+  }, [syncing]);
   if (link === null) return null;
 
   async function handleSync() {
@@ -663,7 +675,8 @@ function PairedCard({ sync, onChangeAddress }: { sync: SyncStore; onChangeAddres
           Hub fora de alcance costuma ser o DHCP do roteador trocando o IP do computador: a dica
           leva direto à troca de endereço, em vez de a pessoa desparear e parear de novo.
         */}
-        {offline && !syncing && (
+        {/* Mesmo durante a rodada: trocar o endereço corta a que está presa no IP antigo. */}
+        {(offline || slowSync) && (
           <p class={HINT}>
             Se o IP do computador mudou, atualize o endereço.{" "}
             <button type="button" class={`hf-press ${LINK}`} onClick={onChangeAddress}>
@@ -685,9 +698,8 @@ function PairedCard({ sync, onChangeAddress }: { sync: SyncStore; onChangeAddres
             <button
               type="button"
               aria-label="Mudar endereço"
-              disabled={syncing}
               onClick={onChangeAddress}
-              class={`hf-press shrink-0 text-sm disabled:opacity-50 ${LINK}`}
+              class={`hf-press shrink-0 text-sm ${LINK}`}
             >
               Mudar
             </button>

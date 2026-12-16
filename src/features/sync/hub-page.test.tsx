@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import type { HubLink } from "../../data/hub-link";
 import type { SyncSummary } from "../../sync/engine";
 import type { HubDeepLink } from "./deep-link";
-import { HubPage, SYNCED_NOTICE_MS } from "./hub-page";
+import { HubPage, SLOW_SYNC_MS, SYNCED_NOTICE_MS } from "./hub-page";
 import { BROWSER_DEPS, type QrScannerDeps } from "./qr-scanner";
 import type { SyncFailure, SyncStatus } from "./status";
 import type { SyncStore } from "./store";
@@ -858,6 +858,35 @@ describe("HubPage — mudar endereço", () => {
 
     expect(screen.getByRole("button", { name: "Testar e salvar" })).toBeTruthy();
     expect(store.pendingDeepLink.value).toBeNull();
+  });
+
+  it("durante a rodada, Mudar segue ativo e a dica aparece se ela demora", () => {
+    vi.useFakeTimers();
+    try {
+      const store = fakeStore({ link: LINK, status: "syncing" });
+      montar(store);
+      const mudar = screen.getByRole("button", { name: "Mudar endereço" }) as HTMLButtonElement;
+      expect(mudar.disabled).toBe(false);
+      expect(screen.queryByText(/Se o IP do computador mudou/)).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SLOW_SYNC_MS);
+      });
+      expect(screen.getByText(/Se o IP do computador mudou/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("rodada em curso depois de uma falha de rede mantém a dica", () => {
+    montar(
+      fakeStore({
+        link: LINK,
+        status: "syncing",
+        lastError: { kind: "timeout", message: "demorou" },
+      }),
+    );
+    expect(screen.getByText(/Se o IP do computador mudou/)).toBeTruthy();
   });
 
   it("sem erro de rede, a dica não aparece", () => {
