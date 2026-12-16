@@ -506,6 +506,12 @@ function PairWizard({
   );
 }
 
+/** Sheet "Mudar endereço" aberto: `seq` muda a cada abertura e remonta o sheet. */
+interface Sheet {
+  address: string;
+  seq: number;
+}
+
 /** Quanto tempo o aviso "Sincronizado agora" fica na tela depois de um toque em Sincronizar agora. */
 export const SYNCED_NOTICE_MS = 4000;
 
@@ -737,26 +743,62 @@ export function HubPage({
   scannerDeps,
   onStale,
 }: HubPageProps) {
-  // O deep link é consumido uma vez: montou com ele preenchido, não precisa
-  // dele de novo — e um token na signal depois disso só poderia vazar.
-  const [initial] = useState(() => sync.pendingDeepLink.value);
-  useEffect(() => {
-    sync.pendingDeepLink.value = null;
-  }, [sync]);
-
   const link = sync.link.value;
   const revoked = sync.revoked.value;
+  const loaded = sync.loaded.value;
+  const pending = sync.pendingDeepLink.value;
   // Do toque em Parear até "Ir para o Início": o vínculo já está gravado no meio do `pair`, mas
   // a tela ainda é do assistente (etapa Pronto), e não do cartão de hub pareado.
   const [fresh, setFresh] = useState(false);
   const showWizard = link === null || revoked || fresh;
-  // Sheet "Mudar endereço": null = fechado; o texto é o endereço já preenchido ("" = em branco).
-  // O QR de endereço novo (link sem token) num aparelho pareado abre o sheet direto na prévia.
-  const [addressSheet, setAddressSheet] = useState<string | null>(() =>
-    initial !== null && initial.token === null && link !== null && !revoked
-      ? initial.address
-      : null,
+
+  // Cada abertura (toque, deep link, QR lido no sheet) ganha um número novo: o sheet e o
+  // assistente leem o estado inicial só na montagem, e o número os remonta.
+  const seq = useRef(0);
+  const next = () => {
+    seq.current += 1;
+    return seq.current;
+  };
+  /**
+   * Para onde vai um deep link. Sem token e com hub pareado (e vivo), é a troca de
+   * endereço, já na prévia; o resto (com token, ou sem pareamento) é o assistente,
+   * com o endereço e o código que vieram preenchidos.
+   */
+  function route(deepLink: HubDeepLink): { initial: HubDeepLink | null; sheet: Sheet | null } {
+    const paired = sync.link.value !== null && !sync.revoked.value;
+    return deepLink.token === null && paired
+      ? { initial: null, sheet: { address: deepLink.address, seq: next() } }
+      : { initial: deepLink, sheet: null };
+  }
+  // Antes de `loaded`, `link === null` não quer dizer "não pareado": o link espera.
+  const [opening] = useState(() =>
+    pending !== null && loaded ? route(pending) : { initial: null, sheet: null },
   );
+  const [initial, setInitial] = useState(opening.initial);
+  const [wizardKey, setWizardKey] = useState(0);
+  // Sheet "Mudar endereço": null = fechado; `address` vem preenchido ("" = em branco).
+  const [addressSheet, setAddressSheet] = useState<Sheet | null>(opening.sheet);
+  const openSheet = (address: string) => setAddressSheet({ address, seq: next() });
+
+  // O deep link é consumido uma vez — um token na signal depois disso só poderia vazar.
+  // Também cobre o link que chega depois: com o app aberto, ou antes de a ligação ser lida.
+  const consumed = useRef(pending !== null && loaded);
+  useEffect(() => {
+    if (pending === null || !loaded) return;
+    sync.pendingDeepLink.value = null;
+    if (consumed.current) {
+      consumed.current = false;
+      return;
+    }
+    const routed = route(pending);
+    if (routed.sheet !== null) {
+      setAddressSheet(routed.sheet);
+    } else {
+      setInitial(routed.initial);
+      setWizardKey(next());
+    }
+    // `route` lê as signals da store na hora, e não precisa ser dependência.
+  }, [pending, loaded, sync]);
 
   return (
     <section aria-label="Hub de sincronização">
@@ -774,6 +816,7 @@ export function HubPage({
             </p>
           )}
           <PairWizard
+            key={wizardKey}
             sync={sync}
             initial={initial}
             deviceNameGuess={deviceNameGuess}
@@ -795,7 +838,7 @@ export function HubPage({
           )}
         </>
       ) : (
-        <PairedCard sync={sync} onChangeAddress={() => setAddressSheet("")} />
+        <PairedCard sync={sync} onChangeAddress={() => openSheet("")} />
       )}
 
       <Modal
@@ -805,13 +848,12 @@ export function HubPage({
       >
         {addressSheet !== null && link !== null && (
           <AddressSheet
-            // O QR lido remonta o sheet: o estado inicial (e a etapa) só é lido na montagem.
-            key={addressSheet}
+            key={addressSheet.seq}
             current={link.address}
-            initial={addressSheet === "" ? undefined : addressSheet}
+            initial={addressSheet.address === "" ? undefined : addressSheet.address}
             onSave={(address) => sync.changeAddress(address)}
             onClose={() => setAddressSheet(null)}
-            onScanned={setAddressSheet}
+            onScanned={openSheet}
             scannerDeps={scannerDeps}
             onStale={onStale}
           />

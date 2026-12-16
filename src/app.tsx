@@ -408,11 +408,14 @@ function AppContent({
   // manda o perfil local e o wizard ainda não o criou.
   const deepLink = sync.pendingDeepLink.value;
   const canPair = session.status.value === "ready" && !onboarding.needsOnboarding.value;
+  // E espera a ligação ser lida: o link sem token vai para a troca de endereço só
+  // num aparelho pareado, e antes do `sync.init` todo aparelho parece não pareado.
+  const hubLoaded = sync.loaded.value;
   useEffect(() => {
-    if (deepLink === null || !canPair) return;
+    if (deepLink === null || !canPair || !hubLoaded) return;
     setScreen("config");
     setSection("hub");
-  }, [deepLink, canPair]);
+  }, [deepLink, canPair, hubLoaded]);
 
   // Link de uma pergunta da Ajuda (`#ajuda=<id>`): mesma espera do deep link
   // do hub. A própria HelpPage lê o pedido e o zera.

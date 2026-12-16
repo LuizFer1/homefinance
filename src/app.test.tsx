@@ -1060,6 +1060,38 @@ describe("as quatro telas", () => {
     await waitFor(() => expect(stores.sync.pendingDeepLink.value).toBeNull());
   });
 
+  it("deep link sem token num aparelho pareado abre a troca de endereço mesmo com a ligação lida tarde", async () => {
+    const db = await cadastrado();
+    await db.meta.bulkPut([
+      { key: HUB_KEYS.address, value: "192.168.0.5:7777" },
+      { key: HUB_KEYS.key, value: "f".repeat(64) },
+      { key: HUB_KEYS.epoch, value: "1" },
+    ]);
+    const stores = buildStores(db);
+    // A ligação só sai do disco depois do boot inteiro; aqui, bem depois.
+    let liberar: () => void = () => {};
+    const atraso = new Promise<void>((resolve) => {
+      liberar = resolve;
+    });
+    const init = stores.sync.init;
+    vi.spyOn(stores.sync, "init").mockImplementation(async () => {
+      await atraso;
+      await init();
+    });
+    stores.sync.pendingDeepLink.value = { address: "192.168.0.6:7777", token: null };
+    render(<App {...stores} today="2026-08-08" hour={9} />);
+
+    await waitFor(() => expect(stores.sync.init).toHaveBeenCalled());
+    // Antes de a ligação ser lida o link espera: nada de pareamento com o endereço.
+    expect(screen.queryByRole("region", { name: "Hub de sincronização" })).toBeNull();
+    expect(stores.sync.pendingDeepLink.value).not.toBeNull();
+
+    liberar();
+    expect(await screen.findByRole("button", { name: "Testar e salvar" })).toBeDefined();
+    expect(screen.getByText("192.168.0.6:7777", { selector: "dd" })).toBeDefined();
+    await waitFor(() => expect(stores.sync.pendingDeepLink.value).toBeNull());
+  });
+
   it("o avatar do cabecalho abre a edicao de perfil de qualquer tela", async () => {
     // Mudar foto/nome/cor e o que se espera ao tocar no rosto — nao so a
     // entrada em Ajustes. Sem isto o atalho do cabecalho seria so decoracao.
