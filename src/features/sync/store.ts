@@ -192,7 +192,9 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
 
   function sync({ auto = false }: { auto?: boolean } = {}): Promise<SyncSummary | null> {
     if (link.value === null || revoked.value) return Promise.resolve(null);
-    if (inFlight !== null) return inFlight;
+    // O automático nunca rejeita, nem quando a vez é de uma troca de endereço que falhou:
+    // quem o chama (boot, volta ao primeiro plano) não trata a rejeição.
+    if (inFlight !== null) return auto ? inFlight.catch(() => null) : inFlight;
     if (auto && deps.now() - lastAttempt < AUTO_SYNC_INTERVAL_MS) return Promise.resolve(null);
     lastAttempt = deps.now();
     const round: Promise<SyncSummary | null> = run(auto).finally(() => {

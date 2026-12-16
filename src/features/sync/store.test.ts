@@ -228,6 +228,20 @@ describe("createSyncStore", () => {
     expect(store.lastError.value).toBeNull();
   });
 
+  it("sync automático que pega a vez de uma troca de endereço que falha não rejeita", async () => {
+    const store = build();
+    await store.init();
+    await store.pair({ address: ADDRESS, token: hub.issueToken(), deviceName: "X" });
+    hub.recreate(true);
+    now += AUTO_SYNC_INTERVAL_MS;
+
+    const change = store.changeAddress("192.168.0.6:7777");
+    const auto = store.sync({ auto: true });
+
+    await expect(change).rejects.toMatchObject({ kind: "other_hub" });
+    await expect(auto).resolves.toBeNull();
+  });
+
   it("changeAddress num hub de outra epoch rejeita e não troca nada", async () => {
     const store = build();
     await store.init();
