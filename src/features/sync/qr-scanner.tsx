@@ -97,6 +97,8 @@ export interface QrScannerProps {
   onUnavailable?: (unavailable: boolean) => void;
   /** Versão aberta velha demais: hora de buscar a nova (`update.check(true)`). */
   onStale?: () => void;
+  /** O que digitar sem câmera, para as mensagens: "o código" no pareamento, "o endereço" na troca. */
+  manual?: string;
 }
 
 const CORNERS = {
@@ -112,7 +114,13 @@ const CORNERS = {
  * luz de privacidade acesa sem motivo. Nenhum quadro sai do aparelho e nada é
  * gravado: o `<video>` só alimenta o decodificador.
  */
-export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable, onStale }: QrScannerProps) {
+export function QrScanner({
+  onLink,
+  deps = BROWSER_DEPS,
+  onUnavailable,
+  onStale,
+  manual = "o código",
+}: QrScannerProps) {
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>("starting");
   const [foreign, setForeign] = useState(false);
@@ -229,19 +237,19 @@ export function QrScanner({ onLink, deps = BROWSER_DEPS, onUnavailable, onStale 
     const copy = {
       denied: [
         "Sem acesso à câmera",
-        "Libere a câmera para o HomeFinance nos ajustes do celular, ou digite o código.",
+        `Libere a câmera para o HomeFinance nos ajustes do celular, ou digite ${manual}.`,
       ],
       insecure: [
         "Câmera indisponível neste endereço",
-        "O navegador só libera a câmera em páginas seguras. Digite o código.",
+        `O navegador só libera a câmera em páginas seguras. Digite ${manual}.`,
       ],
       "reader-offline": [
         "Leitor de QR não baixado",
-        "Ele é baixado uma vez, com internet. Sem rede agora, digite o código.",
+        `Ele é baixado uma vez, com internet. Sem rede agora, digite ${manual}.`,
       ],
       "reader-stale": [
         "Leitor de QR indisponível",
-        "Esta versão do app ficou velha. Buscamos a nova; ao atualizar, tente de novo, ou digite o código.",
+        `Esta versão do app ficou velha. Buscamos a nova; ao atualizar, tente de novo, ou digite ${manual}.`,
       ],
     } as const;
     const [title, text] = copy[phase as keyof typeof copy];

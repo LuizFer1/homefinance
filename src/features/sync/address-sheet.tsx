@@ -46,6 +46,8 @@ export function AddressSheet({
   const [address, setAddress] = useState(initial ?? "");
   // A câmera só liga a pedido: abrir o sheet para digitar não acende a luz de privacidade.
   const [scanning, setScanning] = useState(false);
+  // Sem câmera utilizável o leitor explica e o botão de fechar vira o caminho de volta ao campo.
+  const [noCamera, setNoCamera] = useState(false);
   // Falha de rede ou TLS no último teste: o guia do certificado do endereço novo é o próximo passo.
   const [unreachable, setUnreachable] = useState(false);
   const normalized = normalizeAddress(address);
@@ -100,7 +102,7 @@ export function AddressSheet({
                   setUnreachable(false);
                 }}
                 error={error(FIELD)}
-                placeholder="192.168.0.6:7777"
+                placeholder="ex.: 192.168.0.6:7777"
               />
               <p class={HINT}>
                 Está na janela do HubFinance no computador, em Conexão. Este aparelho continua
@@ -111,6 +113,8 @@ export function AddressSheet({
                   <QrScanner
                     deps={scannerDeps}
                     onStale={onStale}
+                    manual="o endereço"
+                    onUnavailable={setNoCamera}
                     onLink={(link) => {
                       // Um QR de pareamento (com código) também traz o endereço; o código
                       // não serve aqui, e o aparelho continua com a chave que tem.
@@ -118,6 +122,15 @@ export function AddressSheet({
                       onScanned(link.address);
                     }}
                   />
+                  <Button
+                    variant={noCamera ? "primary" : "secondary"}
+                    icon="keyboard"
+                    iconSide="left"
+                    class="mt-3 w-full"
+                    onClick={() => setScanning(false)}
+                  >
+                    Digitar o endereço
+                  </Button>
                 </div>
               ) : (
                 <Button
@@ -149,7 +162,6 @@ export function AddressSheet({
               </p>
               {unreachable && normalized !== null && (
                 <p class={HINT}>
-                  Se o hub está aberto nesse endereço, o certificado pode faltar neste celular.{" "}
                   <a
                     href={caGuideUrl(normalized)}
                     target="_blank"
