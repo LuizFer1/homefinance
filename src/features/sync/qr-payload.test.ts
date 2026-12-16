@@ -17,6 +17,16 @@ describe("parseHubQr", () => {
     expect(parseHubQr("https://10.0.0.2/p/abc-234/?https=9000")?.address).toBe("10.0.0.2:9000");
   });
 
+  it("lê o QR de endereço novo (link do app sem token)", () => {
+    expect(parseHubQr("https://luizfer1.github.io/homefinance/#hub=192.168.0.6:7777")).toEqual({
+      address: "192.168.0.6:7777",
+      token: null,
+    });
+    expect(parseHubQr("https://luizfer1.github.io/homefinance/#hub=evil.example:443")).toBeNull();
+    expect(parseHubQr("https://luizfer1.github.io/homefinance/#hub=172.016.0.1:7777")).toBeNull();
+    expect(parseHubQr("https://x.io/app/#hub=010.1.2.3:7777&token=ABC234")).toBeNull();
+  });
+
   it("lê o link do app com #hub e token", () => {
     expect(
       parseHubQr("https://luizfer1.github.io/homefinance/app/#hub=192.168.0.5:7777&token=ABC234"),

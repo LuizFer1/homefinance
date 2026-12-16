@@ -40,6 +40,18 @@ export class SyncModuleUnavailableError extends Error {
   }
 }
 
+/** O timeout da requisição e o corte da rodada, juntos; `AbortSignal.any` é recente. */
+function bothSignals(own: AbortSignal | null | undefined, run: AbortSignal): AbortSignal {
+  if (own === null || own === undefined) return run;
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([own, run]);
+  const joined = new AbortController();
+  const forward = (source: AbortSignal) => () => joined.abort(source.reason);
+  if (own.aborted || run.aborted) joined.abort();
+  own.addEventListener("abort", forward(own), { once: true });
+  run.addEventListener("abort", forward(run), { once: true });
+  return joined.signal;
+}
+
 export interface SyncStoreDeps {
   db: HomeFinanceDb;
   session: Session;
@@ -63,6 +75,12 @@ export interface SyncStore {
   lastSyncAt: ReadonlySignal<string | null>;
   lastError: ReadonlySignal<SyncFailure | null>;
   lastSummary: ReadonlySignal<SyncSummary | null>;
+  /**
+   * A ligação já foi lida do disco ao menos uma vez (deu certo ou não). Antes
+   * disso `link === null` não quer dizer "não pareado" — e o deep link de
+   * endereço novo precisa saber qual dos dois é.
+   */
+  loaded: ReadonlySignal<boolean>;
   /** Deep link do QR lido no boot, à espera da sessão e do primeiro uso. */
   pendingDeepLink: Signal<HubDeepLink | null>;
   /** Lê a ligação do disco. Depois de `session.init`. */
@@ -74,6 +92,12 @@ export interface SyncStore {
    * `lastError`); o manual ignora o intervalo e rejeita. Null = não rodou.
    */
   sync: (options?: { auto?: boolean }) => Promise<SyncSummary | null>;
+  /**
+   * Troca o endereço do hub pareado depois de conferir, no endereço novo, que é
+   * o mesmo hub (mesma epoch). Rejeita com a causa sem gravar nada; deu certo,
+   * dispara uma rodada (a falha dela fica em `lastError`).
+   */
+  changeAddress: (address: string) => Promise<void>;
   unpair: () => Promise<void>;
 }
 
@@ -86,6 +110,17 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
   const lastError = signal<SyncFailure | null>(null);
   const lastSummary = signal<SyncSummary | null>(null);
   const pendingDeepLink = signal<HubDeepLink | null>(null);
+  const linkLoaded = signal(false);
+  // Corta as requisições da rodada em voo: trocar o endereço não espera uma
+  // rodada presa no IP morto (até 30 s por requisição).
+  let runAbort: AbortController | null = null;
+
+  /** O `fetch` de todas as rodadas, ligado ao `runAbort` da vez. */
+  const abortableFetch: typeof fetch = (input, init) => {
+    const controller = runAbort;
+    if (controller === null) return deps.fetch(input, init);
+    return deps.fetch(input, { ...init, signal: bothSignals(init?.signal, controller.signal) });
+  };
 
   let loaded: Promise<{ mod: SyncModule; transport: HubTransport }> | null = null;
   let inFlight: Promise<SyncSummary | null> | null = null;
@@ -94,7 +129,7 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
   function loadModule() {
     if (loaded === null) {
       loaded = load()
-        .then((mod) => ({ mod, transport: mod.createHubTransport({ fetch: deps.fetch }) }))
+        .then((mod) => ({ mod, transport: mod.createHubTransport({ fetch: abortableFetch }) }))
         .catch((cause: unknown) => {
           // Próxima tentativa carrega de novo: a rede pode ter voltado.
           loaded = null;
@@ -107,16 +142,21 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
   }
 
   async function init(): Promise<void> {
-    const found = await readHubLink(deps.db);
-    batch(() => {
-      link.value = found;
-      revoked.value = found?.revoked ?? false;
-      lastSyncAt.value = found?.lastSyncAt ?? null;
-    });
+    try {
+      const found = await readHubLink(deps.db);
+      batch(() => {
+        link.value = found;
+        revoked.value = found?.revoked ?? false;
+        lastSyncAt.value = found?.lastSyncAt ?? null;
+      });
+    } finally {
+      linkLoaded.value = true;
+    }
   }
 
   async function run(auto: boolean): Promise<SyncSummary | null> {
     status.value = "syncing";
+    runAbort = new AbortController();
     let summary: SyncSummary | null = null;
     try {
       const { mod, transport } = await loadModule();
@@ -145,19 +185,24 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
       if (summary !== null && summary.pulled > 0 && deps.afterPull !== undefined) {
         await deps.afterPull().catch(ignoreHandled);
       }
+      runAbort = null;
       status.value = "idle";
     }
   }
 
   function sync({ auto = false }: { auto?: boolean } = {}): Promise<SyncSummary | null> {
     if (link.value === null || revoked.value) return Promise.resolve(null);
-    if (inFlight !== null) return inFlight;
+    // O automático nunca rejeita, nem quando a vez é de uma troca de endereço que falhou:
+    // quem o chama (boot, volta ao primeiro plano) não trata a rejeição.
+    if (inFlight !== null) return auto ? inFlight.catch(() => null) : inFlight;
     if (auto && deps.now() - lastAttempt < AUTO_SYNC_INTERVAL_MS) return Promise.resolve(null);
     lastAttempt = deps.now();
-    inFlight = run(auto).finally(() => {
-      inFlight = null;
+    const round: Promise<SyncSummary | null> = run(auto).finally(() => {
+      // Só solta a vez se ainda for dela: a troca de endereço pode ter tomado o lugar.
+      if (inFlight === round) inFlight = null;
     });
-    return inFlight;
+    inFlight = round;
+    return round;
   }
 
   /**
@@ -198,6 +243,36 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
     await sync().catch(ignoreHandled);
   }
 
+  async function changeAddress(address: string): Promise<void> {
+    // A rodada em voo fala com o endereço antigo (provavelmente morto): é cortada,
+    // e não esperada até o timeout. Ela ainda termina antes da gravação, senão o
+    // `init` dela pintaria de volta a ligação velha — mas cortada, termina na hora.
+    runAbort?.abort();
+    const previous = inFlight;
+    // A troca segura a vez das rodadas desde já, antes de qualquer `await`: uma
+    // rodada que começasse agora iria ao endereço antigo, e um 401/409 de outra
+    // máquina naquele IP marcaria a ligação recém-trocada como revogada ou
+    // zeraria a epoch.
+    const change = (async () => {
+      await previous?.catch(() => {});
+      const { mod, transport } = await loadModule();
+      await mod.changeHubAddress({ db: deps.db, transport }, address);
+      return null;
+    })();
+    inFlight = change;
+    try {
+      await change;
+    } finally {
+      if (inFlight === change) inFlight = null;
+    }
+    // Daqui em diante já gravou: nada abaixo pode virar "não foi salvo".
+    // O erro antigo era do endereço velho: não vale para o novo.
+    lastError.value = null;
+    await init().catch(ignoreHandled);
+    // Rodada nova, já no endereço novo; quem chamou não espera por ela.
+    void sync().catch(ignoreHandled);
+  }
+
   async function unpair(): Promise<void> {
     // Desconectar não precisa do chunk nem de rede: é só apagar chaves locais.
     await settle();
@@ -218,10 +293,12 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
     lastSyncAt,
     lastError,
     lastSummary,
+    loaded: linkLoaded,
     pendingDeepLink,
     init,
     pair,
     sync,
+    changeAddress,
     unpair,
   };
 }

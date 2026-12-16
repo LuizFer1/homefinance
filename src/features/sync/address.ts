@@ -4,7 +4,13 @@ export const CA_PORT = 7778;
 
 const HOST =
   /^(?:\d{1,3}(?:\.\d{1,3}){3}|[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)$/;
-const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+/**
+ * Octeto sem zero à esquerda: o parser de URL do navegador lê `010` como octal
+ * (8), e `010.1.2.3` passaria aqui como 10/8 enquanto o `fetch` iria para
+ * 8.1.2.3, fora de casa.
+ */
+const OCTET = "(0|[1-9]\\d{0,2})";
+const IPV4 = new RegExp(`^${OCTET}\\.${OCTET}\\.${OCTET}\\.${OCTET}$`);
 const TOKEN = /^[0-9A-HJKMNP-TV-Z]{6}$/;
 
 /**
@@ -24,6 +30,14 @@ function isLocalHost(host: string): boolean {
   return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
 }
 
+function parsedHostname(host: string): string | null {
+  try {
+    return new URL(`https://${host}`).hostname;
+  } catch {
+    return null;
+  }
+}
+
 type AddressCheck = { ok: true; address: string } | { ok: false; reason: "format" | "not_local" };
 
 function checkAddress(input: string): AddressCheck {
@@ -37,6 +51,9 @@ function checkAddress(input: string): AddressCheck {
   if (parts.length > 2 || host === undefined || host === "" || !HOST.test(host)) {
     return { ok: false, reason: "format" };
   }
+  // O endereço vale só se o parser de URL (o mesmo do `fetch`) lê o mesmo host: um
+  // número solto (`3232235525`), hex ou octal viraria outro IP depois desta conferência.
+  if (parsedHostname(host) !== host) return { ok: false, reason: "format" };
   const portText = parts[1];
   const port = portText === undefined || portText === "" ? HUB_PORT : Number(portText);
   if (!Number.isInteger(port) || port < 1 || port > 65535) return { ok: false, reason: "format" };

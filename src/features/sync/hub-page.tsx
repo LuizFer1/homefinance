@@ -4,11 +4,13 @@ import { Icon } from "../icons/icon";
 import { ignoreHandled } from "../session/session";
 import { Button } from "../ui/button";
 import { FIELD_ERROR, FIELD_PAGE, HINT, LABEL } from "../ui/field";
+import { Modal } from "../ui/modal";
 import { PageHeader } from "../ui/page-header";
 import { Progress } from "../ui/progress";
 import { StepCarets } from "../ui/step-carets";
 import { useSwipeNav } from "../ui/use-swipe-nav";
 import { addressProblem, caGuideUrl, normalizeAddress, normalizeToken } from "./address";
+import { AddressSheet } from "./address-sheet";
 import type { HubDeepLink } from "./deep-link";
 import { QrScanner, type QrScannerDeps } from "./qr-scanner";
 import { describeHubStatus, lastSyncWhen } from "./status";
@@ -504,6 +506,15 @@ function PairWizard({
   );
 }
 
+/** Rodada aberta há mais que isto já mostra a dica de IP trocado. */
+export const SLOW_SYNC_MS = 5000;
+
+/** Sheet "Mudar endereço" aberto: `seq` muda a cada abertura e remonta o sheet. */
+interface Sheet {
+  address: string;
+  seq: number;
+}
+
 /** Quanto tempo o aviso "Sincronizado agora" fica na tela depois de um toque em Sincronizar agora. */
 export const SYNCED_NOTICE_MS = 4000;
 
@@ -512,7 +523,7 @@ function recordsText(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-function PairedCard({ sync }: { sync: SyncStore }) {
+function PairedCard({ sync, onChangeAddress }: { sync: SyncStore; onChangeAddress: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Aviso passageiro de que o toque em Sincronizar agora valeu: sem ele, a tela de depois era
@@ -528,6 +539,15 @@ function PairedCard({ sync }: { sync: SyncStore }) {
   const link = sync.link.value;
   const syncing = sync.status.value === "syncing";
   const summary = sync.lastSummary.value;
+  // Rodada que demora já é sinal de IP morto: no boot com o IP antigo ela fica presa até o
+  // timeout (30 s), sem erro ainda para mostrar. A dica não espera por ele.
+  const [slowSync, setSlowSync] = useState(false);
+  useEffect(() => {
+    setSlowSync(false);
+    if (!syncing) return;
+    const timer = setTimeout(() => setSlowSync(true), SLOW_SYNC_MS);
+    return () => clearTimeout(timer);
+  }, [syncing]);
   if (link === null) return null;
 
   async function handleSync() {
@@ -651,6 +671,19 @@ function PairedCard({ sync }: { sync: SyncStore }) {
             )}
           </p>
         )}
+        {/*
+          Hub fora de alcance costuma ser o DHCP do roteador trocando o IP do computador: a dica
+          leva direto à troca de endereço, em vez de a pessoa desparear e parear de novo.
+        */}
+        {/* Mesmo durante a rodada: trocar o endereço corta a que está presa no IP antigo. */}
+        {(offline || slowSync) && (
+          <p class={HINT}>
+            Se o IP do computador mudou, atualize o endereço.{" "}
+            <button type="button" class={`hf-press ${LINK}`} onClick={onChangeAddress}>
+              Mudar endereço
+            </button>
+          </p>
+        )}
       </div>
 
       <dl class={`${CARD} mt-3 rounded-[20px] divide-y divide-divider px-4`}>
@@ -660,7 +693,17 @@ function PairedCard({ sync }: { sync: SyncStore }) {
         </div>
         <div class="flex min-h-[52px] items-center justify-between gap-4">
           <dt class="shrink-0 text-sm text-muted">Endereço</dt>
-          <dd class="hf-num min-w-0 truncate text-sm font-medium">{link.address}</dd>
+          <dd class="flex min-w-0 items-center gap-3">
+            <span class="hf-num min-w-0 truncate text-sm font-medium">{link.address}</span>
+            <button
+              type="button"
+              aria-label="Mudar endereço"
+              onClick={onChangeAddress}
+              class={`hf-press shrink-0 text-sm ${LINK}`}
+            >
+              Mudar
+            </button>
+          </dd>
         </div>
         <div class="flex min-h-[52px] items-center justify-between gap-4">
           <dt class="shrink-0 text-sm text-muted">Este aparelho</dt>
@@ -712,19 +755,62 @@ export function HubPage({
   scannerDeps,
   onStale,
 }: HubPageProps) {
-  // O deep link é consumido uma vez: montou com ele preenchido, não precisa
-  // dele de novo — e um token na signal depois disso só poderia vazar.
-  const [initial] = useState(() => sync.pendingDeepLink.value);
-  useEffect(() => {
-    sync.pendingDeepLink.value = null;
-  }, [sync]);
-
   const link = sync.link.value;
   const revoked = sync.revoked.value;
+  const loaded = sync.loaded.value;
+  const pending = sync.pendingDeepLink.value;
   // Do toque em Parear até "Ir para o Início": o vínculo já está gravado no meio do `pair`, mas
   // a tela ainda é do assistente (etapa Pronto), e não do cartão de hub pareado.
   const [fresh, setFresh] = useState(false);
   const showWizard = link === null || revoked || fresh;
+
+  // Cada abertura (toque, deep link, QR lido no sheet) ganha um número novo: o sheet e o
+  // assistente leem o estado inicial só na montagem, e o número os remonta.
+  const seq = useRef(0);
+  const next = () => {
+    seq.current += 1;
+    return seq.current;
+  };
+  /**
+   * Para onde vai um deep link. Sem token e com hub pareado (e vivo), é a troca de
+   * endereço, já na prévia; o resto (com token, ou sem pareamento) é o assistente,
+   * com o endereço e o código que vieram preenchidos.
+   */
+  function route(deepLink: HubDeepLink): { initial: HubDeepLink | null; sheet: Sheet | null } {
+    const paired = sync.link.value !== null && !sync.revoked.value;
+    return deepLink.token === null && paired
+      ? { initial: null, sheet: { address: deepLink.address, seq: next() } }
+      : { initial: deepLink, sheet: null };
+  }
+  // Antes de `loaded`, `link === null` não quer dizer "não pareado": o link espera.
+  const [opening] = useState(() =>
+    pending !== null && loaded ? route(pending) : { initial: null, sheet: null },
+  );
+  const [initial, setInitial] = useState(opening.initial);
+  const [wizardKey, setWizardKey] = useState(0);
+  // Sheet "Mudar endereço": null = fechado; `address` vem preenchido ("" = em branco).
+  const [addressSheet, setAddressSheet] = useState<Sheet | null>(opening.sheet);
+  const openSheet = (address: string) => setAddressSheet({ address, seq: next() });
+
+  // O deep link é consumido uma vez — um token na signal depois disso só poderia vazar.
+  // Também cobre o link que chega depois: com o app aberto, ou antes de a ligação ser lida.
+  const consumed = useRef(pending !== null && loaded);
+  useEffect(() => {
+    if (pending === null || !loaded) return;
+    sync.pendingDeepLink.value = null;
+    if (consumed.current) {
+      consumed.current = false;
+      return;
+    }
+    const routed = route(pending);
+    if (routed.sheet !== null) {
+      setAddressSheet(routed.sheet);
+    } else {
+      setInitial(routed.initial);
+      setWizardKey(next());
+    }
+    // `route` lê as signals da store na hora, e não precisa ser dependência.
+  }, [pending, loaded, sync]);
 
   return (
     <section aria-label="Hub de sincronização">
@@ -742,6 +828,7 @@ export function HubPage({
             </p>
           )}
           <PairWizard
+            key={wizardKey}
             sync={sync}
             initial={initial}
             deviceNameGuess={deviceNameGuess}
@@ -763,8 +850,27 @@ export function HubPage({
           )}
         </>
       ) : (
-        <PairedCard sync={sync} />
+        <PairedCard sync={sync} onChangeAddress={() => openSheet("")} />
       )}
+
+      <Modal
+        open={addressSheet !== null && link !== null}
+        title="Mudar endereço"
+        onClose={() => setAddressSheet(null)}
+      >
+        {addressSheet !== null && link !== null && (
+          <AddressSheet
+            key={addressSheet.seq}
+            current={link.address}
+            initial={addressSheet.address === "" ? undefined : addressSheet.address}
+            onSave={(address) => sync.changeAddress(address)}
+            onClose={() => setAddressSheet(null)}
+            onScanned={openSheet}
+            scannerDeps={scannerDeps}
+            onStale={onStale}
+          />
+        )}
+      </Modal>
     </section>
   );
 }

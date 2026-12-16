@@ -5,7 +5,8 @@ import { type HubDeepLink, parseHubDeepLink } from "./deep-link";
  * O que o QR do hub carrega, de um dos dois jeitos:
  *   - o guia da CA: `http(s)://<host>:<porta>/p/<TOKEN>`, com `?https=<porta>`
  *     quando o hub não usa a 7777;
- *   - o link do app: `...#hub=<ip>:7777&token=<TOKEN>`.
+ *   - o link do app: `...#hub=<ip>:7777&token=<TOKEN>`, ou sem `token` no QR
+ *     de endereço novo (o mesmo hub num IP novo, ver `parseHubDeepLink`).
  * Tudo passa por `normalizeAddress` e `normalizeToken`: o QR é entrada de
  * terceiros, e o app manda para o endereço lido a chave e o financeiro todo.
  * Qualquer outro texto devolve null, e o leitor segue procurando.

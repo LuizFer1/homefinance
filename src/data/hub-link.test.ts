@@ -11,6 +11,7 @@ import {
   resetForEpoch,
   tableSetKey,
   touchLastSync,
+  writeHubAddress,
   writeHubLink,
 } from "./hub-link";
 import { openTestDb } from "./test-db.fake";
@@ -104,6 +105,19 @@ describe("hub-link", () => {
 
     expect(await readHubLink(db)).toMatchObject({ epoch: "01J9YYYYYYYYYYYYYYYYYYYYYY", cursor: 0 });
     expect((await db.categories.toArray()).every((row) => row.dirty === 1)).toBe(true);
+  });
+
+  it("writeHubAddress troca só o endereço: chave, epoch, cursor, nome e dirty ficam", async () => {
+    await writeHubLink(db, CREDENTIALS);
+    await db.meta.put({ key: HUB_KEYS.cursor, value: "42" });
+    await touchLastSync(db, "2026-12-15T10:00:00.000Z");
+    await db.categories.toCollection().modify({ dirty: 0 });
+    const before = await readHubLink(db);
+
+    await writeHubAddress(db, "192.168.0.6:7777");
+
+    expect(await readHubLink(db)).toEqual({ ...before, address: "192.168.0.6:7777" });
+    expect((await db.categories.toArray()).every((row) => row.dirty === 0)).toBe(true);
   });
 
   it("markAllDirty só toca linhas limpas", async () => {

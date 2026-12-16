@@ -41,6 +41,8 @@ export interface StepSheetProps {
   onDelete?: () => Promise<unknown>;
   deleteLabel?: string;
   onClose: () => void;
+  /** Etapa de abertura (ex.: um link que já trouxe tudo abre na prévia). Padrão: a primeira. */
+  initialIndex?: number;
 }
 
 /**
@@ -63,8 +65,12 @@ export function StepSheet({
   onDelete,
   deleteLabel = "Excluir",
   onClose,
+  initialIndex = 0,
 }: StepSheetProps) {
-  const [index, setIndex] = useState(0);
+  // Fora da faixa cairia numa etapa que não existe e num sheet vazio.
+  const [index, setIndex] = useState(() =>
+    Math.max(0, Math.min(Math.trunc(initialIndex) || 0, steps.length - 1)),
+  );
   const [dir, setDir] = useState<"next" | "back">("next");
   // Falha ao gravar/excluir: fica até a pessoa navegar ou tentar de novo.
   const [problem, setProblem] = useState<string | null>(null);
