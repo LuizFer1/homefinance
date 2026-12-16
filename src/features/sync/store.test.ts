@@ -26,6 +26,15 @@ function build(over: Partial<SyncStoreDeps> = {}): SyncStore {
   return createSyncStore({ ...deps, ...over });
 }
 
+/** Chave de um aparelho pareado direto no hub falso. */
+async function pairedKey(): Promise<string> {
+  const pair = await hub.fetch(`https://${ADDRESS}/v1/pair`, {
+    method: "POST",
+    body: JSON.stringify({ token: hub.issueToken(), deviceId: OTHER, name: "Este" }),
+  });
+  return ((await pair.json()) as { key: string }).key;
+}
+
 /** Outro aparelho pareado direto no hub falso, com uma categoria enviada. */
 async function otherDevicePushes(): Promise<void> {
   const pair = await hub.fetch(`https://${ADDRESS}/v1/pair`, {
@@ -145,9 +154,92 @@ describe("createSyncStore", () => {
     expect(store.link.value).toMatchObject({ address: "192.168.0.6:7777", key });
     expect(store.lastError.value).toBeNull();
     // Conferiu antes de gravar, e a rodada seguinte já saiu (nada sujo: só o pull).
+    await vi.waitFor(() => expect(hub.calls.at(-1)?.path).toMatch(/^\/v1\/pull/));
+    await vi.waitFor(() => expect(store.status.value).toBe("idle"));
     const paths = hub.calls.slice(-2).map((call) => call.path.split("?")[0]);
     expect(paths).toEqual(["/v1/me", "/v1/pull"]);
     expect(hub.devices()).toHaveLength(1);
+  });
+
+  it("loaded só vira true depois de ler a ligação, mesmo que a leitura falhe", async () => {
+    const store = build();
+    expect(store.loaded.value).toBe(false);
+    await store.init();
+    expect(store.loaded.value).toBe(true);
+  });
+
+  /** O hub mudou de IP: o endereço antigo pendura até o corte, o novo responde. */
+  function deadOldAddress() {
+    const hosts: string[] = [];
+    const fetch: typeof globalThis.fetch = (input, init) => {
+      const url = new URL(typeof input === "string" ? input : (input as Request).url);
+      hosts.push(`${url.host}${url.pathname}`);
+      if (url.host !== ADDRESS) return hub.fetch(input, init);
+      return new Promise<Response>((_, reject) => {
+        const abort = () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        if (init?.signal?.aborted) abort();
+        init?.signal?.addEventListener("abort", abort);
+      });
+    };
+    return { fetch, hosts };
+  }
+
+  it("changeAddress corta a rodada presa no IP antigo em vez de esperá-la", async () => {
+    await writeHubLink(db, {
+      address: ADDRESS,
+      name: "HubFinance",
+      key: await pairedKey(),
+      epoch: hub.epoch,
+      deviceName: "X",
+    });
+    const { fetch, hosts } = deadOldAddress();
+    const store = build({ fetch });
+    await store.init();
+    const stuck = store.sync().catch(() => "falhou");
+
+    await store.changeAddress("192.168.0.6:7777");
+
+    expect(await stuck).toBe("falhou");
+    expect(store.link.value?.address).toBe("192.168.0.6:7777");
+    await vi.waitFor(() => expect(store.status.value).toBe("idle"));
+    expect(store.lastError.value).toBeNull();
+    expect(hosts.at(-1)).toBe("192.168.0.6:7777/v1/pull");
+  });
+
+  it("sync pedido durante a conferência não vai ao endereço antigo", async () => {
+    await writeHubLink(db, {
+      address: ADDRESS,
+      name: "HubFinance",
+      key: await pairedKey(),
+      epoch: hub.epoch,
+      deviceName: "X",
+    });
+    const { fetch, hosts } = deadOldAddress();
+    const store = build({ fetch });
+    await store.init();
+
+    const change = store.changeAddress("192.168.0.6:7777");
+    await store.sync();
+    await change;
+    await vi.waitFor(() => expect(store.status.value).toBe("idle"));
+
+    expect(hosts.some((host) => host.startsWith(`${ADDRESS}/`))).toBe(false);
+    expect(store.revoked.value).toBe(false);
+    expect(store.lastError.value).toBeNull();
+  });
+
+  it("sync automático que pega a vez de uma troca de endereço que falha não rejeita", async () => {
+    const store = build();
+    await store.init();
+    await store.pair({ address: ADDRESS, token: hub.issueToken(), deviceName: "X" });
+    hub.recreate(true);
+    now += AUTO_SYNC_INTERVAL_MS;
+
+    const change = store.changeAddress("192.168.0.6:7777");
+    const auto = store.sync({ auto: true });
+
+    await expect(change).rejects.toMatchObject({ kind: "other_hub" });
+    await expect(auto).resolves.toBeNull();
   });
 
   it("changeAddress num hub de outra epoch rejeita e não troca nada", async () => {

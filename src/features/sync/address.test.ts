@@ -47,6 +47,24 @@ describe("normalizeAddress", () => {
   });
 });
 
+describe("normalizeAddress — formas que o parser de URL lê como outro IP", () => {
+  it("recusa zero à esquerda (octal), número solto e hex", () => {
+    for (const input of [
+      "010.1.2.3",
+      "172.016.0.1",
+      "192.168.0.010",
+      "192.168.00.5:7777",
+      "3232235525",
+      "0x7f.0.0.1",
+      "127.1",
+    ]) {
+      expect(normalizeAddress(input), input).toBeNull();
+    }
+    // O zero sozinho continua valendo.
+    expect(normalizeAddress("10.0.0.2")).toBe("10.0.0.2:7777");
+  });
+});
+
 describe("addressProblem", () => {
   it("explica em português por que o endereço foi recusado", () => {
     expect(addressProblem("192.168.0.5")).toBeNull();

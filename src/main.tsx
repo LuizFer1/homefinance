@@ -163,6 +163,9 @@ pendingHelp.value = consumeHelpLink(window.location, window.history);
 window.addEventListener("hashchange", () => {
   const id = consumeHelpLink(window.location, window.history);
   if (id !== null) pendingHelp.value = id;
+  // O QR do hub lido pela câmera do celular com o app já aberto chega assim, sem recarregar.
+  const hubLink = consumeHubDeepLink(window.location, window.history);
+  if (hubLink !== null) sync.pendingDeepLink.value = hubLink;
 });
 
 // PWA instalado fica dias aberto sem navegar, e é na navegação que o navegador
