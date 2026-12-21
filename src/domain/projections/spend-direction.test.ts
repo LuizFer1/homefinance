@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { budgetIdFor } from "../budgets/budget-id";
+import { budgetReport } from "../budgets/status";
+import type { Ulid } from "../ids/ulid";
 import { category } from "../model/books.fake";
 import { ALIVE } from "../model/row.fake";
 import { stateOf, tx } from "../reserves/fixtures.fake";
-import { spendDirection } from "./spend-direction";
+import { monthOf } from "./periods";
+import { listTransactions } from "./selectors";
+import { spendDirection as direction } from "./spend-direction";
 
 const state = {
   ...stateOf({
@@ -22,6 +26,14 @@ const state = {
   },
 };
 const on = "2026-12-21";
+
+function spendDirection(
+  st: typeof state,
+  entry: { categoryId: Ulid | null; amountMinor: number; occurredOn: string },
+) {
+  const month = monthOf(entry.occurredOn);
+  return direction(st, budgetReport(listTransactions(st), st, month), { ...entry, month });
+}
 
 describe("spendDirection", () => {
   it("com limite, diz quanto sobra depois deste gasto", () => {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "preact/hooks";
+import { budgetReport } from "../../domain/budgets/status";
 import { cardDetail, isCreditCard } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { buildCategoryIndex, matchCategory } from "../../domain/import/suggest-category";
@@ -12,7 +13,8 @@ import type {
   TransactionKind,
 } from "../../domain/model/transaction";
 import { appendKey, maskDigits, minorOf, onlyDigits } from "../../domain/money/mask";
-import { shortDate } from "../../domain/projections/periods";
+import { monthOf, shortDate } from "../../domain/projections/periods";
+import { listTransactions } from "../../domain/projections/selectors";
 import { spendDirection } from "../../domain/projections/spend-direction";
 import {
   installmentRule,
@@ -128,7 +130,8 @@ export function QuickEntry({
   const categoryId = pickedCategory === undefined ? suggestedId : pickedCategory;
   const category = offered.find((item) => item.id === categoryId) ?? null;
 
-  const top = topCategories(state, kind, today, TOP_COUNT);
+  // Por [state, kind]: a cada tecla do valor a tela redesenha, e estas contas varrem o histórico.
+  const top = useMemo(() => topCategories(state, kind, today, TOP_COUNT), [state, kind, today]);
   // A escolhida e a pista da primeira palavra vão para a frente só quando não estão entre as
   // mais usadas: já à vista, mudá-las de lugar trocaria as fichas sob o dedo de quem toca.
   const inTop = (item: Category | null) =>
@@ -139,7 +142,10 @@ export function QuickEntry({
       item !== null && list.findIndex((other) => other?.id === item.id) === at,
   );
 
-  const lastMethod = lastMethodId(state, userId, kind, paymentMethods);
+  const lastMethod = useMemo(
+    () => lastMethodId(state, userId, kind, paymentMethods),
+    [state, userId, kind, paymentMethods],
+  );
   const methodId = pickedMethod === undefined ? lastMethod : pickedMethod;
   const method = paymentMethods.find((item) => item.id === methodId) ?? null;
 
@@ -153,12 +159,14 @@ export function QuickEntry({
   const installments = canParcel ? Math.min(installmentsChoice, maxInstallments) : 1;
   const split = installments > 1 ? splitInstallments(amountMinor, installments) : null;
 
+  const month = monthOf(occurredOn);
+  const report = useMemo(() => budgetReport(listTransactions(state), state, month), [state, month]);
   const direction =
     kind === "expense" && countMode === "counts" && !hideValues.value
-      ? spendDirection(state, {
+      ? spendDirection(state, report, {
           categoryId,
           amountMinor: split?.firstAmountMinor ?? amountMinor,
-          occurredOn,
+          month,
         })
       : null;
 

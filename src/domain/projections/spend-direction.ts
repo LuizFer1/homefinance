@@ -1,8 +1,7 @@
-import { budgetReport } from "../budgets/status";
+import type { BudgetReport } from "../budgets/status";
 import type { Ulid } from "../ids/ulid";
 import type { AppState } from "../model/app-state";
-import { monthOf } from "./periods";
-import { findCategory, listTransactions } from "./selectors";
+import { findCategory } from "./selectors";
 
 export interface SpendDirection {
   /** `left`: cabe no limite. `over`: passa dele. `total`: a categoria não tem limite. */
@@ -17,19 +16,19 @@ export interface SpendDirection {
  * Para onde vai este gasto, já somado ao que a categoria gastou no mês dele. Uma
  * informação só: com limite, quanto sobra ou passa; sem limite, o total da categoria.
  *
- * Usa `budgetReport`, a mesma conta do Orçamento e do Início: se a frase somasse por
- * conta própria, as telas discordariam sobre o mesmo mês. `null` quando não há o que
- * dizer (sem valor, sem categoria viva).
+ * Recebe o `budgetReport` do mês (`entry.month`), a mesma conta do Orçamento e do Início:
+ * se a frase somasse por conta própria, as telas discordariam sobre o mesmo mês. Vem pronto
+ * porque quem pergunta o faz a cada tecla, e o relatório só muda com o estado ou o mês.
+ * `null` quando não há o que dizer (sem valor, sem categoria viva).
  */
 export function spendDirection(
   state: AppState,
-  entry: { categoryId: Ulid | null; amountMinor: number; occurredOn: string },
+  report: BudgetReport,
+  entry: { categoryId: Ulid | null; amountMinor: number; month: string },
 ): SpendDirection | null {
   const category = findCategory(state, entry.categoryId);
   if (category === null || entry.amountMinor <= 0) return null;
-  const month = monthOf(entry.occurredOn);
-  const report = budgetReport(listTransactions(state), state, month);
-  const base = { categoryName: category.name, month };
+  const base = { categoryName: category.name, month: entry.month };
 
   const row = report.rows.find((candidate) => candidate.category.id === category.id);
   if (row !== undefined) {
