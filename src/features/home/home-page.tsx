@@ -660,6 +660,7 @@ export function HomePage({
         <FilterBar
           state={state}
           items={items}
+          listed={items.length - ahead.items.length}
           filters={filters}
           onChange={setFilters}
           sheetOpen={filtersOpen}

@@ -406,8 +406,8 @@ describe("App", () => {
     const stores = buildStores(await cadastrado());
     const update = { ...stores.update, ready: signal(true) };
     render(<App {...stores} update={update} today="2026-08-08" hour={9} />);
-    const aviso = await screen.findByRole("status");
-    expect(aviso.parentElement?.previousElementSibling?.tagName).toBe("HEADER");
+    const aviso = (await screen.findByText("Nova versão disponível")).closest("[role=status]");
+    expect(aviso?.parentElement?.previousElementSibling?.tagName).toBe("HEADER");
   });
 
   it("adiciona um lançamento e atualiza os totais", async () => {

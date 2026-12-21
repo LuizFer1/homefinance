@@ -14,7 +14,7 @@ function open() {
   return { ...calls, ...view };
 }
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
-const toast = () => screen.getByRole("status");
+const toast = () => document.querySelector<HTMLElement>(".hf-toast") as HTMLElement;
 
 it("sai no prazo, e só desmonta depois da saída, mesmo sem transitionend", () => {
   const { onLeave, onGone, onUndo } = open();

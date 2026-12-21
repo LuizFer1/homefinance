@@ -356,6 +356,11 @@ describe("HomePage · movimento", () => {
     expect(bar?.style.transform).toMatch(/^translateX\(-30(\.0+\d*)?%\)$/);
   });
 
+  it("a contagem da lista não inclui o que ainda vem", () => {
+    mount([salary, spend("a", 1_000), tx("f", "expense", 2_000, "2026-09-28")]);
+    expect(screen.getByText("2 lançamentos")).toBeDefined();
+  });
+
   it("só o recém-salvo recebe a marca na lista", () => {
     const update = mount([salary, spend("a", 1_000)]);
     expect(document.querySelector("[data-fresh]")).toBeNull();

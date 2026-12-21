@@ -1095,8 +1095,13 @@ function AppContent({
       {/* Acima da barra de abas; o FAB sobe uma linha enquanto ele está no ar, para o
           segundo gasto seguido não esperar o aviso sumir. `z-[9]`: abaixo da barra (z-10), é de
           trás dela que ele sobe e é para lá que volta. */}
-      {saved !== null && !anySheetOpen && (
-        <div class="pointer-events-none fixed inset-x-0 z-[9] bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+0.75rem)]">
+      {/* A região fica sempre montada e o aviso entra nela depois: é a inserção numa região
+          que já existia que o leitor de tela anuncia. */}
+      <div
+        role="status"
+        class="pointer-events-none fixed inset-x-0 z-[9] bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+0.75rem)]"
+      >
+        {saved !== null && !anySheetOpen && (
           <div class="mx-auto w-full max-w-md px-5">
             <UndoToast
               key={saved.key}
@@ -1120,8 +1125,8 @@ function AppContent({
               onGone={() => setSaved((now) => (now?.key === saved.key ? null : now))}
             />
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/*
         FAB: no Resumo, e no Início só quando o "+" da linha de Lançamentos

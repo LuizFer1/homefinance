@@ -427,6 +427,11 @@ export interface FilterBarProps {
   state: AppState;
   /** Todos os lançamentos: o título diz de quantos o recorte saiu. */
   items: Transaction[];
+  /**
+   * Quantos a lista mostra sem recorte, quando é menos que `items`: no Início o que ainda vem
+   * tem linha própria, e contá-lo aqui diria mais lançamentos do que a lista tem.
+   */
+  listed?: number;
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
   sheetOpen: boolean;
@@ -459,6 +464,7 @@ export function FilterBar({
   onSheetOpen,
   onImport,
   onCompose,
+  listed,
 }: FilterBarProps) {
   // Aberto à mão ou porque já há texto: um recorte ativo nunca fica escondido atrás da lupa.
   const [searchOpen, setSearchOpen] = useState(false);
@@ -474,8 +480,9 @@ export function FilterBar({
   const matches = hasFilters(filters) ? filterTransactions(items, filters, state).length : total;
   const noun = total === 1 ? "lançamento" : "lançamentos";
   const filteredCount = `${matches} de ${total}`;
+  const unfiltered = listed ?? total;
   const countText = !hasFilters(filters)
-    ? `${total} ${noun}`
+    ? `${unfiltered} ${unfiltered === 1 ? "lançamento" : "lançamentos"}`
     : filteredCount.length > 8
       ? filteredCount
       : `${filteredCount} ${noun}`;

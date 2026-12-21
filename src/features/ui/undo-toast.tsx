@@ -54,8 +54,9 @@ export function UndoToast({ text, onUndo, onLeave, onGone }: UndoToastProps) {
   }, [leaving]);
 
   return (
+    // Sem `role` aqui: quem anuncia é a região que já estava montada antes do aviso (ver
+    // app.tsx). Uma região que nasce junto com o texto não é lida pela maioria dos leitores.
     <div
-      role="status"
       data-leaving={leaving ? "true" : undefined}
       onTransitionEnd={(event) => {
         // O `transitionend` do botão (`hf-press`) borbulha até aqui.
