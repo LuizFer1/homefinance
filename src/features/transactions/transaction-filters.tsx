@@ -488,7 +488,7 @@ export function FilterBar({
       : `${filteredCount} ${noun}`;
 
   return (
-    <section aria-label="Busca e filtros" class="mt-6 snug:mt-3">
+    <section aria-label="Busca e filtros" class="mt-6 snug:mt-3 shorter:mt-1.5">
       {/*
         Com o "+" são quatro botões de 44 px na linha de 320: o título vai a 19 px e as folgas a 4 px
         para "Lançamentos" caber sem cortar em 360. O rótulo de Filtros só volta onde sobra largura.

@@ -335,9 +335,9 @@ export function TransactionList({
   }
 
   return (
-    <section aria-label="Lançamentos" class="mt-4 flex flex-col gap-4">
+    <section aria-label="Lançamentos" class="mt-4 flex flex-col gap-4 shorter:mt-2">
       {groupByDay(items).map((group) => (
-        <div key={group.date} class="flex flex-col gap-2">
+        <div key={group.date} class="flex flex-col gap-2 shorter:gap-1">
           <DayHeading group={group} today={today} />
           <ul class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]">
             {group.items.map((item) => (
