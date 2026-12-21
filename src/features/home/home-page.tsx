@@ -472,7 +472,6 @@ export function HomePage({
   // todos os meses, então não há troca de mês que zere o recorte; sair da aba
   // desmonta a página e zera.
   const [filters, setFilters] = useState(NO_FILTERS);
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const pendingCategory = uncategorized(items, state).length;
   const atRisk = budgetAlerts(budgetReport(items, state, monthOf(today)).rows);
   const filtering = hasFilters(filters);
@@ -663,8 +662,6 @@ export function HomePage({
           listed={items.length - ahead.items.length}
           filters={filters}
           onChange={setFilters}
-          sheetOpen={filtersOpen}
-          onSheetOpen={setFiltersOpen}
           onImport={onImport}
           onCompose={() => onCompose("expense")}
         />
