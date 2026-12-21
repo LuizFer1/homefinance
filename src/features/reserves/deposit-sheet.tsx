@@ -138,7 +138,8 @@ export function DepositSheet({
   const totalBefore =
     availableBalance(state, today) +
     (editing !== null && editing.occurredOn <= today ? editing.amountMinor : 0);
-  const totalAfter = totalBefore - amount;
+  // Guardado com data futura ainda não sai do saldo de hoje, como no Início.
+  const totalAfter = totalBefore - (occurredOn <= today ? amount : 0);
   const emergency = actsAsEmergency(state, target);
   const goal = emergency ? emergencyTarget(state, target, today) : null;
   const balance = reserveBalance(state, target.id);

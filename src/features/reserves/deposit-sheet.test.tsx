@@ -98,7 +98,9 @@ describe("DepositSheet", () => {
     });
     setup({ state, editing: future });
     toPreview();
-    expect(screen.getByText(/Podemos gastar: de R\$\s?1\.000,00 para/)).toBeDefined();
+    expect(
+      screen.getByText(/Podemos gastar: de R\$\s?1\.000,00 para R\$\s?1\.000,00/),
+    ).toBeDefined();
   });
 
   it("saldo total que passa de positivo para negativo avisa que ficaria negativo", () => {
