@@ -24,6 +24,7 @@ import { createCardsStore } from "./features/cards/store";
 import { createDebtsStore } from "./features/debts/store";
 import { createImportStore } from "./features/import/store";
 import { createOnboardingStore } from "./features/onboarding/store";
+import { hideValues } from "./features/privacy/privacy";
 import { createProfileStore } from "./features/profile/store";
 import { createRecurrenceStore } from "./features/recurrence/store";
 import { createRegistryStore } from "./features/registry/store";
@@ -245,6 +246,21 @@ describe("lançamento rápido", () => {
     });
     // O aviso ainda leva a saída dele para desmontar.
     await waitFor(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
+  });
+  it("ocultar valores com o aviso no ar mascara o valor do aviso", async () => {
+    const db = await cadastrado();
+    render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
+    await waitFor(() => expect(lancar()).toBeDefined());
+    await addTransaction("Padaria", "9,90");
+    expect(screen.getByRole("status").textContent).toContain("9,90");
+    act(() => {
+      hideValues.value = true;
+    });
+    try {
+      expect(screen.getByRole("status").textContent).not.toContain("9,90");
+    } finally {
+      hideValues.value = false;
+    }
   });
 });
 

@@ -276,8 +276,13 @@ function AppContent({
   // Rascunho que saiu do lançamento rápido por "Outra frequência"; abre o assistente.
   const [advancedDraft, setAdvancedDraft] = useState<TransactionDraft | null>(null);
   // Última gravação do lançamento rápido, para o aviso com "Desfazer".
+  // Guarda o que gravou, e não o texto pronto: "Ocultar valores" com o aviso no ar tem de
+  // mascarar o valor, e o nome da categoria segue o cadastro.
   const [saved, setSaved] = useState<{
-    text: string;
+    amountMinor: number;
+    categoryId: Ulid | null;
+    /** Série: "todo mês" ou "em Nx". `null` é lançamento avulso. */
+    what: string | null;
     row: Transaction | null;
     key: number;
     /** O aviso já está saindo: o FAB desce junto, e não depois. */
@@ -666,12 +671,17 @@ function AppContent({
     if (rule !== null) {
       await recurrence.createSeries(draft, rule, today);
       const what = rule.installments ? `em ${rule.installments}x` : "todo mês";
-      setSaved({ text: `${brl(draft.amountMinor)} ${what}`, row: null, key });
+      setSaved({ amountMinor: draft.amountMinor, categoryId: null, what, row: null, key });
     } else {
       const row = await store.add(draft);
       setFreshId(row.id);
-      const where = resolveCategoryName(session.state.value, row.categoryId);
-      setSaved({ text: `${brl(row.amountMinor)} em ${where}`, row, key });
+      setSaved({
+        amountMinor: row.amountMinor,
+        categoryId: row.categoryId,
+        what: null,
+        row,
+        key,
+      });
     }
     closeModal();
   }
@@ -1090,7 +1100,11 @@ function AppContent({
           <div class="mx-auto w-full max-w-md px-5">
             <UndoToast
               key={saved.key}
-              text={saved.text}
+              text={
+                saved.what === null
+                  ? `${brl(saved.amountMinor)} em ${resolveCategoryName(state, saved.categoryId)}`
+                  : `${brl(saved.amountMinor)} ${saved.what}`
+              }
               onUndo={
                 saved.row === null
                   ? undefined
