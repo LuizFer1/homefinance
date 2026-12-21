@@ -102,7 +102,7 @@ export function LimitEditor({
         event.stopPropagation();
         onClose();
       }}
-      class="scroll-mt-4 scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] pt-3 text-center"
+      class="hf-disclose scroll-mt-4 scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] pt-3 text-center"
     >
       <p aria-hidden="true" class={LABEL}>
         Limite por mês

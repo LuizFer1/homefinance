@@ -25,6 +25,7 @@ import { ThemeButton } from "../theme/theme-button";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
 import { greetingParts } from "../ui/greeting";
+import { GrowFill } from "../ui/grow-fill";
 import { Modal, SheetHeader } from "../ui/modal";
 import { brl, Money, signedBRL } from "../ui/money";
 
@@ -79,39 +80,6 @@ function monthName(month: string): string {
 
 /** Quantas categorias cabem sob o total sem empurrar o primeiro lançamento da dobra (#161). */
 const TOP_CATEGORIES = 3;
-
-/**
- * Preenchimento da barra de uma categoria: largura cheia deslocada para fora do trilho, e não
- * `width`, para crescer sem refluir a tela.
- *
- * Quando a fatia muda ela parte do tamanho anterior por keyframe. Uma transição falharia
- * justamente na categoria que ultrapassa outra: a linha troca de lugar no DOM, e mover o nó
- * cancela a transição. Ao abrir a tela não há tamanho anterior, então nada anima.
- */
-function Bar({ share, color, live }: { share: number; color: string; live: boolean }) {
-  const last = useRef<{ share: number; n: number; from?: number }>({ share, n: 0 });
-  if (last.current.share !== share) {
-    // Antes do boot a fatia nova é absorvida: vira o ponto de partida, sem keyframe.
-    last.current = live
-      ? { share, n: last.current.n + 1, from: last.current.share }
-      : { share, n: last.current.n };
-  }
-  const { n, from } = last.current;
-  const shift = (value: number) => `translateX(${(value - 1) * 100}%)`;
-
-  return (
-    <span
-      key={n}
-      data-grow={from === undefined ? undefined : "true"}
-      class="hf-grow block h-full rounded-full"
-      style={{
-        transform: shift(share),
-        backgroundColor: cssVarForToken(color),
-        ...(from === undefined ? {} : { "--hf-from": shift(from) }),
-      }}
-    />
-  );
-}
 
 /**
  * O "Podemos gastar". Quando o valor muda com a tela aberta, o novo entra de cima se
@@ -202,7 +170,7 @@ function MonthCard({
                 // ordem e o valor já dizem o tamanho de cada uma.
                 class="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3 shorter:hidden"
               >
-                <Bar share={row.share} color={row.color} live={live} />
+                <GrowFill share={row.share} color={cssVarForToken(row.color)} live={live} />
               </span>
             </li>
           ))}

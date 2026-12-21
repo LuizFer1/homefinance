@@ -139,6 +139,14 @@ export function InvoicesPage({
   const charged = invoice === undefined ? 0 : chargedMinor(invoice, today);
   const isPaid = invoice !== undefined && invoice.payment !== null;
 
+  // O selo e a linha "Paga em" só entram com movimento quando a fatura que está na tela muda;
+  // abrir a página ou trocar de fatura mostra outra, e não uma mudança.
+  const shown = `${card?.id}:${invoice?.month}`;
+  const seen = useRef({ shown, isPaid, justPaid: false });
+  if (seen.current.shown !== shown) seen.current = { shown, isPaid, justPaid: false };
+  else if (seen.current.isPaid !== isPaid) seen.current = { shown, isPaid, justPaid: isPaid };
+  const enter = seen.current.justPaid ? "hf-disclose" : "";
+
   // Ref, e não `disabled`: ignora o segundo toque mesmo no mesmo quadro, sem apagar o botão.
   const busy = useRef(false);
   const payButton = useRef<HTMLDivElement>(null);
@@ -289,9 +297,11 @@ export function InvoicesPage({
                 </span>
                 {invoice.status === "overdue" && <StatusChip tone="danger">Vencida</StatusChip>}
                 {invoice.status === "paid" && (
-                  <StatusChip tone="ok" icon="check">
-                    Paga
-                  </StatusChip>
+                  <span class={`shrink-0 ${enter}`.trim()}>
+                    <StatusChip tone="ok" icon="check">
+                      Paga
+                    </StatusChip>
+                  </span>
                 )}
               </div>
               <div data-testid="invoice" data-status={invoice.status}>
@@ -304,7 +314,7 @@ export function InvoicesPage({
               {invoice.payment !== null && (
                 <div
                   data-testid="invoice-paid"
-                  class="flex items-center gap-3 rounded-[14px] bg-surface-2 py-1.5 pr-1.5 pl-3"
+                  class={`flex items-center gap-3 rounded-[14px] bg-surface-2 py-1.5 pr-1.5 pl-3 ${enter}`.trim()}
                 >
                   <div class="min-w-0 flex-1">
                     <p class="text-[15px] font-medium">

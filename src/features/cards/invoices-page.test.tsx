@@ -256,6 +256,8 @@ describe("InvoicesPage: pagamento", () => {
 
     const linha = screen.getByTestId("invoice-paid").textContent ?? "";
     expect(linha).toContain("Paga em 8 out");
+    // Já estava paga: trocar de fatura não é mudança, e nada entra com movimento.
+    expect(screen.getByTestId("invoice-paid").className).not.toContain("hf-disclose");
     expect(linha).toContain("95,00");
     expect(linha).toContain("5,00 a menos que o total calculado");
     expect(screen.queryByRole("button", { name: "Marcar como paga" })).toBeNull();
@@ -284,6 +286,7 @@ describe("InvoicesPage: pagamento", () => {
     const { rerender } = render(tela([]));
     fireEvent.click(marcar());
     rerender(tela(pagas));
+    expect(screen.getByTestId("invoice-paid").className).toContain("hf-disclose");
     const desfazer = screen.getByRole("button", { name: "Desfazer pagamento" });
     await waitFor(() => expect(document.activeElement).toBe(desfazer));
     // O segundo toque de um toque duplo não desfaz.

@@ -299,7 +299,7 @@ export function FilterRow({ state, filters, onChange }: FilterRowProps) {
   return (
     // O arraste entre abas mora no <main> e começa no pointerdown: parado aqui, deslizar sobre os
     // filtros não troca de aba.
-    <div class="mt-3" onPointerDown={(event) => event.stopPropagation()}>
+    <div class="hf-disclose mt-3" onPointerDown={(event) => event.stopPropagation()}>
       <div
         ref={row}
         class="flex scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] flex-wrap items-center gap-2"
@@ -330,7 +330,7 @@ export function FilterRow({ state, filters, onChange }: FilterRowProps) {
           key={open}
           id={PANEL_ID}
           ref={panel}
-          class="mt-2 scroll-mt-4 scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] rounded-[20px]
+          class="hf-disclose mt-2 scroll-mt-4 scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] rounded-[20px]
             bg-surface shadow-[var(--hf-card-ring)]"
         >
           <legend class="sr-only">{buttons.find((item) => item.key === open)?.name}</legend>
