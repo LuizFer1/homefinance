@@ -918,6 +918,7 @@ function AppContent({
               state={state}
               profile={profile}
               freshId={freshId}
+              live={booted}
               today={today}
               hour={hour}
               onCompose={setComposing}

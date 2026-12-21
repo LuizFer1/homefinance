@@ -39,6 +39,11 @@ export interface HomePageProps {
   onEdit: (record: Transaction) => void;
   /** Lançamento que acabou de ser salvo, destacado uma vez na lista. */
   freshId?: string | null;
+  /**
+   * O boot já terminou. Antes dele, a materialização e a fusão dos padrões mudam o saldo e as
+   * barras sem que ninguém tenha feito nada: animar seria contar uma mudança que não houve.
+   */
+  live?: boolean;
   /** Abre a confirmação de valor de uma estimativa. */
   onConfirm: (record: Transaction) => void;
   onOpenProfile: () => void;
@@ -83,10 +88,13 @@ const TOP_CATEGORIES = 3;
  * justamente na categoria que ultrapassa outra: a linha troca de lugar no DOM, e mover o nó
  * cancela a transição. Ao abrir a tela não há tamanho anterior, então nada anima.
  */
-function Bar({ share, color }: { share: number; color: string }) {
+function Bar({ share, color, live }: { share: number; color: string; live: boolean }) {
   const last = useRef<{ share: number; n: number; from?: number }>({ share, n: 0 });
   if (last.current.share !== share) {
-    last.current = { share, n: last.current.n + 1, from: last.current.share };
+    // Antes do boot a fatia nova é absorvida: vira o ponto de partida, sem keyframe.
+    last.current = live
+      ? { share, n: last.current.n + 1, from: last.current.share }
+      : { share, n: last.current.n };
   }
   const { n, from } = last.current;
   const shift = (value: number) => `translateX(${(value - 1) * 100}%)`;
@@ -115,10 +123,12 @@ function Bar({ share, color }: { share: number; color: string }) {
  *
  * `late`: o valor mudou no mesmo instante em que o sheet do lançamento começou a fechar.
  */
-function Balance({ minor, late }: { minor: number; late: boolean }) {
+function Balance({ minor, late, live }: { minor: number; late: boolean; live: boolean }) {
   const hidden = hideValues.value;
   const last = useRef<{ minor: number; n: number; change?: "down" | "up" }>({ minor, n: 0 });
-  if (last.current.minor !== minor) {
+  if (last.current.minor !== minor && !live) {
+    last.current = { minor, n: last.current.n };
+  } else if (last.current.minor !== minor) {
     const change = minor < last.current.minor ? "down" : "up";
     last.current = { minor, n: last.current.n + 1, change };
   }
@@ -148,10 +158,12 @@ function MonthCard({
   items,
   state,
   today,
+  live,
 }: {
   items: Transaction[];
   state: AppState;
   today: string;
+  live: boolean;
 }) {
   const month = monthOf(today);
   const monthItems = filterByMonth(items, month);
@@ -190,7 +202,7 @@ function MonthCard({
                 // ordem e o valor já dizem o tamanho de cada uma.
                 class="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3 shorter:hidden"
               >
-                <Bar share={row.share} color={row.color} />
+                <Bar share={row.share} color={row.color} live={live} />
               </span>
             </li>
           ))}
@@ -432,6 +444,7 @@ export function HomePage({
   today,
   hour,
   freshId = null,
+  live = true,
   onCompose,
   onImport,
   onEdit,
@@ -553,7 +566,7 @@ export function HomePage({
         )}
       </div>
       <p class="mt-1.5">
-        <Balance minor={available} late={freshId !== null} />
+        <Balance minor={available} late={freshId !== null} live={live} />
       </p>
       {/* Explica por que o número difere do banco: a compra no cartão já saiu daqui. */}
       {cardDebt > 0 && (
@@ -576,7 +589,9 @@ export function HomePage({
         </p>
       )}
 
-      {!filtering && items.length > 0 && <MonthCard items={items} state={state} today={today} />}
+      {!filtering && items.length > 0 && (
+        <MonthCard items={items} state={state} today={today} live={live} />
+      )}
 
       {!filtering && ahead.items.length > 0 && (
         <button

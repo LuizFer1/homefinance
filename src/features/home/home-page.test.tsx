@@ -269,9 +269,10 @@ describe("HomePage · movimento", () => {
   };
 
   /** Devolve um "gravou": a mesma tela com outros lançamentos. */
-  function mount(first: Transaction[], freshId: string | null = null) {
-    const view = (rows: Transaction[], fresh: string | null) => (
+  function mount(first: Transaction[], freshId: string | null = null, live = true) {
+    const view = (rows: Transaction[], fresh: string | null, on = live) => (
       <HomePage
+        live={on}
         items={rows}
         state={{ ...stateOf({ transactions: rows }), categories }}
         profile={null}
@@ -286,7 +287,8 @@ describe("HomePage · movimento", () => {
       />
     );
     const { rerender } = render(view(first, freshId));
-    return (rows: Transaction[], fresh: string | null = null) => rerender(view(rows, fresh));
+    return (rows: Transaction[], fresh: string | null = null, on = live) =>
+      rerender(view(rows, fresh, on));
   }
   const change = () => screen.getByTestId("total-balance").parentElement?.dataset.change;
   afterEach(() => {
@@ -300,6 +302,19 @@ describe("HomePage · movimento", () => {
     expect(change()).toBe("down");
     update([salary]);
     expect(change()).toBe("up");
+  });
+
+  it("antes do boot absorve as mudanças sem animar; depois, o sync que chega anima", () => {
+    const rows = [salary, spend("a", 1_000, "M"), spend("b", 3_000, "P")];
+    const update = mount(rows, null, false);
+    update([...rows, spend("c", 6_000, "M")], null, false);
+    expect(change()).toBeUndefined();
+    expect(document.querySelectorAll("[data-grow]")).toHaveLength(0);
+    update([...rows, spend("c", 6_000, "M")], null, true);
+    expect(change()).toBeUndefined();
+    update([...rows, spend("c", 6_000, "M"), spend("d", 500, "P")], null, true);
+    expect(change()).toBe("down");
+    expect(document.querySelectorAll("[data-grow]").length).toBeGreaterThan(0);
   });
 
   it("com valores ocultos não anima, nem guarda o movimento para quando mostrar", () => {
