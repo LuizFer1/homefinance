@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { useEffect, useRef } from "preact/hooks";
 import { Icon } from "../icons/icon";
 
 export interface FieldRowProps {
@@ -17,6 +18,13 @@ export interface FieldRowProps {
  * que será gravado e só toca no que quer mudar. Quem monta mantém uma aberta por vez.
  */
 export function FieldRow({ label, value, open, onToggle, children }: FieldRowProps) {
+  const panel = useRef<HTMLDivElement>(null);
+  // A linha de baixo abre atrás do rodapé fixo (SheetFooter): sem rolar, a pessoa toca e não
+  // vê o que abriu. `nearest` não mexe quando já está à vista; a margem é a altura do rodapé.
+  useEffect(() => {
+    if (open) panel.current?.scrollIntoView?.({ block: "nearest" });
+  }, [open]);
+
   return (
     <div class="border-t border-divider first:border-t-0">
       <button
@@ -36,7 +44,14 @@ export function FieldRow({ label, value, open, onToggle, children }: FieldRowPro
           }`}
         />
       </button>
-      {open && <div class="hf-disclose pb-3">{children}</div>}
+      {open && (
+        <div
+          ref={panel}
+          class="hf-disclose scroll-mb-[calc(5.5rem+env(safe-area-inset-bottom))] pb-3"
+        >
+          {children}
+        </div>
+      )}
     </div>
   );
 }
