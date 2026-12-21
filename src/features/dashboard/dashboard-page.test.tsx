@@ -110,6 +110,9 @@ describe("DashboardPage", () => {
     rerender(<DashboardPage items={items.slice(0, 1)} state={state} today={TODAY} />);
     expect(block()).toBeNull();
     rerender(<DashboardPage items={items} state={state} today={TODAY} business />);
+    expect(block()).toBeNull(); // "Sem autor" não conta como segundo autor.
+    const orphan = [items[0], record({ id: "c", userId: null })].filter((row) => row !== undefined);
+    rerender(<DashboardPage items={orphan} state={state} today={TODAY} />);
     expect(block()).toBeNull();
   });
 

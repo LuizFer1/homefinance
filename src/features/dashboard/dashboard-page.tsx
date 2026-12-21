@@ -339,7 +339,8 @@ export function DashboardPage({
           </section>
         </Block>
 
-        {!business && launched.length > 1 && (
+        {/* Dois autores *reais*: "Sem autor" ao lado de uma pessoa só não compara ninguém. */}
+        {!business && launched.filter((row) => row.userId !== null).length > 1 && (
           <section
             aria-label="Quem lançou"
             class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
