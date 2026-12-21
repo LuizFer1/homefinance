@@ -58,6 +58,9 @@ function invoiceMonthName(invoice: Invoice): string {
 /** Até aqui as abas cabem num segmentado; acima, viram chips com rolagem. */
 const MAX_TABS = 3;
 
+/** Janela em que o toque seguinte ainda conta como parte do mesmo toque. */
+const DOUBLE_TAP_MS = 350;
+
 const CARD = "rounded-3xl bg-surface shadow-[var(--hf-card-ring)]";
 
 function PurchaseRow({
@@ -155,6 +158,9 @@ export function InvoicesPage({
     refocus.current = true;
     try {
       await work();
+      // No fim da página o cartão encolhe e "Desfazer" encosta em onde "Marcar como paga"
+      // estava: o segundo toque de um toque duplo desfaria o que o primeiro fez.
+      await new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS));
     } catch {
       // Nada mudou na fatura; o motivo já está na faixa de erro do app.
       refocus.current = false;

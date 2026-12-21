@@ -286,7 +286,13 @@ describe("InvoicesPage: pagamento", () => {
     rerender(tela(pagas));
     const desfazer = screen.getByRole("button", { name: "Desfazer pagamento" });
     await waitFor(() => expect(document.activeElement).toBe(desfazer));
+    // O segundo toque de um toque duplo não desfaz.
     fireEvent.click(desfazer);
+    expect(store.unpayInvoice).not.toHaveBeenCalled();
+    await waitFor(() => {
+      fireEvent.click(desfazer);
+      expect(store.unpayInvoice).toHaveBeenCalledOnce();
+    });
     rerender(tela([]));
     await waitFor(() => expect(document.activeElement).toBe(marcar()));
   });
