@@ -81,7 +81,7 @@ describe("DepositSheet", () => {
     fireEvent.input(amount(), { target: { value: "50000" } });
     toPreview();
     expect(
-      screen.getByText(/Saldo total: de −R\$\s?12\.402,40 para −R\$\s?12\.902,40/),
+      screen.getByText(/Podemos gastar: de −R\$\s?12\.402,40 para −R\$\s?12\.902,40/),
     ).toBeDefined();
     expect(screen.getByRole("status").textContent).toContain("já está negativo");
     expect(save().disabled).toBe(false);
@@ -98,8 +98,8 @@ describe("DepositSheet", () => {
     setup({ state });
     fireEvent.input(amount(), { target: { value: "150000" } });
     toPreview();
-    expect(screen.getByText(/Saldo total: de R\$\s?1\.000,00 para −R\$\s?500,00/)).toBeDefined();
-    expect(screen.getByRole("status").textContent).toBe("O saldo total ficaria negativo");
+    expect(screen.getByText(/Podemos gastar: de R\$\s?1\.000,00 para −R\$\s?500,00/)).toBeDefined();
+    expect(screen.getByRole("status").textContent).toBe("Podemos gastar ficaria negativo");
   });
 
   it("saldo total que continua positivo: sem aviso", () => {
@@ -111,7 +111,9 @@ describe("DepositSheet", () => {
     setup({ state });
     fireEvent.input(amount(), { target: { value: "50000" } });
     toPreview();
-    expect(screen.getByText(/Saldo total: de R\$\s?5\.000,00 para R\$\s?4\.500,00/)).toBeDefined();
+    expect(
+      screen.getByText(/Podemos gastar: de R\$\s?5\.000,00 para R\$\s?4\.500,00/),
+    ).toBeDefined();
     expect(screen.queryByRole("status")).toBeNull();
   });
 

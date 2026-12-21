@@ -1,19 +1,20 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { type BudgetStatus, budgetAlerts, budgetReport } from "../../domain/budgets/status";
+import { cardDebtMinor } from "../../domain/cards/open-bills";
 import type { AppState } from "../../domain/model/app-state";
 import type { Book } from "../../domain/model/book";
 import type { Transaction, TransactionKind } from "../../domain/model/transaction";
 import type { User } from "../../domain/model/user";
 import { filterByMonth } from "../../domain/projections/breakdown";
-import { cardSpend } from "../../domain/projections/card-bar";
 import { estimatedTotals, pendingEstimates } from "../../domain/projections/estimates";
 import { filterTransactions, hasFilters, NO_FILTERS } from "../../domain/projections/filter";
-import { previousMonthComparison } from "../../domain/projections/insights";
+import { comingUp, futureDatedMinor } from "../../domain/projections/future-dated";
+import { categoryBreakdown, previousMonthComparison } from "../../domain/projections/insights";
 import { monthLabelLong, monthOf, monthYearLabel } from "../../domain/projections/periods";
 import { totals } from "../../domain/projections/selectors";
 import { uncategorized } from "../../domain/projections/uncategorized";
-import { availableBalance, savedInMonth } from "../../domain/reserves/balances";
+import { availableBalance } from "../../domain/reserves/balances";
 import { BookSwitchButton } from "../books/book-switch";
 import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
@@ -23,8 +24,8 @@ import { ThemeButton } from "../theme/theme-button";
 import { FilterBar, FilterSummary, NothingFound } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
 import { greetingParts } from "../ui/greeting";
-import { brl, compactBRL, Money, moneyParts } from "../ui/money";
-import { SavedText } from "../ui/saved-line";
+import { Modal, SheetHeader } from "../ui/modal";
+import { brl, Money, signedBRL } from "../ui/money";
 
 export interface HomePageProps {
   items: Transaction[];
@@ -56,6 +57,8 @@ export interface HomePageProps {
    * o botão não aparece.
    */
   onSwitchBook?: () => void;
+  /** "7 dez." quando a última sincronização tem mais de um dia; `null` = em dia ou sem hub. */
+  staleSync?: string | null;
   /** Faixa logo abaixo do cabeçalho (aviso de versão nova), como na prancha. */
   banner?: ComponentChildren;
 }
@@ -66,156 +69,89 @@ function monthName(month: string): string {
   return long.charAt(0).toLocaleUpperCase("pt-BR") + long.slice(1);
 }
 
+/** Quantas categorias cabem sob o total sem empurrar o primeiro lançamento da dobra (#161). */
+const TOP_CATEGORIES = 3;
+
 /**
- * Card do mês corrente: receitas, despesas e a barra dividida entre as duas.
+ * "Gastamos em dezembro": a despesa do mês e para onde ela foi.
  *
- * O saldo total fica acima dele de propósito, e cada número diz qual recorte é
- * o seu: dois valores chamados "saldo" na mesma tela seriam um bug de leitura
- * no primeiro mês em que deixassem de coincidir.
+ * As categorias substituem a barra receita × despesa por cartão: a pergunta desta tela é a
+ * direção do gasto, e o cartão já aparece no que foi descontado do disponível. A divisão
+ * por pessoa fica no Resumo como "Quem lançou": o dado não diz quem gastou.
  */
 function MonthCard({
   items,
   state,
   today,
-  onOpenInvoices,
 }: {
   items: Transaction[];
   state: AppState;
   today: string;
-  onOpenInvoices?: () => void;
 }) {
   const month = monthOf(today);
   const monthItems = filterByMonth(items, month);
   const summary = totals(monthItems);
-  const moved = summary.incomeMinor + summary.expenseMinor;
   const estimated = estimatedTotals(monthItems);
   const estimatedMinor = estimated.incomeMinor + estimated.expenseMinor;
-  const saved = savedInMonth(state, month);
-  // O gasto no cartão é uma parte da despesa que já está no total (a barra
-  // subtrai na compra, como o resto do app), nunca uma soma por fora.
-  const spend = cardSpend(monthItems, state);
-  const otherExpenseMinor = Math.max(0, summary.expenseMinor - spend.cardMinor);
+  const futureMinor = futureDatedMinor(items, today);
+  const top = categoryBreakdown(monthItems, state).slice(0, TOP_CATEGORIES);
   const comparison = previousMonthComparison(items, month, today);
 
   return (
     <section
       aria-label={`Resumo de ${monthName(month)}`}
-      class="mt-6 rounded-lg bg-surface p-4 snug:mt-4 shorter:py-3"
+      class="mt-5 rounded-lg bg-surface p-4 snug:mt-3 shorter:mt-1.5 shorter:py-3"
     >
-      {/*
-        Cada número diz o que é logo abaixo ("entrou", "saiu"): antes só o leitor de tela sabia, e a
-        cor era a única pista (#180, INI-6). Sem sinal com "Ocultar valores": "+" e "−" revelariam
-        qual é receita e qual é despesa (INI-8), por isso o sinal vem de `moneyParts`, que o apaga.
-      */}
-      <div class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-        <h2 class="text-[15px]">{monthName(month)}</h2>
-        <p class="hf-num flex gap-4 text-[13px] font-medium">
-          <span class="flex flex-col items-end text-income-fg">
-            <span data-testid="month-income">
-              {moneyParts(summary.incomeMinor, "always").sign}
-              {moneyParts(summary.incomeMinor).whole}
-              {moneyParts(summary.incomeMinor).cents}
-            </span>
-            <span class="text-[11px] font-normal text-muted">entrou</span>
-          </span>
-          <span class="flex flex-col items-end text-expense-fg">
-            <span data-testid="month-expense">
-              {moneyParts(-summary.expenseMinor).sign}
-              {moneyParts(summary.expenseMinor).whole}
-              {moneyParts(summary.expenseMinor).cents}
-            </span>
-            <span class="text-[11px] font-normal text-muted">saiu</span>
-          </span>
-        </p>
+      <div class="flex items-baseline justify-between gap-3">
+        <h2 class="min-w-0 text-sm text-muted">
+          Gastamos em {monthName(month).toLocaleLowerCase("pt-BR")}
+        </h2>
+        <Money minor={summary.expenseMinor} size={22} fit testId="month-expense" class="shrink-0" />
       </div>
-      {/*
-        Barra dividida proporcional; sem movimento, fica só o trilho. Com gasto
-        em cartão, a despesa se parte: o que não foi no cartão segue na cor de
-        despesa e cada cartão ganha um segmento na cor que a pessoa escolheu.
-        Sem cartão com gasto, é a barra de sempre.
-      */}
-      <div
-        aria-hidden="true"
-        data-testid="month-bar"
-        class={`mt-3 flex gap-[3px] overflow-hidden rounded-full ${
-          // Com cartões não há trilho cinza: as cores se apoiam no próprio card, onde
-          // têm 3:1 nos dois temas (ver `card-colors.contrast.test.ts`).
-          spend.segments.length > 0 ? "h-1.5" : "h-1 bg-neutral-800"
-        }`}
-      >
-        {moved > 0 && (
-          <>
-            <span class="rounded-full bg-income" style={{ flexGrow: summary.incomeMinor }} />
-            {spend.segments.length === 0 ? (
-              <span class="rounded-full bg-expense" style={{ flexGrow: summary.expenseMinor }} />
-            ) : (
-              <>
-                {otherExpenseMinor > 0 && (
-                  <span class="rounded-full bg-expense" style={{ flexGrow: otherExpenseMinor }} />
-                )}
-                {spend.segments.map((segment) => (
-                  <span
-                    key={segment.key}
-                    data-testid="card-segment"
-                    data-segment={segment.key}
-                    class="rounded-full"
-                    style={{
-                      flexGrow: segment.minor,
-                      // Piso de largura: um cartão com gasto pequeno ainda aparece.
-                      minWidth: "4px",
-                      backgroundColor: cssVarForToken(segment.color),
-                    }}
-                  />
-                ))}
-              </>
-            )}
-          </>
-        )}
-      </div>
-      {/*
-        A cor sozinha não identifica o cartão (daltonismo, cores parecidas entre
-        cinco cartões): a legenda traz nome e valor em texto. Valor passa por
-        `compactBRL`, que respeita "Ocultar valores".
-      */}
-      {spend.segments.length > 0 && (
-        <div class="mt-2.5 flex items-end justify-between gap-3 shorter:mt-1.5">
-          <ul
-            aria-label="Despesa por cartão"
-            data-testid="card-legend"
-            class="flex min-w-0 flex-1 flex-wrap gap-x-3.5 gap-y-1.5"
-          >
-            {spend.segments.map((segment) => (
-              <li
-                key={segment.key}
-                class="flex min-w-0 max-w-full items-center gap-1.5 text-xs text-fg/70"
+      {top.length > 0 && (
+        <ul
+          aria-label="Maiores categorias do mês"
+          class="mt-2.5 flex flex-col gap-2 shorter:mt-1.5 shorter:gap-1"
+        >
+          {top.map((row) => (
+            <li key={row.id ?? "none"} data-testid="top-category" class="text-[13px]">
+              <span class="flex items-baseline justify-between gap-3">
+                <span class="min-w-0 truncate">{row.name}</span>
+                <span class="hf-num shrink-0 font-medium">{brl(row.amountMinor)}</span>
+              </span>
+              <span
+                aria-hidden="true"
+                // Em tela baixa a barra sai: o primeiro lançamento precisa caber (#161), e a
+                // ordem e o valor já dizem o tamanho de cada uma.
+                class="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3 shorter:hidden"
               >
                 <span
-                  aria-hidden="true"
-                  class="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: cssVarForToken(segment.color) }}
+                  class="block h-full rounded-full"
+                  style={{
+                    width: `${row.share * 100}%`,
+                    backgroundColor: cssVarForToken(row.color),
+                  }}
                 />
-                <span class="max-w-[7.5rem] truncate">{segment.name}</span>
-                <span class="hf-num shrink-0 text-muted">{compactBRL(segment.minor)}</span>
-              </li>
-            ))}
-          </ul>
-          {onOpenInvoices !== undefined && (
-            <button
-              type="button"
-              onClick={onOpenInvoices}
-              class="hf-press -my-3.5 inline-flex min-h-11 shrink-0 items-center px-2 text-xs font-medium
-                text-accent-300"
-            >
-              Faturas
-            </button>
-          )}
-        </div>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
-      {comparison.previous !== null && comparison.expenseChangePercent !== null && (
-        <ExpenseComparison
-          percent={comparison.expenseChangePercent}
-          previousMonth={comparison.previousMonth}
-        />
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs shorter:mt-1.5">
+        {comparison.previous !== null && comparison.expenseChangePercent !== null && (
+          <ExpenseComparison
+            percent={comparison.expenseChangePercent}
+            previousMonth={comparison.previousMonth}
+          />
+        )}
+        <p class="hf-num text-muted">
+          Entrou <span data-testid="month-income">{brl(summary.incomeMinor)}</span>
+        </p>
+      </div>
+      {futureMinor > 0 && (
+        <p data-testid="month-future" class="mt-2.5 text-xs text-muted shorter:mt-1.5">
+          Inclui <span class="hf-num">{brl(futureMinor)}</span> com data futura
+        </p>
       )}
       {/*
         Os números acima já contam as estimativas — o mês "fecha" com elas. A
@@ -224,11 +160,6 @@ function MonthCard({
       {estimatedMinor > 0 && (
         <p data-testid="month-estimated" class="mt-2.5 text-xs text-muted shorter:mt-1.5">
           Inclui <span class="hf-num">~{brl(estimatedMinor)}</span> estimado
-        </p>
-      )}
-      {saved !== 0 && (
-        <p data-testid="month-saved" class="mt-2.5 text-xs text-muted shorter:mt-1.5">
-          <SavedText minor={saved} />
         </p>
       )}
     </section>
@@ -244,20 +175,20 @@ function ExpenseComparison({ percent, previousMonth }: { percent: number; previo
   const name = monthName(previousMonth).toLocaleLowerCase("pt-BR");
   const tone = percent > 0 ? "text-warning-fg" : percent < 0 ? "text-income-fg" : "text-fg/65";
   return (
-    <p
-      data-testid="month-comparison"
-      class={`mt-2.5 flex items-center gap-1.5 text-xs shorter:mt-1.5 ${tone}`}
-    >
+    <p data-testid="month-comparison" class={`flex items-center gap-1.5 ${tone}`}>
       {percent !== 0 && <Icon name={percent > 0 ? "trend-up" : "trend-down"} size={14} />}
       <span>
+        {/* Visível curto, para dividir a linha com "Entrou"; o leitor de tela ouve a frase inteira. */}
+        <span class="sr-only">Despesas </span>
         {percent === 0 ? (
-          `Despesas iguais a ${name}, no mesmo dia`
+          `iguais a ${name}`
         ) : (
           <>
-            Despesas <span class="hf-num">{Math.abs(percent)}%</span>{" "}
-            {percent > 0 ? "acima" : "abaixo"} de {name}, no mesmo dia
+            <span class="hf-num">{Math.abs(percent)}%</span> {percent > 0 ? "acima" : "abaixo"} de{" "}
+            {name}
           </>
         )}
+        <span class="sr-only">, no mesmo dia</span>
       </span>
     </p>
   );
@@ -454,13 +385,16 @@ export function HomePage({
   businessName = null,
   businessIcon = null,
   onSwitchBook,
+  staleSync = null,
   banner,
 }: HomePageProps) {
   // O que está nas reservas não é para gastar: contá-lo aqui de novo mostraria
   // o mesmo dinheiro em dois lugares (saldo e reserva) e o saldo pareceria maior
   // do que realmente se pode usar.
   const available = availableBalance(state, today);
-  const savedThisMonth = savedInMonth(state, monthOf(today)) !== 0;
+  const cardDebt = cardDebtMinor(state, today);
+  const ahead = comingUp(items, today);
+  const [aheadOpen, setAheadOpen] = useState(false);
   // Estado de tela, não dado: não grava nem sincroniza. A lista do Início é de
   // todos os meses, então não há troca de mês que zere o recorte; sair da aba
   // desmonta a página e zera.
@@ -469,7 +403,11 @@ export function HomePage({
   const pendingCategory = uncategorized(items, state).length;
   const atRisk = budgetAlerts(budgetReport(items, state, monthOf(today)).rows);
   const filtering = hasFilters(filters);
-  const shown = filtering ? filterTransactions(items, filters, state) : items;
+  // O que ainda vem sai da lista (tem a linha própria) e volta quando a pessoa busca ou filtra:
+  // ali ela procura um lançamento, e escondê-lo pareceria que sumiu.
+  const shown = filtering
+    ? filterTransactions(items, filters, state)
+    : items.filter((item) => item.occurredOn <= today);
   // Sem perfil não há a coluna do avatar: a grade perde uma trilha e tudo anda uma para a esquerda.
   const hasAvatar = profile !== null;
   const greeting = greetingParts(hour, profile?.name);
@@ -541,7 +479,7 @@ export function HomePage({
       {banner !== undefined && banner !== false && <div class="mt-4">{banner}</div>}
 
       <div class="mt-5 flex items-center justify-between gap-3 snug:mt-4">
-        <p class="hf-label">Saldo total</p>
+        <p class="hf-label">{book === "business" ? "Disponível" : "Podemos gastar"}</p>
         {onAdjustBalance !== undefined && (
           <button
             type="button"
@@ -557,10 +495,64 @@ export function HomePage({
       <p class="mt-1.5">
         <Money minor={available} size={44} fit testId="total-balance" />
       </p>
-
-      {!filtering && (items.length > 0 || savedThisMonth) && (
-        <MonthCard items={items} state={state} today={today} onOpenInvoices={onOpenInvoices} />
+      {/* Explica por que o número difere do banco: a compra no cartão já saiu daqui. */}
+      {cardDebt > 0 && (
+        <button
+          type="button"
+          onClick={onOpenInvoices}
+          disabled={onOpenInvoices === undefined}
+          data-testid="card-debt"
+          class="hf-press -my-1 inline-flex min-h-11 items-center gap-1 text-left text-[13px] text-muted"
+        >
+          <span>
+            Já descontados <span class="hf-num">{brl(cardDebt)}</span> do cartão a pagar
+          </span>
+          {onOpenInvoices !== undefined && <Icon name="caret-right" size={14} />}
+        </button>
       )}
+      {staleSync !== null && (
+        <p data-testid="stale-sync" class="text-[13px] text-muted">
+          Última sincronização: {staleSync}
+        </p>
+      )}
+
+      {!filtering && items.length > 0 && <MonthCard items={items} state={state} today={today} />}
+
+      {!filtering && ahead.items.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setAheadOpen(true)}
+          data-testid="coming-up"
+          class="hf-press mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-lg bg-surface px-4
+            text-left text-[13px]"
+        >
+          <span class="min-w-0 flex-1 truncate text-muted">
+            Ainda vem · {ahead.items.length}{" "}
+            {ahead.items.length === 1 ? "lançamento" : "lançamentos"}
+          </span>
+          <span class="hf-num shrink-0 font-medium">{signedBRL(ahead.netMinor)}</span>
+          <Icon name="caret-right" size={14} class="shrink-0 text-muted" />
+        </button>
+      )}
+      <Modal open={aheadOpen} title="Ainda vem" onClose={() => setAheadOpen(false)}>
+        <SheetHeader title="Ainda vem" onClose={() => setAheadOpen(false)} />
+        {aheadOpen && (
+          <>
+            <p class="mt-1 text-sm text-muted">Só saem do disponível no dia de cada um</p>
+            <TransactionList
+              items={ahead.items}
+              state={state}
+              today={today}
+              currentUserId={profile?.id ?? null}
+              onEdit={(record) => {
+                setAheadOpen(false);
+                onEdit(record);
+              }}
+              onCompose={() => onCompose("expense")}
+            />
+          </>
+        )}
+      </Modal>
 
       <PendingEstimates state={state} onConfirm={onConfirm} />
 

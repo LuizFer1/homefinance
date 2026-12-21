@@ -24,6 +24,7 @@ import {
   SURPLUS_WINDOW_MONTHS,
   spendingPace,
 } from "../../domain/projections/insights";
+import { launchedBy } from "../../domain/projections/launched-by";
 import {
   lastMonths,
   monthLabelLong,
@@ -32,6 +33,7 @@ import {
 } from "../../domain/projections/periods";
 import { upcomingRecurrences } from "../../domain/recurrence/upcoming";
 import { savedInMonth } from "../../domain/reserves/balances";
+import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Button } from "../ui/button";
@@ -194,6 +196,7 @@ export function DashboardPage({
   const isCurrent = month === current;
   const monthItems = filterByMonth(items, month);
   const comparison = monthComparison(items, month);
+  const launched = launchedBy(monthItems, state);
   const pace = spendingPace(items, month, today);
   const previous = previousMonthComparison(items, month, today);
   // Sem base (mês anterior antes do primeiro lançamento) não há curva: some em vez de zero.
@@ -335,6 +338,34 @@ export function DashboardPage({
             )}
           </section>
         </Block>
+
+        {!business && launched.length > 1 && (
+          <section
+            aria-label="Quem lançou"
+            class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
+          >
+            <CardHeader icon="users" title="Quem lançou" />
+            <ul class="mt-3 text-sm">
+              {launched.map((row) => (
+                <li
+                  key={row.userId ?? "none"}
+                  class="flex min-h-11 items-center gap-2.5 border-b border-divider last:border-b-0"
+                >
+                  <span
+                    aria-hidden="true"
+                    class="size-2.5 rounded-full"
+                    style={{ backgroundColor: cssVarForToken(row.color) }}
+                  />
+                  <span class="min-w-0 flex-1 truncate">{row.name}</span>
+                  <span class="hf-num font-semibold">{brl(row.expenseMinor)}</span>
+                </li>
+              ))}
+            </ul>
+            <p class="mt-2 text-xs text-muted text-pretty">
+              Quem importa a fatura fica com os lançamentos dela.
+            </p>
+          </section>
+        )}
 
         {(showFree || upcomingCount > 0) && (
           <Block title="O que vem">

@@ -70,6 +70,7 @@ import { WithdrawSheet } from "./features/reserves/withdraw-sheet";
 import { ignoreHandled, type Session } from "./features/session/session";
 import { SettingsPage, type SettingsSection } from "./features/settings/settings-page";
 import { HubPage } from "./features/sync/hub-page";
+import { staleSyncDay } from "./features/sync/status";
 import type { SyncStore } from "./features/sync/store";
 import { installmentFor } from "./features/transactions/installment-label";
 import type { EditScope } from "./features/transactions/series-scope-choice";
@@ -878,6 +879,7 @@ function AppContent({
               onOpenBudgets={() => openSection("budget")}
               onOpenInvoices={() => openSection("invoices")}
               onOpenProfile={() => openSection("profile")}
+              staleSync={staleSyncDay(sync.lastSyncAt.value, new Date(`${today}T12:00:00`))}
             />
           )}
 

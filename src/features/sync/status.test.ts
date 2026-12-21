@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HubLink } from "../../data/hub-link";
-import { describeFailure, describeHubStatus } from "./status";
+import { describeFailure, describeHubStatus, staleSyncDay } from "./status";
 
 const LINK: HubLink = {
   address: "192.168.0.5:7777",
@@ -107,5 +107,17 @@ describe("describeHubStatus", () => {
     expect(describeHubStatus({ ...base, lastSyncAt: "lixo", now: NOW })).toBe(
       "Pareado. Ainda não sincronizou.",
     );
+  });
+});
+
+describe("staleSyncDay", () => {
+  it("só fala quando a última sincronização não é de hoje nem de ontem", () => {
+    const now = new Date(2026, 11, 21, 12, 0);
+    const at = (day: number) => new Date(2026, 11, day, 9, 0).toISOString();
+    expect(staleSyncDay(null, now)).toBeNull();
+    expect(staleSyncDay(at(21), now)).toBeNull();
+    expect(staleSyncDay(at(20), now)).toBeNull();
+    expect(staleSyncDay(at(18), now)).toMatch(/^18 de dez/);
+    expect(staleSyncDay("lixo", now)).toBeNull();
   });
 });

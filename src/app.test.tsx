@@ -233,7 +233,7 @@ describe("App", () => {
 
     await waitFor(() => expect(screen.getByRole("heading", { name: /Bom dia/i })).toBeDefined());
     expect(screen.getByTestId("total-balance")).toBeDefined();
-    expect(screen.getByText("Saldo total")).toBeDefined();
+    expect(screen.getByText("Podemos gastar")).toBeDefined();
   });
 
   it("Nova categoria no meio do lançamento abre o cadastro por cima, volta com ela marcada e grava", async () => {

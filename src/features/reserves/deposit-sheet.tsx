@@ -101,8 +101,8 @@ function afterSentence(
  */
 function negativeTotalWarning(before: number): string {
   return before >= 0
-    ? "O saldo total ficaria negativo"
-    : "O saldo total já está negativo e ficaria ainda menor";
+    ? "Podemos gastar ficaria negativo"
+    : "Podemos gastar já está negativo e ficaria ainda menor";
 }
 
 /** 2c: guardar dinheiro do saldo do mês numa reserva (ou editar um guardado), em três etapas. */
@@ -132,7 +132,7 @@ export function DepositSheet({
     monthBalance(state, month) +
     (editing !== null && monthOf(editing.occurredOn) === month ? editing.amountMinor : 0);
   const over = amount > monthAvailable;
-  // O "Saldo total" é o do Início, da mesma função: o guardado em edição já foi
+  // O "Podemos gastar" é o do Início, da mesma função: o guardado em edição já foi
   // descontado dele, então volta antes de descontar o valor novo (como acima).
   const totalBefore = availableBalance(state, today) + (editing?.amountMinor ?? 0);
   const totalAfter = totalBefore - amount;
@@ -291,7 +291,7 @@ export function DepositSheet({
               Saldo do mês: de {signedBRL(monthAvailable)} para {signedBRL(monthAvailable - amount)}
             </div>
             <div class="hf-num text-[13px] text-muted">
-              Saldo total: de {signedBRL(totalBefore)} para {signedBRL(totalAfter)}
+              Podemos gastar: de {signedBRL(totalBefore)} para {signedBRL(totalAfter)}
             </div>
           </div>
         </div>

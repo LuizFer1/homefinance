@@ -5,7 +5,6 @@ import { stateForBook } from "../model/book-view";
 import { twoBooksState } from "../model/books.fake";
 import { availableBalance, listReserves, monthBalance, reserveBalance } from "../reserves/balances";
 import { filterByMonth, monthlyTotals } from "./breakdown";
-import { cardSpend } from "./card-bar";
 import { dailyExpenses } from "./daily-expenses";
 import { estimatedTotals, pendingEstimates } from "./estimates";
 import { filterTransactions, NO_FILTERS, NONE } from "./filter";
@@ -77,15 +76,6 @@ describe("projeções com as duas contas povoadas", () => {
     expect(b.byDay[9]).toBe(0);
     expect(b.byDay[10]).toBe(80_000);
     expect(b.maxMinor).toBe(80_000);
-  });
-
-  it("cardSpend usa só os cartões da conta", () => {
-    const p = cardSpend(filterByMonth(listTransactions(P), MONTH), P);
-    const b = cardSpend(filterByMonth(listTransactions(B), MONTH), B);
-    expect(p.cardMinor).toBe(30_000);
-    expect(p.segments.map((s) => s.minor)).toEqual([30_000]);
-    expect(b.cardMinor).toBe(80_000);
-    expect(b.segments.map((s) => s.minor)).toEqual([80_000]);
   });
 
   it("categoryBreakdown, categoryUsage e cashbackSummary", () => {

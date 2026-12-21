@@ -1,5 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { card, purchase } from "../../domain/cards/fixtures.fake";
+import type { AppState } from "../../domain/model/app-state";
+import { category } from "../../domain/model/books.fake";
 import { ALIVE } from "../../domain/model/row.fake";
 import type { User } from "../../domain/model/user";
 import { adjustment, movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
@@ -10,9 +13,19 @@ afterEach(cleanup);
 
 function renderHome(
   parts: Parameters<typeof stateOf>[0],
-  extra: { onAdjustBalance?: () => void; profile?: User | null } = {},
+  extra: {
+    onAdjustBalance?: () => void;
+    profile?: User | null;
+    methods?: AppState["paymentMethods"];
+    categories?: AppState["categories"];
+    staleSync?: string;
+  } = {},
 ) {
-  const state = stateOf(parts);
+  const state: AppState = {
+    ...stateOf(parts),
+    paymentMethods: extra.methods ?? {},
+    categories: extra.categories ?? {},
+  };
   const items = Object.values(state.transactions);
   render(
     <HomePage
@@ -27,6 +40,7 @@ function renderHome(
       onConfirm={vi.fn()}
       onOpenProfile={vi.fn()}
       onAdjustBalance={extra.onAdjustBalance}
+      staleSync={extra.staleSync}
     />,
   );
 }
@@ -66,89 +80,98 @@ describe("HomePage · saudação (INI-7)", () => {
 });
 
 describe("HomePage com reservas", () => {
-  it("desconta o separado do saldo total e mostra a linha do mes", () => {
+  it("desconta o guardado do disponível e não cita reserva em lugar nenhum", () => {
     renderHome({
       transactions: [salary],
       reserves: [goal],
       movements: [movement("m1", "viagem", 110_000, "2026-09-10")],
     });
+    expect(screen.getByText("Podemos gastar")).toBeDefined();
     expect(screen.getByTestId("total-balance").textContent).toContain("4.900");
-    expect(text("month-saved")).toContain("Guardado nas reservas: R$ 1.100,00");
-  });
-
-  it("mostra o que voltou quando o liquido do mes e retirada", () => {
-    renderHome({
-      transactions: [salary],
-      reserves: [goal],
-      movements: [
-        movement("m1", "viagem", 100_000, "2026-08-10"),
-        movement("m2", "viagem", -38_000, "2026-09-12"),
-      ],
-    });
-    expect(text("month-saved")).toContain("Voltou das reservas: R$ 380,00");
-  });
-
-  it("separado com centavos mostra os centavos", () => {
-    renderHome({
-      transactions: [salary],
-      reserves: [goal],
-      movements: [movement("m1", "viagem", 33_333, "2026-09-10")],
-    });
-    expect(text("month-saved")).toContain("Guardado nas reservas: R$ 333,33");
-  });
-
-  it("nao mostra a linha quando nada foi separado no mes", () => {
-    renderHome({ transactions: [salary] });
-    expect(screen.queryByTestId("month-saved")).toBeNull();
-  });
-
-  it("mostra o card do mes mesmo sem transacoes se houve movimento de reserva", () => {
-    renderHome({
-      reserves: [goal],
-      movements: [movement("m1", "viagem", 50_000, "2026-09-10")],
-    });
-    expect(text("month-saved")).toContain("Guardado nas reservas: R$ 500,00");
+    expect(document.body.textContent).not.toMatch(/reserva/i);
   });
 });
 
-describe("HomePage · card do mês (INI-6)", () => {
-  const expense = tx("mercado", "expense", 522_695, "2026-09-08");
+describe("HomePage · cartão a pagar", () => {
+  const nu = card("NU");
+  const buy = purchase("compra", "NU", "2026-09-19", 8_500);
 
-  it("cada número diz o que e: entrou e saiu, sob o valor", () => {
-    renderHome({ transactions: [tx("salario", "income", 815_000, "2026-09-05"), expense] });
-
-    const entrou = screen.getByTestId("month-income");
-    const saiu = screen.getByTestId("month-expense");
-    expect(entrou.textContent).toMatch(/^\+8\.150,00$/);
-    expect(saiu.textContent).toMatch(/^−5\.226,95$/);
-    expect(entrou.nextElementSibling?.textContent).toBe("entrou");
-    expect(saiu.nextElementSibling?.textContent).toBe("saiu");
+  it("a compra no cartão sai do disponível na hora, e a linha explica quanto", () => {
+    renderHome({ transactions: [salary, buy] }, { methods: { NU: nu } });
+    expect(screen.getByTestId("total-balance").textContent).toContain("5.915");
+    expect(text("card-debt")).toBe("Já descontados R$ 85,00 do cartão a pagar");
   });
 
-  it("com Ocultar valores os dois números têm a mesma máscara, sem sinal", () => {
+  it("sem compra no cartão a linha não aparece", () => {
+    renderHome({ transactions: [salary] }, { methods: { NU: nu } });
+    expect(screen.queryByTestId("card-debt")).toBeNull();
+  });
+});
+
+describe("HomePage · ainda vem", () => {
+  const ipva = tx("ipva", "expense", 100_000, "2026-10-20", null, { description: "IPVA" });
+
+  it("lançamento futuro não mexe no disponível, sai da lista e fica numa linha própria", () => {
+    renderHome({ transactions: [salary, ipva] });
+    expect(screen.getByTestId("total-balance").textContent).toContain("6.000");
+    expect(text("coming-up")).toBe("Ainda vem · 1 lançamento−R$ 1.000,00");
+    expect(screen.queryByText("IPVA")).toBeNull();
+    fireEvent.click(screen.getByTestId("coming-up"));
+    expect(screen.getByText("IPVA")).toBeDefined();
+  });
+});
+
+describe("HomePage · gastamos no mês", () => {
+  const categories = Object.fromEntries(
+    ["Mercado", "Compras", "Contas", "Pets"].map((name) => [name, category(name, { name })]),
+  );
+
+  it("total do mês e as três maiores categorias, da maior para a menor", () => {
+    renderHome(
+      {
+        transactions: [
+          salary,
+          tx("1", "expense", 1_000, "2026-09-08", "Pets"),
+          tx("2", "expense", 50_000, "2026-09-08", "Mercado"),
+          tx("3", "expense", 20_000, "2026-09-08", "Contas"),
+          tx("4", "expense", 30_000, "2026-09-08", "Compras"),
+        ],
+      },
+      { categories },
+    );
+    expect(screen.getByTestId("month-expense").textContent).toContain("1.010,00");
+    expect(text("month-income")).toBe("R$ 6.000,00");
+    expect(
+      screen.getAllByTestId("top-category").map((row) => row.textContent?.replace(/\s/g, " ")),
+    ).toEqual(["MercadoR$ 500,00", "ComprasR$ 300,00", "ContasR$ 200,00"]);
+  });
+
+  it("com Ocultar valores nenhum número aparece", () => {
     hideValues.value = true;
     try {
-      renderHome({ transactions: [tx("salario", "income", 815_000, "2026-09-05"), expense] });
-
-      expect(screen.getByTestId("month-income").textContent).toBe("••••");
-      expect(screen.getByTestId("month-expense").textContent).toBe("••••");
+      renderHome(
+        { transactions: [salary, tx("2", "expense", 50_000, "2026-09-08", "Mercado")] },
+        { categories },
+      );
+      expect(screen.getByRole("region", { name: /Resumo de/ }).textContent).not.toMatch(/\d/);
     } finally {
       hideValues.value = false;
     }
   });
 
-  it("o guardado usa o mesmo texto e formato do Resumo, mascarado se oculto", () => {
-    hideValues.value = true;
-    try {
-      renderHome({
-        transactions: [salary],
-        reserves: [goal],
-        movements: [movement("m1", "viagem", 170_000, "2026-09-10")],
-      });
-      expect(text("month-saved")).toBe("Guardado nas reservas: R$ ••••");
-    } finally {
-      hideValues.value = false;
-    }
+  it("avisa quanto do mês tem data futura", () => {
+    renderHome({ transactions: [salary, tx("5", "expense", 7_000, "2026-09-28")] });
+    expect(text("month-future")).toBe("Inclui R$ 70,00 com data futura");
+  });
+});
+
+describe("HomePage · última sincronização", () => {
+  it("só aparece quando está atrasada", () => {
+    renderHome({ transactions: [salary] });
+    expect(screen.queryByTestId("stale-sync")).toBeNull();
+    cleanup();
+    renderHome({ transactions: [salary] }, { staleSync: "18 set." });
+    expect(text("stale-sync")).toBe("Última sincronização: 18 set.");
   });
 });
 

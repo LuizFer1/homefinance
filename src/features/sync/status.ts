@@ -114,3 +114,15 @@ export function describeHubStatus(input: HubStatusInput): string {
   }
   return "Pareado. Ainda não sincronizou.";
 }
+
+/**
+ * A data da última sincronização, só quando ela não é de hoje nem de ontem. Fala deste
+ * telefone com o hub, e não do outro celular: é tudo o que `lastSyncAt` sabe.
+ */
+export function staleSyncDay(lastSyncAt: string | null, now: Date): string | null {
+  if (lastSyncAt === null) return null;
+  const when = lastSyncWhen(lastSyncAt, now);
+  return when === null || when.startsWith("hoje") || when.startsWith("ontem")
+    ? null
+    : when.replace(/^em /, "");
+}
