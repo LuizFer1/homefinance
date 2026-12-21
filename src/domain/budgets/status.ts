@@ -50,7 +50,7 @@ export interface BudgetReport {
   unbudgeted: UnbudgetedSpend[];
 }
 
-export function levelOf(spentMinor: number, limitMinor: number): BudgetLevel {
+function levelOf(spentMinor: number, limitMinor: number): BudgetLevel {
   if (spentMinor > limitMinor) return "over";
   return spentMinor >= limitMinor * BUDGET_WARN_RATIO ? "warning" : "ok";
 }

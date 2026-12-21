@@ -1,35 +1,20 @@
-import { useState } from "preact/hooks";
-import { budgetableCategories, budgetOf, isBudgetable } from "../../domain/budgets/list";
-import {
-  type BudgetStatus,
-  budgetReport,
-  levelOf,
-  type UnbudgetedSpend,
-} from "../../domain/budgets/status";
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { budgetableCategories, isBudgetable } from "../../domain/budgets/list";
+import { type BudgetStatus, budgetReport, type UnbudgetedSpend } from "../../domain/budgets/status";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import type { Transaction } from "../../domain/model/transaction";
-import { minorOf } from "../../domain/money/mask";
 import { dayMonth, monthLabelShort, monthOf } from "../../domain/projections/periods";
-import { listCategoriesFor, resolvePaymentMethodName } from "../../domain/projections/selectors";
+import { resolvePaymentMethodName } from "../../domain/projections/selectors";
 import { Icon } from "../icons/icon";
-import { ignoreHandled } from "../session/session";
-import { CategoryTile } from "../transactions/choice-tiles";
-import { AmountField } from "../ui/amount-field";
 import { BudgetBar } from "../ui/budget-bar";
-import { Button } from "../ui/button";
-import { FIELD_ERROR, HINT, LABEL } from "../ui/field";
-import { HoldToDelete } from "../ui/hold-button";
-import { FooterBack, Modal, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, Money } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
-import { Progress } from "../ui/progress";
-import { StepCarets } from "../ui/step-carets";
-import { TenfoldNotice } from "../ui/tenfold-notice";
 import { IconTile } from "../ui/tile";
-import { useFieldFocus } from "../ui/use-field-focus";
-import { useSwipeNav } from "../ui/use-swipe-nav";
+import { useHoldPlace } from "../ui/use-hold-place";
+import { LimitEditor } from "./limit-editor";
 import type { BudgetsStore } from "./store";
 
 export interface BudgetsPageProps {
@@ -41,9 +26,13 @@ export interface BudgetsPageProps {
   onBack: () => void;
 }
 
-/** `categoryId` nulo = meta nova, com a categoria a escolher no sheet. */
-interface SheetTarget {
-  categoryId: Ulid | null;
+/**
+ * A única linha aberta da página. `with` faz parte da chave porque, ao gravar, a categoria troca
+ * de seção antes de a gravação responder: sem ele o editor abriria de novo na linha nova.
+ */
+interface OpenRow {
+  categoryId: Ulid;
+  with: "items" | "edit" | "define";
 }
 
 function countLabel(count: number): string {
@@ -80,8 +69,8 @@ function ExpenseLine({
 /**
  * A meta em linha da prancha: tile, nome, gasto e "de limite", barra de 6px e, embaixo,
  * a porcentagem e o que sobra (ou quanto passou). Tocar na linha abre os lançamentos
- * que formam o gasto. Editar é um botão à parte, para o toque de expandir não abrir
- * o formulário por engano.
+ * que formam o gasto. Editar é um botão à parte, que abre o limite na própria linha: um
+ * fecha o outro.
  *
  * Passar da meta é informação, não erro: a barra enche em `warning` e o texto diz
  * quanto passou, com o ícone — a gravidade não depende só da cor.
@@ -89,25 +78,34 @@ function ExpenseLine({
 function BudgetRow({
   row,
   state,
-  onEdit,
+  open,
+  onToggle,
+  editor,
 }: {
   row: BudgetStatus;
   state: AppState;
-  onEdit: () => void;
+  open: "items" | "edit" | null;
+  onToggle: (what: "items" | "edit", button: HTMLElement) => void;
+  editor: ComponentChildren;
 }) {
   const { category } = row;
   const over = row.level === "over";
-  const [expanded, setExpanded] = useState(false);
+  const expanded = open === "items";
+  const editing = open === "edit";
   const [showAll, setShowAll] = useState(false);
   const listId = `budget-items-${row.budget.id}`;
   const shown = showAll ? row.items : row.items.slice(0, PREVIEW_COUNT);
 
   return (
-    <li data-level={row.level} class="relative px-4 py-3.5">
+    <li
+      data-level={row.level}
+      data-category={category.id}
+      class="relative scroll-mt-4 scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] px-4 py-3.5"
+    >
       <div class="flex items-center gap-1">
         <button
           type="button"
-          onClick={() => setExpanded(!expanded)}
+          onClick={(event) => onToggle("items", event.currentTarget)}
           aria-expanded={expanded}
           aria-controls={listId}
           aria-label={`Lançamentos de ${category.name}`}
@@ -128,11 +126,13 @@ function BudgetRow({
         </button>
         <button
           type="button"
-          onClick={onEdit}
+          data-edit=""
+          onClick={(event) => onToggle("edit", event.currentTarget)}
+          aria-expanded={editing}
           aria-label={`Editar limite de ${category.name}`}
           class="hf-press -mr-2 grid size-11 shrink-0 place-items-center rounded-full text-muted"
         >
-          <Icon name="pencil-simple" size={16} />
+          <Icon name={editing ? "x" : "pencil-simple"} size={16} />
         </button>
       </div>
 
@@ -161,6 +161,8 @@ function BudgetRow({
           <span class="shrink-0 whitespace-nowrap">sobram {brl(row.remainingMinor)}</span>
         )}
       </p>
+
+      {editing && editor}
 
       {expanded && (
         <div id={listId} class="mt-3 border-t border-divider pt-1">
@@ -193,11 +195,15 @@ function BudgetRow({
 function UnbudgetedRow({
   spend,
   month,
-  onDefine,
+  open,
+  onToggle,
+  editor,
 }: {
   spend: UnbudgetedSpend;
   month: string;
-  onDefine: () => void;
+  open: boolean;
+  onToggle: (button: HTMLElement) => void;
+  editor: ComponentChildren;
 }) {
   const { category } = spend;
   const name = category?.name ?? "Sem categoria";
@@ -222,7 +228,7 @@ function UnbudgetedRow({
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[15px] font-medium">{name}</span>
         <span class="hf-num block truncate text-[13px] text-muted">
-          {brl(spend.spentMinor)} em {monthLabelShort(month)}
+          {spend.spentMinor === 0 ? "Sem gasto" : brl(spend.spentMinor)} em {monthLabelShort(month)}
         </span>
       </span>
       {canDefine && (
@@ -232,7 +238,11 @@ function UnbudgetedRow({
           aria-hidden="true"
           class="grid size-11 shrink-0 place-items-center rounded-full bg-surface-2 text-accent-300"
         >
-          <Icon name="plus" size={18} />
+          <Icon
+            name="plus"
+            size={18}
+            class={`transition-[rotate] duration-200 ease-out-soft ${open ? "rotate-45" : ""}`}
+          />
         </span>
       )}
     </>
@@ -245,308 +255,23 @@ function UnbudgetedRow({
   }
 
   return (
-    <li class="relative">
+    <li
+      data-category={category.id}
+      class="relative scroll-mt-4 scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]"
+    >
       <button
         type="button"
-        onClick={onDefine}
+        data-define=""
+        onClick={(event) => onToggle(event.currentTarget)}
+        aria-expanded={open}
         aria-label={`Definir limite para ${name}`}
-        class="hf-press flex min-h-16 w-full items-center gap-3 px-4 text-left"
+        class="hf-press flex min-h-16 w-full items-center gap-3 px-4 text-left
+          focus-visible:-outline-offset-2"
       >
         {content}
       </button>
+      {open && <div class="px-4 pb-3.5">{editor}</div>}
     </li>
-  );
-}
-
-const STEPS = ["Categoria", "Limite", "Prévia"] as const;
-type Step = (typeof STEPS)[number];
-
-interface BudgetSheetProps {
-  state: AppState;
-  items: Transaction[];
-  /** Mês em exibição na página: é contra o gasto dele que a prévia compara o limite. */
-  month: string;
-  categoryId: Ulid | null;
-  onSave: (categoryId: Ulid, limitMinor: number) => void;
-  onRemove: (categoryId: Ulid) => void;
-  onClose: () => void;
-}
-
-/**
- * Cria ou edita a meta de uma categoria em três etapas: categoria, limite e prévia.
- * Só a prévia grava, depois de mostrar o gasto do mês contra o novo limite.
- * Excluir segue o resto do app: segurar a lixeira.
- */
-function BudgetSheet({
-  state,
-  items,
-  month,
-  categoryId,
-  onSave,
-  onRemove,
-  onClose,
-}: BudgetSheetProps) {
-  const current = categoryId === null ? null : budgetOf(state, categoryId);
-  const [chosen, setChosen] = useState<Ulid | null>(categoryId);
-  const [digits, setDigits] = useState(current === null ? "" : String(current.limitMinor));
-  // Com a categoria já definida (edição ou convite "Definir meta") a escolha não
-  // tem o que decidir: abre direto no limite.
-  const [step, setStep] = useState<Step>(categoryId === null ? "Categoria" : "Limite");
-  const [dir, setDir] = useState<"next" | "back">("next");
-  // Etapa onde o toque em "Continuar" foi barrado: o erro mora nela e some quando a
-  // pessoa corrige (escolhe a categoria ou digita o limite).
-  const [blocked, setBlocked] = useState<Step | null>(null);
-  const requestFocus = useFieldFocus();
-
-  const editing = current !== null;
-  const taken = new Set(
-    listCategoriesFor(state, "expense")
-      .filter((category) => budgetOf(state, category.id) !== null)
-      .map((category) => category.id),
-  );
-  // Só o que é gasto de verdade: transferência e investimento não têm meta (regra no domínio).
-  const choices = budgetableCategories(state).filter((category) => !taken.has(category.id));
-  const limitMinor = minorOf(digits);
-  const category = chosen === null ? null : (state.categories[chosen] ?? null);
-  const name = category?.name ?? null;
-
-  // Sem categoria não há limite a digitar; sem limite não há prévia a mostrar.
-  const maxReachable = category === null ? 0 : limitMinor > 0 ? 2 : 1;
-  const index = STEPS.indexOf(step);
-
-  function goTo(next: Step) {
-    const requested = STEPS.indexOf(next);
-    const target = Math.min(requested, maxReachable);
-    // O botão não trava: o toque sem categoria ou sem limite explica o que falta.
-    const stopped = target < requested ? (STEPS[target] ?? null) : null;
-    setBlocked(stopped);
-    if (stopped === "Limite") requestFocus("budget-limit");
-    setDir(target < index ? "back" : "next");
-    setStep(STEPS[target] ?? step);
-  }
-
-  const swipe = useSwipeNav({ screens: STEPS, screen: step, enabled: true, onChange: goTo });
-  // O arraste do app inteiro mora no <main>, que contém este sheet: sem parar a
-  // propagação, arrastar o formulário trocaria de aba por baixo do modal.
-  const stop = (handler: (event: PointerEvent) => void) => (event: PointerEvent) => {
-    event.stopPropagation();
-    handler(event);
-  };
-
-  // O gasto não depende do limite: vem da linha da meta atual ou, sendo meta nova,
-  // da lista "sem meta". Usar o mesmo `budgetReport` da página evita discordar dela.
-  const report = budgetReport(items, state, month);
-  const spentMinor =
-    category === null
-      ? 0
-      : (report.rows.find((row) => row.category.id === category.id)?.spentMinor ??
-        report.unbudgeted.find((spend) => spend.category?.id === category.id)?.spentMinor ??
-        0);
-  const ratio = limitMinor > 0 ? spentMinor / limitMinor : 0;
-  const level = levelOf(spentMinor, limitMinor);
-
-  return (
-    <div class="flex flex-col">
-      <SheetHeader
-        title={editing ? `Limite de ${name ?? "categoria"}` : "Definir limite"}
-        onClose={onClose}
-        actions={
-          editing && categoryId !== null ? (
-            <HoldToDelete
-              label={`Excluir limite de ${name ?? "categoria"}`}
-              onConfirm={() => onRemove(categoryId)}
-            />
-          ) : undefined
-        }
-      />
-
-      <div class="mt-2.5">
-        <Progress
-          steps={STEPS}
-          current={index}
-          maxReachable={maxReachable}
-          onGo={(i) => goTo(STEPS[i] ?? step)}
-          aside={
-            <StepCarets
-              current={index}
-              maxReachable={maxReachable}
-              onGo={(i) => goTo(STEPS[i] ?? step)}
-            />
-          }
-        />
-      </div>
-
-      <div
-        class="touch-pan-y"
-        onPointerDown={stop(swipe.onPointerDown)}
-        onPointerMove={stop(swipe.onPointerMove)}
-        onPointerUp={stop(swipe.onPointerUp)}
-        onPointerCancel={stop(swipe.onPointerCancel)}
-        data-swiping={swipe["data-swiping"]}
-        style={swipe.style}
-      >
-        <div key={step} data-dir={dir} class="hf-step mt-4">
-          {step === "Categoria" &&
-            (editing && category !== null ? (
-              // Trocar a categoria de uma meta existente seria criar outra: fica travada.
-              <fieldset>
-                <legend class="sr-only">Categoria</legend>
-                <div class="grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
-                  <CategoryTile
-                    group="budget-category"
-                    name={category.name}
-                    icon={category.icon}
-                    color={category.color}
-                    checked
-                    onSelect={() => undefined}
-                  />
-                </div>
-                <p class={HINT}>
-                  A categoria de um limite não muda. Exclua e crie outro, se preciso.
-                </p>
-              </fieldset>
-            ) : (
-              <fieldset
-                aria-describedby={
-                  blocked === "Categoria" && category === null ? "budget-category-error" : undefined
-                }
-              >
-                <legend class="sr-only">Categoria</legend>
-                {blocked === "Categoria" && category === null && (
-                  <p id="budget-category-error" role="alert" class={`${FIELD_ERROR} mb-3`}>
-                    Escolha uma categoria.
-                  </p>
-                )}
-                {choices.length === 0 ? (
-                  <p class="rounded-[18px] bg-surface-2 px-4 py-3 text-sm text-muted">
-                    Toda categoria de despesa já tem limite.
-                  </p>
-                ) : (
-                  <div class="grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
-                    {choices.map((choice) => (
-                      <CategoryTile
-                        key={choice.id}
-                        group="budget-category"
-                        name={choice.name}
-                        icon={choice.icon}
-                        color={choice.color}
-                        checked={chosen === choice.id}
-                        onSelect={() => setChosen(choice.id)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </fieldset>
-            ))}
-
-          {step === "Limite" && (
-            <div>
-              {category !== null && (
-                <div class="flex items-center gap-3">
-                  <IconTile
-                    shape="circle"
-                    icon={category.icon}
-                    color={category.color}
-                    size={44}
-                    iconSize={22}
-                  />
-                  <p class="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</p>
-                </div>
-              )}
-              <div class="py-4 text-center">
-                <p aria-hidden="true" class={LABEL}>
-                  Limite por mês
-                </p>
-                <AmountField
-                  id="budget-limit"
-                  label="Limite por mês"
-                  digits={digits}
-                  onDigits={setDigits}
-                  error={
-                    blocked === "Limite" && limitMinor <= 0 ? "Informe o limite do mês." : null
-                  }
-                />
-              </div>
-              <p class="flex items-start gap-2.5 rounded-2xl bg-surface-2 px-3.5 py-3 text-[13px] text-muted">
-                <Icon name="info" size={16} class="mt-px shrink-0" />
-                <span>Vale todo mês, até você mudar ou excluir.</span>
-              </p>
-            </div>
-          )}
-
-          {step === "Prévia" && category !== null && (
-            <div>
-              <div class="flex items-center gap-3 rounded-[18px] bg-surface-2 px-3.5 py-3">
-                <IconTile
-                  shape="circle"
-                  icon={category.icon}
-                  color={category.color}
-                  size={44}
-                  iconSize={22}
-                />
-                <p class="min-w-0 flex-1 truncate text-base font-semibold">{category.name}</p>
-                <p class="hf-num shrink-0 text-[15px] font-semibold">{brl(limitMinor)}</p>
-              </div>
-
-              <div
-                data-testid="budget-preview"
-                class="mt-3 rounded-[18px] bg-surface-2 px-3.5 py-3"
-              >
-                <p class="hf-num text-sm text-muted">
-                  Gasto no mês: {brl(spentMinor)} de {brl(limitMinor)}
-                  <span class={level === "over" ? " font-semibold text-warning-fg" : ""}>
-                    {" "}
-                    · {Math.floor(ratio * 100)}%
-                  </span>
-                </p>
-                <div class="mt-2.5">
-                  <BudgetBar
-                    ratio={ratio}
-                    level={level}
-                    label={`Prévia do limite de ${category.name}`}
-                  />
-                </div>
-                <p class="hf-num mt-2 text-[13px] text-muted">
-                  {level === "over"
-                    ? `Passaria ${brl(spentMinor - limitMinor)} do limite`
-                    : `Restariam ${brl(limitMinor - spentMinor)}`}
-                </p>
-              </div>
-              {/* Editando uma meta: 5000 digitado onde havia R$ 500,00 vira R$ 50,00, e a prévia avisa. */}
-              {current !== null && (
-                <TenfoldNotice previousMinor={current.limitMinor} nextMinor={limitMinor} />
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <SheetFooter>
-        {index === 0 ? (
-          <Button variant="secondary" onClick={onClose}>
-            Cancelar
-          </Button>
-        ) : (
-          <FooterBack compact={index === 2} onClick={() => goTo(STEPS[index - 1] ?? step)} />
-        )}
-        {index < 2 ? (
-          <Button key="avancar" class="flex-1" onClick={() => goTo(STEPS[index + 1] ?? step)}>
-            Continuar
-          </Button>
-        ) : (
-          <Button
-            key="salvar"
-            class="flex-1"
-            onClick={() => {
-              if (chosen !== null && limitMinor > 0) onSave(chosen, limitMinor);
-              else goTo("Prévia");
-            }}
-          >
-            Salvar limite
-          </Button>
-        )}
-      </SheetFooter>
-    </div>
   );
 }
 
@@ -554,42 +279,102 @@ function BudgetSheet({
  * Orçamento: a meta mensal de cada categoria contra o que já se gastou no mês.
  *
  * Estourar a meta é informação, não erro — a barra passa de 100% e o texto diz
- * quanto passou. Categoria que tem gasto e não tem meta aparece à parte, com o
- * convite para definir uma.
+ * quanto passou. As categorias sem limite ficam à parte, todas, com gasto ou não: a linha
+ * inteira é o convite para definir um.
  */
 export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageProps) {
   const current = monthOf(today);
   const [month, setMonth] = useState(current);
-  const [target, setTarget] = useState<SheetTarget | null>(null);
+  const [open, setOpen] = useState<OpenRow | null>(null);
+  // Linha que deve receber o foco: a que acabou de mudar de seção, ou a que abriu o editor.
+  const [landing, setLanding] = useState<{ categoryId: Ulid; at: "row" | "opener" } | null>(null);
+  const page = useRef<HTMLElement>(null);
+  const holdPlace = useHoldPlace();
 
   const { rows, unbudgeted } = budgetReport(items, state, month);
   const empty = rows.length === 0 && unbudgeted.length === 0;
+  const listed = new Set([...rows, ...unbudgeted].map((item) => item.category?.id));
+  const withoutLimit: UnbudgetedSpend[] = [
+    ...unbudgeted,
+    ...budgetableCategories(state)
+      .filter((category) => !listed.has(category.id))
+      .map((category) => ({ category, spentMinor: 0, count: 0 })),
+  ];
+  const canDefine = withoutLimit.some(
+    ({ category }) => category !== null && isBudgetable(category),
+  );
   const spent = rows.reduce((sum, row) => sum + row.spentMinor, 0);
   const limit = rows.reduce((sum, row) => sum + row.limitMinor, 0);
   const over = rows.filter((row) => row.level === "over").length;
   const unbudgetedTotal = unbudgeted.reduce((sum, spend) => sum + spend.spentMinor, 0);
   const usedPercent = limit > 0 ? Math.floor((spent / limit) * 100) : 0;
 
-  function closeSheet() {
-    setTarget(null);
+  useEffect(() => {
+    if (landing === null) return;
+    const row = page.current?.querySelector(`[data-category="${CSS.escape(landing.categoryId)}"]`);
+    const opener = landing.at === "opener" ? row?.querySelector<HTMLElement>("[data-edit]") : null;
+    (opener ?? row?.querySelector("button"))?.focus({ preventScroll: true });
+    row?.scrollIntoView?.({ block: "nearest" });
+  }, [landing]);
+
+  function toggle(next: OpenRow, button: HTMLElement) {
+    // A linha aberta acima recolhe: sem segurar, a tocada subiria sob o dedo.
+    holdPlace(button);
+    const same = open?.categoryId === next.categoryId && open.with === next.with;
+    setOpen(same ? null : next);
+  }
+
+  function editorFor(
+    { id: categoryId, name }: { id: Ulid; name: string },
+    spentMinor: number,
+    currentMinor: number | null,
+  ) {
+    const settle = async (work: Promise<void>) => {
+      await work;
+      setOpen(null);
+      setLanding({ categoryId, at: "row" });
+    };
+    return (
+      <LimitEditor
+        name={name}
+        currentMinor={currentMinor}
+        spentMinor={spentMinor}
+        month={month}
+        onSave={(limitMinor) => settle(store.set(categoryId, limitMinor))}
+        onRemove={() => settle(store.remove(categoryId))}
+        onClose={() => {
+          setOpen(null);
+          setLanding({ categoryId, at: "opener" });
+        }}
+      />
+    );
+  }
+
+  /** O "+" não abre nada: leva à lista, onde cada linha já é o convite. */
+  function goToWithoutLimit() {
+    const first = page.current?.querySelector<HTMLElement>("[data-define]");
+    first?.closest("section")?.scrollIntoView?.({ block: "start" });
+    first?.focus({ preventScroll: true });
   }
 
   return (
-    <section aria-label="Orçamento">
+    <section ref={page} aria-label="Orçamento">
       <PageHeader
         title="Orçamento"
         subtitle="Limite por categoria · vale todo mês"
         onBack={onBack}
         action={
-          <button
-            type="button"
-            aria-label="Novo limite"
-            onClick={() => setTarget({ categoryId: null })}
-            class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
-              text-fg shadow-[var(--hf-card-ring)]"
-          >
-            <Icon name="plus" size={20} />
-          </button>
+          canDefine && (
+            <button
+              type="button"
+              aria-label="Novo limite"
+              onClick={goToWithoutLimit}
+              class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
+                text-fg shadow-[var(--hf-card-ring)]"
+            >
+              <Icon name="plus" size={20} />
+            </button>
+          )
         }
       />
 
@@ -605,11 +390,6 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
               O limite é um teto mensal: o app mostra quanto já foi, quanto resta e avisa quando
               chega perto. Nada é bloqueado.
             </p>
-            <div class="mt-4">
-              <Button icon="plus" iconSide="left" onClick={() => setTarget({ categoryId: null })}>
-                Definir limite
-              </Button>
-            </div>
           </section>
         )}
 
@@ -660,58 +440,55 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
                   key={row.budget.id}
                   row={row}
                   state={state}
-                  onEdit={() => setTarget({ categoryId: row.category.id })}
+                  open={
+                    open?.categoryId === row.category.id && open.with !== "define"
+                      ? open.with
+                      : null
+                  }
+                  onToggle={(what, button) =>
+                    toggle({ categoryId: row.category.id, with: what }, button)
+                  }
+                  editor={editorFor(row.category, row.spentMinor, row.limitMinor)}
                 />
               ))}
             </ul>
           </>
         )}
 
-        {unbudgeted.length > 0 && (
-          <section aria-label="Gastos sem limite" class="flex flex-col gap-3">
+        {withoutLimit.length > 0 && (
+          <section aria-label="Sem limite" class="flex scroll-mt-4 flex-col gap-3">
             <div class="mx-1 mt-3 flex items-baseline justify-between">
               <h2 class="text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
-                Gastos sem limite
+                Sem limite
               </h2>
-              <span class="hf-num text-[13px] font-semibold text-muted">
-                {brl(unbudgetedTotal)}
-              </span>
+              {unbudgetedTotal > 0 && (
+                <span class="hf-num text-[13px] font-semibold text-muted">
+                  {brl(unbudgetedTotal)} em gastos
+                </span>
+              )}
             </div>
             <ul class="divide-y divide-divider overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]">
-              {unbudgeted.map((spend) => (
+              {withoutLimit.map((spend) => (
                 <UnbudgetedRow
                   key={spend.category?.id ?? "none"}
                   spend={spend}
                   month={month}
-                  onDefine={() => setTarget({ categoryId: spend.category?.id ?? null })}
+                  open={open?.with === "define" && open.categoryId === spend.category?.id}
+                  onToggle={(button) => {
+                    if (spend.category === null) return;
+                    toggle({ categoryId: spend.category.id, with: "define" }, button);
+                  }}
+                  editor={
+                    spend.category === null
+                      ? null
+                      : editorFor(spend.category, spend.spentMinor, null)
+                  }
                 />
               ))}
             </ul>
           </section>
         )}
       </div>
-
-      <Modal open={target !== null} title="Limite" onClose={closeSheet}>
-        {target !== null && (
-          <BudgetSheet
-            // A `key` remonta o formulário ao trocar de categoria: o campo parte do valor dela.
-            key={target.categoryId ?? "new"}
-            state={state}
-            items={items}
-            month={month}
-            categoryId={target.categoryId}
-            onSave={(categoryId, limitMinor) => {
-              closeSheet();
-              void store.set(categoryId, limitMinor).catch(ignoreHandled);
-            }}
-            onRemove={(categoryId) => {
-              closeSheet();
-              void store.remove(categoryId).catch(ignoreHandled);
-            }}
-            onClose={closeSheet}
-          />
-        )}
-      </Modal>
     </section>
   );
 }

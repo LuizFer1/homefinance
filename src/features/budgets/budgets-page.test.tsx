@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
+import { useState } from "preact/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultId } from "../../domain/defaults/defaults";
 import { EMPTY_APP_STATE } from "../../domain/model/app-state";
@@ -127,7 +128,7 @@ describe("BudgetsPage", () => {
 
   it("categoria com gasto e sem limite aparece à parte, com convite", () => {
     open();
-    const semMeta = within(screen.getByRole("region", { name: "Gastos sem limite" }));
+    const semMeta = within(screen.getByRole("region", { name: "Sem limite" }));
     expect(semMeta.getByText("Pet")).toBeDefined();
     expect(semMeta.getByRole("button", { name: "Definir limite para Pet" })).toBeDefined();
     // "Sem categoria" aparece, mas não oferece meta.
@@ -137,7 +138,7 @@ describe("BudgetsPage", () => {
 
   it("a linha sem limite inteira é o botão: nome e valor dentro, sem rótulo repetido", () => {
     open();
-    const semMeta = within(screen.getByRole("region", { name: "Gastos sem limite" }));
+    const semMeta = within(screen.getByRole("region", { name: "Sem limite" }));
     const pet = semMeta.getByRole("button", { name: "Definir limite para Pet" });
 
     // Nome e gasto moram dentro do botão (toque em qualquer ponto da linha) e o texto
@@ -236,66 +237,166 @@ describe("BudgetsPage", () => {
     expect(screen.queryByRole("list", { name: "Limites" })).toBeNull();
   });
 
-  it("define a limite de uma categoria sem limite pelo convite", () => {
+  const campo = () => screen.getByLabelText("Limite por mês") as HTMLInputElement;
+  const abrir = (nome: string) => fireEvent.click(screen.getByRole("button", { name: nome }));
+  const digitar = (value: string) => fireEvent.input(campo(), { target: { value } });
+  const salvar = () => fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
+
+  it("define o limite na própria linha, sem sheet", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
-
-    // A categoria já veio do convite: abre direto no limite, com a etapa 1 acessível.
-    fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));
-    expect((screen.getByRole("radio", { name: "Pet" }) as HTMLInputElement).checked).toBe(true);
-    // Quem já tem meta não é oferecido de novo.
-    expect(screen.queryByRole("radio", { name: "Alimentação" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
-
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "15000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
-
+    abrir("Definir limite para Pet");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(campo().closest("li")?.textContent).toContain("Pet");
+    digitar("15000");
+    salvar();
     expect(store.set).toHaveBeenCalledWith("PET", 15_000);
   });
 
-  it("cria um limite nova passando pelas três etapas", () => {
-    const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Novo limite" }));
-
-    // O botão não trava: sem categoria o toque explica o que falta e salvar só existe na prévia.
-    const continuar = screen.getByRole("button", { name: "Continuar" }) as HTMLButtonElement;
-    expect(continuar.disabled).toBe(false);
-    fireEvent.click(continuar);
-    expect(screen.getByRole("alert").textContent).toBe("Escolha uma categoria.");
-    expect(screen.queryByRole("button", { name: "Salvar limite" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Pet" }));
-    expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-
-    // Sem limite também não avança, e o erro fica sob o campo, que ganha o foco.
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    const campo = screen.getByLabelText("Limite por mês");
-    const alerta = screen.getByRole("alert");
-    expect(alerta.textContent).toBe("Informe o limite do mês.");
-    expect(campo.getAttribute("aria-invalid")).toBe("true");
-    expect(campo.getAttribute("aria-describedby")).toBe(alerta.id);
-    expect(document.activeElement).toBe(campo);
-    fireEvent.input(campo, { target: { value: "20000" } });
-    expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-
-    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
-    expect(store.set).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
-
-    expect(store.set).toHaveBeenCalledWith("PET", 20_000);
+  it("categoria sem gasto no mês também está na lista, depois das com gasto", () => {
+    const store = open({
+      state: {
+        ...state,
+        categories: { ...state.categories, CASA: category("CASA", "Casa") },
+      },
+    });
+    const semLimite = within(screen.getByRole("region", { name: "Sem limite" }));
+    expect(semLimite.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Pet"),
+      expect.stringContaining("Sem categoria"),
+      expect.stringMatching(/Casa.*Sem gasto em set/),
+    ]);
+    abrir("Definir limite para Casa");
+    expect(screen.getByText("Nada gasto em setembro.")).toBeDefined();
+    digitar("5000");
+    salvar();
+    expect(store.set).toHaveBeenCalledWith("CASA", 5_000);
   });
 
-  it("a grade de categorias tem três colunas em telas estreitas e quatro a partir de 414 px", () => {
-    // Em quatro colunas "Transporte" e "Alimentação" viravam reticências (#172, igual à #144).
+  it("uma linha aberta por vez: abrir um editor fecha o outro, e a lista de lançamentos também", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Novo limite" }));
+    abrir("Lançamentos de Alimentação");
+    abrir("Editar limite de Alimentação");
+    expect(screen.queryByRole("list", { name: "Lançamentos de Alimentação" })).toBeNull();
+    abrir("Definir limite para Pet");
+    expect(screen.getAllByLabelText("Limite por mês")).toHaveLength(1);
+    expect(campo().closest("li")?.textContent).toContain("Pet");
+    // Tocar de novo na mesma linha fecha.
+    abrir("Definir limite para Pet");
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+  });
 
-    const grade = screen.getAllByRole("radio")[0]?.closest("div.grid");
-    expect(grade?.className).toContain("grid-cols-3");
-    expect(grade?.className).toContain("min-[414px]:grid-cols-4");
-    expect(grade?.className).not.toMatch(/(^|\s)grid-cols-4/);
+  it("sem valor o botão não desabilita: mostra o erro e leva o foco ao campo", () => {
+    const store = open();
+    abrir("Definir limite para Pet");
+    const botao = screen.getByRole("button", { name: "Salvar limite" }) as HTMLButtonElement;
+    botao.focus();
+    fireEvent.click(botao);
+    expect(botao.disabled).toBe(false);
+    const alerta = screen.getByRole("alert");
+    expect(alerta.textContent).toBe("Informe o limite do mês.");
+    expect(campo().getAttribute("aria-describedby")).toContain(alerta.id);
+    expect(document.activeElement).toBe(campo());
+    expect(store.set).not.toHaveBeenCalled();
+    digitar("20000");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("falha ao gravar mantém o editor, com o motivo e o que foi digitado", async () => {
+    const store = open();
+    vi.mocked(store.set).mockRejectedValue(new Error("QuotaExceededError"));
+    abrir("Definir limite para Pet");
+    digitar("20000");
+    salvar();
+    expect((await screen.findByRole("alert")).textContent).toContain("Não há espaço livre");
+    expect(campo().value).toBe("200,00");
+    await waitFor(() => expect(document.activeElement).toBe(campo()));
+  });
+
+  it("Esc fecha sem gravar e devolve o foco ao lápis", async () => {
+    const store = open();
+    abrir("Editar limite de Alimentação");
+    fireEvent.keyDown(campo(), { key: "Escape" });
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+    expect(store.set).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Editar limite de Alimentação" }),
+      ),
+    );
+  });
+
+  it("o + leva o foco à primeira linha sem limite, e some quando todas têm", () => {
+    open();
+    abrir("Novo limite");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Definir limite para Pet" }),
+    );
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+
+    cleanup();
+    open({
+      state: { ...state, budgets: { ...state.budgets, "B-PET": budget("PET", 1_000) } },
+    });
+    expect(screen.queryByRole("button", { name: "Novo limite" })).toBeNull();
+  });
+
+  /** Página com a store ligada ao estado: a categoria muda de seção de verdade. */
+  function abrirViva() {
+    function Viva() {
+      const [current, setCurrent] = useState(state);
+      const store: BudgetsStore = {
+        set: async (id, limitMinor) => {
+          setCurrent((now) => ({
+            ...now,
+            budgets: { ...now.budgets, [`B-${id}`]: budget(id, limitMinor) },
+          }));
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        },
+        remove: async (id) => {
+          setCurrent((now) => ({
+            ...now,
+            budgets: Object.fromEntries(
+              Object.entries(now.budgets).filter(([key]) => key !== `B-${id}`),
+            ),
+          }));
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        },
+      };
+      return (
+        <BudgetsPage
+          state={current}
+          items={items}
+          today="2026-09-20"
+          store={store}
+          onBack={vi.fn()}
+        />
+      );
+    }
+    render(<Viva />);
+  }
+
+  it("definir e remover mudam a categoria de seção e levam o foco à linha nova", async () => {
+    abrirViva();
+    abrir("Definir limite para Pet");
+    digitar("20000");
+    salvar();
+    // A categoria muda de seção antes de a gravação responder: o editor não reabre lá.
+    await screen.findByRole("button", { name: "Lançamentos de Pet" });
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Lançamentos de Pet" }),
+      ),
+    );
+
+    abrir("Editar limite de Pet");
+    abrir("Remover limite");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Definir limite para Pet" }),
+      ),
+    );
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
   });
 
   it("Transferência e Investimentos não são oferecidas como categoria de limite", () => {
@@ -315,11 +416,10 @@ describe("BudgetsPage", () => {
         },
       },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Novo limite" }));
 
-    expect(screen.getByRole("radio", { name: "Pet" })).toBeDefined();
-    expect(screen.queryByRole("radio", { name: "Transferência" })).toBeNull();
-    expect(screen.queryByRole("radio", { name: "Investimentos" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Definir limite para Pet" })).toBeDefined();
+    expect(screen.queryByText("Transferência")).toBeNull();
+    expect(screen.queryByText("Investimentos")).toBeNull();
   });
 
   it("gasto em Transferência sem limite não oferece Definir limite", () => {
@@ -335,7 +435,7 @@ describe("BudgetsPage", () => {
       items: [...items, tx("t", "expense", 5_000, "2026-09-07", transfer)],
     });
 
-    const semMeta = within(screen.getByRole("region", { name: "Gastos sem limite" }));
+    const semMeta = within(screen.getByRole("region", { name: "Sem limite" }));
     expect(semMeta.getByText("Transferência")).toBeDefined();
     expect(semMeta.queryByRole("button", { name: "Definir limite para Transferência" })).toBeNull();
     expect(semMeta.getByRole("button", { name: "Definir limite para Pet" })).toBeDefined();
@@ -364,86 +464,57 @@ describe("BudgetsPage", () => {
     ).toBeDefined();
   });
 
-  it("a prévia compara o gasto do mês com o novo limite", () => {
+  it("a frase compara o gasto do mês mostrado com o valor digitado", () => {
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
-    // Pet gastou R$ 120,00 em setembro: com limite de R$ 100,00 estoura.
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "10000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-
-    const preview = screen.getByRole("progressbar", { name: "Prévia do limite de Pet" });
-    expect(preview.getAttribute("aria-valuetext")).toBe("Passou do limite: 120% usado");
-    const text = preview.closest('[data-testid="budget-preview"]')?.textContent ?? "";
-    expect(text).toContain("120,00");
-    expect(text).toContain("100,00");
-    expect(text).toContain("120%");
-    expect(text).toContain("Passaria");
+    abrir("Definir limite para Pet");
+    expect(screen.getByText(/120,00 gastos em setembro\.$/)).toBeDefined();
+    digitar("10000");
+    expect(screen.getByText(/120,00 gastos em setembro, 120% desse limite\.$/)).toBeDefined();
   });
 
-  it("a prévia respeita ocultar valores", () => {
+  it("ocultar valores: nem o gasto, nem a porcentagem, nem o limite atual no campo", () => {
     hideValues.value = true;
     open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "10000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-
-    const preview = screen.getByRole("progressbar", { name: "Prévia do limite de Pet" });
-    const text = preview.closest('[data-testid="budget-preview"]')?.textContent ?? "";
-    expect(text).not.toContain("120,00");
-    expect(text).not.toContain("100,00");
+    abrir("Editar limite de Alimentação");
+    expect(campo().value).toBe("");
+    expect(screen.queryByRole("button", { name: "Remover limite" })).not.toBeNull();
+    digitar("10000");
+    const frase = screen.getByText(/gastos em setembro/).textContent ?? "";
+    expect(frase).not.toContain("850");
+    expect(frase).not.toContain("%");
   });
 
-  it("edita a limite existente já com o valor atual e a categoria travada", () => {
+  it("muda o limite existente, partindo do valor atual", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Editar limite de Alimentação" }));
-
-    const field = screen.getByLabelText("Limite por mês") as HTMLInputElement;
-    expect(field.value).toBe("1.000,00");
-
-    // A categoria aparece, mas só ela: não dá para trocar.
-    fireEvent.click(screen.getByRole("button", { name: "Etapa anterior" }));
-    expect(screen.getAllByRole("radio")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Próxima etapa" }));
-
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "120000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
-
+    abrir("Editar limite de Alimentação");
+    expect(campo().value).toBe("1.000,00");
+    digitar("120000");
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+    salvar();
     expect(store.set).toHaveBeenCalledWith("FOOD", 120_000);
   });
 
-  it("editar a limite com valor dez vezes menor avisa na prévia, sem bloquear", () => {
+  it("remove em um toque; categoria sem limite não oferece remover", () => {
     const store = open();
-    fireEvent.click(screen.getByRole("button", { name: "Editar limite de Alimentação" }));
+    abrir("Editar limite de Alimentação");
+    abrir("Remover limite");
+    expect(store.remove).toHaveBeenCalledWith("FOOD");
 
+    abrir("Definir limite para Pet");
+    expect(screen.queryByRole("button", { name: "Remover limite" })).toBeNull();
+  });
+
+  it("valor dez vezes menor avisa na linha, sem bloquear; limite novo não compara", () => {
+    const store = open();
+    abrir("Editar limite de Alimentação");
     // Havia R$ 1.000,00; 10000 com a máscara de centavos é R$ 100,00.
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "10000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-
-    const aviso = screen.getByRole("status");
-    expect(aviso.textContent).toContain("dez vezes menor");
-    fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
+    digitar("10000");
+    expect(screen.getByRole("status").textContent).toContain("dez vezes menor");
+    salvar();
     expect(store.set).toHaveBeenCalledWith("FOOD", 10_000);
-  });
 
-  it("editar a limite com valor próximo do atual não avisa", () => {
-    open();
-    fireEvent.click(screen.getByRole("button", { name: "Editar limite de Alimentação" }));
-
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "120000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-
-    expect(screen.queryByText(/dez vezes/)).toBeNull();
-  });
-
-  it("limite nova não tem valor anterior para comparar: sem aviso", () => {
-    open();
-    fireEvent.click(screen.getByRole("button", { name: "Definir limite para Pet" }));
-
-    fireEvent.input(screen.getByLabelText("Limite por mês"), { target: { value: "5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-
-    expect(screen.getByRole("button", { name: "Salvar limite" })).toBeDefined();
+    abrir("Definir limite para Pet");
+    digitar("5");
     expect(screen.queryByText(/dez vezes/)).toBeNull();
   });
 
@@ -473,6 +544,8 @@ describe("BudgetsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
     const food = screen.getByRole("progressbar", { name: "Limite de Alimentação" });
     expect(food.getAttribute("aria-valuenow")).toBe("0");
-    expect(screen.queryByRole("region", { name: "Gastos sem limite" })).toBeNull();
+    const semLimite = screen.getByRole("region", { name: "Sem limite" });
+    expect(semLimite.textContent).toContain("Sem gasto em ago");
+    expect(semLimite.textContent).not.toContain("Sem categoria");
   });
 });
