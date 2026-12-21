@@ -169,6 +169,29 @@ describe("QuickEntry", () => {
     ).toContain("M");
   });
 
+  it("o primário nunca desabilita: o erro leva o foco ao campo e o segundo toque não reenvia", async () => {
+    let finish: () => void = () => undefined;
+    const onSubmit = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    open({ onSubmit });
+    const button = screen.getByRole("button", { name: /^Salvar/ }) as HTMLButtonElement;
+    save();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mostrar teclado" }));
+    tapAmount("10,00");
+    save();
+    expect(document.activeElement).toBe(chip("Mercado"));
+    fireEvent.click(chip("Mercado"));
+    save();
+    save();
+    expect(button.disabled).toBe(false);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    finish();
+  });
+
   it("sem valor, e sem categoria nem descrição, diz o que falta e não grava", () => {
     const { onSubmit } = open();
     save();

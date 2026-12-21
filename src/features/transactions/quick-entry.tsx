@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useMemo, useRef, useState } from "preact/hooks";
 import { budgetReport } from "../../domain/budgets/status";
 import { cardDetail, isCreditCard } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
@@ -117,7 +117,11 @@ export function QuickEntry({
   // texto ou à categoria sugerida, ela piscaria a cada tecla.
   const [picks, setPicks] = useState(0);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Ref, e não estado: o primário nunca fica `disabled` (regra dos formulários numa tela),
+  // então é isto que ignora o segundo toque, mesmo no mesmo quadro.
+  const busy = useRef(false);
+  const amountButton = useRef<HTMLButtonElement>(null);
+  const categoryBox = useRef<HTMLFieldSetElement>(null);
   // Cadastro no lugar do formulário, não por cima: o rascunho vive nos estados daqui.
   const [creating, setCreating] = useState<"category" | "card" | null>(null);
 
@@ -233,9 +237,15 @@ export function QuickEntry({
     };
   }
 
+  /** O erro leva o foco ao campo: o botão nunca desabilita, então é assim que ele responde. */
   function show(found: Problem) {
     setProblem(found);
-    if (found.field === "amount") setKeypadOpen(true);
+    if (found.field === "amount") {
+      setKeypadOpen(true);
+      amountButton.current?.focus();
+    } else if (found.field === "category") {
+      categoryBox.current?.querySelector<HTMLElement>("input, button")?.focus();
+    }
   }
 
   function rule(): RecurrenceRule | null {
@@ -252,19 +262,19 @@ export function QuickEntry({
 
   async function save(event: Event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy.current) return;
     const result = draftOrProblem();
     if ("field" in result) {
       show(result);
       return;
     }
-    setBusy(true);
+    busy.current = true;
     setProblem(null);
     try {
       await onSubmit(result, rule());
     } catch (cause) {
       setProblem({ field: "save", message: `Não foi salvo. ${describeError(cause)}` });
-      setBusy(false);
+      busy.current = false;
     }
   }
 
@@ -319,6 +329,7 @@ export function QuickEntry({
       {/* biome-ignore lint/a11y/useSemanticElements: fieldset quebraria o alinhamento do valor */}
       <div role="group" aria-label="Valor" class="mt-3 text-center">
         <button
+          ref={amountButton}
           type="button"
           aria-label="Mostrar teclado"
           aria-expanded={keypadOpen}
@@ -343,7 +354,7 @@ export function QuickEntry({
         </p>
       )}
 
-      <fieldset class="mt-3">
+      <fieldset ref={categoryBox} class="mt-3">
         <legend class={LABEL}>Categoria</legend>
         {allCategories ? (
           <div class="mt-2 grid grid-cols-3 gap-2 min-[414px]:grid-cols-4">
@@ -604,7 +615,7 @@ export function QuickEntry({
       )}
 
       <SheetFooter>
-        <Button type="submit" icon="check" iconSide="left" class="flex-1" disabled={busy}>
+        <Button type="submit" icon="check" iconSide="left" class="flex-1">
           {split !== null
             ? `Lançar ${installments}x`
             : kind === "income"
