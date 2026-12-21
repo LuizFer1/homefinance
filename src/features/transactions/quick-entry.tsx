@@ -111,6 +111,9 @@ export function QuickEntry({
   const [row, setRow] = useState<Row | null>(null);
   const [allCategories, setAllCategories] = useState(false);
   const [keypadOpen, setKeypadOpen] = useState(true);
+  // Conta as escolhas de categoria: é o que faz a frase de direção entrar de novo. Presa ao
+  // texto ou à categoria sugerida, ela piscaria a cada tecla.
+  const [picks, setPicks] = useState(0);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   // Cadastro no lugar do formulário, não por cima: o rascunho vive nos estados daqui.
@@ -172,6 +175,7 @@ export function QuickEntry({
 
   function pickCategory(id: Ulid | null) {
     setPickedCategory(id);
+    setPicks((count) => count + 1);
     setAllCategories(false);
     setKeypadOpen(false);
     setProblem(null);
@@ -396,22 +400,50 @@ export function QuickEntry({
         )}
       </fieldset>
 
-      {direction !== null && (
+      {/*
+        O espaço fica reservado em toda despesa (duas linhas; em tela baixa, uma, ou a última
+        fileira do teclado desceria sob o rodapé): a frase aparece no toque da categoria, e
+        abrir espaço nesse momento empurraria o teclado sob o dedo.
+      */}
+      {kind === "expense" && (
         <p
-          data-testid="spend-direction"
-          data-kind={direction.kind}
           aria-live="polite"
-          class={`mt-2 text-[13px] ${direction.kind === "over" ? "text-warning-fg" : "text-muted"}`}
+          class="mt-2 min-h-[2lh] text-[13px] shorter:min-h-[1lh] shorter:text-xs"
         >
-          {directionText(direction)}
+          {/* Montado mesmo vazio: o primeiro dígito depois da categoria troca o texto a seco. */}
+          <span key={picks} class="hf-direction block">
+            {direction !== null && (
+              <span
+                data-testid="spend-direction"
+                data-kind={direction.kind}
+                class={`transition-colors duration-150 ${
+                  direction.kind === "over" ? "text-warning-fg" : "text-muted"
+                }`}
+              >
+                {directionText(direction)}
+              </span>
+            )}
+          </span>
         </p>
       )}
 
-      {keypadOpen && (
-        <div class="mt-3">
-          <MoneyKeypad digits={amount} onDigits={changeAmount} compact />
+      {/*
+        Fechado, o teclado segue montado para poder recolher; `inert` tira as teclas do foco e
+        do toque, e `aria-hidden` cobre o leitor de tela que não respeita `inert`.
+      */}
+      <div
+        data-testid="keypad"
+        data-open={keypadOpen ? "true" : "false"}
+        inert={!keypadOpen}
+        aria-hidden={!keypadOpen}
+        class="hf-collapse"
+      >
+        <div class="hf-collapse-body">
+          <div class="px-1 pt-3 pb-1">
+            <MoneyKeypad digits={amount} onDigits={changeAmount} compact />
+          </div>
         </div>
-      )}
+      </div>
 
       <label class={`${LABEL} mt-4`} for="description">
         Descrição

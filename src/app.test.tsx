@@ -243,7 +243,8 @@ describe("lançamento rápido", () => {
       const [row] = await db.transactions.toArray();
       expect(row?.deletedAt).not.toBeNull();
     });
-    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+    // O aviso ainda leva a saída dele para desmontar.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
   });
 });
 

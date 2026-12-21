@@ -94,6 +94,33 @@ describe("QuickEntry", () => {
     expect(direction()).toBe("Pets em dezembro: R$ 500,00 com esta compra.");
   });
 
+  it("a categoria recolhe o teclado: segue montado, mas inerte e fora da leitura", () => {
+    open();
+    const keypad = screen.getByTestId("keypad");
+    expect(keypad.hasAttribute("inert")).toBe(false);
+    fireEvent.click(chip("Mercado"));
+    expect(screen.getByTestId("keypad")).toBe(keypad);
+    expect(keypad.hasAttribute("inert")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Apagar" })).toBeNull();
+    // O teclado físico não depende das teclas da tela.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Mostrar teclado" }), { key: "7" });
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("0,07");
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar teclado" }));
+    expect(keypad.hasAttribute("inert")).toBe(false);
+    expect(screen.getByRole("button", { name: "Apagar" })).toBeDefined();
+  });
+
+  it("digitar troca a frase no mesmo nó; só outra categoria a faz entrar de novo", () => {
+    open();
+    fireEvent.click(chip("Mercado"));
+    const entry = document.querySelector(".hf-direction");
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar teclado" }));
+    tapAmount("500,00");
+    expect(document.querySelector(".hf-direction")).toBe(entry);
+    fireEvent.click(chip("Pets"));
+    expect(document.querySelector(".hf-direction")).not.toBe(entry);
+  });
+
   it("não mostra a frase com valores ocultos nem em receita", () => {
     hideValues.value = true;
     open();

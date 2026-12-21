@@ -27,7 +27,14 @@ export function FieldRow({ label, value, open, onToggle, children }: FieldRowPro
       >
         <span class="shrink-0 text-muted">{label}</span>
         <span class="min-w-0 flex-1 truncate text-right font-semibold">{value}</span>
-        <Icon name={open ? "caret-up" : "caret-down"} size={16} class="shrink-0 text-muted" />
+        {/* Um ícone só, que gira: trocar de desenho não teria meio do caminho. */}
+        <Icon
+          name="caret-down"
+          size={16}
+          class={`shrink-0 text-muted transition-[rotate] duration-200 ease-out-soft ${
+            open ? "rotate-180" : ""
+          }`}
+        />
       </button>
       {open && <div class="hf-disclose pb-3">{children}</div>}
     </div>

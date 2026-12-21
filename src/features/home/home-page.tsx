@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { type BudgetStatus, budgetAlerts, budgetReport } from "../../domain/budgets/status";
 import { cardDebtMinor } from "../../domain/cards/open-bills";
 import type { AppState } from "../../domain/model/app-state";
@@ -18,6 +18,7 @@ import { availableBalance } from "../../domain/reserves/balances";
 import { BookSwitchButton } from "../books/book-switch";
 import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
+import { hideValues } from "../privacy/privacy";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Avatar } from "../profile/avatar-view";
 import { ThemeButton } from "../theme/theme-button";
@@ -36,6 +37,8 @@ export interface HomePageProps {
   onCompose: (kind: TransactionKind) => void;
   onImport: () => void;
   onEdit: (record: Transaction) => void;
+  /** Lançamento que acabou de ser salvo, destacado uma vez na lista. */
+  freshId?: string | null;
   /** Abre a confirmação de valor de uma estimativa. */
   onConfirm: (record: Transaction) => void;
   onOpenProfile: () => void;
@@ -71,6 +74,68 @@ function monthName(month: string): string {
 
 /** Quantas categorias cabem sob o total sem empurrar o primeiro lançamento da dobra (#161). */
 const TOP_CATEGORIES = 3;
+
+/**
+ * Preenchimento da barra de uma categoria: largura cheia deslocada para fora do trilho, e não
+ * `width`, para crescer sem refluir a tela.
+ *
+ * Quando a fatia muda ela parte do tamanho anterior por keyframe. Uma transição falharia
+ * justamente na categoria que ultrapassa outra: a linha troca de lugar no DOM, e mover o nó
+ * cancela a transição. Ao abrir a tela não há tamanho anterior, então nada anima.
+ */
+function Bar({ share, color }: { share: number; color: string }) {
+  const last = useRef<{ share: number; n: number; from?: number }>({ share, n: 0 });
+  if (last.current.share !== share) {
+    last.current = { share, n: last.current.n + 1, from: last.current.share };
+  }
+  const { n, from } = last.current;
+  const shift = (value: number) => `translateX(${(value - 1) * 100}%)`;
+
+  return (
+    <span
+      key={n}
+      data-grow={from === undefined ? undefined : "true"}
+      class="hf-grow block h-full rounded-full"
+      style={{
+        transform: shift(share),
+        backgroundColor: cssVarForToken(color),
+        ...(from === undefined ? {} : { "--hf-from": shift(from) }),
+      }}
+    />
+  );
+}
+
+/**
+ * O "Podemos gastar". Quando o valor muda com a tela aberta, o novo entra de cima se
+ * diminuiu e de baixo se aumentou; contar de um ao outro mostraria saldos que nunca existiram.
+ *
+ * Com "Ocultar valores" nada se move, porque a direção contaria se subiu ou desceu. A mudança
+ * de então é esquecida, e não guardada: mostrar de novo não pode repetir o movimento. Trocar
+ * de conta remonta a página (`key`), então o saldo da outra conta também não anima.
+ *
+ * `late`: o valor mudou no mesmo instante em que o sheet do lançamento começou a fechar.
+ */
+function Balance({ minor, late }: { minor: number; late: boolean }) {
+  const hidden = hideValues.value;
+  const last = useRef<{ minor: number; n: number; change?: "down" | "up" }>({ minor, n: 0 });
+  if (last.current.minor !== minor) {
+    const change = minor < last.current.minor ? "down" : "up";
+    last.current = { minor, n: last.current.n + 1, change };
+  }
+  if (hidden) last.current.change = undefined;
+
+  // `key` nova a cada mudança: a animação roda na inserção, então dois gastos seguidos tocam duas.
+  return (
+    <span
+      key={last.current.n}
+      data-change={last.current.change}
+      data-late={late ? "true" : undefined}
+      class="hf-change inline-block"
+    >
+      <Money minor={minor} size={44} fit testId="total-balance" />
+    </span>
+  );
+}
 
 /**
  * "Gastamos em dezembro": a despesa do mês e para onde ela foi.
@@ -125,13 +190,7 @@ function MonthCard({
                 // ordem e o valor já dizem o tamanho de cada uma.
                 class="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-3 shorter:hidden"
               >
-                <span
-                  class="block h-full rounded-full"
-                  style={{
-                    width: `${row.share * 100}%`,
-                    backgroundColor: cssVarForToken(row.color),
-                  }}
-                />
+                <Bar share={row.share} color={row.color} />
               </span>
             </li>
           ))}
@@ -372,6 +431,7 @@ export function HomePage({
   profile,
   today,
   hour,
+  freshId = null,
   onCompose,
   onImport,
   onEdit,
@@ -493,7 +553,7 @@ export function HomePage({
         )}
       </div>
       <p class="mt-1.5">
-        <Money minor={available} size={44} fit testId="total-balance" />
+        <Balance minor={available} late={freshId !== null} />
       </p>
       {/* Explica por que o número difere do banco: a compra no cartão já saiu daqui. */}
       {cardDebt > 0 && (
@@ -604,6 +664,7 @@ export function HomePage({
           state={state}
           today={today}
           currentUserId={profile?.id ?? null}
+          freshId={freshId}
           onEdit={onEdit}
           onCompose={() => onCompose("expense")}
         />

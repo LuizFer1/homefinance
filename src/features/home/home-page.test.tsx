@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { card, purchase } from "../../domain/cards/fixtures.fake";
 import type { AppState } from "../../domain/model/app-state";
 import { category } from "../../domain/model/books.fake";
 import { ALIVE } from "../../domain/model/row.fake";
+import type { Transaction } from "../../domain/model/transaction";
 import type { User } from "../../domain/model/user";
 import { adjustment, movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { hideValues } from "../privacy/privacy";
@@ -256,5 +257,96 @@ describe("HomePage: A confirmar", () => {
     const bloco = screen.getByRole("region", { name: "A confirmar" });
     expect(bloco.textContent).toContain("Dez 2026");
     expect(bloco.textContent).not.toContain("dez/2026");
+  });
+});
+
+describe("HomePage · movimento", () => {
+  const spend = (id: string, minor: number, category: string | null = null) =>
+    tx(id, "expense", minor, "2026-09-20", category);
+  const categories = {
+    M: category("M", { name: "Mercado" }),
+    P: category("P", { name: "Pets" }),
+  };
+
+  /** Devolve um "gravou": a mesma tela com outros lançamentos. */
+  function mount(first: Transaction[], freshId: string | null = null) {
+    const view = (rows: Transaction[], fresh: string | null) => (
+      <HomePage
+        items={rows}
+        state={{ ...stateOf({ transactions: rows }), categories }}
+        profile={null}
+        today="2026-09-20"
+        hour={10}
+        freshId={fresh}
+        onCompose={vi.fn()}
+        onImport={vi.fn()}
+        onEdit={vi.fn()}
+        onConfirm={vi.fn()}
+        onOpenProfile={vi.fn()}
+      />
+    );
+    const { rerender } = render(view(first, freshId));
+    return (rows: Transaction[], fresh: string | null = null) => rerender(view(rows, fresh));
+  }
+  const change = () => screen.getByTestId("total-balance").parentElement?.dataset.change;
+  afterEach(() => {
+    hideValues.value = false;
+  });
+
+  it("o saldo não anima ao abrir; depois diz para que lado mudou", () => {
+    const update = mount([salary]);
+    expect(change()).toBeUndefined();
+    update([salary, spend("a", 1_000)]);
+    expect(change()).toBe("down");
+    update([salary]);
+    expect(change()).toBe("up");
+  });
+
+  it("com valores ocultos não anima, nem guarda o movimento para quando mostrar", () => {
+    const update = mount([salary]);
+    act(() => {
+      hideValues.value = true;
+    });
+    update([salary, spend("a", 1_000)]);
+    expect(change()).toBeUndefined();
+    act(() => {
+      hideValues.value = false;
+    });
+    expect(change()).toBeUndefined();
+  });
+
+  it("ocultar e mostrar não repete o movimento que já tocou", () => {
+    const update = mount([salary]);
+    update([salary, spend("a", 1_000)]);
+    act(() => {
+      hideValues.value = true;
+    });
+    act(() => {
+      hideValues.value = false;
+    });
+    expect(change()).toBeUndefined();
+  });
+
+  it("as barras só crescem quando a fatia muda, a partir do tamanho anterior", () => {
+    const rows = [salary, spend("a", 1_000, "M"), spend("b", 3_000, "P")];
+    const grown = () => document.querySelectorAll("[data-grow]").length;
+    const update = mount(rows);
+    expect(grown()).toBe(0);
+    update([...rows, spend("c", 6_000, "M")]);
+    expect(grown()).toBe(2);
+    const first = screen.getAllByTestId("top-category")[0];
+    expect(first?.textContent).toContain("Mercado");
+    const bar = first?.querySelector<HTMLElement>("[data-grow]");
+    expect(bar?.style.getPropertyValue("--hf-from")).toBe("translateX(-75%)");
+    expect(bar?.style.transform).toMatch(/^translateX\(-30(\.0+\d*)?%\)$/);
+  });
+
+  it("só o recém-salvo recebe a marca na lista", () => {
+    const update = mount([salary, spend("a", 1_000)]);
+    expect(document.querySelector("[data-fresh]")).toBeNull();
+    update([salary, spend("a", 1_000), spend("b", 2_000)], "b");
+    const marked = document.querySelectorAll("[data-fresh]");
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.textContent).toContain("20,00");
   });
 });

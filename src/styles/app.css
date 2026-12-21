@@ -615,6 +615,170 @@
 }
 
 /*
+ * Aviso com "Desfazer": sobe de tras da barra de abas e volta para la.
+ *
+ * Entra por keyframe (monta com `{saved && …}`, ver `hf-disclose`) e sai por transicao. Sem
+ * `both`: a animacao preenchida continuaria dona de `transform` e a saida nao rodaria.
+ */
+.hf-toast {
+  transition:
+    transform 160ms var(--ease-out-soft),
+    opacity 160ms var(--ease-out-soft);
+  animation: hf-toast-in 220ms var(--ease-out-soft) backwards;
+}
+
+.hf-toast[data-leaving="true"] {
+  transform: translateY(100%);
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
+}
+
+@keyframes hf-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+/*
+ * FAB que cede a linha ao aviso. A subida e keyframe porque o sheet desmonta o FAB: ao
+ * gravar ele volta ja no alto, e uma transicao nao teria de onde partir. A descida e transicao.
+ */
+.hf-lift {
+  transition: transform 220ms var(--ease-out-soft);
+}
+
+.hf-lift[data-up="true"] {
+  transform: translateY(-4rem);
+  animation: hf-lift-in 220ms var(--ease-out-soft) backwards;
+}
+
+@keyframes hf-lift-in {
+  from {
+    transform: none;
+  }
+}
+
+/* Saldo que mudou: o novo vem de cima quando diminuiu e de baixo quando aumentou. */
+.hf-change[data-change] {
+  animation: hf-change-down 200ms var(--ease-out-soft) backwards;
+}
+
+.hf-change[data-change="up"] {
+  animation-name: hf-change-up;
+}
+
+/*
+ * Logo depois de lancar, espera o fundo escuro do sheet clarear: sem isso os 200ms passavam
+ * inteiros por baixo dele e o numero so aparecia trocado. No "Desfazer" nao ha sheet nem espera.
+ */
+.hf-change[data-late="true"] {
+  animation-delay: 80ms;
+}
+
+@keyframes hf-change-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes hf-change-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Barra de categoria que mudou de tamanho: parte do anterior, que o componente grava em `--hf-from`. */
+.hf-grow[data-grow="true"] {
+  animation: hf-grow-from 280ms var(--ease-out-soft);
+}
+
+@keyframes hf-grow-from {
+  from {
+    transform: var(--hf-from);
+  }
+}
+
+/*
+ * Lancamento recem-salvo na lista: entra e deixa um fundo que some, uma vez.
+ *
+ * O fundo mora num `::before` com 8px de sobra para cada lado (a linha nao encosta na borda do
+ * cartao) e some por `opacity`. `isolation` prende o `z-index: -1` na linha: sem ele o fundo
+ * iria para tras do cartao.
+ */
+.hf-fresh {
+  position: relative;
+  isolation: isolate;
+  animation: hf-fresh-in 240ms var(--ease-out-soft) backwards;
+}
+
+.hf-fresh::before {
+  content: "";
+  position: absolute;
+  inset: 4px -8px;
+  z-index: -1;
+  border-radius: 12px;
+  background-color: var(--color-accent-900);
+  opacity: 0;
+  pointer-events: none;
+  animation: hf-fresh-glow 900ms ease backwards;
+}
+
+@keyframes hf-fresh-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes hf-fresh-glow {
+  from {
+    opacity: 1;
+  }
+}
+
+/*
+ * Recolhe um bloco de altura desconhecida pela linha do grid, a unica medida que se anima aqui:
+ * o teclado do valor tem uns 200px, e sumir num quadro faria o sheet saltar. O filho corta o
+ * excesso; o respiro do conteudo fica dentro dele, senao sobraria uma fresta com ele fechado.
+ */
+.hf-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 200ms var(--ease-out-soft),
+    opacity 200ms var(--ease-out-soft);
+}
+
+.hf-collapse[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.hf-collapse-body {
+  min-height: 0;
+  /* 4px para o contorno de foco das teclas da borda nao ser cortado. */
+  margin-inline: -4px;
+  overflow: hidden;
+}
+
+/* Frase de direcao do gasto: entra a cada escolha de categoria, nunca ao digitar o valor. */
+.hf-direction {
+  animation: hf-direction-in 160ms var(--ease-out-soft) backwards;
+}
+
+@keyframes hf-direction-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/*
  * Troca de passo: desliza na horizontal (220ms no handoff). A direcao vem de
  * `data-dir`, que o assistente escreve ao avancar ou voltar.
  */
@@ -684,6 +848,8 @@
     animation-duration: 0.01ms !important;
     /* biome-ignore lint/complexity/noImportantStyles: preferencia do sistema vence utility */
     animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: sem isto a espera deixaria o saldo em branco */
+    animation-delay: 0s !important;
     /* biome-ignore lint/complexity/noImportantStyles: preferencia do sistema vence utility */
     transition-duration: 0.01ms !important;
     /* biome-ignore lint/complexity/noImportantStyles: preferencia do sistema vence utility */

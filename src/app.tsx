@@ -142,6 +142,8 @@ export interface AppProps {
 }
 
 const SHELL = "hf-backdrop min-h-dvh text-fg";
+/** Passa do fim do destaque da linha recém-salva (`.hf-fresh`, 900 ms) com folga. */
+const FRESH_MS = 1_500;
 
 /**
  * Navegação sem router.
@@ -274,9 +276,21 @@ function AppContent({
   // Rascunho que saiu do lançamento rápido por "Outra frequência"; abre o assistente.
   const [advancedDraft, setAdvancedDraft] = useState<TransactionDraft | null>(null);
   // Última gravação do lançamento rápido, para o aviso com "Desfazer".
-  const [saved, setSaved] = useState<{ text: string; row: Transaction | null; key: number } | null>(
-    null,
-  );
+  const [saved, setSaved] = useState<{
+    text: string;
+    row: Transaction | null;
+    key: number;
+    /** O aviso já está saindo: o FAB desce junto, e não depois. */
+    leaving?: boolean;
+  } | null>(null);
+  // Lançamento que acaba de entrar na lista. Vive menos que `saved`: preso ao aviso, trocar de
+  // aba ou filtrar nesses segundos remontaria a linha e repetiria o destaque.
+  const [freshId, setFreshId] = useState<Ulid | null>(null);
+  useEffect(() => {
+    if (freshId === null) return;
+    const timer = setTimeout(() => setFreshId(null), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [freshId]);
   const [screen, setScreen] = useState<ScreenId>("inicio");
   const [section, setSection] = useState<SettingsSection | null>(null);
   const [importing, setImporting] = useState(false);
@@ -655,6 +669,7 @@ function AppContent({
       setSaved({ text: `${brl(draft.amountMinor)} ${what}`, row: null, key });
     } else {
       const row = await store.add(draft);
+      setFreshId(row.id);
       const where = resolveCategoryName(session.state.value, row.categoryId);
       setSaved({ text: `${brl(row.amountMinor)} em ${where}`, row, key });
     }
@@ -902,6 +917,7 @@ function AppContent({
               items={items}
               state={state}
               profile={profile}
+              freshId={freshId}
               today={today}
               hour={hour}
               onCompose={setComposing}
@@ -1066,10 +1082,11 @@ function AppContent({
       </nav>
 
       {/* Acima da barra de abas; o FAB sobe uma linha enquanto ele está no ar, para o
-          segundo gasto seguido não esperar o aviso sumir. */}
+          segundo gasto seguido não esperar o aviso sumir. `z-[9]`: abaixo da barra (z-10), é de
+          trás dela que ele sobe e é para lá que volta. */}
       {saved !== null && !anySheetOpen && (
-        <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+0.75rem)]">
-          <div class="pointer-events-auto mx-auto w-full max-w-md px-5">
+        <div class="pointer-events-none fixed inset-x-0 z-[9] bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+0.75rem)]">
+          <div class="mx-auto w-full max-w-md px-5">
             <UndoToast
               key={saved.key}
               text={saved.text}
@@ -1078,11 +1095,14 @@ function AppContent({
                   ? undefined
                   : () => {
                       const { row } = saved;
-                      setSaved(null);
                       if (row !== null) void store.undoAdd(row).catch(ignoreHandled);
                     }
               }
-              onExpire={() => setSaved(null)}
+              // Pela `key`: o fim do aviso anterior não pode levar embora o que veio depois.
+              onLeave={() =>
+                setSaved((now) => (now?.key === saved.key ? { ...now, leaving: true } : now))
+              }
+              onGone={() => setSaved((now) => (now?.key === saved.key ? null : now))}
             />
           </div>
         </div>
@@ -1103,9 +1123,8 @@ function AppContent({
         !keyboardOpen &&
         !anySheetOpen && (
           <div
-            class={`pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)] ${
-              saved === null ? "" : "-translate-y-16"
-            }`}
+            data-up={saved !== null && saved.leaving !== true ? "true" : undefined}
+            class="hf-lift pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]"
           >
             <div class="mx-auto flex w-full max-w-md justify-end px-5">
               <div class="pointer-events-auto">
