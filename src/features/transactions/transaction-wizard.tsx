@@ -81,6 +81,11 @@ export interface TransactionWizardProps {
    * tipo "Cadastrar salário"; ignorado na edição, que não mexe na regra da série.
    */
   initialRepeats?: boolean;
+  /**
+   * Rascunho vindo do lançamento rápido ("Outra frequência"): abre já preenchido na
+   * etapa "Repetir", com a repetição ligada. Ignorado na edição.
+   */
+  initialDraft?: TransactionDraft;
   categories: Category[];
   paymentMethods: PaymentMethod[];
   /** Só na edição: segurar a lixeira do cabeçalho exclui o lançamento. */
@@ -182,6 +187,7 @@ export function TransactionWizard({
   today,
   initialKind,
   initialRepeats = false,
+  initialDraft,
   categories,
   paymentMethods,
   onDelete,
@@ -193,7 +199,12 @@ export function TransactionWizard({
   askScope,
   installment,
 }: TransactionWizardProps) {
-  const [step, setStep] = useState(0);
+  // Na criação o rascunho recebido ocupa o lugar do registro em edição, só como valor
+  // inicial dos campos: `editing` segue nulo e é ele que decide criar ou editar.
+  const seed = editing ?? initialDraft ?? null;
+  const [step, setStep] = useState(
+    editing === null && initialDraft !== undefined ? CREATE_STEPS.length - 1 : 0,
+  );
   // Rascunho à espera de "só este / este e os próximos". A escolha substitui o
   // formulário (como o cadastro de cartão) e "Voltar" devolve tudo como estava.
   const [pending, setPending] = useState<{
@@ -206,25 +217,25 @@ export function TransactionWizard({
   // Idem para a categoria nova: o cadastro ocupa o lugar do formulário, não o fecha.
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [dir, setDir] = useState<"next" | "back">("next");
-  const [description, setDescription] = useState(editing?.description ?? "");
+  const [description, setDescription] = useState(seed?.description ?? "");
   // Dígitos, não texto formatado: a máscara é quem decide como o número aparece.
-  const [amount, setAmount] = useState(editing === null ? "" : String(editing.amountMinor));
+  const [amount, setAmount] = useState(seed === null ? "" : String(seed.amountMinor));
   // O teclado do app recolhe com o foco na Descrição, para não empilhar com o do
   // sistema; tocar no valor o traz de volta.
   const [keypadOpen, setKeypadOpen] = useState(true);
   // Na edição o registro manda; na criação, o botão que abriu o sheet.
-  const [kind, setKind] = useState<TransactionKind>(editing?.kind ?? initialKind ?? "expense");
-  const [occurredOn, setOccurredOn] = useState(editing?.occurredOn ?? today);
-  const [categoryId, setCategoryId] = useState<Ulid | null>(editing?.categoryId ?? null);
+  const [kind, setKind] = useState<TransactionKind>(seed?.kind ?? initialKind ?? "expense");
+  const [occurredOn, setOccurredOn] = useState(seed?.occurredOn ?? today);
+  const [categoryId, setCategoryId] = useState<Ulid | null>(seed?.categoryId ?? null);
   const [paymentMethodId, setPaymentMethodId] = useState<Ulid | null>(
-    editing?.paymentMethodId ?? null,
+    seed?.paymentMethodId ?? null,
   );
   const [cashback, setCashback] = useState(
     editing?.cashbackMinor == null ? "" : String(editing.cashbackMinor),
   );
   // Série só na criação: editar ocorrência materializada não reescreve a regra.
   const [repeatMode, setRepeatMode] = useState<RepeatMode>(
-    editing === null && initialRepeats ? "repeats" : "once",
+    editing === null && (initialRepeats || initialDraft !== undefined) ? "repeats" : "once",
   );
   // 1 é à vista. O valor guardado é a escolha; o que vale é limitado ao total e à
   // forma de pagamento (`installmentCount`), sem apagar a escolha.
@@ -1327,7 +1338,13 @@ const STEP_BUTTON =
  * quando caem. O valor digitado é o total, e a prévia usa a mesma aritmética da
  * materialização: o que ela promete é o que será gravado.
  */
-function InstallmentStepper({ count, max, split, firstOn, onCount }: InstallmentStepperProps) {
+export function InstallmentStepper({
+  count,
+  max,
+  split,
+  firstOn,
+  onCount,
+}: InstallmentStepperProps) {
   const rule = installmentRule(firstOn, count);
   const last = rule.endOn ?? firstOn;
   return (

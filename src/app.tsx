@@ -18,9 +18,11 @@ import {
   listCategories,
   listPaymentMethods,
   listTransactions,
+  resolveCategoryName,
 } from "./domain/projections/selectors";
 import { canEditFollowing, planSeriesEdit } from "./domain/recurrence/edit-plan";
 import { recoveryCandidates } from "./domain/recurrence/recovery";
+import { withDefaultDescription } from "./domain/transactions/default-description";
 import { findSimilar, type SimilarQuery } from "./domain/transactions/similar";
 import { AssetSheet } from "./features/assets/asset-sheet";
 import type { AssetsStore } from "./features/assets/store";
@@ -73,6 +75,7 @@ import { HubPage } from "./features/sync/hub-page";
 import { staleSyncDay } from "./features/sync/status";
 import type { SyncStore } from "./features/sync/store";
 import { installmentFor } from "./features/transactions/installment-label";
+import { QuickEntry } from "./features/transactions/quick-entry";
 import type { EditScope } from "./features/transactions/series-scope-choice";
 import { SimilarSheet } from "./features/transactions/similar-sheet";
 import type { TransactionsStore } from "./features/transactions/store";
@@ -81,6 +84,8 @@ import { UncategorizedSheet } from "./features/transactions/uncategorized-sheet"
 import { Fab } from "./features/ui/fab";
 import { humanError, knownError, stripUrls } from "./features/ui/human-error";
 import { Modal } from "./features/ui/modal";
+import { brl } from "./features/ui/money";
+import { UndoToast } from "./features/ui/undo-toast";
 import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
 import { useAnchorOutOfSight, useScrolled } from "./features/ui/use-scrolled";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
@@ -266,6 +271,12 @@ function AppContent({
   const [composing, setComposing] = useState<TransactionKind | null>(null);
   // "Cadastrar salário" do Resumo abre o lançamento já como receita que se repete.
   const [composeRepeats, setComposeRepeats] = useState(false);
+  // Rascunho que saiu do lançamento rápido por "Outra frequência"; abre o assistente.
+  const [advancedDraft, setAdvancedDraft] = useState<TransactionDraft | null>(null);
+  // Última gravação do lançamento rápido, para o aviso com "Desfazer".
+  const [saved, setSaved] = useState<{ text: string; row: Transaction | null; key: number } | null>(
+    null,
+  );
   const [screen, setScreen] = useState<ScreenId>("inicio");
   const [section, setSection] = useState<SettingsSection | null>(null);
   const [importing, setImporting] = useState(false);
@@ -469,6 +480,10 @@ function AppContent({
   // (`editing` nulo) ou para editar. Dois estados independentes permitiriam
   // abrir os dois ao mesmo tempo.
   const modalOpen = composing !== null || editing !== null;
+  // Criar é uma tela só; o assistente fica para editar, para "Cadastrar salário" (que já
+  // nasce como repetição) e para "Outra frequência".
+  const quickOpen =
+    composing !== null && editing === null && !composeRepeats && advancedDraft === null;
   const keyboardOpen = useKeyboardOpen();
   const scrolled = useScrolled();
   // No Início o FAB só entra quando o "+" da linha de Lançamentos não está inteiro à vista (#161).
@@ -565,6 +580,7 @@ function AppContent({
   function closeModal() {
     setComposing(null);
     setComposeRepeats(false);
+    setAdvancedDraft(null);
     setEditing(null);
   }
 
@@ -606,7 +622,10 @@ function AppContent({
     const edited: Promise<unknown> =
       scope === "following"
         ? recurrence.editFollowing(editedId, draft)
-        : store.edit(editedId, draft);
+        : store.edit(
+            editedId,
+            editing.recurrenceId === null ? withDefaultDescription(state, editing, draft) : draft,
+          );
     if (reclassified === null) {
       void edited.catch(ignoreHandled);
     } else {
@@ -623,6 +642,21 @@ function AppContent({
           if (findSimilar(session.state.value, query).length > 0) setSimilar(query);
         })
         .catch(ignoreHandled);
+    }
+    closeModal();
+  }
+
+  /** Espera gravar para fechar: o aviso com "Desfazer" só existe depois da confirmação. */
+  async function handleQuick(draft: TransactionDraft, rule: RecurrenceRule | null) {
+    const key = (saved?.key ?? 0) + 1;
+    if (rule !== null) {
+      await recurrence.createSeries(draft, rule, today);
+      const what = rule.installments ? `em ${rule.installments}x` : "todo mês";
+      setSaved({ text: `${brl(draft.amountMinor)} ${what}`, row: null, key });
+    } else {
+      const row = await store.add(draft);
+      const where = resolveCategoryName(session.state.value, row.categoryId);
+      setSaved({ text: `${brl(row.amountMinor)} em ${where}`, row, key });
     }
     closeModal();
   }
@@ -1031,6 +1065,29 @@ function AppContent({
         </div>
       </nav>
 
+      {/* Acima da barra de abas; o FAB sobe uma linha enquanto ele está no ar, para o
+          segundo gasto seguido não esperar o aviso sumir. */}
+      {saved !== null && !anySheetOpen && (
+        <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+0.75rem)]">
+          <div class="pointer-events-auto mx-auto w-full max-w-md px-5">
+            <UndoToast
+              key={saved.key}
+              text={saved.text}
+              onUndo={
+                saved.row === null
+                  ? undefined
+                  : () => {
+                      const { row } = saved;
+                      setSaved(null);
+                      if (row !== null) void store.undoAdd(row).catch(ignoreHandled);
+                    }
+              }
+              onExpire={() => setSaved(null)}
+            />
+          </div>
+        </div>
+      )}
+
       {/*
         FAB: no Resumo, e no Início só quando o "+" da linha de Lançamentos
         não está inteiro à vista (abaixo da barra de abas ou rolado para cima); nunca sobre um sheet, o teclado ou a tela de
@@ -1045,7 +1102,11 @@ function AppContent({
         !screenFailed &&
         !keyboardOpen &&
         !anySheetOpen && (
-          <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]">
+          <div
+            class={`pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)] ${
+              saved === null ? "" : "-translate-y-16"
+            }`}
+          >
             <div class="mx-auto flex w-full max-w-md justify-end px-5">
               <div class="pointer-events-auto">
                 <Fab
@@ -1095,7 +1156,22 @@ function AppContent({
           props. Um `useEffect` de reset rodaria depois do DOM ficar consultável
           e sobrescreveria o que o usuário já digitou.
         */}
-        {modalOpen && (
+        {quickOpen && composing !== null && (
+          <QuickEntry
+            state={state}
+            today={today}
+            userId={session.localUserId.value}
+            initialKind={composing}
+            categories={categories}
+            paymentMethods={pickableMethods}
+            onSubmit={handleQuick}
+            onAdvanced={setAdvancedDraft}
+            onCreateCategory={registry.addCategory}
+            onCreateCard={registry.addPaymentMethod}
+            onClose={closeModal}
+          />
+        )}
+        {modalOpen && !quickOpen && (
           <TransactionWizard
             key={editing?.id ?? "novo"}
             editing={editing}
@@ -1115,6 +1191,7 @@ function AppContent({
             today={today}
             initialKind={composing ?? undefined}
             initialRepeats={composeRepeats}
+            initialDraft={advancedDraft ?? undefined}
             categories={categories}
             paymentMethods={pickableMethods}
             onCreateCard={registry.addPaymentMethod}
