@@ -13,7 +13,7 @@ import type {
   TransactionKind,
 } from "../../domain/model/transaction";
 import { appendKey, maskDigits, minorOf, onlyDigits } from "../../domain/money/mask";
-import { monthOf, shortDate } from "../../domain/projections/periods";
+import { dayMonth, monthOf, shortDate } from "../../domain/projections/periods";
 import { listTransactions } from "../../domain/projections/selectors";
 import { spendDirection } from "../../domain/projections/spend-direction";
 import {
@@ -22,6 +22,7 @@ import {
   maxInstallmentsFor,
   splitInstallments,
 } from "../../domain/recurrence/installments";
+import { nextOccurrences } from "../../domain/recurrence/upcoming";
 import { lastMethodId } from "../../domain/transactions/last-method";
 import { topCategories } from "../../domain/transactions/top-categories";
 import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
@@ -35,6 +36,7 @@ import { DateChips } from "../ui/date-field";
 import { FIELD_ERROR, FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { FieldRow } from "../ui/field-row";
 import { SheetFooter, SheetHeader } from "../ui/modal";
+import { brl } from "../ui/money";
 import { MoneyKeypad } from "../ui/money-keypad";
 import { Segmented } from "../ui/segmented";
 import { amountFontClass } from "./amount-size";
@@ -585,6 +587,28 @@ export function QuickEntry({
                 Outra frequência
               </button>
             </div>
+            {/* Como a prévia das parcelas: as datas e o valor que a série vai gravar. */}
+            {monthly && (
+              <ul data-testid="repeat-preview" aria-label="Próximas vezes" class="mt-2">
+                {nextOccurrences(
+                  {
+                    startOn: occurredOn,
+                    frequency: "monthly",
+                    scheduleType: "dayOfMonth",
+                    scheduleN: Number(occurredOn.slice(8, 10)),
+                  },
+                  3,
+                ).map((date) => (
+                  <li
+                    key={date}
+                    class="flex justify-between border-b border-divider py-2 text-sm last:border-b-0"
+                  >
+                    <span class="hf-num">{dayMonth(date)}</span>
+                    <span class="hf-num font-medium">{brl(amountMinor)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </FieldRow>
         )}
 

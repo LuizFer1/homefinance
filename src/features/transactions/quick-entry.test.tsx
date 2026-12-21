@@ -234,6 +234,17 @@ describe("QuickEntry", () => {
     });
   });
 
+  it("Repetir todo mês mostra as próximas 3 datas com o valor", () => {
+    open();
+    tapAmount("50,00");
+    fireEvent.click(screen.getByRole("button", { name: /^Repetir/ }));
+    expect(screen.queryByTestId("repeat-preview")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Todo mês" }));
+    const items = screen.getByTestId("repeat-preview").querySelectorAll("li");
+    expect(items).toHaveLength(3);
+    expect(items[0]?.textContent).toMatch(/21\/01.*50,00|21 jan.*50,00/);
+  });
+
   it("trocar para receita solta categoria e forma da despesa", () => {
     open();
     fireEvent.click(chip("Mercado"));
