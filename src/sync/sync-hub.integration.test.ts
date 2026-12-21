@@ -2065,14 +2065,15 @@ describe("ajuste de saldo entre dois aparelhos", () => {
     await monthSalary(a);
     await a.sync.sync();
     await b.sync.sync();
-    expect(availableBalance(b.session.state.value)).toBe(300_000);
+    expect(availableBalance(b.session.state.value, "2099-12-31")).toBe(300_000);
 
     const ajuste = await createBalanceStore(a.session).adjust(1_000_000, "2026-12-07");
     await a.sync.sync();
     await b.sync.sync();
     await a.sync.sync();
 
-    for (const d of [a, b]) expect(availableBalance(d.session.state.value)).toBe(1_000_000);
+    for (const d of [a, b])
+      expect(availableBalance(d.session.state.value, "2099-12-31")).toBe(1_000_000);
     expect(b.session.state.value.balanceAdjustments).toEqual(
       a.session.state.value.balanceAdjustments,
     );
@@ -2084,7 +2085,8 @@ describe("ajuste de saldo entre dois aparelhos", () => {
     await createBalanceStore(b.session).remove(ajuste?.id ?? "");
     await b.sync.sync();
     await a.sync.sync();
-    for (const d of [a, b]) expect(availableBalance(d.session.state.value)).toBe(300_000);
+    for (const d of [a, b])
+      expect(availableBalance(d.session.state.value, "2099-12-31")).toBe(300_000);
     expect(Object.values(a.session.state.value.balanceAdjustments)[0]?.deletedAt).not.toBeNull();
   });
 
@@ -2107,8 +2109,8 @@ describe("ajuste de saldo entre dois aparelhos", () => {
       b.session.state.value.balanceAdjustments,
     );
     // +100.000 e -50.000: cada aparelho gravou a diferença que viu, e a soma é a de verdade.
-    expect(availableBalance(a.session.state.value)).toBe(350_000);
-    expect(availableBalance(b.session.state.value)).toBe(350_000);
+    expect(availableBalance(a.session.state.value, "2099-12-31")).toBe(350_000);
+    expect(availableBalance(b.session.state.value, "2099-12-31")).toBe(350_000);
   });
 
   it("o ajuste da conta comercial não aparece no saldo da pessoal do outro aparelho", async () => {
@@ -2120,8 +2122,8 @@ describe("ajuste de saldo entre dois aparelhos", () => {
     await a.sync.sync();
     await b.sync.sync();
 
-    expect(availableBalance(b.session.state.value)).toBe(0);
+    expect(availableBalance(b.session.state.value, "2099-12-31")).toBe(0);
     await b.session.setActiveBook("business");
-    expect(availableBalance(b.session.state.value)).toBe(90_000);
+    expect(availableBalance(b.session.state.value, "2099-12-31")).toBe(90_000);
   });
 });

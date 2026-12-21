@@ -39,6 +39,8 @@ export interface TransactionListProps {
    * um sheet que já é o cartão (detalhe do dia).
    */
   flat?: boolean;
+  /** O lançamento recém-salvo: entra com um fundo que some, para achar onde ele caiu. */
+  freshId?: Ulid | null;
 }
 
 /**
@@ -111,6 +113,7 @@ function Row({
   state,
   currentUserId,
   showAuthor,
+  fresh = false,
   onEdit,
 }: {
   item: Transaction;
@@ -118,6 +121,7 @@ function Row({
   currentUserId: Ulid | null;
   /** Há mais de uma pessoa: só então "quem lançou" informa algo (INI-5). */
   showAuthor: boolean;
+  fresh?: boolean;
   onEdit: (record: Transaction) => void;
 }) {
   const category = findCategory(state, item.categoryId);
@@ -134,9 +138,17 @@ function Row({
   return (
     /*
       Entrada da linha. Sem stagger de propósito: no uso real entra uma linha de
-      cada vez, logo depois de o sheet fechar.
+      cada vez, logo depois de o sheet fechar. A recém-salva troca essa entrada pela
+      dela (`hf-fresh`): as duas juntas somariam os deslocamentos.
     */
-    <li class="border-b border-divider transition-[opacity,translate] duration-200 ease-out-soft last:border-b-0 starting:-translate-y-1 starting:opacity-0">
+    <li
+      data-fresh={fresh ? "true" : undefined}
+      class={`border-b border-divider last:border-b-0 ${
+        fresh
+          ? "hf-fresh"
+          : "transition-[opacity,translate] duration-200 ease-out-soft starting:-translate-y-1 starting:opacity-0"
+      }`}
+    >
       {/* A linha inteira é o alvo de editar, e excluir mora dentro da edição. */}
       <button
         type="button"
@@ -277,6 +289,7 @@ export function TransactionList({
   onEdit,
   onCompose,
   flat = false,
+  freshId = null,
 }: TransactionListProps) {
   const showAuthor = hasSeveralUsers(state);
 
@@ -322,9 +335,9 @@ export function TransactionList({
   }
 
   return (
-    <section aria-label="Lançamentos" class="mt-4 flex flex-col gap-4">
+    <section aria-label="Lançamentos" class="mt-4 flex flex-col gap-4 shorter:mt-2">
       {groupByDay(items).map((group) => (
-        <div key={group.date} class="flex flex-col gap-2">
+        <div key={group.date} class="flex flex-col gap-2 shorter:gap-1">
           <DayHeading group={group} today={today} />
           <ul class="rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]">
             {group.items.map((item) => (
@@ -334,6 +347,7 @@ export function TransactionList({
                 state={state}
                 currentUserId={currentUserId}
                 showAuthor={showAuthor}
+                fresh={item.id === freshId}
                 onEdit={onEdit}
               />
             ))}

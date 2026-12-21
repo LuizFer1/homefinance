@@ -24,6 +24,7 @@ import { createCardsStore } from "./features/cards/store";
 import { createDebtsStore } from "./features/debts/store";
 import { createImportStore } from "./features/import/store";
 import { createOnboardingStore } from "./features/onboarding/store";
+import { hideValues } from "./features/privacy/privacy";
 import { createProfileStore } from "./features/profile/store";
 import { createRecurrenceStore } from "./features/recurrence/store";
 import { createRegistryStore } from "./features/registry/store";
@@ -218,6 +219,9 @@ async function addTransaction(description: string, amount: string) {
   fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: description } });
   tapAmount(amount);
   concluirWizard();
+  // A folha só fecha depois de gravar. Esperar por ela primeiro: com ela aberta, montar o
+  // erro do `getByText` imprime a tela inteira e gasta sozinho o prazo do `waitFor`.
+  await waitFor(() => expect(document.querySelector("dialog[open]")).toBeNull());
   await waitFor(() => expect(screen.getByText(description)).toBeDefined());
 }
 
@@ -227,13 +231,46 @@ async function abrirEdicao(description: string) {
   await waitFor(() => expect(screen.getByLabelText("Descrição")).toBeDefined());
 }
 
+describe("lançamento rápido", () => {
+  it("avisa o que gravou, e Desfazer apaga o lançamento", async () => {
+    const db = await cadastrado();
+    render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
+    await waitFor(() => expect(lancar()).toBeDefined());
+    await addTransaction("Padaria", "9,90");
+
+    expect(screen.getByRole("status").textContent).toContain("9,90 em Sem categoria");
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(async () => {
+      const [row] = await db.transactions.toArray();
+      expect(row?.deletedAt).not.toBeNull();
+    });
+    // O aviso ainda leva a saída dele para desmontar.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
+  });
+  it("ocultar valores com o aviso no ar mascara o valor do aviso", async () => {
+    const db = await cadastrado();
+    render(<App {...buildStores(db)} today="2026-08-08" hour={9} />);
+    await waitFor(() => expect(lancar()).toBeDefined());
+    await addTransaction("Padaria", "9,90");
+    expect(screen.getByRole("status").textContent).toContain("9,90");
+    act(() => {
+      hideValues.value = true;
+    });
+    try {
+      expect(screen.getByRole("status").textContent).not.toContain("9,90");
+    } finally {
+      hideValues.value = false;
+    }
+  });
+});
+
 describe("App", () => {
   it("mostra saudacao e saldo no cabecalho", async () => {
     render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
 
     await waitFor(() => expect(screen.getByRole("heading", { name: /Bom dia/i })).toBeDefined());
     expect(screen.getByTestId("total-balance")).toBeDefined();
-    expect(screen.getByText("Saldo total")).toBeDefined();
+    expect(screen.getByText("Podemos gastar")).toBeDefined();
   });
 
   it("Nova categoria no meio do lançamento abre o cadastro por cima, volta com ela marcada e grava", async () => {
@@ -243,7 +280,7 @@ describe("App", () => {
     await abrirModal();
     fireEvent.input(screen.getByLabelText("Descrição"), { target: { value: "Ração" } });
     tapAmount("45,00");
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Todas" }));
 
     fireEvent.click(await screen.findByRole("button", { name: /^Nova( categoria)?$/ }));
     // O cadastro ocupa o lugar do formulário (nada de ir parar em Ajustes) e nasce com o tipo
@@ -261,8 +298,8 @@ describe("App", () => {
     // De volta ao lançamento, na etapa da categoria, com "Pets" marcada.
     const pets = await screen.findByRole("radio", { name: "Pets" });
     expect((pets as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText(/Ração/)).toBeDefined();
-    expect(screen.getByText(/45,00/)).toBeDefined();
+    expect(screen.getByDisplayValue("Ração")).toBeDefined();
+    expect(screen.getByRole("group", { name: "Valor" }).textContent).toContain("45,00");
 
     concluirWizard();
     await waitFor(async () => {
@@ -369,8 +406,8 @@ describe("App", () => {
     const stores = buildStores(await cadastrado());
     const update = { ...stores.update, ready: signal(true) };
     render(<App {...stores} update={update} today="2026-08-08" hour={9} />);
-    const aviso = await screen.findByRole("status");
-    expect(aviso.parentElement?.previousElementSibling?.tagName).toBe("HEADER");
+    const aviso = (await screen.findByText("Nova versão disponível")).closest("[role=status]");
+    expect(aviso?.parentElement?.previousElementSibling?.tagName).toBe("HEADER");
   });
 
   it("adiciona um lançamento e atualiza os totais", async () => {

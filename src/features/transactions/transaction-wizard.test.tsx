@@ -719,6 +719,44 @@ describe("categoria filtrada pelo tipo do lancamento", () => {
     );
   });
 
+  it("o rascunho de Outra frequência chega ao envio com a escolha dos totais", () => {
+    const { onSubmit } = montar({
+      initialDraft: {
+        kind: "expense",
+        description: "Poupança",
+        amountMinor: 5_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: null,
+        cashbackMinor: null,
+        occurredOn: "2026-08-08",
+        recurrenceId: null,
+        occurrenceKey: null,
+        reportState: "transfer",
+      },
+    });
+    enviar();
+    expect(onSubmit.mock.calls[0]?.[0]).toMatchObject({ reportState: "transfer" });
+  });
+
+  it("o rascunho de Outra frequência leva o foco à etapa Repetir", () => {
+    montar({
+      initialDraft: {
+        kind: "expense",
+        description: "Poupança",
+        amountMinor: 5_000,
+        currency: "BRL",
+        categoryId: null,
+        paymentMethodId: null,
+        cashbackMinor: null,
+        occurredOn: "2026-08-08",
+        recurrenceId: null,
+        occurrenceKey: null,
+      },
+    });
+    expect(document.activeElement?.closest(".hf-step")).not.toBeNull();
+  });
+
   it("initialRepeats abre o lançamento já como série mensal, e sem ele é avulso", () => {
     const { onSubmit } = montar({ initialKind: "income", initialRepeats: true });
     preencherDados("Salário", "5000,00");

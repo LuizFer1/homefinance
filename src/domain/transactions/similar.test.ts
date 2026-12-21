@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { category } from "../model/books.fake";
 import { stateOf, tx } from "../reserves/fixtures.fake";
 import { findSimilar, similarityKey } from "./similar";
 
@@ -34,6 +35,21 @@ describe("findSimilar", () => {
   it("não inclui o próprio, outro tipo, outra loja nem quem já está na categoria", () => {
     const ids = findSimilar(state, base).map((row) => row.id);
     for (const out of ["src", "receita", "outra", "ja"]) expect(ids).not.toContain(out);
+  });
+
+  it("deixa de fora a linha cuja descrição é o nome de uma categoria viva", () => {
+    const withName = {
+      ...stateOf({
+        transactions: [
+          tx("src", "expense", 1_000, "2026-09-01", FOOD, { description: "Casa Lar Centro" }),
+          tx("nome", "expense", 1_000, "2026-08-01", null, { description: "Casa Lar" }),
+          tx("loja", "expense", 1_000, "2026-08-02", null, { description: "Casa Lar Sul" }),
+        ],
+      }),
+      categories: { M: category("M", { name: "Casa & Lar" }) },
+    };
+    const query = { ...base, description: "Casa Lar Centro" };
+    expect(findSimilar(withName, query).map((row) => row.id)).toEqual(["loja"]);
   });
 
   it("ignora lançamentos apagados", () => {

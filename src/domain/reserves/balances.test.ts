@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { card, payment, purchase, world } from "../cards/fixtures.fake";
 import { DELETED_AT } from "../model/row.fake";
+import { installmentPlan } from "../recurrence/installments";
 import {
   actsAsEmergency,
   availableBalance,
@@ -49,7 +51,43 @@ describe("monthBalance", () => {
 
 describe("availableBalance", () => {
   it("saldo de todos os lançamentos menos tudo que está separado", () => {
-    expect(availableBalance(BASE)).toBe(500_000 - 90_000);
+    expect(availableBalance(BASE, "2099-12-31")).toBe(500_000 - 90_000);
+  });
+});
+
+describe("availableBalance · corte em hoje", () => {
+  const state = stateOf({
+    transactions: [
+      tx("SAL", "income", 600_000, "2026-12-05"),
+      tx("HOJE", "expense", 10_000, "2026-12-21"),
+      tx("IPVA", "expense", 100_000, "2027-01-20"),
+    ],
+    reserves: [reserve("R1")],
+    movements: [movement("M1", "R1", 5_000, "2027-01-05")],
+  });
+
+  it("sem data (linha de versão antiga ou corrompida) continua descontando", () => {
+    const semData = stateOf({
+      transactions: [
+        tx("SAL", "income", 600_000, "2026-12-05"),
+        { ...tx("X", "expense", 10_000, "2026-12-01"), occurredOn: undefined as unknown as string },
+      ],
+      reserves: [reserve("R1")],
+      movements: [
+        {
+          ...movement("M1", "R1", 5_000, "2026-12-01"),
+          occurredOn: undefined as unknown as string,
+        },
+      ],
+    });
+    expect(availableBalance(semData, "2026-12-21")).toBe(585_000);
+  });
+
+  it("o que tem data futura só conta no dia dele, e o de hoje já conta", () => {
+    expect(availableBalance(state, "2026-12-21")).toBe(590_000);
+    expect(availableBalance(state, "2027-01-04")).toBe(590_000);
+    expect(availableBalance(state, "2027-01-05")).toBe(585_000);
+    expect(availableBalance(state, "2027-01-20")).toBe(485_000);
   });
 });
 
@@ -83,5 +121,33 @@ describe("emergência", () => {
 
   it("listReserves ignora apagadas", () => {
     expect(listReserves(BASE).map((r) => r.id)).toEqual(["R1"]);
+  });
+});
+
+describe("availableBalance · cartão", () => {
+  it("marcar a fatura como paga não muda o disponível: a compra já saiu dele", () => {
+    const parts = {
+      methods: [card("NU")],
+      transactions: [
+        tx("SAL", "income", 500_000, "2026-11-05"),
+        purchase("C1", "NU", "2026-11-02", 30_000),
+      ],
+    };
+    const before = availableBalance(world(parts), "2026-12-21");
+    const after = availableBalance(
+      world({ ...parts, payments: [payment("P", "NU", "2026-11", { amountMinor: 30_000 })] }),
+      "2026-12-21",
+    );
+    expect(after).toBe(before);
+  });
+
+  it("R$ 300 em 3x hoje tira R$ 100 do disponível, e as outras parcelas no dia delas", () => {
+    const today = "2026-12-21";
+    const parcels = installmentPlan(today, 30_000, 3).map((item) =>
+      purchase(`P${item.k}`, "NU", item.on, item.amountMinor),
+    );
+    const salary = tx("SAL", "income", 500_000, "2026-12-05");
+    const state = world({ methods: [card("NU")], transactions: [salary, ...parcels] });
+    expect(availableBalance(state, today)).toBe(500_000 - 10_000);
   });
 });

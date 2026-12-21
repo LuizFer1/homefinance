@@ -39,6 +39,14 @@ export function similarityKey(description: string): string {
 export function findSimilar(state: AppState, query: SimilarQuery): Transaction[] {
   const key = similarityKey(query.description);
   if (key === "") return [];
+  // Descrição igual ao nome de uma categoria é a de quem não escreveu nada: não é loja, e
+  // oferecer "as semelhantes" mudaria todos os lançamentos sem descrição de uma vez.
+  const categoryNames = new Set(
+    Object.values(state.categories)
+      .filter(isAlive)
+      .map((category) => normalizeDescription(category.name)),
+  );
+  if (categoryNames.has(normalizeDescription(query.description))) return [];
   return Object.values(state.transactions)
     .filter(
       (row) =>
@@ -46,7 +54,10 @@ export function findSimilar(state: AppState, query: SimilarQuery): Transaction[]
         row.id !== query.sourceId &&
         row.kind === query.kind &&
         row.categoryId !== query.categoryId &&
-        similarityKey(row.description) === key,
+        similarityKey(row.description) === key &&
+        // Pelo mesmo motivo do lado da busca: "Mercado" escrito pelo app no lugar de uma
+        // descrição vazia não é uma loja.
+        !categoryNames.has(normalizeDescription(row.description)),
     )
     .sort((a, b) => (a.occurredOn < b.occurredOn ? 1 : a.occurredOn > b.occurredOn ? -1 : 0));
 }
