@@ -235,6 +235,8 @@ describe("QuickEntry", () => {
   });
 
   it("Repetir todo mês mostra as próximas 3 datas com o valor", () => {
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
     open();
     tapAmount("50,00");
     fireEvent.click(screen.getByRole("button", { name: /^Repetir/ }));
@@ -242,6 +244,8 @@ describe("QuickEntry", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Todo mês" }));
     const items = screen.getByTestId("repeat-preview").querySelectorAll("li");
     expect(items).toHaveLength(3);
+    // A prévia cresce atrás do rodapé fixo: ligar "Todo mês" rola até ela.
+    expect(scroll.mock.contexts).toContain(screen.getByTestId("repeat-preview"));
     expect(items[0]?.textContent).toMatch(/21\/01.*50,00|21 jan.*50,00/);
   });
 
@@ -261,5 +265,7 @@ describe("QuickEntry", () => {
     fireEvent.click(chip("Pets"));
     save();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Não foi salvo"));
+    // O texto cru da exceção não chega à tela.
+    expect(screen.getByRole("alert").textContent).not.toContain("disco cheio");
   });
 });

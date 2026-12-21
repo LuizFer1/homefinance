@@ -397,14 +397,18 @@ export function TransactionWizard({
   const stepBox = useRef<HTMLDivElement>(null);
   // "Outra frequência" abre direto na etapa Repetir, com o sheet herdando a rolagem do
   // lançamento rápido: sem voltar ao topo, o título e a etapa ficavam cortados acima. O foco
-  // vai ao primeiro controle da etapa, onde está o que a pessoa veio mudar.
+  // vai à opção marcada, e não à primeira: num grupo de rádios, focar outra faria a primeira
+  // seta do teclado trocar a escolha.
   useEffect(() => {
     if (editing !== null || initialDraft === undefined) return;
     const body = stepBox.current?.closest<HTMLElement>("[data-sheet-body]");
     if (body) body.scrollTop = 0;
-    stepBox.current
-      ?.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled]), select")
-      ?.focus({ preventScroll: true });
+    const target =
+      stepBox.current?.querySelector<HTMLElement>("input:checked") ??
+      stepBox.current?.querySelector<HTMLElement>(
+        "input:not([disabled]), button:not([disabled]), select",
+      );
+    target?.focus({ preventScroll: true });
   }, []);
 
   /** Mexer no valor tira o erro dele na hora, sem pedir novo toque em "Continuar". */
