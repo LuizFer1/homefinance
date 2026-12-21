@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { cardDetail, isCreditCard } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
 import { type CategoryIndex, suggestCategory } from "../../domain/import/suggest-category";
@@ -394,6 +394,19 @@ export function TransactionWizard({
     if (focusRequest !== null) focusField(focusRequest.id);
   }, [focusRequest]);
 
+  const stepBox = useRef<HTMLDivElement>(null);
+  // "Outra frequência" abre direto na etapa Repetir, com o sheet herdando a rolagem do
+  // lançamento rápido: sem voltar ao topo, o título e a etapa ficavam cortados acima. O foco
+  // vai ao primeiro controle da etapa, onde está o que a pessoa veio mudar.
+  useEffect(() => {
+    if (editing !== null || initialDraft === undefined) return;
+    const body = stepBox.current?.closest<HTMLElement>("[data-sheet-body]");
+    if (body) body.scrollTop = 0;
+    stepBox.current
+      ?.querySelector<HTMLElement>("input:not([disabled]), button:not([disabled]), select")
+      ?.focus({ preventScroll: true });
+  }, []);
+
   /** Mexer no valor tira o erro dele na hora, sem pedir novo toque em "Continuar". */
   function changeAmount(next: string | ((current: string) => string)) {
     setAmount(next);
@@ -637,7 +650,7 @@ export function TransactionWizard({
         data-swiping={swipe["data-swiping"]}
         style={swipe.style}
       >
-        <div key={step} data-dir={dir} class="hf-step mt-5 short:mt-4 shorter:mt-3">
+        <div key={step} ref={stepBox} data-dir={dir} class="hf-step mt-5 short:mt-4 shorter:mt-3">
           {step === 0 && (
             <>
               <Segmented
