@@ -42,6 +42,15 @@ describe("createTransactionsStore", () => {
     expect(await db.transactions.get(row.id)).toEqual(row);
   });
 
+  it("undoAdd apaga mesmo depois de trocar de conta", async () => {
+    const row = await store.add(MERCADO);
+    await session.setActiveBook("business");
+
+    await store.undoAdd(row);
+
+    expect((await db.transactions.get(row.id))?.deletedAt).not.toBeNull();
+  });
+
   it("add sem perfil local grava userId nulo", async () => {
     session.localUserId.value = null;
     const row = await store.add(MERCADO);

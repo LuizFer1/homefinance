@@ -45,7 +45,9 @@ export function createTransactionsStore(session: Session): TransactionsStore {
     },
     remove: (id) => session.mutate("transactions", (repo) => repo.remove(id)),
     async undoAdd(row) {
-      const current = session.state.value.transactions[row.id];
+      // Do estado inteiro, e não da visão: trocar de conta com o aviso no ar esconderia a
+      // linha da visão e o "Desfazer" não apagaria nada.
+      const current = session.fullState.value.transactions[row.id];
       if (current === undefined || current.deletedAt !== null) return;
       const { hlc } = session.clock().stamp();
       await session.putRowsIfCurrent(
