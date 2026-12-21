@@ -39,6 +39,13 @@ export function similarityKey(description: string): string {
 export function findSimilar(state: AppState, query: SimilarQuery): Transaction[] {
   const key = similarityKey(query.description);
   if (key === "") return [];
+  // Descrição igual ao nome de uma categoria é a de quem não escreveu nada: não é loja, e
+  // oferecer "as semelhantes" mudaria todos os lançamentos sem descrição de uma vez.
+  const name = normalizeDescription(query.description);
+  const isCategoryName = Object.values(state.categories).some(
+    (category) => isAlive(category) && normalizeDescription(category.name) === name,
+  );
+  if (isCategoryName) return [];
   return Object.values(state.transactions)
     .filter(
       (row) =>
