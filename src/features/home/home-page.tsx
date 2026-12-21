@@ -196,7 +196,7 @@ function MonthCard({
           ))}
         </ul>
       )}
-      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs shorter:mt-1.5">
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs shorter:mt-1.5">
         {comparison.previous !== null && comparison.expenseChangePercent !== null && (
           <ExpenseComparison
             percent={comparison.expenseChangePercent}
@@ -583,7 +583,7 @@ export function HomePage({
           type="button"
           onClick={() => setAheadOpen(true)}
           data-testid="coming-up"
-          class="hf-press mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-lg bg-surface px-4
+          class="hf-press mt-2.5 shorter:mt-1.5 flex min-h-11 w-full items-center gap-2 rounded-lg bg-surface px-4
             text-left text-[13px]"
         >
           <span class="min-w-0 flex-1 truncate text-muted">
