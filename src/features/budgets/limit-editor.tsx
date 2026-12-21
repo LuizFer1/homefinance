@@ -123,7 +123,9 @@ export function LimitEditor({
       </p>
       {/* 5000 digitado onde havia R$ 500,00 vira R$ 50,00: avisa, sem bloquear. */}
       {currentMinor !== null && (
-        <TenfoldNotice previousMinor={currentMinor} nextMinor={limitMinor} />
+        <div class="text-left">
+          <TenfoldNotice previousMinor={currentMinor} nextMinor={limitMinor} />
+        </div>
       )}
       <Button type="submit" icon="check" iconSide="left" class="mt-3 w-full">
         Salvar limite

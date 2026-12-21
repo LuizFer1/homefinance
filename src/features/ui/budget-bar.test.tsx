@@ -24,6 +24,10 @@ describe("BudgetBar", () => {
     expect(fill().style.getPropertyValue("--hf-from")).toBe("translateX(-50%)");
     // Passou de 100%: a barra enche, sem sair do trilho.
     expect(fill().style.transform).toBe("translateX(0%)");
+
+    // Entrar em atenção acrescenta o ícone sem remontar a barra.
+    rerender(<BudgetBar ratio={0.9} level="warning" label="Limite" />);
+    expect(fill().style.getPropertyValue("--hf-from")).toBe("translateX(0%)");
   });
 
   it("no nível ok não tem o ícone", () => {

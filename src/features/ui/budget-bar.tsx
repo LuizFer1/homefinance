@@ -65,14 +65,16 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
     </div>
   );
 
-  if (level !== "warning") return bar;
-  // Sinal que não depende de cor: o ícone acompanha a barra no nível de atenção.
+  // Sinal que não depende de cor: o ícone acompanha a barra no nível de atenção. O invólucro é o
+  // mesmo em todo nível: trocá-lo remontaria a barra, e ela pularia para o tamanho novo.
   return (
     <div class="flex items-center gap-1.5">
       <div class="min-w-0 flex-1">{bar}</div>
-      <span class="text-warning-fg">
-        <Icon name="warning-circle" size={14} />
-      </span>
+      {level === "warning" && (
+        <span class="text-warning-fg">
+          <Icon name="warning-circle" size={14} />
+        </span>
+      )}
     </div>
   );
 }
