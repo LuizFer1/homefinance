@@ -1196,6 +1196,7 @@ function AppContent({
         {adjustingBalance && (
           <AdjustBalanceSheet
             state={state}
+            today={today}
             onAdjust={(target) => balance.adjust(target, today)}
             onRemove={balance.remove}
             currentUserId={profile?.id ?? null}

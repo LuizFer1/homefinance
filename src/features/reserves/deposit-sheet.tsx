@@ -134,7 +134,7 @@ export function DepositSheet({
   const over = amount > monthAvailable;
   // O "Saldo total" é o do Início, da mesma função: o guardado em edição já foi
   // descontado dele, então volta antes de descontar o valor novo (como acima).
-  const totalBefore = availableBalance(state) + (editing?.amountMinor ?? 0);
+  const totalBefore = availableBalance(state, today) + (editing?.amountMinor ?? 0);
   const totalAfter = totalBefore - amount;
   const emergency = actsAsEmergency(state, target);
   const goal = emergency ? emergencyTarget(state, target, today) : null;

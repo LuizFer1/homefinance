@@ -144,8 +144,8 @@ describe("projeções com as duas contas povoadas", () => {
     expect(reserveBalance(B, "B-RES")).toBe(90_000);
     expect(monthBalance(P, MONTH)).toBe(420_000);
     expect(monthBalance(B, MONTH)).toBe(18_000);
-    expect(availableBalance(P)).toBe(420_000);
-    expect(availableBalance(B)).toBe(18_000);
+    expect(availableBalance(P, "2099-12-31")).toBe(420_000);
+    expect(availableBalance(B, "2099-12-31")).toBe(18_000);
   });
 
   it("metas por categoria", () => {

@@ -39,7 +39,7 @@ afterEach(async () => {
   await db.delete();
 });
 
-const balance = () => availableBalance(session.state.value);
+const balance = () => availableBalance(session.state.value, "2099-12-31");
 
 describe("createBalanceStore.adjust", () => {
   it("grava a diferença até o saldo digitado, com autor, data e conta", async () => {

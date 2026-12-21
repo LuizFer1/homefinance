@@ -459,7 +459,7 @@ export function HomePage({
   // O que está nas reservas não é para gastar: contá-lo aqui de novo mostraria
   // o mesmo dinheiro em dois lugares (saldo e reserva) e o saldo pareceria maior
   // do que realmente se pode usar.
-  const available = availableBalance(state);
+  const available = availableBalance(state, today);
   const savedThisMonth = savedInMonth(state, monthOf(today)) !== 0;
   // Estado de tela, não dado: não grava nem sincroniza. A lista do Início é de
   // todos os meses, então não há troca de mês que zere o recorte; sair da aba

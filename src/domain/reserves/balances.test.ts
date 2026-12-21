@@ -49,7 +49,26 @@ describe("monthBalance", () => {
 
 describe("availableBalance", () => {
   it("saldo de todos os lançamentos menos tudo que está separado", () => {
-    expect(availableBalance(BASE)).toBe(500_000 - 90_000);
+    expect(availableBalance(BASE, "2099-12-31")).toBe(500_000 - 90_000);
+  });
+});
+
+describe("availableBalance · corte em hoje", () => {
+  const state = stateOf({
+    transactions: [
+      tx("SAL", "income", 600_000, "2026-12-05"),
+      tx("HOJE", "expense", 10_000, "2026-12-21"),
+      tx("IPVA", "expense", 100_000, "2027-01-20"),
+    ],
+    reserves: [reserve("R1")],
+    movements: [movement("M1", "R1", 5_000, "2027-01-05")],
+  });
+
+  it("o que tem data futura só conta no dia dele, e o de hoje já conta", () => {
+    expect(availableBalance(state, "2026-12-21")).toBe(590_000);
+    expect(availableBalance(state, "2027-01-04")).toBe(590_000);
+    expect(availableBalance(state, "2027-01-05")).toBe(585_000);
+    expect(availableBalance(state, "2027-01-20")).toBe(485_000);
   });
 });
 

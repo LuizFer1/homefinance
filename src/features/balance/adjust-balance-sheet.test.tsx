@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeFinanceDb } from "../../data/db";
 import { openTestDb, testSessionDeps } from "../../data/test-db.fake";
+import { card, purchase } from "../../domain/cards/fixtures.fake";
 import type { AppState } from "../../domain/model/app-state";
 import { ALIVE } from "../../domain/model/row.fake";
 import type { User } from "../../domain/model/user";
@@ -26,6 +27,7 @@ describe("AdjustBalanceSheet (props soltas)", () => {
   function setup(state = STATE) {
     const props = {
       state,
+      today: "2026-12-07",
       onAdjust: vi.fn().mockResolvedValue(undefined),
       onRemove: vi.fn().mockResolvedValue(undefined),
       onClose: vi.fn(),
@@ -33,6 +35,36 @@ describe("AdjustBalanceSheet (props soltas)", () => {
     render(<AdjustBalanceSheet {...props} />);
     return props;
   }
+
+  const withCard: AppState = {
+    ...STATE,
+    paymentMethods: { NU: card("NU") },
+    transactions: {
+      ...STATE.transactions,
+      C: purchase("C", "NU", "2026-12-06", 50_000),
+    },
+  };
+
+  it("desconta o cartão a pagar do saldo digitado, e a prévia mostra a conta", async () => {
+    const { onAdjust } = setup(withCard);
+    type("200000");
+    next();
+    expect(text(screen.getByTestId("card-discount"))).toBe(
+      "R$ 2.000,00 na conta, menos R$ 500,00 do cartão",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar saldo" }));
+    await waitFor(() => expect(onAdjust).toHaveBeenCalledWith(150_000));
+  });
+
+  it("desligado, grava o valor digitado", async () => {
+    const { onAdjust } = setup(withCard);
+    type("200000");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Descontar o cartão a pagar/ }));
+    next();
+    expect(screen.queryByTestId("card-discount")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ajustar saldo" }));
+    await waitFor(() => expect(onAdjust).toHaveBeenCalledWith(200_000));
+  });
 
   it("duas etapas: o saldo digitado vira a prévia 'de X para Y' e o botão nomeia a ação", async () => {
     const { onAdjust, onClose } = setup();
@@ -186,6 +218,7 @@ describe("AdjustBalanceSheet: linhas que degradam e autoria", () => {
     render(
       <AdjustBalanceSheet
         state={state}
+        today="2026-12-07"
         currentUserId={currentUserId}
         onAdjust={vi.fn()}
         onRemove={onRemove}
@@ -279,6 +312,7 @@ describe("AdjustBalanceSheet (com a sessão e a store de verdade)", () => {
     return (
       <AdjustBalanceSheet
         state={session.state.value}
+        today="2026-12-07"
         onAdjust={(target) => store.adjust(target, "2026-12-07")}
         onRemove={store.remove}
         onClose={onClose}

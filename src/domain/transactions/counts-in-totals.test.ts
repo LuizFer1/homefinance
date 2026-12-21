@@ -44,7 +44,7 @@ describe("lançamento marcado como transferência ou oculto não conta", () => {
       (s: typeof without) => categoryBreakdown(listTransactions(s), s),
       (s: typeof without) => cashbackSummary(listTransactions(s), s),
       (s: typeof without) => estimatedTotals(listTransactions(s)),
-      (s: typeof without) => availableBalance(s),
+      (s: typeof without) => availableBalance(s, "2099-12-31"),
     ]) {
       expect(fn(marked)).toEqual(fn(without));
     }
