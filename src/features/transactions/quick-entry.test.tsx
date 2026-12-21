@@ -132,6 +132,32 @@ describe("QuickEntry", () => {
     expect(direction()).toBeUndefined();
   });
 
+  it("escolher a última das mais usadas não muda a ordem das fichas", () => {
+    const c = (id: string) => category(id, { name: `Cat ${id}` });
+    const cats = [c("A"), c("B"), c("C"), c("D")];
+    const rows = cats.flatMap((item, at) =>
+      Array.from({ length: 4 - at }, (_, n) =>
+        tx(`${item.id}${n}`, "expense", 1_000, "2026-12-10", item.id),
+      ),
+    );
+    open({
+      state: {
+        ...stateOf({ transactions: rows }),
+        categories: Object.fromEntries(cats.map((item) => [item.id, item])),
+      },
+      categories: cats,
+    });
+    const order = () =>
+      screen
+        .getAllByRole("radio")
+        .map((radio) => (radio as HTMLInputElement).value)
+        .filter((value) => value !== "expense" && value !== "income");
+    const before = order();
+    expect(before.slice(0, 4)).toEqual(["A", "B", "C", "D"]);
+    fireEvent.click(chip("Cat D"));
+    expect(order()).toEqual(before);
+  });
+
   it("marca só a descrição já usada inteira; a primeira palavra só vai para a frente", () => {
     open();
     type("Feira");

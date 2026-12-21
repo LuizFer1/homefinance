@@ -129,8 +129,12 @@ export function QuickEntry({
   const category = offered.find((item) => item.id === categoryId) ?? null;
 
   const top = topCategories(state, kind, today, TOP_COUNT);
-  // A escolhida e a pista da primeira palavra vão para a frente, sem repetir.
-  const chips = [category, category === null ? matched : null, ...top].filter(
+  // A escolhida e a pista da primeira palavra vão para a frente só quando não estão entre as
+  // mais usadas: já à vista, mudá-las de lugar trocaria as fichas sob o dedo de quem toca.
+  const inTop = (item: Category | null) =>
+    item !== null && top.some((other) => other.id === item.id);
+  const front = [category, category === null ? matched : null].filter((item) => !inTop(item));
+  const chips = [...front, ...top].filter(
     (item, at, list): item is Category =>
       item !== null && list.findIndex((other) => other?.id === item.id) === at,
   );
