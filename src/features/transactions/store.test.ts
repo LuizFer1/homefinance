@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HomeFinanceDb } from "../../data/db";
 import { openTestDb, testSessionDeps } from "../../data/test-db.fake";
 import type { TransactionDraft } from "../../domain/model/transaction";
-import { createSession, type Session } from "../session/session";
+import { createSession, type Session, StaleRowsError } from "../session/session";
 import { createTransactionsStore, type TransactionsStore } from "./store";
 
 const MERCADO: TransactionDraft = {
@@ -45,6 +45,24 @@ describe("createTransactionsStore", () => {
   it("undoAdd apaga mesmo depois de trocar de conta", async () => {
     const row = await store.add(MERCADO);
     await session.setActiveBook("business");
+
+    await store.undoAdd(row);
+
+    expect((await db.transactions.get(row.id))?.deletedAt).not.toBeNull();
+  });
+
+  it("undoAdd recusa quando a linha mudou depois de gravada", async () => {
+    const row = await store.add(MERCADO);
+    await store.edit(row.id, { ...MERCADO, amountMinor: 20_000 });
+
+    await expect(store.undoAdd(row)).rejects.toBeInstanceOf(StaleRowsError);
+    expect((await db.transactions.get(row.id))?.deletedAt).toBeNull();
+  });
+
+  it("undoAdd funciona depois de o sync só limpar o dirty", async () => {
+    const row = await store.add(MERCADO);
+    await db.transactions.put({ ...row, dirty: 0 });
+    await session.reload();
 
     await store.undoAdd(row);
 

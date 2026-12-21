@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { card, payment, purchase, world } from "../cards/fixtures.fake";
 import { DELETED_AT } from "../model/row.fake";
+import { installmentPlan } from "../recurrence/installments";
 import {
   actsAsEmergency,
   availableBalance,
@@ -119,5 +121,33 @@ describe("emergência", () => {
 
   it("listReserves ignora apagadas", () => {
     expect(listReserves(BASE).map((r) => r.id)).toEqual(["R1"]);
+  });
+});
+
+describe("availableBalance · cartão", () => {
+  it("marcar a fatura como paga não muda o disponível: a compra já saiu dele", () => {
+    const parts = {
+      methods: [card("NU")],
+      transactions: [
+        tx("SAL", "income", 500_000, "2026-11-05"),
+        purchase("C1", "NU", "2026-11-02", 30_000),
+      ],
+    };
+    const before = availableBalance(world(parts), "2026-12-21");
+    const after = availableBalance(
+      world({ ...parts, payments: [payment("P", "NU", "2026-11", { amountMinor: 30_000 })] }),
+      "2026-12-21",
+    );
+    expect(after).toBe(before);
+  });
+
+  it("R$ 300 em 3x hoje tira R$ 100 do disponível, e as outras parcelas no dia delas", () => {
+    const today = "2026-12-21";
+    const parcels = installmentPlan(today, 30_000, 3).map((item) =>
+      purchase(`P${item.k}`, "NU", item.on, item.amountMinor),
+    );
+    const salary = tx("SAL", "income", 500_000, "2026-12-05");
+    const state = world({ methods: [card("NU")], transactions: [salary, ...parcels] });
+    expect(availableBalance(state, today)).toBe(500_000 - 10_000);
   });
 });
