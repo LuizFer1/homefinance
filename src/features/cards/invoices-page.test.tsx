@@ -1,7 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { card, legacyCard, payment, purchase, world } from "../../domain/cards/fixtures.fake";
-import { HOLD_MS } from "../ui/hold-button";
 import { InvoicesPage } from "./invoices-page";
 
 afterEach(cleanup);
@@ -159,10 +158,10 @@ describe("InvoicesPage: pagamento", () => {
     expect(screen.getByRole("radio", { name: "Ago · vencida" })).toBeDefined();
   });
 
-  it("Pagar fatura é o botão primário e a nota da estimativa não é laranja (FAT-2)", () => {
+  it("Marcar como paga é o botão primário e a nota da estimativa não é laranja (FAT-2)", () => {
     comStore();
     fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
-    const pagar = screen.getByRole("button", { name: "Pagar fatura" });
+    const pagar = screen.getByRole("button", { name: "Marcar como paga" });
     expect(pagar.className).toContain("bg-highlight");
     expect(pagar.className).not.toMatch(/(^| )bg-surface-2/);
     fireEvent.click(screen.getByRole("radio", { name: "Nov · aberta" }));
@@ -177,88 +176,123 @@ describe("InvoicesPage: pagamento", () => {
     expect(linha.textContent).toMatch(/^.+, \d{1,2} \S+ · Sem categoria$/);
   });
 
-  it("registra o pagamento em três etapas, com o total preenchido e a prévia", async () => {
+  const marcar = () => screen.getByRole("button", { name: "Marcar como paga" });
+
+  it("um toque grava o total com a data de hoje, sem abrir nada", () => {
     const store = comStore();
     fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pagar fatura" }));
+    fireEvent.click(marcar());
 
-    const valor = screen.getByRole("textbox") as HTMLInputElement;
-    expect(valor.value).toBe("100,00");
-    fireEvent.input(valor, { target: { value: "3000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Ontem" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(store.payInvoice).toHaveBeenCalledWith("nu", "2026-10", {
+      amountMinor: 10_000,
+      paidOn: "2026-10-10",
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/O saldo não muda/)).toBeDefined();
+  });
 
-    const previa = screen.getByTestId("pay-preview").textContent ?? "";
-    expect(previa).toContain("Fatura de outubro do Nubank · paga em");
-    expect(previa).toContain("30,00");
-    expect(screen.getByText(/a menos que o total calculado/).textContent).toContain("70,00");
+  it("o segundo toque durante a gravação é ignorado, e o botão não desabilita", async () => {
+    const store = comStore();
+    let done = () => {};
+    store.payInvoice.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
+    fireEvent.click(marcar());
+    fireEvent.click(marcar());
+    expect(store.payInvoice).toHaveBeenCalledOnce();
+    expect(marcar()).toHaveProperty("disabled", false);
+    done();
+    await waitFor(() => {
+      fireEvent.click(marcar());
+      expect(store.payInvoice).toHaveBeenCalledTimes(2);
+    });
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
-    await waitFor(() =>
-      expect(store.payInvoice).toHaveBeenCalledWith("nu", "2026-10", {
-        amountMinor: 3_000,
-        paidOn: "2026-10-09",
+  it("a compra com data futura fica fora do valor, e só com ela não há botão", () => {
+    const futura = purchase("f", "nu", "2026-10-20", 7_000);
+    const store = comStore(world({ methods: [nu], transactions: [...compras, futura] }));
+    fireEvent.click(marcar());
+    expect(store.payInvoice).toHaveBeenCalledWith("nu", "2026-11", {
+      amountMinor: 4_000,
+      paidOn: "2026-10-10",
+    });
+
+    cleanup();
+    comStore(world({ methods: [nu], transactions: [futura] }));
+    expect(screen.queryByRole("button", { name: "Marcar como paga" })).toBeNull();
+  });
+
+  it("paga com compra futura na fatura diz o que ainda vem, sem acusar diferença", () => {
+    comStore(
+      world({
+        methods: [nu],
+        transactions: [...compras, purchase("f", "nu", "2026-10-20", 7_000)],
+        payments: [payment("p", "nu", "2026-11", { amountMinor: 4_000 })],
       }),
     );
+    const linha = screen.getByTestId("invoice-paid").textContent ?? "";
+    expect(linha).toMatch(/70,00 ainda vem/);
+    expect(linha).not.toContain("total calculado");
   });
 
-  it("falha ao gravar mantém o sheet aberto, com o erro", async () => {
+  it("falha ao gravar deixa a fatura como estava e aceita outro toque", async () => {
     const store = comStore();
     store.payInvoice.mockRejectedValue(new Error("disco cheio"));
-    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pagar fatura" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
-    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
-
-    expect((await screen.findByRole("alert")).textContent).toContain("disco cheio");
+    fireEvent.click(marcar());
+    await waitFor(() => {
+      fireEvent.click(marcar());
+      expect(store.payInvoice).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByTestId("invoice-paid")).toBeNull();
   });
 
-  it("valor zerado não passa da etapa de valor e o toque explica o motivo", () => {
-    comStore();
-    fireEvent.click(screen.getByRole("radio", { name: "Out · fechada" }));
-    fireEvent.click(screen.getByRole("button", { name: "Pagar fatura" }));
-    fireEvent.input(screen.getByRole("textbox"), { target: { value: "" } });
+  it("a fatura paga mostra 'Paga em', com o valor antigo, e desfaz em um toque", () => {
+    const store = comStore(
+      world({
+        methods: [nu],
+        transactions: compras,
+        payments: [payment("p", "nu", "2026-10", { paidOn: "2026-10-08", amountMinor: 9_500 })],
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Out · paga" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    const linha = screen.getByTestId("invoice-paid").textContent ?? "";
+    expect(linha).toContain("Paga em 8 out");
+    expect(linha).toContain("95,00");
+    expect(linha).toContain("5,00 a menos que o total calculado");
+    expect(screen.queryByRole("button", { name: "Marcar como paga" })).toBeNull();
 
-    expect(screen.getByRole("alert").textContent).toBe("Informe o valor pago");
-    expect(screen.queryByRole("button", { name: "Outra data" })).toBeNull();
+    const desfazer = screen.getByRole("button", { name: "Desfazer pagamento" });
+    expect(desfazer.className).toContain("min-h-11");
+    fireEvent.click(desfazer);
+    expect(store.unpayInvoice).toHaveBeenCalledWith("nu", "2026-10");
   });
 
-  it("a fatura paga mostra 'Paga em' e desfaz segurando, sem botão de registrar", () => {
-    vi.useFakeTimers();
-    try {
-      const store = comStore(
-        world({
-          methods: [nu],
-          transactions: compras,
-          payments: [payment("p", "nu", "2026-10", { paidOn: "2026-10-08", amountMinor: 9_500 })],
-        }),
-      );
-      fireEvent.click(screen.getByRole("radio", { name: "Out · paga" }));
-
-      expect(screen.getByTestId("invoice-paid").textContent).toContain("Paga em");
-      expect(screen.getByTestId("invoice-paid").textContent).toContain("95,00");
-      expect(screen.getByTestId("invoice-paid").textContent).toContain(
-        "a menos que o total calculado",
-      );
-      expect(screen.getByTestId("invoice-paid").textContent).toContain("Paga em 8 out");
-      expect(screen.queryByRole("button", { name: "Pagar fatura" })).toBeNull();
-
-      const desfazer = screen.getByRole("button", { name: /Desfazer pagamento/ });
-      fireEvent.pointerDown(desfazer);
-      expect(store.unpayInvoice).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(HOLD_MS);
-      expect(store.unpayInvoice).toHaveBeenCalledWith("nu", "2026-10");
-    } finally {
-      vi.useRealTimers();
-    }
+  it("marcar e desfazer levam o foco ao botão que tomou o lugar do outro", async () => {
+    const base = { methods: [nu], transactions: compras };
+    const pagas = [payment("p", "nu", "2026-11", { amountMinor: 4_000 })];
+    const store = {
+      payInvoice: vi.fn().mockResolvedValue(undefined),
+      unpayInvoice: vi.fn().mockResolvedValue(undefined),
+    };
+    const tela = (payments: typeof pagas) => (
+      <InvoicesPage
+        state={world({ ...base, payments })}
+        today="2026-10-10"
+        onBack={vi.fn()}
+        store={store}
+      />
+    );
+    const { rerender } = render(tela([]));
+    fireEvent.click(marcar());
+    rerender(tela(pagas));
+    const desfazer = screen.getByRole("button", { name: "Desfazer pagamento" });
+    await waitFor(() => expect(document.activeElement).toBe(desfazer));
+    fireEvent.click(desfazer);
+    rerender(tela([]));
+    await waitFor(() => expect(document.activeElement).toBe(marcar()));
   });
 
   it("fatura sem total não oferece pagamento", () => {
     comStore(world({ methods: [nu] }));
-    expect(screen.queryByRole("button", { name: "Pagar fatura" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Marcar como paga" })).toBeNull();
   });
 });

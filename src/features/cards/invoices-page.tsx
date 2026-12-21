@@ -1,6 +1,6 @@
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { isCompleteCard, listCreditCards } from "../../domain/cards/card";
-import { cardInvoices, type Invoice } from "../../domain/cards/invoice";
+import { cardInvoices, chargedMinor, type Invoice } from "../../domain/cards/invoice";
 import { pendingCardGroups } from "../../domain/cards/migration";
 import type { AppState } from "../../domain/model/app-state";
 import {
@@ -10,16 +10,12 @@ import {
   shortDate,
 } from "../../domain/projections/periods";
 import { cssVarForToken } from "../colors/color-token";
-import { ignoreHandled } from "../session/session";
 import { Button } from "../ui/button";
 import { RadioChip, StatusChip } from "../ui/chip";
-import { HoldToDelete } from "../ui/hold-button";
-import { Modal } from "../ui/modal";
 import { brl, Money, signedBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { Segmented } from "../ui/segmented";
 import { IconTile } from "../ui/tile";
-import { PaySheet } from "./pay-sheet";
 import type { CardsStore } from "./store";
 
 export interface InvoicesPageProps {
@@ -130,7 +126,6 @@ export function InvoicesPage({
     0,
   );
   const [cardId, setCardId] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
   // Por cartão: trocar de aba e voltar reabre a fatura que se olhava.
   const [months, setMonths] = useState<Readonly<Record<string, string>>>({});
 
@@ -138,6 +133,35 @@ export function InvoicesPage({
   const invoices = card === undefined ? [] : cardInvoices(state, card, today);
   // A primeira é a aberta (a mais recente): é a que se consulta.
   const invoice = invoices.find((item) => item.month === months[card?.id ?? ""]) ?? invoices[0];
+  const charged = invoice === undefined ? 0 : chargedMinor(invoice, today);
+  const isPaid = invoice !== undefined && invoice.payment !== null;
+
+  // Ref, e não `disabled`: ignora o segundo toque mesmo no mesmo quadro, sem apagar o botão.
+  const busy = useRef(false);
+  const payButton = useRef<HTMLDivElement>(null);
+  const undoButton = useRef<HTMLButtonElement>(null);
+  // O botão tocado sai da tela quando a gravação chega: sem isto o foco cairia no <body>.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    const next = isPaid ? undoButton.current : payButton.current?.querySelector("button");
+    next?.focus({ preventScroll: true });
+  }, [isPaid]);
+
+  async function change(work: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    refocus.current = true;
+    try {
+      await work();
+    } catch {
+      // Nada mudou na fatura; o motivo já está na faixa de erro do app.
+      refocus.current = false;
+    } finally {
+      busy.current = false;
+    }
+  }
 
   return (
     <section aria-label="Faturas">
@@ -267,6 +291,54 @@ export function InvoicesPage({
               <div data-testid="invoice" data-status={invoice.status}>
                 <Money minor={invoice.totalMinor} size={34} />
               </div>
+              {/*
+                Junto do valor, e não no lugar do botão: ali o segundo toque de um toque duplo em
+                "Marcar como paga" cairia em "Desfazer".
+              */}
+              {invoice.payment !== null && (
+                <div
+                  data-testid="invoice-paid"
+                  class="flex items-center gap-3 rounded-[14px] bg-surface-2 py-1.5 pr-1.5 pl-3"
+                >
+                  <div class="min-w-0 flex-1">
+                    <p class="text-[15px] font-medium">
+                      Paga em {dayMonth(invoice.payment.paidOn)}
+                    </p>
+                    <p class="text-[13px] text-muted">
+                      <span class="hf-num">{brl(invoice.payment.amountMinor)}</span>
+                      {charged !== invoice.payment.amountMinor && (
+                        <>
+                          {" · "}
+                          <span class="hf-num">
+                            {brl(Math.abs(charged - invoice.payment.amountMinor))}
+                          </span>{" "}
+                          {charged > invoice.payment.amountMinor ? "a menos" : "a mais"} que o total
+                          calculado
+                        </>
+                      )}
+                      {/* A compra futura está no total acima, mas não no que se pagou. */}
+                      {invoice.totalMinor > charged && (
+                        <>
+                          {" · "}
+                          <span class="hf-num">{brl(invoice.totalMinor - charged)}</span> ainda vem
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  {store !== undefined && (
+                    <button
+                      ref={undoButton}
+                      type="button"
+                      aria-label="Desfazer pagamento"
+                      onClick={() => void change(() => store.unpayInvoice(card.id, invoice.month))}
+                      class="hf-press min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold
+                        text-accent-300"
+                    >
+                      Desfazer
+                    </button>
+                  )}
+                </div>
+              )}
               <div class="grid grid-cols-2 gap-2.5">
                 <div class="rounded-[14px] bg-surface-2 px-3 py-2.5">
                   <p class="text-xs text-muted">Fecha</p>
@@ -283,43 +355,26 @@ export function InvoicesPage({
                   Estimativa, pode mudar até o fechamento
                 </p>
               )}
-              {invoice.payment !== null && (
-                <div
-                  data-testid="invoice-paid"
-                  class="flex items-center gap-3 rounded-[14px] bg-surface-2 py-1.5 pr-1.5 pl-3"
-                >
-                  <div class="min-w-0 flex-1">
-                    <p class="text-[15px] font-medium">
-                      Paga em {dayMonth(invoice.payment.paidOn)}
-                    </p>
-                    <p class="text-[13px] text-muted">
-                      <span class="hf-num">{brl(invoice.payment.amountMinor)}</span>
-                      {invoice.totalMinor !== invoice.payment.amountMinor && (
-                        <>
-                          {" · "}
-                          <span class="hf-num">
-                            {brl(Math.abs(invoice.totalMinor - invoice.payment.amountMinor))}
-                          </span>{" "}
-                          {invoice.totalMinor > invoice.payment.amountMinor ? "a menos" : "a mais"}{" "}
-                          que o total calculado
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  {store !== undefined && (
-                    <HoldToDelete
-                      label="Desfazer pagamento"
-                      onConfirm={() =>
-                        void store.unpayInvoice(card.id, invoice.month).catch(ignoreHandled)
-                      }
-                    />
-                  )}
+              {store !== undefined && !isPaid && charged > 0 && (
+                <div ref={payButton} class="flex flex-col">
+                  <Button
+                    icon="check"
+                    iconSide="left"
+                    onClick={() =>
+                      void change(() =>
+                        store.payInvoice(card.id, invoice.month, {
+                          amountMinor: charged,
+                          paidOn: today,
+                        }),
+                      )
+                    }
+                  >
+                    Marcar como paga
+                  </Button>
+                  <p class="mt-2 text-center text-[13px] text-muted text-pretty">
+                    O saldo não muda: cada compra já foi descontada no dia dela.
+                  </p>
                 </div>
-              )}
-              {store !== undefined && invoice.status !== "paid" && invoice.totalMinor > 0 && (
-                <Button icon="check" iconSide="left" onClick={() => setPaying(true)}>
-                  Pagar fatura
-                </Button>
               )}
             </section>
 
@@ -348,25 +403,6 @@ export function InvoicesPage({
               </ul>
             )}
           </>
-        )}
-
-        {store !== undefined && card !== undefined && invoice !== undefined && (
-          <Modal open={paying} title="Pagar fatura" onClose={() => setPaying(false)}>
-            {/* Montada só enquanto aberta: fechar descarta o que se digitou. */}
-            {paying && (
-              <PaySheet
-                key={`${card.id}:${invoice.month}`}
-                card={card}
-                invoice={invoice}
-                today={today}
-                onSubmit={async (input) => {
-                  await store.payInvoice(card.id, invoice.month, input);
-                  setPaying(false);
-                }}
-                onClose={() => setPaying(false)}
-              />
-            )}
-          </Modal>
         )}
 
         {incomplete.length > 0 && (

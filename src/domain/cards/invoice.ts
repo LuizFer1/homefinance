@@ -82,6 +82,21 @@ export function invoiceDates(
 }
 
 /**
+ * Quanto da fatura já foi gasto até `today`: a aberta inclui a compra datada para frente, que
+ * ainda não saiu do disponível. É o valor de "Marcar como paga" e a dívida que o Início
+ * desconta; as duas telas usam esta conta para não discordarem.
+ */
+export function chargedMinor(invoice: Pick<Invoice, "items">, today: string): number {
+  return invoice.items.reduce(
+    (sum, item) =>
+      item.occurredOn > today
+        ? sum
+        : sum + (item.kind === "expense" ? item.amountMinor : -item.amountMinor),
+    0,
+  );
+}
+
+/**
  * Faturas de um cartão calculadas dos lançamentos, mais recentes primeiro. A
  * que contém `today` sempre aparece (mesmo vazia); as fechadas só se tiveram
  * compra. Cartão por completar não tem fatura: devolve vazio.
