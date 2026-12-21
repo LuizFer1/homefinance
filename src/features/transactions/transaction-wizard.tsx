@@ -153,6 +153,11 @@ const REPEAT_HINTS: Record<RepeatMode, string> = {
 /** Como o lançamento entra nas contas; `counts` é a ausência de `reportState`. */
 type CountMode = "counts" | ReportState;
 
+function countModeOf(source: Pick<TransactionDraft, "reportState"> | null): CountMode {
+  const state = source?.reportState ?? "";
+  return (REPORT_STATES as readonly string[]).includes(state) ? (state as ReportState) : "counts";
+}
+
 const COUNT_OPTIONS: readonly { value: CountMode; label: string }[] = [
   { value: "counts", label: "Sim" },
   { value: "transfer", label: "Transferência" },
@@ -248,12 +253,10 @@ export function TransactionWizard({
   const [endOn, setEndOn] = useState(today);
   // Valor que esta versão não conhece (vindo do sync) aparece como "Conta", que é
   // como ele é tratado; e só é regravado se o usuário escolher outra opção.
-  const initialCount: CountMode = (REPORT_STATES as readonly string[]).includes(
-    editing?.reportState ?? "",
-  )
-    ? (editing?.reportState as ReportState)
-    : "counts";
-  const [countMode, setCountMode] = useState<CountMode>(initialCount);
+  const initialCount = countModeOf(editing);
+  // A escolha parte também do rascunho de "Outra frequência", mas `initialCount` não: o
+  // rascunho ainda não está gravado, e igualar os dois faria o envio achar que nada mudou.
+  const [countMode, setCountMode] = useState<CountMode>(() => countModeOf(seed));
   // Um erro por campo, desenhado sob o próprio campo: depois do teclado ele ficava
   // abaixo da dobra e "Continuar" parecia travado.
   const [amountError, setAmountError] = useState<string | null>(null);

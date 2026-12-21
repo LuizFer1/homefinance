@@ -89,6 +89,18 @@ describe("DepositSheet", () => {
     expect(onSubmit).toHaveBeenCalled();
   });
 
+  it("editar guardado com data futura não devolve ao saldo o que ainda não saiu dele", () => {
+    const future = movement("fut", EMERGENCY_ID, 20_000, "2026-09-28");
+    const state = stateOf({
+      transactions: [tx("salario", "income", 100_000, "2026-09-05")],
+      reserves: [EMERGENCY],
+      movements: [future],
+    });
+    setup({ state, editing: future });
+    toPreview();
+    expect(screen.getByText(/Podemos gastar: de R\$\s?1\.000,00 para/)).toBeDefined();
+  });
+
   it("saldo total que passa de positivo para negativo avisa que ficaria negativo", () => {
     const state = stateOf({
       transactions: [tx("salario", "income", 100_000, "2026-09-05")],

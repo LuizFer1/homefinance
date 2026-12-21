@@ -133,8 +133,11 @@ export function DepositSheet({
     (editing !== null && monthOf(editing.occurredOn) === month ? editing.amountMinor : 0);
   const over = amount > monthAvailable;
   // O "Podemos gastar" é o do Início, da mesma função: o guardado em edição já foi
-  // descontado dele, então volta antes de descontar o valor novo (como acima).
-  const totalBefore = availableBalance(state, today) + (editing?.amountMinor ?? 0);
+  // descontado dele, então volta antes de descontar o valor novo (como acima). Com data
+  // futura ele ainda não saiu do saldo: devolvê-lo mostraria um dinheiro que não existe.
+  const totalBefore =
+    availableBalance(state, today) +
+    (editing !== null && editing.occurredOn <= today ? editing.amountMinor : 0);
   const totalAfter = totalBefore - amount;
   const emergency = actsAsEmergency(state, target);
   const goal = emergency ? emergencyTarget(state, target, today) : null;
