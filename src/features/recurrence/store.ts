@@ -657,7 +657,9 @@ export function createRecurrenceStore(session: Session): RecurrenceStore {
       };
       // Se a série não gravar, `mutate` rejeita e a materialização nem começa.
       await session.mutate("recurrences", (repo) => repo.create(series));
-      await materializeDue(today);
+      // A série já está gravada: uma falha daqui (já em `session.error`) não pode virar "não
+      // foi salvo", senão a pessoa reenvia e duplica a série. O próximo boot materializa.
+      await materializeDue(today).catch(() => undefined);
     },
 
     materializeDue,
