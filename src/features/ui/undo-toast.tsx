@@ -40,9 +40,10 @@ export function UndoToast({ text, onUndo, onLeave, onGone }: UndoToastProps) {
     const timer = setTimeout(leave, UNDO_MS);
     return () => {
       clearTimeout(timer);
-      // Um sheet que abre no meio da saída desmonta o aviso: sem avisar daqui, ele voltaria
-      // ao fechar o sheet, oferecendo desfazer o que já foi desfeito.
-      if (left.current) onGone();
+      // Um sheet que abre desmonta o aviso, e isso o encerra: sem avisar daqui, ele voltaria
+      // ao fechar o sheet com o texto de antes, oferecendo desfazer uma linha que o sheet
+      // pode ter acabado de editar (StaleRowsError) ou que já foi desfeita.
+      onGone();
     };
   }, []);
 

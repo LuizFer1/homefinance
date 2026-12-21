@@ -42,10 +42,10 @@ it("desfaz uma vez só, mesmo com dois toques, e já começa a sair", () => {
   expect(onLeave).toHaveBeenCalledOnce();
 });
 
-it("desmontado no meio da saída avisa que acabou; antes dela, não", () => {
+it("desmontado, antes ou no meio da saída, avisa que acabou", () => {
   const first = open();
   first.unmount();
-  expect(first.onGone).not.toHaveBeenCalled();
+  expect(first.onGone).toHaveBeenCalled();
   const second = open();
   fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
   second.unmount();
