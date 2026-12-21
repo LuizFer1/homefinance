@@ -64,6 +64,23 @@ describe("availableBalance · corte em hoje", () => {
     movements: [movement("M1", "R1", 5_000, "2027-01-05")],
   });
 
+  it("sem data (linha de versão antiga ou corrompida) continua descontando", () => {
+    const semData = stateOf({
+      transactions: [
+        tx("SAL", "income", 600_000, "2026-12-05"),
+        { ...tx("X", "expense", 10_000, "2026-12-01"), occurredOn: undefined as unknown as string },
+      ],
+      reserves: [reserve("R1")],
+      movements: [
+        {
+          ...movement("M1", "R1", 5_000, "2026-12-01"),
+          occurredOn: undefined as unknown as string,
+        },
+      ],
+    });
+    expect(availableBalance(semData, "2026-12-21")).toBe(585_000);
+  });
+
   it("o que tem data futura só conta no dia dele, e o de hoje já conta", () => {
     expect(availableBalance(state, "2026-12-21")).toBe(590_000);
     expect(availableBalance(state, "2027-01-04")).toBe(590_000);

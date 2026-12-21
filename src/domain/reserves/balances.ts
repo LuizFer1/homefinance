@@ -82,8 +82,10 @@ export function listAdjustments(state: AppState): BalanceAdjustment[] {
  */
 export function availableBalance(state: AppState, today: string): number {
   let saved = 0;
-  for (const m of aliveMovements(state)) if (m.occurredOn <= today) saved += m.amountMinor;
-  const happened = listTransactions(state).filter((row) => row.occurredOn <= today);
+  // `!(x > today)`, e não `x <= today`: sem data (linha antiga ou vinda do sync) a comparação
+  // dá falso nos dois sentidos, e o que já descontava antes do corte tem de continuar.
+  for (const m of aliveMovements(state)) if (!(m.occurredOn > today)) saved += m.amountMinor;
+  const happened = listTransactions(state).filter((row) => !(row.occurredOn > today));
   return totals(happened).balanceMinor - saved + adjustmentsTotal(state);
 }
 
