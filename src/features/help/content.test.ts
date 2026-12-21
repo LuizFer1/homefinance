@@ -177,7 +177,11 @@ describe("conteúdo da ajuda", () => {
     expect(all("recurrence-adjust")).not.toContain("Reajustar por percentual");
     expect(all("recurrence-adjust")).not.toContain("Reajustar série");
     expect(all("recurrence-installments")).toContain("passo Pagamento");
-    expect(all("cards-pay-invoice")).toContain("Pagar fatura");
+    expect(all("cards-pay-invoice")).toContain("Marcar como paga");
+    expect(all("cards-pay-invoice")).not.toContain("Pagar fatura");
+    expect(all("budgets-set")).toContain("Salvar limite");
+    expect(all("budgets-set")).toContain("Remover limite");
+    expect(all("start-tabs")).toContain("Quem lançou");
     expect(all("cards-pay-invoice")).toContain("desfazer o pagamento");
     expect(all("reserves-move")).toContain("Lançar também como despesa");
     expect(all("reserves-move")).toContain("Virou despesa");
