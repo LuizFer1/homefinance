@@ -115,14 +115,34 @@ export function describeHubStatus(input: HubStatusInput): string {
   return "Pareado. Ainda não sincronizou.";
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTHS_SHORT = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+];
+
 /**
- * A data da última sincronização, só quando ela não é de hoje nem de ontem. Fala deste
- * telefone com o hub, e não do outro celular: é tudo o que `lastSyncAt` sabe.
+ * A data da última sincronização, só quando ela ficou para trás: mais de 24 h desde
+ * `lastSyncAt` (e não "outro dia do calendário", que às 0h05 acusaria a de 23h50). Fala deste
+ * telefone com o hub, e não do outro celular: é tudo o que `lastSyncAt` sabe. Com o hub
+ * revogado não diz nada: o pareamento acabou, e a data viraria um alarme sem saída.
+ *
+ * "18 dez", sem "de" e sem ponto, para caber na linha; de outro ano, "18 dez 2025".
  */
-export function staleSyncDay(lastSyncAt: string | null, now: Date): string | null {
-  if (lastSyncAt === null) return null;
-  const when = lastSyncWhen(lastSyncAt, now);
-  return when === null || when.startsWith("hoje") || when.startsWith("ontem")
-    ? null
-    : when.replace(/^em /, "");
+export function staleSyncDay(lastSyncAt: string | null, now: Date, revoked = false): string | null {
+  if (lastSyncAt === null || revoked) return null;
+  const date = new Date(lastSyncAt);
+  if (Number.isNaN(date.getTime()) || now.getTime() - date.getTime() <= DAY_MS) return null;
+  const day = `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
+  return date.getFullYear() === now.getFullYear() ? day : `${day} ${date.getFullYear()}`;
 }

@@ -171,8 +171,8 @@ describe("HomePage · última sincronização", () => {
     renderHome({ transactions: [salary] });
     expect(screen.queryByTestId("stale-sync")).toBeNull();
     cleanup();
-    renderHome({ transactions: [salary] }, { staleSync: "18 set." });
-    expect(text("stale-sync")).toBe("Última sincronização: 18 set.");
+    renderHome({ transactions: [salary] }, { staleSync: "18 set" });
+    expect(text("stale-sync")).toBe("Última sincronização: 18 set");
   });
 });
 

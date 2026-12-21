@@ -111,13 +111,20 @@ describe("describeHubStatus", () => {
 });
 
 describe("staleSyncDay", () => {
-  it("só fala quando a última sincronização não é de hoje nem de ontem", () => {
-    const now = new Date(2026, 11, 21, 12, 0);
-    const at = (day: number) => new Date(2026, 11, day, 9, 0).toISOString();
+  const now = new Date(2026, 11, 21, 12, 0);
+  const at = (day: number, hour = 9) => new Date(2026, 11, day, hour, 0).toISOString();
+
+  it("só fala depois de 24 h, contadas da última sincronização", () => {
     expect(staleSyncDay(null, now)).toBeNull();
     expect(staleSyncDay(at(21), now)).toBeNull();
-    expect(staleSyncDay(at(20), now)).toBeNull();
-    expect(staleSyncDay(at(18), now)).toMatch(/^18 de dez/);
+    expect(staleSyncDay(at(20, 13), now)).toBeNull();
+    expect(staleSyncDay(at(20, 11), now)).toBe("20 dez");
+    expect(staleSyncDay(at(18), now)).toBe("18 dez");
     expect(staleSyncDay("lixo", now)).toBeNull();
+  });
+
+  it("de outro ano leva o ano; com o hub revogado, nada", () => {
+    expect(staleSyncDay(new Date(2025, 11, 31, 9).toISOString(), now)).toBe("31 dez 2025");
+    expect(staleSyncDay(at(18), now, true)).toBeNull();
   });
 });

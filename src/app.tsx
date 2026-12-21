@@ -940,7 +940,8 @@ function AppContent({
               onOpenBudgets={() => openSection("budget")}
               onOpenInvoices={() => openSection("invoices")}
               onOpenProfile={() => openSection("profile")}
-              staleSync={staleSyncDay(sync.lastSyncAt.value, new Date(`${today}T12:00:00`))}
+              // Relógio de verdade, como na tela do hub: "24 h" não se mede com o meio-dia de `today`.
+              staleSync={staleSyncDay(sync.lastSyncAt.value, new Date(), sync.revoked.value)}
             />
           )}
 
