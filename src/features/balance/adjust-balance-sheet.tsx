@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { cardDebtMinor } from "../../domain/cards/open-bills";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import { isAlive } from "../../domain/model/base";
@@ -17,8 +18,11 @@ import { signedBRL } from "../ui/money";
 import { Segmented } from "../ui/segmented";
 import { type StepContext, type StepProblem, StepSheet } from "../ui/step-sheet";
 import { TenfoldNotice } from "../ui/tenfold-notice";
+import { Toggle } from "../ui/toggle";
 
 export interface AdjustBalanceSheetProps {
+  /** Hoje em 'YYYY-MM-DD': o saldo conta só até aqui. */
+  today: string;
   /** Visão da conta ativa: o saldo e os ajustes listados são os dela. */
   state: AppState;
   /** Grava o ajuste até este saldo (com sinal). Rejeitar mantém o sheet aberto. */
@@ -53,6 +57,7 @@ const SIGN_OPTIONS = [
  */
 export function AdjustBalanceSheet({
   state,
+  today,
   onAdjust,
   onRemove,
   currentUserId = null,
@@ -63,9 +68,16 @@ export function AdjustBalanceSheet({
   const [sign, setSign] = useState<Sign>("positive");
   const [removeProblem, setRemoveProblem] = useState<string | null>(null);
 
-  const current = availableBalance(state);
+  // Ligado de saída: o saldo que o banco mostra ainda não descontou o cartão, e gravá-lo
+  // como disponível faria as compras do mês deixarem de pesar.
+  const [discountCard, setDiscountCard] = useState(true);
+
+  const current = availableBalance(state, today);
+  const cardDebt = cardDebtMinor(state, today);
   const amount = minorOf(digits);
-  const target = amount === 0 ? 0 : sign === "negative" ? -amount : amount;
+  const inAccount = amount === 0 ? 0 : sign === "negative" ? -amount : amount;
+  const discount = discountCard ? cardDebt : 0;
+  const target = inAccount - discount;
   const difference = target - current;
   const past = listAdjustments(state);
   // O autor só ajuda a entender a lista quando há mais de uma pessoa na casa: dois ajustes
@@ -107,8 +119,8 @@ export function AdjustBalanceSheet({
       return (
         <>
           <p class="text-sm text-muted text-pretty">
-            Quanto você tem hoje? O app guarda só a diferença como ajuste: ela não conta como
-            receita nem despesa.
+            Quanto há na conta hoje, sem o que está nas reservas? O app guarda só a diferença como
+            ajuste: ela não conta como receita nem despesa.
           </p>
           <div class="mt-4">
             <Segmented
@@ -139,6 +151,16 @@ export function AdjustBalanceSheet({
               Saldo zerado
             </label>
           </div>
+          {cardDebt > 0 && (
+            <div class="mt-4 rounded-2xl bg-surface-2 px-4 py-3">
+              <Toggle
+                label="Descontar o cartão a pagar"
+                hint={`${signedBRL(cardDebt)} em compras que o banco ainda não cobrou`}
+                checked={discountCard}
+                onChange={setDiscountCard}
+              />
+            </div>
+          )}
           <p class="hf-num mt-4 text-center text-[13px] text-muted">
             Saldo atual no app: {signedBRL(current)}
           </p>
@@ -185,6 +207,11 @@ export function AdjustBalanceSheet({
             Seu saldo vai de <span class="hf-num font-semibold">{signedBRL(current)}</span> para{" "}
             <span class="hf-num font-semibold">{signedBRL(target)}</span>
           </p>
+          {discount > 0 && (
+            <p data-testid="card-discount" class="hf-num mt-1 text-[13px] text-muted">
+              {signedBRL(inAccount)} na conta, menos {signedBRL(discount)} do cartão
+            </p>
+          )}
         </div>
         <TenfoldNotice previousMinor={current} nextMinor={target} />
         <p class="mt-4 flex items-start gap-2.5 rounded-2xl bg-accent-900 px-3.5 py-3 text-sm text-accent-200 text-pretty">

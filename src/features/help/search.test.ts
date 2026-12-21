@@ -39,13 +39,13 @@ describe("searchHelp", () => {
     expect(ids("restaurar itens previa")).toContain("privacy-import");
     expect(ids("restaurar arquivo json")).toContain("privacy-import");
     expect(ids("quatro degraus")).toContain("dashboard-heatmap");
-    expect(ids("outros cartoes")).toContain("cards-home-bar");
+    expect(ids("diferente do saldo do banco")).toContain("cards-home-bar");
     expect(ids("novo cartao de credito")).toContain("cards-register");
     expect(ids("reconhecido so pela cor")).toContain("cards-register");
     expect(ids("estimativa fechamento")).toContain("cards-invoices");
     expect(ids("exportar dados antes")).toContain("cards-migration");
     expect(ids("desfazer pagamento")).toContain("cards-pay-invoice");
-    expect(ids("dispensar sugestao")).toContain("start-category-suggestion");
+    expect(ids("mercado livre")).toContain("start-category-suggestion");
     expect(ids("uber trip")).toContain("start-apply-similar");
     expect(ids("formato desconhecido")).toContain("import-summary");
     expect(ids("ver resumo")).toContain("import-summary");

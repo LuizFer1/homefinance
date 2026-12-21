@@ -208,6 +208,12 @@ describe("createRecurrenceStore", () => {
     expect(await db.transactions.count()).toBe(0);
   });
 
+  it("série gravada que não materializa resolve, para o reenvio não duplicar", async () => {
+    vi.spyOn(session, "insertMissing").mockRejectedValueOnce(new Error("quota exceeded"));
+    await expect(store.createSeries(DRAFT, MENSAL, "2026-08-10")).resolves.toBeUndefined();
+    expect(await db.recurrences.count()).toBe(1);
+  });
+
   it("sessão desatualizada não revive ocorrência apagada por outra sessão (I1)", async () => {
     const seriesDraft = mensalDraft();
     // A série existe, mas ainda sem nenhuma ocorrência materializada.

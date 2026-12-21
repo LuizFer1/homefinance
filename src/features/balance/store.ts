@@ -47,7 +47,7 @@ export function createBalanceStore(session: Session): BalanceStore {
     adjust: (targetMinor, today) =>
       guarded(async () => {
         assertTarget(targetMinor);
-        const difference = targetMinor - availableBalance(session.state.value);
+        const difference = targetMinor - availableBalance(session.state.value, today);
         if (difference === 0) return null;
         const userId = session.localUserId.value;
         // A conta é carimbada pela porta de escrita (a ativa): o saldo ajustado é o

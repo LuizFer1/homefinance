@@ -10,6 +10,11 @@ export interface TransactionsStore {
   add: (draft: TransactionDraft) => Promise<Transaction>;
   edit: (id: Ulid, draft: TransactionDraft) => Promise<Transaction>;
   remove: (id: Ulid) => Promise<Transaction>;
+  /**
+   * Desfaz uma criação recém-feita. Recusa (`StaleRowsError`) se a linha mudou desde
+   * então: o "Desfazer" não pode apagar o que a outra pessoa acabou de corrigir.
+   */
+  undoAdd: (row: Transaction) => Promise<void>;
   /** Valor real de uma estimativa: grava valor e data e tira a marca. */
   confirm: (
     id: Ulid,
@@ -39,6 +44,17 @@ export function createTransactionsStore(session: Session): TransactionsStore {
       return session.mutate("transactions", (repo) => repo.update(id, semAutor));
     },
     remove: (id) => session.mutate("transactions", (repo) => repo.remove(id)),
+    async undoAdd(row) {
+      // Do estado inteiro, e não da visão: trocar de conta com o aviso no ar esconderia a
+      // linha da visão e o "Desfazer" não apagaria nada.
+      const current = session.fullState.value.transactions[row.id];
+      if (current === undefined || current.deletedAt !== null) return;
+      const { hlc } = session.clock().stamp();
+      await session.putRowsIfCurrent(
+        { transactions: [{ ...current, deletedAt: hlc, updatedAt: hlc, dirty: 1 }] },
+        { transactions: { [row.id]: row.updatedAt } },
+      );
+    },
     // `estimated: false` explícito, e não `null`: muda a linha mesmo quando o
     // valor real veio igual à estimativa, e o repositório só grava com mudança.
     confirm: (id, { amountMinor, occurredOn }) =>

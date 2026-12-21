@@ -80,10 +80,13 @@ export function listAdjustments(state: AppState): BalanceAdjustment[] {
  * receita nem despesa, então `totals`, `monthBalance`, o detalhamento, os
  * insights e a taxa de poupança seguem sem enxergá-los.
  */
-export function availableBalance(state: AppState): number {
+export function availableBalance(state: AppState, today: string): number {
   let saved = 0;
-  for (const m of aliveMovements(state)) saved += m.amountMinor;
-  return totals(listTransactions(state)).balanceMinor - saved + adjustmentsTotal(state);
+  // `!(x > today)`, e não `x <= today`: sem data (linha antiga ou vinda do sync) a comparação
+  // dá falso nos dois sentidos, e o que já descontava antes do corte tem de continuar.
+  for (const m of aliveMovements(state)) if (!(m.occurredOn > today)) saved += m.amountMinor;
+  const happened = listTransactions(state).filter((row) => !(row.occurredOn > today));
+  return totals(happened).balanceMinor - saved + adjustmentsTotal(state);
 }
 
 /**

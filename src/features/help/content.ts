@@ -184,14 +184,14 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como lanço minha primeira despesa ou receita?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Nas abas Início e Resumo, toque no botão **+** (**Lançamento**) no canto da tela; no Início ainda vazio, o botão do meio é **Primeiro lançamento**. Escolha **Despesa** ou **Receita** e digite o valor no teclado do app. O lançamento é feito em etapas: dados, categoria, pagamento (com a data) e, na criação, se ele se repete. Categoria e pagamento são opcionais.",
-      "O lançamento entra na lista do mês e nos totais assim que você salva. Para corrigir, toque nele na lista.",
+      "Nas abas Início e Resumo, toque no botão **+** (**Lançamento**) no canto da tela; no Início ainda vazio, o botão do meio é **Primeiro lançamento**. Escolha **Despesa** ou **Receita** e digite o valor no teclado do app. Escolha a categoria e toque em **Salvar despesa** (ou **Salvar receita**). A descrição é opcional quando há categoria: vazia, o lançamento leva o nome dela. Pagamento, data, parcelas e repetição já vêm respondidos em linhas; toque numa para mudar.",
+      "Ao escolher a categoria, uma frase diz para onde vai o gasto: quanto resta do limite dela no mês ou, sem limite, quanto ela soma com esta compra. Depois de salvar, **Desfazer** aparece por alguns segundos; para corrigir mais tarde, toque no lançamento na lista.",
     ],
   },
   "start-tabs": {
     question: "Para que serve cada aba?",
     answer: [
-      "**Início** mostra o **Saldo total**, o que falta confirmar e a lista de lançamentos, com busca e filtros. **Resumo** mostra como o mês está indo, para onde o dinheiro foi e o que vem pela frente. **Reservas** guarda a reserva de emergência e as caixinhas. **Ajustes** reúne cadastros, limites, aparência, sincronização e esta ajuda.",
+      "**Início** mostra quanto vocês **podem gastar** (já sem as compras no cartão), quanto gastaram no mês e as maiores categorias, o que falta confirmar e a lista de lançamentos, com busca e filtros. **Resumo** mostra como o mês está indo, para onde o dinheiro foi e o que vem pela frente. **Reservas** guarda a reserva de emergência e as caixinhas. **Ajustes** reúne cadastros, limites, aparência, sincronização e esta ajuda.",
       "Na conta comercial aparece também a aba **Negócio**, com os bens, as dívidas e o que o negócio tem. Você pode arrastar para o lado para trocar de aba.",
     ],
   },
@@ -343,7 +343,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como deixo um lançamento fora dos totais?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Escolha **Não mostrar** em **Entra nos totais** (em **Mais opções**) no lançamento. Ele passa a aparecer como **Oculto** e continua na lista, mas fica fora de saldo, gráficos e relatórios.",
+      "Escolha **Não mostrar** em **Entra nos totais** no lançamento (na edição, em **Mais opções**). Ele passa a aparecer como **Oculto** e continua na lista, mas fica fora de saldo, gráficos e relatórios.",
       "Para voltar a contar, edite o lançamento e escolha **Sim**.",
     ],
   },
@@ -358,8 +358,8 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "O app sugere a categoria quando eu lanço algo?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Sim, enquanto você não escolheu categoria. Ao digitar a descrição, o app procura no seu histórico um lançamento do mesmo tipo (despesa ou receita) com a mesma descrição, sem contar acento, caixa, pontuação e números. Se não achar, tenta pela primeira palavra, desde que tenha ao menos três letras. A sugestão aparece como Sugestão: e o nome da categoria.",
-      "Toque em **Usar** para escolher essa categoria, ou no X (**Dispensar sugestão**) para ignorá-la. O app nunca grava a categoria sozinho: sem o seu toque, o lançamento fica sem categoria. Ao editar um lançamento que já tem categoria, nada é sugerido.",
+      "Sim, enquanto você não escolheu categoria. Ao digitar a descrição, o app procura no seu histórico um lançamento do mesmo tipo (despesa ou receita) com a mesma descrição, sem contar acento, caixa, pontuação e números. Se não achar, tenta pela primeira palavra, desde que tenha ao menos três letras. Quando a descrição inteira já foi usada, a categoria vem marcada. Quando só a primeira palavra coincide, ela vem em primeiro na lista, sem marcar: Mercado Livre não é o mesmo que Mercado.",
+      "Para trocar, toque em outra categoria ou em **Todas**. Lançamento que já existe nunca muda sozinho: na edição, a sugestão só vale com o seu toque em **Usar**.",
     ],
   },
   "start-apply-similar": {
@@ -398,16 +398,16 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Onde vejo a fatura do cartão?",
     link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
-      "Em Ajustes, em Cadastros, abra **Faturas** (ou toque no mesmo nome na barra do mês, na aba Início, quando há gasto no cartão). Cada cartão completo lista a fatura aberta e as anteriores, com as datas de fechamento e vencimento. Toque numa fatura para ver as compras dela.",
+      "Em Ajustes, em Cadastros, abra **Faturas** (ou toque em **Já descontados**, na aba Início, quando há cartão a pagar). Cada cartão completo lista a fatura aberta e as anteriores, com as datas de fechamento e vencimento. Toque numa fatura para ver as compras dela.",
       "A fatura aberta, que ainda não fechou, é só uma estimativa: leva um til (~) e o aviso **Estimativa, pode mudar até o fechamento**, porque cada compra nova a altera e ela ainda não é o valor que o banco fecha. Faturas anteriores só aparecem se tiveram compra. A fatura é calculada dos seus lançamentos; transferências e lançamentos ocultos ficam fora.",
     ],
   },
   "cards-home-bar": {
-    question: "O que é a barra colorida do mês na aba Início?",
+    question: "Por que o Podemos gastar é diferente do saldo do banco?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Quando o mês tem despesa no cartão de crédito, a barra do mês passa a ter um segmento por cartão, na cor escolhida para ele. O que não foi no cartão segue na cor de despesa. Abaixo da barra, uma legenda traz o nome e o valor de cada cartão, porque a cor sozinha pode confundir.",
-      "A barra mostra até cinco segmentos: se houver mais cartões com gasto, os menores se juntam em Outros cartões. O valor é o gasto no mês pela data da compra, não pelo vencimento da fatura, e já está dentro do total de despesas: não é uma soma a mais.",
+      "Porque a compra no cartão sai do **Podemos gastar** no dia em que você a faz, e o banco só cobra na fatura. A linha **Já descontados** diz quanto é essa diferença: a fatura aberta e a fechada que ainda não venceu, sem as que você marcou como pagas. Pagar a fatura não muda o **Podemos gastar**. O que está nas reservas também não entra nele.",
+      "Lançamento com data futura só conta no dia dele: até lá fica em **Ainda vem**. Se o número não bater, toque em **Ajustar saldo** e digite o que há na conta; com cartão a pagar, deixe ligado **Descontar o cartão a pagar**.",
     ],
   },
   "cards-migration": {

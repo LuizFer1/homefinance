@@ -96,6 +96,26 @@ describe("DashboardPage", () => {
     expect(screen.queryByText("Dashboard")).toBeNull();
   });
 
+  it("Quem lançou só aparece com mais de um autor, e nunca na conta comercial", () => {
+    const users = {
+      A: { ...ALIVE, id: "A", name: "Ana", color: "teal" as const, avatar: null },
+      B: { ...ALIVE, id: "B", name: "Bruno", color: "rose" as const, avatar: null },
+    };
+    const state = { ...stateWith(), users };
+    const items = [record({ id: "a", userId: "A" }), record({ id: "b", userId: "B" })];
+    const block = () => screen.queryByRole("region", { name: "Quem lançou" });
+
+    const { rerender } = render(<DashboardPage items={items} state={state} today={TODAY} />);
+    expect(block()?.textContent).toContain("Ana");
+    rerender(<DashboardPage items={items.slice(0, 1)} state={state} today={TODAY} />);
+    expect(block()).toBeNull();
+    rerender(<DashboardPage items={items} state={state} today={TODAY} business />);
+    expect(block()).toBeNull(); // "Sem autor" não conta como segundo autor.
+    const orphan = [items[0], record({ id: "c", userId: null })].filter((row) => row !== undefined);
+    rerender(<DashboardPage items={orphan} state={state} today={TODAY} />);
+    expect(block()).toBeNull();
+  });
+
   it("organiza a tela em três blocos, e o terceiro só existe com algo a caminho", () => {
     render(<DashboardPage items={[record({ id: "a" })]} state={stateWith()} today={TODAY} />);
 

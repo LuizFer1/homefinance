@@ -107,9 +107,9 @@ describe("conteúdo da ajuda", () => {
     expect(steps(copy?.variants?.android)).toContain("algumas vezes");
   });
 
-  it("o tema das abas descreve o Saldo total e a aba Negócio", () => {
+  it("o tema das abas descreve o Podemos gastar e a aba Negócio", () => {
     const text = plainText((HELP_TEXT_PT["start-tabs"]?.answer ?? []).join(" "));
-    expect(text).toContain("Início mostra o Saldo total");
+    expect(text).toContain("Início mostra quanto vocês podem gastar");
     expect(text).not.toContain("saldo do mês");
     expect(text).toContain("aba Negócio");
   });

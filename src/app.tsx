@@ -18,9 +18,11 @@ import {
   listCategories,
   listPaymentMethods,
   listTransactions,
+  resolveCategoryName,
 } from "./domain/projections/selectors";
 import { canEditFollowing, planSeriesEdit } from "./domain/recurrence/edit-plan";
 import { recoveryCandidates } from "./domain/recurrence/recovery";
+import { withDefaultDescription } from "./domain/transactions/default-description";
 import { findSimilar, type SimilarQuery } from "./domain/transactions/similar";
 import { AssetSheet } from "./features/assets/asset-sheet";
 import type { AssetsStore } from "./features/assets/store";
@@ -70,8 +72,10 @@ import { WithdrawSheet } from "./features/reserves/withdraw-sheet";
 import { ignoreHandled, type Session } from "./features/session/session";
 import { SettingsPage, type SettingsSection } from "./features/settings/settings-page";
 import { HubPage } from "./features/sync/hub-page";
+import { staleSyncDay } from "./features/sync/status";
 import type { SyncStore } from "./features/sync/store";
 import { installmentFor } from "./features/transactions/installment-label";
+import { QuickEntry } from "./features/transactions/quick-entry";
 import type { EditScope } from "./features/transactions/series-scope-choice";
 import { SimilarSheet } from "./features/transactions/similar-sheet";
 import type { TransactionsStore } from "./features/transactions/store";
@@ -80,6 +84,8 @@ import { UncategorizedSheet } from "./features/transactions/uncategorized-sheet"
 import { Fab } from "./features/ui/fab";
 import { humanError, knownError, stripUrls } from "./features/ui/human-error";
 import { Modal } from "./features/ui/modal";
+import { brl } from "./features/ui/money";
+import { UndoToast } from "./features/ui/undo-toast";
 import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
 import { useAnchorOutOfSight, useScrolled } from "./features/ui/use-scrolled";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
@@ -136,6 +142,8 @@ export interface AppProps {
 }
 
 const SHELL = "hf-backdrop min-h-dvh text-fg";
+/** Passa do fim do destaque da linha recém-salva (`.hf-fresh`, 900 ms) com folga. */
+const FRESH_MS = 1_500;
 
 /**
  * Navegação sem router.
@@ -265,6 +273,29 @@ function AppContent({
   const [composing, setComposing] = useState<TransactionKind | null>(null);
   // "Cadastrar salário" do Resumo abre o lançamento já como receita que se repete.
   const [composeRepeats, setComposeRepeats] = useState(false);
+  // Rascunho que saiu do lançamento rápido por "Outra frequência"; abre o assistente.
+  const [advancedDraft, setAdvancedDraft] = useState<TransactionDraft | null>(null);
+  // Última gravação do lançamento rápido, para o aviso com "Desfazer".
+  // Guarda o que gravou, e não o texto pronto: "Ocultar valores" com o aviso no ar tem de
+  // mascarar o valor, e o nome da categoria segue o cadastro.
+  const [saved, setSaved] = useState<{
+    amountMinor: number;
+    categoryId: Ulid | null;
+    /** Série: "todo mês" ou "em Nx". `null` é lançamento avulso. */
+    what: string | null;
+    row: Transaction | null;
+    key: number;
+    /** O aviso já está saindo: o FAB desce junto, e não depois. */
+    leaving?: boolean;
+  } | null>(null);
+  // Lançamento que acaba de entrar na lista. Vive menos que `saved`: preso ao aviso, trocar de
+  // aba ou filtrar nesses segundos remontaria a linha e repetiria o destaque.
+  const [freshId, setFreshId] = useState<Ulid | null>(null);
+  useEffect(() => {
+    if (freshId === null) return;
+    const timer = setTimeout(() => setFreshId(null), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [freshId]);
   const [screen, setScreen] = useState<ScreenId>("inicio");
   const [section, setSection] = useState<SettingsSection | null>(null);
   const [importing, setImporting] = useState(false);
@@ -468,6 +499,10 @@ function AppContent({
   // (`editing` nulo) ou para editar. Dois estados independentes permitiriam
   // abrir os dois ao mesmo tempo.
   const modalOpen = composing !== null || editing !== null;
+  // Criar é uma tela só; o assistente fica para editar, para "Cadastrar salário" (que já
+  // nasce como repetição) e para "Outra frequência".
+  const quickOpen =
+    composing !== null && editing === null && !composeRepeats && advancedDraft === null;
   const keyboardOpen = useKeyboardOpen();
   const scrolled = useScrolled();
   // No Início o FAB só entra quando o "+" da linha de Lançamentos não está inteiro à vista (#161).
@@ -564,6 +599,7 @@ function AppContent({
   function closeModal() {
     setComposing(null);
     setComposeRepeats(false);
+    setAdvancedDraft(null);
     setEditing(null);
   }
 
@@ -605,7 +641,10 @@ function AppContent({
     const edited: Promise<unknown> =
       scope === "following"
         ? recurrence.editFollowing(editedId, draft)
-        : store.edit(editedId, draft);
+        : store.edit(
+            editedId,
+            editing.recurrenceId === null ? withDefaultDescription(state, editing, draft) : draft,
+          );
     if (reclassified === null) {
       void edited.catch(ignoreHandled);
     } else {
@@ -622,6 +661,27 @@ function AppContent({
           if (findSimilar(session.state.value, query).length > 0) setSimilar(query);
         })
         .catch(ignoreHandled);
+    }
+    closeModal();
+  }
+
+  /** Espera gravar para fechar: o aviso com "Desfazer" só existe depois da confirmação. */
+  async function handleQuick(draft: TransactionDraft, rule: RecurrenceRule | null) {
+    const key = (saved?.key ?? 0) + 1;
+    if (rule !== null) {
+      await recurrence.createSeries(draft, rule, today);
+      const what = rule.installments ? `em ${rule.installments}x` : "todo mês";
+      setSaved({ amountMinor: draft.amountMinor, categoryId: null, what, row: null, key });
+    } else {
+      const row = await store.add(draft);
+      setFreshId(row.id);
+      setSaved({
+        amountMinor: row.amountMinor,
+        categoryId: row.categoryId,
+        what: null,
+        row,
+        key,
+      });
     }
     closeModal();
   }
@@ -867,6 +927,8 @@ function AppContent({
               items={items}
               state={state}
               profile={profile}
+              freshId={freshId}
+              live={booted}
               today={today}
               hour={hour}
               onCompose={setComposing}
@@ -878,6 +940,8 @@ function AppContent({
               onOpenBudgets={() => openSection("budget")}
               onOpenInvoices={() => openSection("invoices")}
               onOpenProfile={() => openSection("profile")}
+              // Relógio de verdade, como na tela do hub: "24 h" não se mede com o meio-dia de `today`.
+              staleSync={staleSyncDay(sync.lastSyncAt.value, new Date(), sync.revoked.value)}
             />
           )}
 
@@ -1029,6 +1093,42 @@ function AppContent({
         </div>
       </nav>
 
+      {/* Acima da barra de abas; o FAB sobe uma linha enquanto ele está no ar, para o
+          segundo gasto seguido não esperar o aviso sumir. `z-[9]`: abaixo da barra (z-10), é de
+          trás dela que ele sobe e é para lá que volta. */}
+      {/* A região fica sempre montada e o aviso entra nela depois: é a inserção numa região
+          que já existia que o leitor de tela anuncia. */}
+      <div
+        role="status"
+        class="pointer-events-none fixed inset-x-0 z-[9] bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+0.75rem)]"
+      >
+        {saved !== null && !anySheetOpen && (
+          <div class="mx-auto w-full max-w-md px-5">
+            <UndoToast
+              key={saved.key}
+              text={
+                saved.what === null
+                  ? `${brl(saved.amountMinor)} em ${resolveCategoryName(state, saved.categoryId)}`
+                  : `${brl(saved.amountMinor)} ${saved.what}`
+              }
+              onUndo={
+                saved.row === null
+                  ? undefined
+                  : () => {
+                      const { row } = saved;
+                      if (row !== null) void store.undoAdd(row).catch(ignoreHandled);
+                    }
+              }
+              // Pela `key`: o fim do aviso anterior não pode levar embora o que veio depois.
+              onLeave={() =>
+                setSaved((now) => (now?.key === saved.key ? { ...now, leaving: true } : now))
+              }
+              onGone={() => setSaved((now) => (now?.key === saved.key ? null : now))}
+            />
+          </div>
+        )}
+      </div>
+
       {/*
         FAB: no Resumo, e no Início só quando o "+" da linha de Lançamentos
         não está inteiro à vista (abaixo da barra de abas ou rolado para cima); nunca sobre um sheet, o teclado ou a tela de
@@ -1043,7 +1143,10 @@ function AppContent({
         !screenFailed &&
         !keyboardOpen &&
         !anySheetOpen && (
-          <div class="pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]">
+          <div
+            data-up={saved !== null && saved.leaving !== true ? "true" : undefined}
+            class="hf-lift pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]"
+          >
             <div class="mx-auto flex w-full max-w-md justify-end px-5">
               <div class="pointer-events-auto">
                 <Fab
@@ -1093,7 +1196,22 @@ function AppContent({
           props. Um `useEffect` de reset rodaria depois do DOM ficar consultável
           e sobrescreveria o que o usuário já digitou.
         */}
-        {modalOpen && (
+        {quickOpen && composing !== null && (
+          <QuickEntry
+            state={state}
+            today={today}
+            userId={session.localUserId.value}
+            initialKind={composing}
+            categories={categories}
+            paymentMethods={pickableMethods}
+            onSubmit={handleQuick}
+            onAdvanced={setAdvancedDraft}
+            onCreateCategory={registry.addCategory}
+            onCreateCard={registry.addPaymentMethod}
+            onClose={closeModal}
+          />
+        )}
+        {modalOpen && !quickOpen && (
           <TransactionWizard
             key={editing?.id ?? "novo"}
             editing={editing}
@@ -1113,6 +1231,7 @@ function AppContent({
             today={today}
             initialKind={composing ?? undefined}
             initialRepeats={composeRepeats}
+            initialDraft={advancedDraft ?? undefined}
             categories={categories}
             paymentMethods={pickableMethods}
             onCreateCard={registry.addPaymentMethod}
@@ -1196,6 +1315,7 @@ function AppContent({
         {adjustingBalance && (
           <AdjustBalanceSheet
             state={state}
+            today={today}
             onAdjust={(target) => balance.adjust(target, today)}
             onRemove={balance.remove}
             currentUserId={profile?.id ?? null}
