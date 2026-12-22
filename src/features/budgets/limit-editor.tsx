@@ -118,11 +118,12 @@ export function LimitEditor({
         event.stopPropagation();
         onClose();
       }}
-      // Com limite vigente sobra a altura do aviso embaixo: ele surge à vista, sem rolar a página.
+      // Com limite vigente sobra embaixo a altura do aviso e a de uma linha a
+      // mais na frase: ele surge à vista, sem rolar a página.
       class={`hf-disclose scroll-mt-4 pt-3 text-center ${
         currentMinor === null
           ? "scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]"
-          : "scroll-mb-[calc(9.5rem+env(safe-area-inset-bottom))]"
+          : "scroll-mb-[calc(11rem+env(safe-area-inset-bottom))]"
       }`}
     >
       <p aria-hidden="true" class={LABEL}>
