@@ -1,77 +1,17 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { isCreditCard } from "../../domain/cards/card";
 import { normalizeDescription } from "../../domain/import/suggest-category";
 import type { AppState } from "../../domain/model/app-state";
-import type { Transaction, TransactionKind } from "../../domain/model/transaction";
+import type { Transaction } from "../../domain/model/transaction";
 import {
   filterTransactions,
   hasFilters,
-  NO_FILTERS,
-  NONE,
   type TransactionFilters,
 } from "../../domain/projections/filter";
-import {
-  findUser,
-  listCategories,
-  listCategoriesFor,
-  listPaymentMethods,
-  resolveCategoryName,
-  resolvePaymentMethodName,
-  totals,
-} from "../../domain/projections/selectors";
+import { totals } from "../../domain/projections/selectors";
 import { Icon } from "../icons/icon";
-import { Avatar } from "../profile/avatar-view";
 import { Button } from "../ui/button";
-import { chipClass } from "../ui/chip";
-import { LABEL } from "../ui/field";
-import { FooterBack, Modal, SheetFooter, SheetHeader } from "../ui/modal";
 import { brl, signedBRL } from "../ui/money";
-import { Progress } from "../ui/progress";
-import { Segmented } from "../ui/segmented";
-import { useSwipeNav } from "../ui/use-swipe-nav";
-import { MethodRow } from "./choice-tiles";
-import { CircleTile } from "./pick-parts";
-
-type KindChoice = "all" | "expense" | "income";
-
-const KIND_OPTIONS = [
-  { value: "all", label: "Todos" },
-  { value: "expense", label: "Despesas" },
-  { value: "income", label: "Receitas" },
-] as const;
-
-/** Chips do recorte ativo, na ordem em que o usuário pensa neles. */
-function chipsOf(
-  filters: TransactionFilters,
-  state: AppState,
-): { key: keyof TransactionFilters; label: string }[] {
-  const chips: { key: keyof TransactionFilters; label: string }[] = [];
-  if (filters.kind !== null) {
-    chips.push({ key: "kind", label: filters.kind === "income" ? "Receitas" : "Despesas" });
-  }
-  if (filters.categoryId !== null) {
-    chips.push({
-      key: "categoryId",
-      label:
-        filters.categoryId === NONE
-          ? "Sem categoria"
-          : resolveCategoryName(state, filters.categoryId),
-    });
-  }
-  if (filters.paymentMethodId !== null) {
-    chips.push({
-      key: "paymentMethodId",
-      label:
-        filters.paymentMethodId === NONE
-          ? "Sem forma de pagamento"
-          : resolvePaymentMethodName(state, filters.paymentMethodId),
-    });
-  }
-  if (filters.userId !== null) {
-    chips.push({ key: "userId", label: findUser(state, filters.userId)?.name ?? "Autor removido" });
-  }
-  return chips;
-}
+import { FilterRow } from "./filter-row";
 
 function activeCount(filters: TransactionFilters): number {
   return (
@@ -79,347 +19,6 @@ function activeCount(filters: TransactionFilters): number {
     Number(filters.categoryId !== null) +
     Number(filters.paymentMethodId !== null) +
     Number(filters.userId !== null)
-  );
-}
-
-const STEPS = ["Tipo", "Categoria", "Pagamento"] as const;
-type Step = (typeof STEPS)[number];
-
-/** Indicador de rádio de 22px, o mesmo do `MethodRow`. */
-function RadioDot({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      class="size-[22px] shrink-0 rounded-full"
-      style={{
-        boxShadow: checked
-          ? "inset 0 0 0 2px var(--color-accent), inset 0 0 0 6px var(--color-surface), inset 0 0 0 11px var(--color-accent)"
-          : "inset 0 0 0 2px var(--color-muted)",
-      }}
-    />
-  );
-}
-
-/**
- * Linha de categoria do filtro: círculo de 36px, nome e rádio à direita.
- *
- * Local porque o `MethodRow` tem tile de raio 12 (formas de pagamento) e a
- * prancha pede círculo aqui. Segue como linha plana, sem card.
- */
-function CategoryRow({
-  name,
-  icon,
-  color,
-  checked,
-  first,
-  onSelect,
-}: {
-  name: string;
-  icon: string;
-  color: string | null;
-  checked: boolean;
-  first?: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <label
-      class={`flex min-h-14 cursor-pointer items-center gap-3 py-2
-        has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2
-        has-[:focus-visible]:outline-accent ${first ? "" : "border-t border-divider"}`}
-    >
-      <input
-        type="radio"
-        name="filter-category"
-        value={name}
-        checked={checked}
-        onChange={onSelect}
-        class="sr-only"
-      />
-      <CircleTile icon={icon} color={color} size={36} />
-      <span
-        class={`min-w-0 flex-1 truncate text-[15px] font-medium ${color === null ? "text-muted" : ""}`}
-      >
-        {name}
-      </span>
-      <RadioDot checked={checked} />
-    </label>
-  );
-}
-
-export interface FilterSheetProps {
-  state: AppState;
-  /** Todos os lançamentos, para o botão final dizer quantos o recorte mostraria. */
-  items: Transaction[];
-  filters: TransactionFilters;
-  onChange: (filters: TransactionFilters) => void;
-  onClose: () => void;
-}
-
-/**
- * Folha de filtros em três etapas (Tipo, Categoria, Pagamento), com barra de
- * progresso, Voltar/Continuar e arraste lateral. Edita um rascunho: o recorte só
- * muda no botão final, "Ver N lançamentos".
- */
-export function FilterSheet({ state, items, filters, onChange, onClose }: FilterSheetProps) {
-  const [draft, setDraft] = useState(filters);
-  const [step, setStep] = useState<Step>("Tipo");
-  const [dir, setDir] = useState<"next" | "back">("next");
-
-  const users = Object.values(state.users).filter((user) => user.deletedAt === null);
-  const index = STEPS.indexOf(step);
-  const last = index === STEPS.length - 1;
-
-  // Categoria que sobe ao topo: a do recorte aplicado ao abrir e, a cada vez que a etapa é
-  // aberta, a que estiver marcada no rascunho. Congelada enquanto a etapa está na tela, para a
-  // linha não pular sob o dedo a cada toque.
-  const [raisedId, setRaisedId] = useState(filters.categoryId);
-
-  function goTo(next: Step) {
-    setDir(STEPS.indexOf(next) < index ? "back" : "next");
-    if (next === "Categoria") setRaisedId(draft.categoryId);
-    setStep(next);
-  }
-
-  const swipe = useSwipeNav({ screens: STEPS, screen: step, enabled: true, onChange: goTo });
-  // O arraste do app inteiro mora no <main>, que contém este sheet: sem parar a
-  // propagação, arrastar o filtro trocaria de aba por baixo do modal.
-  const stop = (handler: (event: PointerEvent) => void) => (event: PointerEvent) => {
-    event.stopPropagation();
-    handler(event);
-  };
-
-  // Só as categorias que servem ao tipo escolhido: com "Despesas", "Salário" não tem o que
-  // filtrar. "Ambos" serve aos dois lados. Trocar de tipo solta a categoria que deixou de servir
-  // (`pickKind`), então a escolhida nunca some da lista.
-  const categories =
-    draft.kind === null ? listCategories(state) : listCategoriesFor(state, draft.kind);
-  // A categoria marcada sobe para o topo: com "Saúde" no meio de 13, a primeira tela não
-  // mostrava o rádio marcado (`raisedId` só muda ao entrar na etapa).
-  const raised = categories.find((category) => category.id === raisedId);
-  const otherCategories = categories.filter((category) => category.id !== raised?.id);
-  const methods = listPaymentMethods(state);
-  const kind: KindChoice = draft.kind ?? "all";
-  const matches = filterTransactions(items, draft, state).length;
-  const clear = () => setDraft({ ...NO_FILTERS, query: filters.query });
-  const pickKind = (next: TransactionKind | null) => {
-    const current = draft.categoryId === null ? undefined : state.categories[draft.categoryId];
-    const stillServes =
-      current === undefined || next === null || current.kind === "both" || current.kind === next;
-    setDraft({ ...draft, kind: next, categoryId: stillServes ? draft.categoryId : null });
-  };
-  const apply = () => {
-    onChange(draft);
-    onClose();
-  };
-
-  return (
-    <div class="flex flex-col">
-      <SheetHeader title="Filtros" onClose={onClose} />
-      {/* Sem subtítulo: o nome da etapa mora só no aria-label do Progress, como nos outros sheets (#179, TRV-5). */}
-      <div class="-mt-1 flex items-center justify-end gap-3">
-        {/* Limpar saiu do rodapé: ali o lugar é do "Ver N lançamentos" e do "Continuar". */}
-        <button
-          type="button"
-          disabled={activeCount(draft) === 0}
-          onClick={clear}
-          class="hf-press -my-2 inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-accent-300 disabled:text-muted/60"
-        >
-          Limpar
-        </button>
-      </div>
-
-      <div class="mt-3">
-        <Progress
-          steps={STEPS}
-          current={index}
-          maxReachable={STEPS.length - 1}
-          onGo={(i) => goTo(STEPS[i] ?? step)}
-          aside={
-            <>
-              <button
-                type="button"
-                aria-label="Etapa anterior"
-                disabled={index === 0}
-                onClick={() => goTo(STEPS[index - 1] ?? step)}
-                class="hf-press grid size-9 place-items-center rounded-full text-muted enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-              >
-                <Icon name="caret-left" size={18} />
-              </button>
-              <button
-                type="button"
-                aria-label="Próxima etapa"
-                disabled={last}
-                onClick={() => goTo(STEPS[index + 1] ?? step)}
-                class="hf-press grid size-9 place-items-center rounded-full text-muted enabled:hover:bg-fg/[0.05] disabled:opacity-30"
-              >
-                <Icon name="caret-right" size={18} />
-              </button>
-            </>
-          }
-        />
-      </div>
-
-      <div
-        class="touch-pan-y"
-        onPointerDown={stop(swipe.onPointerDown)}
-        onPointerMove={stop(swipe.onPointerMove)}
-        onPointerUp={stop(swipe.onPointerUp)}
-        onPointerCancel={stop(swipe.onPointerCancel)}
-        data-swiping={swipe["data-swiping"]}
-        style={swipe.style}
-      >
-        <div key={step} data-dir={dir} class="hf-step mt-4">
-          {step === "Tipo" && (
-            <>
-              <fieldset>
-                <legend class={LABEL}>Tipo</legend>
-                <Segmented
-                  name="filter-kind"
-                  legend="Tipo"
-                  class="mt-2"
-                  options={KIND_OPTIONS}
-                  value={kind}
-                  onChange={(value) => pickKind(value === "all" ? null : value)}
-                />
-              </fieldset>
-
-              {users.length > 1 && (
-                <fieldset class="mt-5">
-                  <legend class={LABEL}>Quem lançou</legend>
-                  <div class="mt-2 flex flex-wrap gap-2">
-                    <label class={chipClass(draft.userId === null)}>
-                      <input
-                        type="radio"
-                        name="filter-author"
-                        value=""
-                        checked={draft.userId === null}
-                        onChange={() => setDraft({ ...draft, userId: null })}
-                        class="sr-only"
-                      />
-                      {draft.userId === null && <Icon name="check" size={14} />}
-                      Todos
-                    </label>
-                    {users.map((user) => (
-                      <label key={user.id} class={`${chipClass(draft.userId === user.id)} pl-2`}>
-                        <input
-                          type="radio"
-                          name="filter-author"
-                          value={user.id}
-                          checked={draft.userId === user.id}
-                          onChange={() => setDraft({ ...draft, userId: user.id })}
-                          class="sr-only"
-                        />
-                        <Avatar
-                          name={user.name}
-                          color={user.color}
-                          avatar={user.avatar}
-                          size={24}
-                        />
-                        {user.name}
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-            </>
-          )}
-
-          {step === "Categoria" && (
-            <fieldset>
-              <legend class="sr-only">Categoria</legend>
-              {raised !== undefined && (
-                <CategoryRow
-                  first
-                  name={raised.name}
-                  icon={raised.icon}
-                  color={raised.color}
-                  checked={draft.categoryId === raised.id}
-                  onSelect={() => setDraft({ ...draft, categoryId: raised.id })}
-                />
-              )}
-              <CategoryRow
-                first={raised === undefined}
-                name="Todas"
-                icon="tag"
-                color={null}
-                checked={draft.categoryId === null}
-                onSelect={() => setDraft({ ...draft, categoryId: null })}
-              />
-              <CategoryRow
-                name="Sem categoria"
-                icon="prohibit"
-                color={null}
-                checked={draft.categoryId === NONE}
-                onSelect={() => setDraft({ ...draft, categoryId: NONE })}
-              />
-              {otherCategories.map((category) => (
-                <CategoryRow
-                  key={category.id}
-                  name={category.name}
-                  icon={category.icon}
-                  color={category.color}
-                  checked={draft.categoryId === category.id}
-                  onSelect={() => setDraft({ ...draft, categoryId: category.id })}
-                />
-              ))}
-            </fieldset>
-          )}
-
-          {step === "Pagamento" && (
-            <fieldset>
-              <legend class="sr-only">Forma de pagamento</legend>
-              <MethodRow
-                first
-                group="filter-payment"
-                name="Todas"
-                icon="wallet"
-                color={null}
-                checked={draft.paymentMethodId === null}
-                onSelect={() => setDraft({ ...draft, paymentMethodId: null })}
-              />
-              <MethodRow
-                group="filter-payment"
-                name="Sem forma de pagamento"
-                icon="prohibit"
-                color={null}
-                checked={draft.paymentMethodId === NONE}
-                onSelect={() => setDraft({ ...draft, paymentMethodId: NONE })}
-              />
-              {methods.map((method) => (
-                <MethodRow
-                  key={method.id}
-                  group="filter-payment"
-                  name={method.name}
-                  icon={method.icon}
-                  color={method.color}
-                  credit={isCreditCard(method)}
-                  checked={draft.paymentMethodId === method.id}
-                  onSelect={() => setDraft({ ...draft, paymentMethodId: method.id })}
-                />
-              ))}
-            </fieldset>
-          )}
-        </div>
-      </div>
-
-      {/*
-        `key` distintas nos botões: sem elas o Preact reaproveita o nó e o clique
-        em "Continuar" já cai no handler do botão final.
-      */}
-      <SheetFooter>
-        {last ? (
-          <FooterBack key="voltar" compact onClick={() => goTo(STEPS[index - 1] ?? step)} />
-        ) : (
-          <Button key="avancar" variant="secondary" onClick={() => goTo(STEPS[index + 1] ?? step)}>
-            Continuar
-          </Button>
-        )}
-        {/* "Ver N" em toda etapa: filtrar só por tipo custava três etapas. */}
-        <Button key="ver" class="flex-1" onClick={apply}>
-          {`Ver ${matches} ${matches === 1 ? "lançamento" : "lançamentos"}`}
-        </Button>
-      </SheetFooter>
-    </div>
   );
 }
 
@@ -434,8 +33,6 @@ export interface FilterBarProps {
   listed?: number;
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
-  sheetOpen: boolean;
-  onSheetOpen: (open: boolean) => void;
   /** Abre a importação de PDF. Sem ele, o ícone ao lado de Filtros não aparece. */
   onImport?: () => void;
   /**
@@ -451,8 +48,8 @@ const ROUND_BUTTON =
   "hf-press inline-flex size-11 shrink-0 items-center justify-center rounded-full";
 
 /**
- * Título "Lançamentos", ícones de importar e de buscar, botão Filtros e os chips do recorte
- * ativo. A busca fica recolhida na lupa: o campo de largura inteira ocupava uma linha da
+ * Título "Lançamentos", ícones de importar e de buscar, botão Filtros e, aberta, a fileira
+ * deles. A busca fica recolhida na lupa: o campo de largura inteira ocupava uma linha da
  * primeira dobra e só abre quando a pessoa quer buscar (#161).
  */
 export function FilterBar({
@@ -460,8 +57,6 @@ export function FilterBar({
   items,
   filters,
   onChange,
-  sheetOpen,
-  onSheetOpen,
   onImport,
   onCompose,
   listed,
@@ -473,8 +68,17 @@ export function FilterBar({
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
-  const chips = chipsOf(filters, state);
   const count = activeCount(filters);
+  // Sem filtro a fileira nasce recolhida (a primeira dobra é do primeiro lançamento, #161); com
+  // filtro fica à vista, porque é ela que diz qual é o recorte.
+  const [rowOpen, setRowOpen] = useState(false);
+  const rowShown = rowOpen || count > 0;
+  // Aberta por um filtro, continua aberta quando ele sai, também pelo "Limpar" do estado vazio,
+  // que devolve o foco para ela.
+  useEffect(() => {
+    if (count > 0) setRowOpen(true);
+  }, [count]);
+  const filterRow = useRef<HTMLDivElement>(null);
   const total = items.length;
   // "Filtrados de 12" não dizia quantos sobraram; "2 de 12 lançamentos" diz.
   const matches = hasFilters(filters) ? filterTransactions(items, filters, state).length : total;
@@ -541,7 +145,12 @@ export function FilterBar({
         <button
           type="button"
           aria-label={count > 0 ? `Filtros (${count} ativos)` : "Filtros"}
-          onClick={() => onSheetOpen(true)}
+          aria-expanded={rowShown}
+          onClick={() => {
+            // Com filtro o ícone não a esconde: leva até ela.
+            if (count > 0) filterRow.current?.querySelector("button")?.focus();
+            else setRowOpen(!rowOpen);
+          }}
           // Abaixo de 440 px o rótulo some e fica o ícone de 44 px: com importar, buscar e o "+" ao
           // lado, "Lançamentos" não cabe na linha por extenso (#161). O nome acessível continua no
           // aria-label, e o número de filtros vira selo no canto.
@@ -600,45 +209,19 @@ export function FilterBar({
         </div>
       )}
 
-      {chips.length > 0 && (
-        <ul class="mt-3 flex flex-wrap items-center gap-2" aria-label="Filtros ativos">
-          {chips.map((chip) => (
-            <li key={chip.key}>
-              <button
-                type="button"
-                aria-label={`Remover filtro ${chip.label}`}
-                onClick={() => onChange({ ...filters, [chip.key]: null })}
-                class="hf-press inline-flex h-9 items-center gap-1.5 rounded-full bg-surface pr-2.5 pl-3.5
-                  text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)]"
-              >
-                {chip.label}
-                <Icon name="x" size={14} />
-              </button>
-            </li>
-          ))}
-          <li>
-            <button
-              type="button"
-              onClick={() => onChange(NO_FILTERS)}
-              class="hf-press h-9 px-2 text-sm font-semibold text-accent-300"
-            >
-              Limpar
-            </button>
-          </li>
-        </ul>
-      )}
-
-      <Modal open={sheetOpen} title="Filtros" onClose={() => onSheetOpen(false)}>
-        {sheetOpen && (
-          <FilterSheet
+      {rowShown && (
+        <div ref={filterRow}>
+          <FilterRow
             state={state}
-            items={items}
             filters={filters}
-            onChange={onChange}
-            onClose={() => onSheetOpen(false)}
+            onChange={(next) => {
+              // Tirar o último filtro não some com a fileira sob o dedo: ela só fecha no ícone.
+              setRowOpen(true);
+              onChange(next);
+            }}
           />
-        )}
-      </Modal>
+        </div>
+      )}
     </section>
   );
 }
@@ -686,7 +269,7 @@ export function NothingFound({
   onClear,
 }: {
   filters: TransactionFilters;
-  onClear: () => void;
+  onClear: (cause: "search" | "filters" | "both") => void;
 }) {
   const cause = causeOf(filters);
   const term = filters.query.trim();
@@ -719,7 +302,7 @@ export function NothingFound({
       <p class="text-sm text-muted">
         {cause === "search" ? "Tente outro termo." : "Tente outro termo ou tire um dos filtros."}
       </p>
-      <Button variant="secondary" class="mt-1" onClick={onClear}>
+      <Button variant="secondary" class="mt-1" onClick={() => onClear(cause)}>
         {action}
       </Button>
     </section>

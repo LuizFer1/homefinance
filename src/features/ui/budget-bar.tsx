@@ -1,5 +1,6 @@
 import type { BudgetLevel } from "../../domain/budgets/status";
 import { Icon } from "../icons/icon";
+import { GrowFill } from "./grow-fill";
 
 export interface BudgetBarProps {
   /** `gasto / meta`, sem teto: acima de 1 é meta estourada. */
@@ -48,10 +49,7 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
         size === "lg" ? "h-2.5" : "h-1.5"
       }`}
     >
-      <div
-        class={`h-full rounded-full transition-[width] duration-300 ${FILL[level]}`}
-        style={{ width: `${Math.min(100, Math.max(0, ratio * 100))}%` }}
-      />
+      <GrowFill share={Math.min(1, Math.max(0, ratio))} class={FILL[level]} />
       {/*
         Estourou: a barra já está cheia e não mostraria onde o limite passou. O traço
         fica na fração `1/ratio` do total gasto, que é onde a meta terminava.
@@ -67,14 +65,16 @@ export function BudgetBar({ ratio, level, label, size = "sm" }: BudgetBarProps) 
     </div>
   );
 
-  if (level !== "warning") return bar;
-  // Sinal que não depende de cor: o ícone acompanha a barra no nível de atenção.
+  // Sinal que não depende de cor: o ícone acompanha a barra no nível de atenção. O invólucro é o
+  // mesmo em todo nível: trocá-lo remontaria a barra, e ela pularia para o tamanho novo.
   return (
     <div class="flex items-center gap-1.5">
       <div class="min-w-0 flex-1">{bar}</div>
-      <span class="text-warning-fg">
-        <Icon name="warning-circle" size={14} />
-      </span>
+      {level === "warning" && (
+        <span class="text-warning-fg">
+          <Icon name="warning-circle" size={14} />
+        </span>
+      )}
     </div>
   );
 }

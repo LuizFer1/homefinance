@@ -1,6 +1,6 @@
 import type { AppState } from "../model/app-state";
 import { listCreditCards } from "./card";
-import { cardInvoices } from "./invoice";
+import { cardInvoices, owedMinor } from "./invoice";
 
 /**
  * Compras no cartão que já saíram do disponível e ainda não foram pagas ao banco:
@@ -8,18 +8,18 @@ import { cardInvoices } from "./invoice";
  *
  * Só compra com data até `today`: `cardInvoices` põe na fatura aberta também a
  * compra datada para frente, que ainda não saiu do disponível. Fatura vencida sem
- * pagamento marcado fica fora: quem nunca usou "Pagar fatura" teria meses antigos
- * contados como dívida de hoje.
+ * pagamento marcado fica fora: quem nunca marcou fatura como paga teria meses
+ * antigos contados como dívida de hoje.
+ *
+ * A paga ainda conta o que passou do valor pago: quem marca a fatura aberta e compra de
+ * novo no cartão volta a dever essa compra.
  */
 export function cardDebtMinor(state: AppState, today: string): number {
   let sum = 0;
   for (const card of listCreditCards(state)) {
     for (const invoice of cardInvoices(state, card, today)) {
-      if (invoice.payment !== null || invoice.dueOn < today) continue;
-      for (const item of invoice.items) {
-        if (item.occurredOn > today) continue;
-        sum += item.kind === "expense" ? item.amountMinor : -item.amountMinor;
-      }
+      if (invoice.dueOn < today) continue;
+      sum += owedMinor(invoice, today);
     }
   }
   // Mais estorno que compra é crédito no cartão, não dívida negativa.

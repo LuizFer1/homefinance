@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { budgetReport } from "../../domain/budgets/status";
 import { cardDetail, isCreditCard } from "../../domain/cards/card";
 import type { Ulid } from "../../domain/ids/ulid";
@@ -29,12 +29,13 @@ import { NewCardButton, QuickCardSheet } from "../cards/quick-card-sheet";
 import { Icon } from "../icons/icon";
 import { hideValues } from "../privacy/privacy";
 import { RegistryWizard } from "../registry/registry-wizard";
-import { describeError, ignoreHandled } from "../session/session";
+import { ignoreHandled } from "../session/session";
 import { Button } from "../ui/button";
 import { RadioChip } from "../ui/chip";
 import { DateChips } from "../ui/date-field";
 import { FIELD_ERROR, FIELD_PAGE, HINT, LABEL } from "../ui/field";
 import { FieldRow } from "../ui/field-row";
+import { humanError } from "../ui/human-error";
 import { SheetFooter, SheetHeader } from "../ui/modal";
 import { brl } from "../ui/money";
 import { MoneyKeypad } from "../ui/money-keypad";
@@ -124,6 +125,11 @@ export function QuickEntry({
   const busy = useRef(false);
   const amountButton = useRef<HTMLButtonElement>(null);
   const categoryBox = useRef<HTMLFieldSetElement>(null);
+  // "Todo mês" faz a linha já aberta crescer atrás do rodapé fixo; a `FieldRow` só rola ao abrir.
+  const repeatPreview = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (monthly) repeatPreview.current?.scrollIntoView?.({ block: "nearest" });
+  }, [monthly]);
   // Cadastro no lugar do formulário, não por cima: o rascunho vive nos estados daqui.
   const [creating, setCreating] = useState<"category" | "card" | null>(null);
 
@@ -275,7 +281,7 @@ export function QuickEntry({
     try {
       await onSubmit(result, rule());
     } catch (cause) {
-      setProblem({ field: "save", message: `Não foi salvo. ${describeError(cause)}` });
+      setProblem({ field: "save", message: `Não foi salvo. ${humanError(cause)}` });
       busy.current = false;
     }
   }
@@ -589,7 +595,12 @@ export function QuickEntry({
             </div>
             {/* Como a prévia das parcelas: as datas e o valor que a série vai gravar. */}
             {monthly && (
-              <ul data-testid="repeat-preview" aria-label="Próximas vezes" class="mt-2">
+              <ul
+                ref={repeatPreview}
+                data-testid="repeat-preview"
+                aria-label="Próximas vezes"
+                class="mt-2 scroll-mb-[calc(5.5rem+env(safe-area-inset-bottom))]"
+              >
                 {nextOccurrences(
                   {
                     startOn: occurredOn,

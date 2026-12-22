@@ -519,7 +519,7 @@ describe("pagamento de fatura entre dois aparelhos", () => {
       paidOn: "2026-10-07",
     });
     await createCardsStore(b.session, b.db).payInvoice(nu.id, "2026-10", {
-      amountMinor: 4_900,
+      amountMinor: 5_000,
       paidOn: "2026-10-08",
     });
     await a.sync.sync();

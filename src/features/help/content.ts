@@ -192,6 +192,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Para que serve cada aba?",
     answer: [
       "**Início** mostra quanto vocês **podem gastar** (já sem as compras no cartão), quanto gastaram no mês e as maiores categorias, o que falta confirmar e a lista de lançamentos, com busca e filtros. **Resumo** mostra como o mês está indo, para onde o dinheiro foi e o que vem pela frente. **Reservas** guarda a reserva de emergência e as caixinhas. **Ajustes** reúne cadastros, limites, aparência, sincronização e esta ajuda.",
+      "Para filtrar a lista, toque em **Filtros**, ao lado da busca, e escolha **Categoria**, **Quem lançou** (com mais de um perfil), **Pagamento** ou **Tipo**. A escolha vale na hora e o botão passa a mostrá-la; o × ao lado a remove. **Limpar** tira todos os filtros e mantém a busca.",
       "Na conta comercial aparece também a aba **Negócio**, com os bens, as dívidas e o que o negócio tem. Você pode arrastar para o lado para trocar de aba.",
     ],
   },
@@ -374,7 +375,8 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como defino quanto posso gastar por categoria?",
     link: { label: "Abrir Orçamento por categoria", target: "budget" },
     answer: [
-      "Em **Ajustes**, abra **Orçamento por categoria** e crie um limite: escolha a categoria e o valor mensal. A tela mostra o gasto, o limite e o que ainda resta em cada categoria, no mês que você escolher.",
+      "Em **Ajustes**, abra **Orçamento por categoria**. Em **Sem limite** estão as categorias de despesa que ainda não têm um, menos Transferência e Investimentos: toque na categoria, digite o valor mensal e toque em **Salvar limite**. A tela mostra o gasto, o limite e o que ainda resta em cada categoria, no mês que você escolher.",
+      "Para mudar o valor, toque no lápis ao lado da categoria. Ali também fica **Remover limite**.",
       "Transferências e lançamentos ocultos não contam no gasto do limite.",
     ],
   },
@@ -406,7 +408,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Por que o Podemos gastar é diferente do saldo do banco?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Porque a compra no cartão sai do **Podemos gastar** no dia em que você a faz, e o banco só cobra na fatura. A linha **Já descontados** diz quanto é essa diferença: a fatura aberta e a fechada que ainda não venceu, sem as que você marcou como pagas. Pagar a fatura não muda o **Podemos gastar**. O que está nas reservas também não entra nele.",
+      "Porque a compra no cartão sai do **Podemos gastar** no dia em que você a faz, e o banco só cobra na fatura. A linha **Já descontados** diz quanto é essa diferença: a fatura aberta e a fechada que ainda não venceu, menos o que você já marcou como pago. Pagar a fatura não muda o **Podemos gastar**. O que está nas reservas também não entra nele.",
       "Lançamento com data futura só conta no dia dele: até lá fica em **Ainda vem**. Se o número não bater, toque em **Ajustar saldo** e digite o que há na conta; com cartão a pagar, deixe ligado **Descontar o cartão a pagar**.",
     ],
   },
@@ -423,25 +425,25 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como registro o pagamento da fatura sem contar a despesa duas vezes?",
     link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
-      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas**, abra a fatura e toque em **Pagar fatura**. O app só marca a fatura como paga, e o saldo e os gráficos não mudam.",
-      "A fatura paga mostra **Paga em**, com a data e o valor, e sai de **Próximas saídas**. Para desfazer o pagamento, segure a lixeira ao lado de Paga em.",
+      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas**, toque em **Marcar como paga** (o botão diz o mês da fatura). O app só marca a fatura, e o saldo e os gráficos não mudam.",
+      "A fatura paga mostra **Paga em**, com a data e o valor, e sai de **Próximas saídas**. Para desfazer o pagamento, toque em **Desfazer**, ao lado de Paga em.",
+      "Se você marcar uma fatura ainda aberta e comprar de novo no cartão, a fatura diz quanto falta, e esse resto volta para **Já descontados** e **Próximas saídas** até o dia do vencimento. Toque em **Atualizar pagamento** para incluir as compras novas. Compra com data futura aparece como **ainda vem**.",
     ],
     steps: [
       {
         title: "Abra a fatura",
         detail:
-          "Em Ajustes, **Faturas**, escolha o cartão e a fatura. O botão aparece quando a fatura tem valor a pagar e ainda não foi paga.",
-      },
-      { title: "Toque em Pagar fatura", detail: "Abre em três etapas: Valor, Data e Prévia." },
-      {
-        title: "Confira o valor e a data",
-        detail:
-          "O valor começa no total calculado. Se você pagou outra quantia, mude: o app avisa quanto ficou a mais ou a menos.",
+          "Em Ajustes, **Faturas**, escolha o cartão. A tela abre na fatura a pagar que vence primeiro; as outras ficam nos botões de mês. O botão de pagar aparece quando a fatura tem valor a pagar.",
       },
       {
-        title: "Toque em **Registrar pagamento**",
+        title: "Toque em **Marcar como paga**",
         detail:
-          "A fatura passa a mostrar **Paga em**. Para desfazer o pagamento, segure a lixeira ao lado dela.",
+          "É um toque só: vale a data de hoje e o total das compras até hoje. Compra com data futura fica de fora.",
+      },
+      {
+        title: "Confira **Paga em**",
+        detail:
+          "A fatura mostra a data e o valor. Para desfazer o pagamento, toque em **Desfazer**.",
       },
     ],
   },
