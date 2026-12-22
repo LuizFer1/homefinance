@@ -427,7 +427,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     answer: [
       "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas**, toque em **Marcar como paga** (o botão diz o mês da fatura). O app só marca a fatura, e o saldo e os gráficos não mudam.",
       "A fatura paga mostra **Paga em**, com a data e o valor, e sai de **Próximas saídas**. Para desfazer o pagamento, toque em **Desfazer**, ao lado de Paga em.",
-      "Se você marcar uma fatura ainda aberta e comprar de novo no cartão, a fatura diz quanto falta, e esse resto volta para **Já descontados** e **Próximas saídas**. Toque em **Atualizar pagamento** para incluir as compras novas. Compra com data futura aparece como **ainda vem**.",
+      "Se você marcar uma fatura ainda aberta e comprar de novo no cartão, a fatura diz quanto falta, e esse resto volta para **Já descontados** e **Próximas saídas** até o dia do vencimento. Toque em **Atualizar pagamento** para incluir as compras novas. Compra com data futura aparece como **ainda vem**.",
     ],
     steps: [
       {
