@@ -635,6 +635,36 @@ describe("navegacao", () => {
     );
   });
 
+  it("tela nova abre no topo e a volta devolve os Ajustes onde estavam", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(((o: ScrollToOptions) => {
+      window.scrollY = o.top ?? 0;
+    }) as typeof window.scrollTo);
+    try {
+      render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
+      await waitFor(() => expect(lancar()).toBeDefined());
+
+      window.scrollY = 300;
+      fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+      expect(window.scrollY).toBe(0);
+
+      window.scrollY = 485;
+      fireEvent.click(screen.getByRole("button", { name: /^Faturas/ }));
+      expect(screen.getByRole("heading", { name: "Faturas" })).toBeDefined();
+      expect(window.scrollY).toBe(0);
+
+      fireEvent.click(screen.getByRole("button", { name: "Voltar para configurações" }));
+      expect(window.scrollY).toBe(485);
+
+      // Pelo arraste vale a mesma regra da barra.
+      arrastarHorizontal(document.querySelector("main.hf-swipe") as Element, 100, 220);
+      await waitFor(() => expect(screen.getByRole("heading", { name: "Reservas" })).toBeDefined());
+      expect(window.scrollY).toBe(0);
+    } finally {
+      scrollTo.mockRestore();
+      window.scrollY = 0;
+    }
+  });
+
   it("'Cadastrar salário' do Resumo abre o lançamento como receita que se repete", async () => {
     const db = await cadastrado();
     const clock = seedClock();

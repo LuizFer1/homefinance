@@ -87,6 +87,7 @@ import { Modal } from "./features/ui/modal";
 import { brl } from "./features/ui/money";
 import { UndoToast } from "./features/ui/undo-toast";
 import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
+import { useScreenScroll } from "./features/ui/use-screen-scroll";
 import { useAnchorOutOfSight, useScrolled } from "./features/ui/use-scrolled";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
@@ -516,6 +517,11 @@ function AppContent({
     setSection(null);
     setReserveView(RESERVE_LIST);
   }
+
+  // Sub-tela da aba atual, ou null na raiz. Uma reserva apagada por baixo já mostra a lista.
+  const subScreen =
+    currentScreen === "config" ? section : viewedReserveGone ? null : viewedReserveId;
+  useScreenScroll(currentScreen, subScreen);
 
   // Hook antes de qualquer return: arraste só nas abas raiz. Modal, sheet ou
   // sub-tela (perfil/cadastro em Ajustes, detalhe em Reservas)
