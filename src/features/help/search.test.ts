@@ -45,6 +45,8 @@ describe("searchHelp", () => {
     expect(ids("estimativa fechamento")).toContain("cards-invoices");
     expect(ids("exportar dados antes")).toContain("cards-migration");
     expect(ids("desfazer pagamento")).toContain("cards-pay-invoice");
+    expect(ids("marcar como paga")).toContain("cards-pay-invoice");
+    expect(ids("filtrar a lista")).toContain("start-tabs");
     expect(ids("mercado livre")).toContain("start-category-suggestion");
     expect(ids("uber trip")).toContain("start-apply-similar");
     expect(ids("formato desconhecido")).toContain("import-summary");

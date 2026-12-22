@@ -754,7 +754,10 @@ describe("categoria filtrada pelo tipo do lancamento", () => {
         occurrenceKey: null,
       },
     });
-    expect(document.activeElement?.closest(".hf-step")).not.toBeNull();
+    const focused = document.activeElement as HTMLInputElement;
+    expect(focused.closest(".hf-step")).not.toBeNull();
+    // Na opção marcada: focada outra do grupo, a primeira seta do teclado mudaria a escolha.
+    expect(focused.checked).toBe(true);
   });
 
   it("initialRepeats abre o lançamento já como série mensal, e sem ele é avulso", () => {

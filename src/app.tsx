@@ -1018,6 +1018,9 @@ function AppContent({
                 today={today}
                 store={budgets}
                 onBack={() => setSection(null)}
+                onDismissGlobalError={() => {
+                  session.error.value = null;
+                }}
               />
             ) : section === "invoices" ? (
               <InvoicesPage
@@ -1027,6 +1030,9 @@ function AppContent({
                 onFixCards={() => setFixingCards(true)}
                 onOpenPayments={() => openSection("paymentMethod")}
                 store={cards}
+                onDismissGlobalError={() => {
+                  session.error.value = null;
+                }}
               />
             ) : section === "help" ? (
               <HelpPage onBack={() => setSection(null)} onOpenTarget={openHelpTarget} />

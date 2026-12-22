@@ -82,6 +82,59 @@ export function invoiceDates(
 }
 
 /**
+ * Quanto da fatura já foi gasto até `today`: a aberta inclui a compra datada para frente, que
+ * ainda não saiu do disponível. É o valor de "Marcar como paga" e a dívida que o Início
+ * desconta; as duas telas usam esta conta para não discordarem.
+ */
+export function chargedMinor(invoice: Pick<Invoice, "items">, today: string): number {
+  return invoice.items.reduce(
+    (sum, item) =>
+      item.occurredOn > today
+        ? sum
+        : sum + (item.kind === "expense" ? item.amountMinor : -item.amountMinor),
+    0,
+  );
+}
+
+/**
+ * Quanto da fatura ainda falta pagar ao banco: as compras até `today`, menos o que já foi
+ * marcado como pago. É a mesma conta em "Já descontados", em "Próximas saídas" e na tela
+ * de Faturas. Paga a mais não vira crédito de outra fatura; estorno sem pagamento, sim.
+ *
+ * O resto de uma fatura com pagamento só vale até o vencimento, inclusive: depois dele a pessoa
+ * já acertou com o banco, e a diferença seria cobrada para sempre.
+ */
+export function owedMinor(
+  invoice: Pick<Invoice, "items" | "payment" | "dueOn">,
+  today: string,
+): number {
+  const charged = chargedMinor(invoice, today);
+  if (invoice.payment === null) return charged;
+  if (invoice.dueOn < today) return 0;
+  return Math.max(0, charged - invoice.payment.amountMinor);
+}
+
+/**
+ * A fatura que a tela abre: a que vence primeiro, de `today` em diante, entre as que já têm o
+ * que pagar, contando o resto de uma já paga. Não é a mais recente: compra parcelada cria faturas lá na frente, e com uma
+ * fechada a vencer é ela que a pessoa vai pagar, não a aberta. Sem nenhuma, a do ciclo de hoje.
+ */
+export function invoiceToOpen(
+  invoices: readonly Invoice[],
+  closingDay: number,
+  today: string,
+): Invoice | undefined {
+  let next: Invoice | undefined;
+  for (const invoice of invoices) {
+    if (invoice.dueOn < today || owedMinor(invoice, today) <= 0) continue;
+    if (next === undefined || invoice.dueOn < next.dueOn) next = invoice;
+  }
+  if (next !== undefined) return next;
+  const current = invoiceMonthOf(today, closingDay);
+  return invoices.find((invoice) => invoice.month === current) ?? invoices[0];
+}
+
+/**
  * Faturas de um cartão calculadas dos lançamentos, mais recentes primeiro. A
  * que contém `today` sempre aparece (mesmo vazia); as fechadas só se tiveram
  * compra. Cartão por completar não tem fatura: devolve vazio.

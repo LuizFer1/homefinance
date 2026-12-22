@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DELETED_AT } from "../model/row.fake";
 import { card, legacyCard, payment, purchase, world } from "./fixtures.fake";
-import { cardInvoices, invoiceDates, invoiceMonthOf } from "./invoice";
+import { cardInvoices, invoiceDates, invoiceMonthOf, invoiceToOpen, owedMinor } from "./invoice";
 
 describe("invoiceMonthOf", () => {
   it("compra antes do fechamento fica na fatura que fecha no mês", () => {
@@ -284,5 +284,83 @@ describe("cardInvoices", () => {
   it("dia inválido vindo de outra versão degrada para cartão por completar", () => {
     const strange = card("estranho", { closingDay: 45 });
     expect(cardInvoices(world({ methods: [strange] }), strange, "2026-10-04")).toEqual([]);
+  });
+});
+
+describe("owedMinor", () => {
+  const c = card("C", { closingDay: 15, dueDay: 23 });
+  const falta = (
+    today: string,
+    payments = [payment("p", "C", "2026-12", { amountMinor: 700 })],
+  ) => {
+    const state = world({
+      methods: [c],
+      transactions: [purchase("a", "C", "2026-12-10", 1_000)],
+      payments,
+    });
+    const invoice = cardInvoices(state, c, today).find((item) => item.month === "2026-12");
+    return invoice === undefined ? undefined : owedMinor(invoice, today);
+  };
+
+  it("o resto de uma fatura com pagamento vale até o dia do vencimento", () => {
+    expect(falta("2026-12-22")).toBe(300);
+    expect(falta("2026-12-23")).toBe(300);
+    expect(falta("2026-12-24")).toBe(0);
+  });
+
+  it("sem pagamento, o vencimento não muda nada", () => {
+    expect(falta("2026-12-24", [])).toBe(1_000);
+  });
+});
+
+describe("invoiceToOpen", () => {
+  const c = card("C", { closingDay: 15, dueDay: 23 });
+  const today = "2026-12-21";
+  const abre = (parts: Omit<Parameters<typeof world>[0], "methods">, day = today) =>
+    invoiceToOpen(cardInvoices(world({ methods: [c], ...parts }), c, day), 15, day)?.month;
+
+  it("a fechada a vencer vem antes da aberta", () => {
+    const transactions = [purchase("a", "C", "2026-12-10"), purchase("b", "C", "2026-12-18")];
+    expect(abre({ transactions })).toBe("2026-12");
+    // Paga, a vez é da aberta.
+    expect(abre({ transactions, payments: [payment("p", "C", "2026-12")] })).toBe("2027-01");
+    // No dia do vencimento ainda é ela; no seguinte, não.
+    expect(abre({ transactions }, "2026-12-23")).toBe("2026-12");
+    expect(abre({ transactions }, "2026-12-24")).toBe("2027-01");
+  });
+
+  it("paga com compra depois do pagamento abre nela enquanto falta algo", () => {
+    const transactions = [
+      purchase("a", "C", "2026-12-10"),
+      purchase("n", "C", "2026-12-15"),
+      purchase("b", "C", "2026-12-18"),
+    ];
+    const pago = (amountMinor: number) => [
+      payment("p", "C", "2026-12", { amountMinor, paidOn: "2026-12-14" }),
+    ];
+    expect(abre({ transactions, payments: pago(1_000) })).toBe("2026-12");
+    expect(abre({ transactions, payments: pago(2_000) })).toBe("2027-01");
+    expect(abre({ transactions, payments: pago(1_000) }, "2026-12-24")).toBe("2027-01");
+  });
+
+  it("parcela futura não abre a última fatura", () => {
+    const transactions = ["2026-12-20", "2027-01-20", "2027-02-20"].map((on, k) =>
+      purchase(`p${k}`, "C", on),
+    );
+    expect(abre({ transactions })).toBe("2027-01");
+  });
+
+  it("sem nada a pagar abre a do ciclo de hoje, mesmo com faturas futuras", () => {
+    expect(abre({})).toBe("2027-01");
+    expect(abre({ transactions: [purchase("f", "C", "2027-02-20")] })).toBe("2027-01");
+  });
+
+  it("fatura que o estorno zerou não conta como a pagar", () => {
+    const transactions = [
+      purchase("a", "C", "2026-12-10"),
+      purchase("e", "C", "2026-12-11", 1_000, { kind: "income" }),
+      purchase("b", "C", "2026-12-18"),
+    ];
+    expect(abre({ transactions })).toBe("2027-01");
   });
 });
