@@ -88,12 +88,11 @@ function InvoiceRow({
       <div class="flex items-center gap-3">
         <DatePill date={invoice.dueOn} next={next} sheet={sheet} />
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[15px] font-medium">
-            {invoice.rest ? "Resto da fatura" : "Fatura"} {invoice.cardName}
-          </span>
+          <span class="block truncate text-[15px] font-medium">Fatura {invoice.cardName}</span>
           <span data-testid="invoice-when" class="block text-[13px] text-muted">
             vence {shortDate(invoice.dueOn, today)} · {inDaysText(today, invoice.dueOn)} ·{" "}
-            {open ? "fatura aberta" : "fatura fechada"}
+            {/* O resto é dito aqui: no título ele cortaria o nome do cartão. */}
+            {invoice.rest ? "resto a pagar" : open ? "fatura aberta" : "fatura fechada"}
           </span>
         </span>
         <span data-testid="invoice-amount" class="hf-num text-[15px] font-semibold">

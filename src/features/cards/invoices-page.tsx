@@ -471,6 +471,8 @@ export function InvoicesPage({
                   <Button
                     icon="check"
                     iconSide="left"
+                    // Em 360px o mês mais longo ("fevereiro") cortava justo o "como paga".
+                    class="px-3!"
                     onClick={() =>
                       void change("pay", () =>
                         store.payInvoice(card.id, invoice.month, {
