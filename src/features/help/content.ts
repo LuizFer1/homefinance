@@ -375,7 +375,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como defino quanto posso gastar por categoria?",
     link: { label: "Abrir Orçamento por categoria", target: "budget" },
     answer: [
-      "Em **Ajustes**, abra **Orçamento por categoria**. Em **Sem limite** estão todas as categorias de despesa que ainda não têm um: toque na categoria, digite o valor mensal e toque em **Salvar limite**. A tela mostra o gasto, o limite e o que ainda resta em cada categoria, no mês que você escolher.",
+      "Em **Ajustes**, abra **Orçamento por categoria**. Em **Sem limite** estão as categorias de despesa que ainda não têm um, menos Transferência e Investimentos: toque na categoria, digite o valor mensal e toque em **Salvar limite**. A tela mostra o gasto, o limite e o que ainda resta em cada categoria, no mês que você escolher.",
       "Para mudar o valor, toque no lápis ao lado da categoria. Ali também fica **Remover limite**.",
       "Transferências e lançamentos ocultos não contam no gasto do limite.",
     ],
@@ -408,7 +408,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Por que o Podemos gastar é diferente do saldo do banco?",
     link: { label: "Abrir Início", target: "inicio" },
     answer: [
-      "Porque a compra no cartão sai do **Podemos gastar** no dia em que você a faz, e o banco só cobra na fatura. A linha **Já descontados** diz quanto é essa diferença: a fatura aberta e a fechada que ainda não venceu, sem as que você marcou como pagas. Pagar a fatura não muda o **Podemos gastar**. O que está nas reservas também não entra nele.",
+      "Porque a compra no cartão sai do **Podemos gastar** no dia em que você a faz, e o banco só cobra na fatura. A linha **Já descontados** diz quanto é essa diferença: a fatura aberta e a fechada que ainda não venceu, menos o que você já marcou como pago. Pagar a fatura não muda o **Podemos gastar**. O que está nas reservas também não entra nele.",
       "Lançamento com data futura só conta no dia dele: até lá fica em **Ainda vem**. Se o número não bater, toque em **Ajustar saldo** e digite o que há na conta; com cartão a pagar, deixe ligado **Descontar o cartão a pagar**.",
     ],
   },
@@ -425,15 +425,15 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Como registro o pagamento da fatura sem contar a despesa duas vezes?",
     link: { label: "Abrir Faturas", target: "invoices" },
     answer: [
-      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas**, abra a fatura e toque em **Marcar como paga**. O app só marca a fatura, e o saldo e os gráficos não mudam.",
+      "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas**, toque em **Marcar como paga** (o botão diz o mês da fatura). O app só marca a fatura, e o saldo e os gráficos não mudam.",
       "A fatura paga mostra **Paga em**, com a data e o valor, e sai de **Próximas saídas**. Para desfazer o pagamento, toque em **Desfazer**, ao lado de Paga em.",
-      "Se você marcar uma fatura ainda aberta e comprar de novo no cartão, a compra nova volta a aparecer em **Já descontados**, no Início.",
+      "Se você marcar uma fatura ainda aberta e comprar de novo no cartão, a fatura diz quanto falta, e esse resto volta para **Já descontados** e **Próximas saídas**. Toque em **Atualizar pagamento** para incluir as compras novas. Compra com data futura aparece como **ainda vem**.",
     ],
     steps: [
       {
         title: "Abra a fatura",
         detail:
-          "Em Ajustes, **Faturas**, escolha o cartão e a fatura. O botão aparece quando a fatura tem valor a pagar e ainda não foi paga.",
+          "Em Ajustes, **Faturas**, escolha o cartão. A tela abre na fatura a pagar que vence primeiro; as outras ficam nos botões de mês. O botão de pagar aparece quando a fatura tem valor a pagar.",
       },
       {
         title: "Toque em **Marcar como paga**",
