@@ -247,7 +247,7 @@ describe("HelpPage", () => {
   it("o voltar chama onBack", () => {
     const onBack = vi.fn();
     render(<HelpPage onBack={onBack} />);
-    fireEvent.click(screen.getByRole("button", { name: "Voltar para configurações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     expect(onBack).toHaveBeenCalled();
   });
 });

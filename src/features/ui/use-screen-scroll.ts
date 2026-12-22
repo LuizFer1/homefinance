@@ -7,14 +7,14 @@ import { useLayoutEffect, useRef } from "preact/hooks";
  * Quem rola é a janela, uma só para todas as telas, e trocar de tela é só trocar de estado: sem
  * isto a tela nova herda a posição da anterior e abre com o título fora da vista.
  *
- * `sub` é a sub-tela aberta dentro de `tab`, ou null na raiz. Só a raiz é lembrada, e só enquanto
- * a pessoa segue na mesma aba: trocar de aba é entrar numa tela nova, e uma sub-tela aberta de
- * outra aba volta para uma raiz que a pessoa não rolou.
+ * `sub` é a sub-tela aberta dentro de `tab`, ou null na raiz. Só é lembrada a raiz de onde a
+ * sub-tela foi aberta, que pode ser a de outra aba (Faturas, dos Ajustes, aberta pelo Início).
+ * Sair para qualquer outra raiz, ou de uma raiz para outra, é entrar numa tela nova.
  */
 export function useScreenScroll(tab: string, sub: string | null): void {
   const shown = useRef({ tab, sub });
   const leaving = useRef(0);
-  const root = useRef(0);
+  const root = useRef<{ tab: string; y: number } | null>(null);
 
   // Lida aqui, e não no efeito: no render o DOM ainda é o da tela que sai. Depois da troca, uma
   // tela mais curta já teria prendido a posição no próprio fim, e a volta cairia no lugar errado.
@@ -27,11 +27,12 @@ export function useScreenScroll(tab: string, sub: string | null): void {
     if (from.tab === tab && from.sub === sub) return;
     shown.current = { tab, sub };
 
-    if (from.tab !== tab) root.current = 0;
-    else if (from.sub === null) root.current = leaving.current;
+    if (from.sub === null) root.current = { tab: from.tab, y: leaving.current };
+    const back = sub === null && from.sub !== null && root.current?.tab === tab;
+    const top = back ? (root.current?.y ?? 0) : 0;
+    if (sub === null) root.current = null;
 
     // `instant`: uma rolagem animada mostraria a tela nova correndo até o topo.
-    window.scrollTo?.({ top: sub === null ? root.current : 0, behavior: "instant" });
-    if (sub === null) root.current = 0;
+    window.scrollTo?.({ top, behavior: "instant" });
   }, [tab, sub]);
 }

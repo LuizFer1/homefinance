@@ -6,7 +6,7 @@ export interface PageHeaderProps {
   title: string;
   /** Linha de apoio sob o título de sub-tela ("15 na conta Casa"). */
   subtitle?: string;
-  /** Sub-telas de Ajustes: círculo de voltar à esquerda do título. */
+  /** Sub-telas: círculo de voltar à esquerda do título. Volta para a aba de onde foi aberta. */
   onBack?: () => void;
   /** Ação à direita do título ("+ Nova", seletor de mês). */
   action?: ComponentChildren;
@@ -25,7 +25,7 @@ export function PageHeader({ title, subtitle, onBack, action }: PageHeaderProps)
         <button
           type="button"
           onClick={onBack}
-          aria-label="Voltar para configurações"
+          aria-label="Voltar"
           class="hf-press -ml-2 grid size-11 shrink-0 place-items-center rounded-full text-fg"
         >
           <Icon name="caret-left" size={20} />

@@ -89,6 +89,16 @@ describe("useScreenScroll", () => {
     expect(position()).toBe(0);
   });
 
+  it("sub-tela aberta de outra aba devolve a aba de origem onde ela estava", () => {
+    const { rerender } = render(<Shell tab="inicio" />);
+    y = 600;
+    rerender(<Shell tab="config" sub="invoices" />);
+    expect(position()).toBe(0);
+
+    rerender(<Shell tab="inicio" />);
+    expect(position()).toBe(600);
+  });
+
   it("não mexe na rolagem enquanto a tela é a mesma, nem ao montar", () => {
     const { rerender } = render(<Shell tab="inicio" />);
     y = 300;

@@ -652,7 +652,7 @@ describe("navegacao", () => {
       expect(screen.getByRole("heading", { name: "Faturas" })).toBeDefined();
       expect(window.scrollY).toBe(0);
 
-      fireEvent.click(screen.getByRole("button", { name: "Voltar para configurações" }));
+      fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
       expect(window.scrollY).toBe(485);
 
       // Pelo arraste vale a mesma regra da barra.
@@ -663,6 +663,63 @@ describe("navegacao", () => {
       scrollTo.mockRestore();
       window.scrollY = 0;
     }
+  });
+
+  it("sub-tela aberta de outra aba volta para a aba de onde saiu, na mesma altura", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(((o: ScrollToOptions) => {
+      window.scrollY = o.top ?? 0;
+    }) as typeof window.scrollTo);
+    const voltar = () => fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    const abaAtual = () => naBarra().getByRole("button", { current: "page" }).textContent;
+    try {
+      render(<App {...buildStores(await cadastrado())} today="2026-08-08" hour={9} />);
+      await waitFor(() => expect(lancar()).toBeDefined());
+
+      window.scrollY = 120;
+      fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
+      expect(screen.getByRole("region", { name: "Seu perfil" })).toBeDefined();
+      expect(window.scrollY).toBe(0);
+      voltar();
+      expect(abaAtual()).toBe("Início");
+      expect(window.scrollY).toBe(120);
+
+      // A origem vale uma volta só: pelos Ajustes, a volta segue para os Ajustes.
+      irParaCadastro(/^Faturas/);
+      voltar();
+      expect(abaAtual()).toBe("Ajustes");
+
+      // Sair pela barra também esquece a origem.
+      fireEvent.click(naBarra().getByRole("button", { name: "Início" }));
+      fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
+      fireEvent.click(naBarra().getByRole("button", { name: "Ajustes" }));
+      expect(screen.getByRole("region", { name: "Configurações" })).toBeDefined();
+      irParaCadastro(/^Faturas/);
+      voltar();
+      expect(abaAtual()).toBe("Ajustes");
+    } finally {
+      scrollTo.mockRestore();
+      window.scrollY = 0;
+    }
+  });
+
+  it("perfil que termina de salvar depois da troca de aba não puxa a pessoa de volta", async () => {
+    const stores = buildStores(await cadastrado());
+    let gravou = () => {};
+    vi.spyOn(stores.profileStore, "editProfile").mockImplementation(
+      () =>
+        new Promise<User>((resolve) => {
+          gravou = () => resolve({} as User);
+        }),
+    );
+    render(<App {...stores} today="2026-08-08" hour={9} />);
+    await waitFor(() => expect(lancar()).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: "Editar perfil" }));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(naBarra().getByRole("button", { name: "Reservas" }));
+    await act(async () => gravou());
+
+    expect(naBarra().getByRole("button", { current: "page" }).textContent).toBe("Reservas");
   });
 
   it("'Cadastrar salário' do Resumo abre o lançamento como receita que se repete", async () => {
@@ -1100,7 +1157,7 @@ describe("as quatro telas", () => {
     fireEvent.click(screen.getByRole("button", { name: "Digitar o código" }));
     expect(screen.getByRole("button", { name: "Parear" })).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "Voltar para configurações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     fireEvent.click(screen.getByRole("button", { name: /Luiz/ }));
     expect(screen.getByRole("region", { name: "Seu perfil" })).toBeDefined();
   });
@@ -1184,7 +1241,7 @@ describe("as quatro telas", () => {
     await pronto();
     irParaCadastro(/^Categorias/);
 
-    fireEvent.click(screen.getByRole("button", { name: "Voltar para configurações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
 
     expect(screen.getByRole("region", { name: "Configurações" })).toBeDefined();
   });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PrepareResult } from "./data/import";
 import { listBudgets } from "./domain/budgets/list";
 import { isCompleteCard, listCreditCards } from "./domain/cards/card";
@@ -299,6 +299,12 @@ function AppContent({
   }, [freshId]);
   const [screen, setScreen] = useState<ScreenId>("inicio");
   const [section, setSection] = useState<SettingsSection | null>(null);
+  // Aba de onde a sub-tela de Ajustes foi aberta por um atalho (Faturas pelo Início), ou null
+  // se foi pelos próprios Ajustes. É para lá que a volta leva.
+  const [sectionOrigin, setSectionOrigin] = useState<ScreenId | null>(null);
+  // A sub-tela de agora, para quem termina depois de esperar (salvar o perfil).
+  const sectionNow = useRef(section);
+  sectionNow.current = section;
   const [importing, setImporting] = useState(false);
   // O limite de erro está mostrando a tela de erro: some a faixa da sessão e o FAB.
   const [screenFailed, setScreenFailed] = useState(false);
@@ -447,6 +453,7 @@ function AppContent({
     if (deepLink === null || !canPair || !hubLoaded) return;
     setScreen("config");
     setSection("hub");
+    setSectionOrigin(null);
   }, [deepLink, canPair, hubLoaded]);
 
   // Link de uma pergunta da Ajuda (`#ajuda=<id>`): mesma espera do deep link
@@ -456,6 +463,7 @@ function AppContent({
     if (helpRequest === null || !canPair) return;
     setScreen("config");
     setSection("help");
+    setSectionOrigin(null);
   }, [helpRequest, canPair]);
 
   // Conta ativa comercial sem linha `books` viva (removida, ou a meta de uma conta que
@@ -515,6 +523,7 @@ function AppContent({
     // o usuário saiu — que ele já não lembra ter deixado aberta. Vale igual
     // para o detalhe de uma reserva.
     setSection(null);
+    setSectionOrigin(null);
     setReserveView(RESERVE_LIST);
   }
 
@@ -698,9 +707,16 @@ function AppContent({
   }
 
   function openSection(next: SettingsSection) {
+    // De uma sub-tela para outra (Faturas → Formas de pagamento) a origem segue a mesma.
+    if (section === null) setSectionOrigin(currentScreen === "config" ? null : currentScreen);
     setScreen("config");
     setSection(next);
     if (next !== "profile") setGlow(null);
+  }
+
+  /** A seta de voltar das sub-telas: devolve a pessoa à aba em que ela estava. */
+  function closeSection() {
+    goToScreen(sectionOrigin ?? "config");
   }
 
   /** O botão "Abrir …" do fim de um artigo da Ajuda: leva à tela de que ele fala. */
@@ -1013,7 +1029,8 @@ function AppContent({
                   }}
                   onBack={() => {
                     setGlow(null);
-                    setSection(null);
+                    // Salvar volta só depois de gravar: quem já trocou de tela não é puxado.
+                    if (sectionNow.current === "profile") closeSection();
                   }}
                 />
               ) : null
@@ -1023,7 +1040,7 @@ function AppContent({
                 items={items}
                 today={today}
                 store={budgets}
-                onBack={() => setSection(null)}
+                onBack={closeSection}
                 onDismissGlobalError={() => {
                   session.error.value = null;
                 }}
@@ -1032,7 +1049,7 @@ function AppContent({
               <InvoicesPage
                 state={state}
                 today={today}
-                onBack={() => setSection(null)}
+                onBack={closeSection}
                 onFixCards={() => setFixingCards(true)}
                 onOpenPayments={() => openSection("paymentMethod")}
                 store={cards}
@@ -1041,12 +1058,12 @@ function AppContent({
                 }}
               />
             ) : section === "help" ? (
-              <HelpPage onBack={() => setSection(null)} onOpenTarget={openHelpTarget} />
+              <HelpPage onBack={closeSection} onOpenTarget={openHelpTarget} />
             ) : section === "hub" ? (
               <HubPage
                 sync={sync}
                 deviceNameGuess={deviceNameGuess}
-                onBack={() => setSection(null)}
+                onBack={closeSection}
                 onHome={() => goToScreen("inicio")}
                 onStale={() => void update.check(true)}
               />
@@ -1057,7 +1074,7 @@ function AppContent({
                 items={items}
                 today={today}
                 store={registry}
-                onBack={() => setSection(null)}
+                onBack={closeSection}
                 onFixCards={() => setFixingCards(true)}
               />
             ))}
