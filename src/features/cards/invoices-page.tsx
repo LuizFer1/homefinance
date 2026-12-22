@@ -19,7 +19,7 @@ import { cssVarForToken } from "../colors/color-token";
 import { Button } from "../ui/button";
 import { RadioChip, StatusChip } from "../ui/chip";
 import { FIELD_ERROR } from "../ui/field";
-import { knownError } from "../ui/human-error";
+import { humanError } from "../ui/human-error";
 import { brl, Money, signedBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { Segmented } from "../ui/segmented";
@@ -212,10 +212,13 @@ export function InvoicesPage({
     at: "pay" | "undo";
     message: string;
   } | null>(null);
+  const page = useRef<HTMLElement>(null);
   const alert = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (problem !== null) alert.current?.scrollIntoView?.({ block: "nearest" });
   }, [problem]);
+  // Trocar de fatura tira o erro da outra.
+  useEffect(() => setProblem(null), [shown]);
 
   // Com muitas faturas a escolhida pode nascer fora da fileira. Mexe só no eixo dela:
   // `scrollIntoView` rolaria também a página.
@@ -251,17 +254,18 @@ export function InvoicesPage({
       await new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS));
     } catch (cause) {
       refocus.current = false;
+      // Já em outra fatura, ou fora da tela, quem conta é a faixa do topo.
+      if (page.current === null || seen.current.shown !== shown) return;
       // Junto do botão: com a página rolada, a faixa do topo fica fora da tela.
       const failed =
         at === "undo" ? "O pagamento não foi desfeito." : "O pagamento não foi gravado.";
-      setProblem({ shown, at, message: `${failed} ${knownError(cause) ?? "Tente de novo."}` });
+      setProblem({ shown, at, message: `${failed} ${humanError(cause, "Tente de novo.")}` });
       onDismissGlobalError?.();
     } finally {
       busy.current = false;
     }
   }
 
-  // Trocar de fatura tira o erro da outra.
   const error = problem?.shown === shown && (
     <p
       ref={alert}
@@ -273,7 +277,7 @@ export function InvoicesPage({
   );
 
   return (
-    <section aria-label="Faturas">
+    <section ref={page} aria-label="Faturas">
       <PageHeader title="Faturas" subtitle="Compras por fatura de cada cartão" onBack={onBack} />
 
       <div class="mt-2 flex flex-col gap-3">
