@@ -97,6 +97,37 @@ export function chargedMinor(invoice: Pick<Invoice, "items">, today: string): nu
 }
 
 /**
+ * Quanto da fatura ainda falta pagar ao banco: as compras até `today`, menos o que já foi
+ * marcado como pago. É a mesma conta em "Já descontados", em "Próximas saídas" e na tela
+ * de Faturas. Paga a mais não vira crédito de outra fatura; estorno sem pagamento, sim.
+ */
+export function owedMinor(invoice: Pick<Invoice, "items" | "payment">, today: string): number {
+  const charged = chargedMinor(invoice, today);
+  return invoice.payment === null ? charged : Math.max(0, charged - invoice.payment.amountMinor);
+}
+
+/**
+ * A fatura que a tela abre: a não paga que vence primeiro, de `today` em diante, entre as que já
+ * têm o que pagar. Não é a mais recente: compra parcelada cria faturas lá na frente, e com uma
+ * fechada a vencer é ela que a pessoa vai pagar, não a aberta. Sem nenhuma, a do ciclo de hoje.
+ */
+export function invoiceToOpen(
+  invoices: readonly Invoice[],
+  closingDay: number,
+  today: string,
+): Invoice | undefined {
+  let next: Invoice | undefined;
+  for (const invoice of invoices) {
+    if (invoice.payment !== null || invoice.dueOn < today) continue;
+    if (chargedMinor(invoice, today) <= 0) continue;
+    if (next === undefined || invoice.dueOn < next.dueOn) next = invoice;
+  }
+  if (next !== undefined) return next;
+  const current = invoiceMonthOf(today, closingDay);
+  return invoices.find((invoice) => invoice.month === current) ?? invoices[0];
+}
+
+/**
  * Faturas de um cartão calculadas dos lançamentos, mais recentes primeiro. A
  * que contém `today` sempre aparece (mesmo vazia); as fechadas só se tiveram
  * compra. Cartão por completar não tem fatura: devolve vazio.

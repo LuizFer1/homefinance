@@ -5,7 +5,7 @@ import type { ColorToken, IconKey } from "../model/tokens";
 import { recurringMonth } from "../projections/free-money";
 import { monthOf } from "../projections/periods";
 import { isCompleteCard } from "./card";
-import { cardInvoices, type Invoice } from "./invoice";
+import { cardInvoices, owedMinor } from "./invoice";
 
 /** Acima desta parte da renda a porcentagem da fatura vira atenção. */
 export const INVOICE_WARNING_PERCENT = 30;
@@ -19,9 +19,12 @@ export interface UpcomingInvoice {
   /** Mês em que a fatura fecha ('YYYY-MM'). */
   month: string;
   dueOn: string;
-  /** Aberta = estimativa (ainda recebe compras); fechada = valor certo. Nunca `paid`. */
-  status: Invoice["status"];
+  /** Aberta = estimativa (ainda recebe compras); fechada = valor certo. */
+  status: "open" | "closed";
+  /** Quanto falta pagar: o total, ou só o resto quando `rest`. */
   totalMinor: number;
+  /** Já marcada como paga, com compras depois disso: a linha é só do que faltou. */
+  rest: boolean;
   /** Fatura ÷ renda fixa do mês do vencimento, em %; `null` sem renda fixa. */
   incomePercent: number | null;
 }
@@ -41,10 +44,11 @@ export function upcomingInvoices(state: AppState, today: string, days: number): 
   for (const method of Object.values(state.paymentMethods)) {
     if (!isAlive(method) || !isCompleteCard(method)) continue;
     for (const invoice of cardInvoices(state, method, today)) {
-      // Paga sai: o painel não pode cobrar o que o celular já mostra como pago. A
-      // vencida sem pagamento também sai, só pela janela (começa hoje).
-      if (invoice.status === "paid") continue;
-      if (invoice.dueOn < today || invoice.dueOn > limit || invoice.totalMinor <= 0) continue;
+      if (invoice.dueOn < today || invoice.dueOn > limit) continue;
+      // Paga sai, menos o resto das compras feitas depois, na mesma conta de "Já descontados".
+      const rest = invoice.payment !== null;
+      const totalMinor = rest ? owedMinor(invoice, today) : invoice.totalMinor;
+      if (totalMinor <= 0) continue;
       const income = recurringMonth(state, monthOf(invoice.dueOn)).incomeMinor;
       found.push({
         cardId: method.id,
@@ -53,9 +57,10 @@ export function upcomingInvoices(state: AppState, today: string, days: number): 
         color: method.color,
         month: invoice.month,
         dueOn: invoice.dueOn,
-        status: invoice.status,
-        totalMinor: invoice.totalMinor,
-        incomePercent: income > 0 ? Math.round((invoice.totalMinor / income) * 100) : null,
+        status: invoice.closesOn >= today ? "open" : "closed",
+        totalMinor,
+        rest,
+        incomePercent: income > 0 ? Math.round((totalMinor / income) * 100) : null,
       });
     }
   }

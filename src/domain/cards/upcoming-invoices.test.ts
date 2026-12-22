@@ -7,6 +7,7 @@ import { forecast } from "../projections/forecast";
 import { GRAFITE_TODAY, grafiteState, PMP } from "../projections/grafite.fake";
 import { listTransactions, totals } from "../projections/selectors";
 import { card, legacyCard, payment, purchase, series } from "./fixtures.fake";
+import { cardDebtMinor } from "./open-bills";
 import { upcomingInvoices } from "./upcoming-invoices";
 
 const TODAY = "2026-11-19";
@@ -36,6 +37,7 @@ describe("upcomingInvoices: fixture grafite", () => {
         dueOn: "2026-12-08",
         status: "open",
         totalMinor: 51_515,
+        rest: false,
         incomePercent: 15,
       },
     ]);
@@ -140,9 +142,28 @@ describe("upcomingInvoices: fatura paga", () => {
 
     const paga = {
       ...stateOf([nu], rows),
-      invoicePayments: { p: payment("p", "nu", "2026-11") },
+      invoicePayments: { p: payment("p", "nu", "2026-11", { amountMinor: 5_000 }) },
     };
     expect(upcomingInvoices(paga, TODAY, 30)).toEqual([]);
+  });
+
+  it("compra depois de pagar volta só com o resto, na mesma conta de Já descontados", () => {
+    const state = {
+      ...stateOf(
+        [nu],
+        [
+          purchase("a", "nu", "2026-11-10", 5_000),
+          purchase("b", "nu", TODAY, 3_000),
+          purchase("c", "nu", "2026-11-28", 9_000),
+        ],
+      ),
+      invoicePayments: { p: payment("p", "nu", "2026-12", { amountMinor: 5_000 }) },
+    };
+    const found = upcomingInvoices(state, TODAY, 40);
+    expect(found.map((i) => [i.month, i.status, i.totalMinor, i.rest])).toEqual([
+      ["2026-12", "open", 3_000, true],
+    ]);
+    expect(cardDebtMinor(state, TODAY)).toBe(3_000);
   });
 
   it("pagamento apagado devolve a fatura às próximas saídas", () => {

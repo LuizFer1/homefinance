@@ -1,6 +1,6 @@
 import type { AppState } from "../model/app-state";
 import { listCreditCards } from "./card";
-import { cardInvoices, chargedMinor } from "./invoice";
+import { cardInvoices, owedMinor } from "./invoice";
 
 /**
  * Compras no cartão que já saíram do disponível e ainda não foram pagas ao banco:
@@ -19,9 +19,7 @@ export function cardDebtMinor(state: AppState, today: string): number {
   for (const card of listCreditCards(state)) {
     for (const invoice of cardInvoices(state, card, today)) {
       if (invoice.dueOn < today) continue;
-      const charged = chargedMinor(invoice, today);
-      sum +=
-        invoice.payment === null ? charged : Math.max(0, charged - invoice.payment.amountMinor);
+      sum += owedMinor(invoice, today);
     }
   }
   // Mais estorno que compra é crédito no cartão, não dívida negativa.
