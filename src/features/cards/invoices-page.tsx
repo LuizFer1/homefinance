@@ -1,6 +1,12 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { isCompleteCard, listCreditCards } from "../../domain/cards/card";
-import { cardInvoices, chargedMinor, type Invoice } from "../../domain/cards/invoice";
+import {
+  cardInvoices,
+  chargedMinor,
+  type Invoice,
+  invoiceToOpen,
+  owedMinor,
+} from "../../domain/cards/invoice";
 import { pendingCardGroups } from "../../domain/cards/migration";
 import type { AppState } from "../../domain/model/app-state";
 import {
@@ -12,6 +18,8 @@ import {
 import { cssVarForToken } from "../colors/color-token";
 import { Button } from "../ui/button";
 import { RadioChip, StatusChip } from "../ui/chip";
+import { FIELD_ERROR } from "../ui/field";
+import { knownError } from "../ui/human-error";
 import { brl, Money, signedBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { Segmented } from "../ui/segmented";
@@ -28,6 +36,8 @@ export interface InvoicesPageProps {
   onOpenPayments?: () => void;
   /** Sem a store não há como registrar nem desfazer o pagamento: a tela só mostra. */
   store?: Pick<CardsStore, "payInvoice" | "unpayInvoice">;
+  /** Limpa o erro global: o da fatura já aparece junto do botão, e a faixa o repetiria. */
+  onDismissGlobalError?: () => void;
 }
 
 function capitalize(text: string): string {
@@ -42,8 +52,41 @@ const STATUS_TEXT: Record<Invoice["status"], string> = {
 };
 
 /** "Dez · aberta", "Nov · paga": o status vem do pagamento registrado, não do calendário. */
-function chipLabel(invoice: Invoice): string {
-  return `${capitalize(monthLabelShort(invoice.month))} · ${STATUS_TEXT[invoice.status]}`;
+function chipLabel(invoice: Invoice, today: string): string {
+  const rest = invoice.payment !== null && owedMinor(invoice, today) > 0;
+  const status = rest ? "falta pagar" : STATUS_TEXT[invoice.status];
+  return `${capitalize(monthLabelShort(invoice.month))} · ${status}`;
+}
+
+/** O que falta e o que sobrou na fatura já paga, só com números que fecham com os da tela. */
+function PaymentGap({ invoice, today }: { invoice: Invoice; today: string }) {
+  if (invoice.payment === null) return null;
+  const { amountMinor: paid, paidOn } = invoice.payment;
+  const charged = chargedMinor(invoice, today);
+  const rest = owedMinor(invoice, today);
+  if (rest > 0) {
+    // Só chama de nova a compra que cabe no que veio depois do pagamento: o que falta também pode
+    // ser um pagamento antigo, menor que a fatura.
+    const since = chargedMinor(
+      { items: invoice.items.filter((item) => item.occurredOn >= paidOn) },
+      today,
+    );
+    return (
+      <p data-testid="invoice-rest" class="text-[15px] font-semibold text-warning-fg text-pretty">
+        Faltam <span class="hf-num">{brl(rest)}</span>{" "}
+        {rest <= since ? "de compras novas" : "das compras até hoje"}
+      </p>
+    );
+  }
+  // Pago pelo total cheio, com compra futura dentro: a sobra é dela, não um erro.
+  const over = paid - Math.max(charged, invoice.totalMinor);
+  if (over <= 0) return null;
+  return (
+    <p data-testid="invoice-over" class="text-[13px] text-muted text-pretty">
+      Pagou <span class="hf-num">{brl(over)}</span> a mais que{" "}
+      {charged > invoice.totalMinor ? "as compras até hoje" : "o total calculado"}
+    </p>
+  );
 }
 
 /**
@@ -120,6 +163,7 @@ export function InvoicesPage({
   onFixCards,
   onOpenPayments,
   store,
+  onDismissGlobalError,
 }: InvoicesPageProps) {
   const cards = listCreditCards(state);
   const complete = cards.filter(isCompleteCard);
@@ -134,10 +178,22 @@ export function InvoicesPage({
 
   const card = complete.find((item) => item.id === cardId) ?? complete[0];
   const invoices = card === undefined ? [] : cardInvoices(state, card, today);
-  // A primeira é a aberta (a mais recente): é a que se consulta.
-  const invoice = invoices.find((item) => item.month === months[card?.id ?? ""]) ?? invoices[0];
+  // Presa ao que abriu, e não recalculada: marcada como paga, a regra já apontaria para a próxima,
+  // e o "Desfazer" sumiria da tela (e o segundo toque pagaria a fatura errada).
+  const opened = useRef<Record<string, string>>({});
+  const wanted = months[card?.id ?? ""] ?? opened.current[card?.id ?? ""];
+  const invoice =
+    invoices.find((item) => item.month === wanted) ??
+    (card === undefined ? undefined : invoiceToOpen(invoices, card.closingDay as number, today));
+  if (card !== undefined && invoice !== undefined) opened.current[card.id] = invoice.month;
   const charged = invoice === undefined ? 0 : chargedMinor(invoice, today);
   const isPaid = invoice !== undefined && invoice.payment !== null;
+  const hasRest = isPaid && owedMinor(invoice, today) > 0;
+  // O total mostrado inclui a compra futura; o que o pagamento já cobriu dela não "ainda vem".
+  const ahead =
+    invoice === undefined
+      ? 0
+      : invoice.totalMinor - Math.max(charged, invoice.payment?.amountMinor ?? 0);
 
   // O selo e a linha "Paga em" só entram com movimento quando a fatura que está na tela muda;
   // abrir a página ou trocar de fatura mostra outra, e não uma mudança.
@@ -151,6 +207,29 @@ export function InvoicesPage({
   const busy = useRef(false);
   const payButton = useRef<HTMLDivElement>(null);
   const undoButton = useRef<HTMLButtonElement>(null);
+  const [problem, setProblem] = useState<{
+    shown: string;
+    at: "pay" | "undo";
+    message: string;
+  } | null>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (problem !== null) alert.current?.scrollIntoView?.({ block: "nearest" });
+  }, [problem]);
+
+  // Com muitas faturas a escolhida pode nascer fora da fileira. Mexe só no eixo dela:
+  // `scrollIntoView` rolaria também a página.
+  const chips = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const row = chips.current;
+    const chip = row?.querySelector("input:checked")?.closest("label");
+    if (!row || !chip) return;
+    const box = row.getBoundingClientRect();
+    const item = chip.getBoundingClientRect();
+    if (item.left >= box.left && item.right <= box.right) return;
+    row.scrollLeft += item.left - box.left - (box.width - item.width) / 2;
+  }, [shown]);
+
   // O botão tocado sai da tela quando a gravação chega: sem isto o foco cairia no <body>.
   const refocus = useRef(false);
   useEffect(() => {
@@ -158,24 +237,40 @@ export function InvoicesPage({
     refocus.current = false;
     const next = isPaid ? undoButton.current : payButton.current?.querySelector("button");
     next?.focus({ preventScroll: true });
-  }, [isPaid]);
+  }, [isPaid, hasRest]);
 
-  async function change(work: () => Promise<void>) {
+  async function change(at: "pay" | "undo", work: () => Promise<void>) {
     if (busy.current) return;
     busy.current = true;
     refocus.current = true;
+    setProblem(null);
     try {
       await work();
       // No fim da página o cartão encolhe e "Desfazer" encosta em onde "Marcar como paga"
       // estava: o segundo toque de um toque duplo desfaria o que o primeiro fez.
       await new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS));
-    } catch {
-      // Nada mudou na fatura; o motivo já está na faixa de erro do app.
+    } catch (cause) {
       refocus.current = false;
+      // Junto do botão: com a página rolada, a faixa do topo fica fora da tela.
+      const failed =
+        at === "undo" ? "O pagamento não foi desfeito." : "O pagamento não foi gravado.";
+      setProblem({ shown, at, message: `${failed} ${knownError(cause) ?? "Tente de novo."}` });
+      onDismissGlobalError?.();
     } finally {
       busy.current = false;
     }
   }
+
+  // Trocar de fatura tira o erro da outra.
+  const error = problem?.shown === shown && (
+    <p
+      ref={alert}
+      role="alert"
+      class={`${FIELD_ERROR} scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] text-pretty`}
+    >
+      {problem.message}
+    </p>
+  );
 
   return (
     <section aria-label="Faturas">
@@ -262,7 +357,7 @@ export function InvoicesPage({
           <>
             <fieldset aria-label="Faturas do cartão">
               <legend class="sr-only">Faturas de {card.name}</legend>
-              <div class="flex gap-2 overflow-x-auto pb-1">
+              <div ref={chips} class="flex gap-2 overflow-x-auto pb-1">
                 {invoices.map((item) => (
                   <RadioChip
                     key={item.month}
@@ -271,7 +366,7 @@ export function InvoicesPage({
                     checked={item.month === invoice.month}
                     onSelect={() => setMonths((now) => ({ ...now, [card.id]: item.month }))}
                   >
-                    {chipLabel(item)}
+                    {chipLabel(item, today)}
                   </RadioChip>
                 ))}
               </div>
@@ -298,14 +393,23 @@ export function InvoicesPage({
                 {invoice.status === "overdue" && <StatusChip tone="danger">Vencida</StatusChip>}
                 {invoice.status === "paid" && (
                   <span class={`shrink-0 ${enter}`.trim()}>
-                    <StatusChip tone="ok" icon="check">
-                      Paga
-                    </StatusChip>
+                    {hasRest ? (
+                      <StatusChip tone="warning">Falta pagar</StatusChip>
+                    ) : (
+                      <StatusChip tone="ok" icon="check">
+                        Paga
+                      </StatusChip>
+                    )}
                   </span>
                 )}
               </div>
               <div data-testid="invoice" data-status={invoice.status}>
                 <Money minor={invoice.totalMinor} size={34} />
+                {ahead > 0 && (
+                  <p data-testid="invoice-ahead" class="mt-0.5 text-[13px] text-muted">
+                    <span class="hf-num">{brl(ahead)}</span> ainda vem
+                  </p>
+                )}
               </div>
               {/*
                 Junto do valor, e não no lugar do botão: ali o segundo toque de um toque duplo em
@@ -322,23 +426,6 @@ export function InvoicesPage({
                     </p>
                     <p class="text-[13px] text-muted">
                       <span class="hf-num">{brl(invoice.payment.amountMinor)}</span>
-                      {charged !== invoice.payment.amountMinor && (
-                        <>
-                          {" · "}
-                          <span class="hf-num">
-                            {brl(Math.abs(charged - invoice.payment.amountMinor))}
-                          </span>{" "}
-                          {charged > invoice.payment.amountMinor ? "a menos" : "a mais"} que o total
-                          calculado
-                        </>
-                      )}
-                      {/* A compra futura está no total acima, mas não no que se pagou. */}
-                      {invoice.totalMinor > charged && (
-                        <>
-                          {" · "}
-                          <span class="hf-num">{brl(invoice.totalMinor - charged)}</span> ainda vem
-                        </>
-                      )}
                     </p>
                   </div>
                   {store !== undefined && (
@@ -346,7 +433,9 @@ export function InvoicesPage({
                       ref={undoButton}
                       type="button"
                       aria-label="Desfazer pagamento"
-                      onClick={() => void change(() => store.unpayInvoice(card.id, invoice.month))}
+                      onClick={() =>
+                        void change("undo", () => store.unpayInvoice(card.id, invoice.month))
+                      }
                       class="hf-press min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold
                         text-accent-300"
                     >
@@ -355,6 +444,7 @@ export function InvoicesPage({
                   )}
                 </div>
               )}
+              {problem?.at === "undo" && error}
               <div class="grid grid-cols-2 gap-2.5">
                 <div class="rounded-[14px] bg-surface-2 px-3 py-2.5">
                   <p class="text-xs text-muted">Fecha</p>
@@ -371,13 +461,14 @@ export function InvoicesPage({
                   Estimativa, pode mudar até o fechamento
                 </p>
               )}
-              {store !== undefined && !isPaid && charged > 0 && (
+              <PaymentGap invoice={invoice} today={today} />
+              {store !== undefined && charged > 0 && (!isPaid || hasRest) && (
                 <div ref={payButton} class="flex flex-col">
                   <Button
                     icon="check"
                     iconSide="left"
                     onClick={() =>
-                      void change(() =>
+                      void change("pay", () =>
                         store.payInvoice(card.id, invoice.month, {
                           amountMinor: charged,
                           paidOn: today,
@@ -385,10 +476,15 @@ export function InvoicesPage({
                       )
                     }
                   >
-                    Marcar como paga
+                    {hasRest
+                      ? "Atualizar pagamento"
+                      : `Marcar ${invoiceMonthName(invoice).toLocaleLowerCase("pt-BR")} como paga`}
                   </Button>
+                  {problem?.at === "pay" && error}
                   <p class="mt-2 text-center text-[13px] text-muted text-pretty">
-                    O saldo não muda: cada compra já foi descontada no dia dela.
+                    {hasRest
+                      ? "Vale o total das compras até hoje. O saldo não muda."
+                      : "O saldo não muda: cada compra já foi descontada no dia dela."}
                   </p>
                 </div>
               )}
