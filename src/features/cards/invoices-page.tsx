@@ -58,23 +58,25 @@ function chipLabel(invoice: Invoice, today: string): string {
   return `${capitalize(monthLabelShort(invoice.month))} · ${status}`;
 }
 
-/** O que falta e o que sobrou na fatura já paga, só com números que fecham com os da tela. */
+/** O que falta ou a diferença na fatura já paga, só com números que fecham com os da tela. */
 function PaymentGap({ invoice, today }: { invoice: Invoice; today: string }) {
   if (invoice.payment === null) return null;
-  const { amountMinor: paid, paidOn } = invoice.payment;
+  const paid = invoice.payment.amountMinor;
   const charged = chargedMinor(invoice, today);
   const rest = owedMinor(invoice, today);
   if (rest > 0) {
-    // Só chama de nova a compra que cabe no que veio depois do pagamento: o que falta também pode
-    // ser um pagamento antigo, menor que a fatura.
-    const since = chargedMinor(
-      { items: invoice.items.filter((item) => item.occurredOn >= paidOn) },
-      today,
-    );
     return (
       <p data-testid="invoice-rest" class="text-[15px] font-semibold text-warning-fg text-pretty">
-        Faltam <span class="hf-num">{brl(rest)}</span>{" "}
-        {rest <= since ? "de compras novas" : "das compras até hoje"}
+        Faltam <span class="hf-num">{brl(rest)}</span>
+      </p>
+    );
+  }
+  // Vencida com pagamento menor: já não se cobra, só se informa.
+  const under = invoice.dueOn < today ? invoice.totalMinor - paid : 0;
+  if (under > 0) {
+    return (
+      <p data-testid="invoice-under" class="text-[13px] text-muted text-pretty">
+        <span class="hf-num">{brl(under)}</span> a menos que o total calculado
       </p>
     );
   }
@@ -91,7 +93,8 @@ function PaymentGap({ invoice, today }: { invoice: Invoice; today: string }) {
 
 /**
  * Mês da fatura para o selo ("Novembro"). Mora no selo e não no título: com "✓ Paga" ao lado o
- * título "Nubank · fatura de novembro" cortava justo no mês ("fatura de d…").
+ * título "Nubank · fatura de novembro" cortava justo no mês ("fatura de d…"). Com outro selo na
+ * linha ele sai: os dois juntos cortavam o nome do cartão em 360px, e o chip marcado diz o mês.
  */
 function invoiceMonthName(invoice: Invoice): string {
   const [name = ""] = monthLabelLong(invoice.month).split(" de ");
@@ -391,9 +394,11 @@ export function InvoicesPage({
                 <h2 class="min-h-7 min-w-0 flex-1 truncate text-[15px] leading-7 font-semibold">
                   {card.name}
                 </h2>
-                <span class="shrink-0">
-                  <StatusChip tone="outline">{invoiceMonthName(invoice)}</StatusChip>
-                </span>
+                {(invoice.status === "open" || invoice.status === "closed") && (
+                  <span class="shrink-0">
+                    <StatusChip tone="outline">{invoiceMonthName(invoice)}</StatusChip>
+                  </span>
+                )}
                 {invoice.status === "overdue" && <StatusChip tone="danger">Vencida</StatusChip>}
                 {invoice.status === "paid" && (
                   <span class={`shrink-0 ${enter}`.trim()}>

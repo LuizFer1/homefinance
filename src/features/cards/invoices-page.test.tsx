@@ -247,7 +247,7 @@ describe("InvoicesPage: pagamento", () => {
   it("compra depois de pagar: os números fecham com o total, e um toque atualiza", () => {
     const store = comFutura(4_000, [purchase("n", "nu", "2026-10-10", 3_000)]);
     // 140 no total = 40 pagos + 30 que faltam + 70 que ainda vem.
-    expect(texto("invoice-rest")).toBe("Faltam R$ 30,00 de compras novas");
+    expect(texto("invoice-rest")).toBe("Faltam R$ 30,00");
     expect(texto("invoice-ahead")).toBe("R$ 70,00 ainda vem");
     expect(screen.queryByText("Paga")).toBeNull();
     expect(screen.getByRole("radio", { name: "Nov · falta pagar" })).toBeDefined();
@@ -342,13 +342,29 @@ describe("InvoicesPage: pagamento", () => {
     // Já estava paga: trocar de fatura não é mudança, e nada entra com movimento.
     expect(screen.getByTestId("invoice-paid").className).not.toContain("hf-disclose");
     expect(linha).toContain("95,00");
-    // Pagamento antigo, menor que a fatura, sem compra depois dele: não há "compra nova".
-    expect(texto("invoice-rest")).toBe("Faltam R$ 5,00 das compras até hoje");
+    expect(texto("invoice-rest")).toBe("Faltam R$ 5,00");
 
     const desfazer = screen.getByRole("button", { name: "Desfazer pagamento" });
     expect(desfazer.className).toContain("min-h-11");
     fireEvent.click(desfazer);
     expect(store.unpayInvoice).toHaveBeenCalledWith("nu", "2026-10");
+  });
+
+  it("vencida com pagamento menor é paga: a diferença só informa, sem botão", () => {
+    comStore(
+      world({
+        methods: [nu],
+        transactions: [purchase("v", "nu", "2026-09-01", 10_000)],
+        payments: [payment("p", "nu", "2026-09", { paidOn: "2026-09-08", amountMinor: 8_485 })],
+      }),
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Set · paga" }));
+    expect(screen.getByText("Paga")).toBeDefined();
+    // Com o selo do estado, o do mês sai: o chip marcado já diz qual é.
+    expect(screen.queryByText("Setembro")).toBeNull();
+    expect(texto("invoice-rest")).toBeUndefined();
+    expect(texto("invoice-under")).toBe("R$ 15,15 a menos que o total calculado");
+    expect(screen.queryByRole("button", { name: /como paga$|^Atualizar/ })).toBeNull();
   });
 
   it("marcar e desfazer levam o foco ao botão que tomou o lugar do outro", async () => {
