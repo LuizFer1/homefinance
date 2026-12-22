@@ -519,7 +519,11 @@ describe("BudgetsPage", () => {
     // No meio da digitação não: o aviso empurraria o "Salvar" a cada tecla.
     expect(screen.queryByText(/dez vezes/)).toBeNull();
     act(() => void vi.advanceTimersByTime(700));
-    expect(screen.getByRole("status").textContent).toContain("dez vezes menor");
+    const aviso = screen.getByRole("status");
+    expect(aviso.textContent).toContain("dez vezes menor");
+    // Abaixo dos botões: surgir não pode mover o "Salvar" sob o dedo.
+    const remover = screen.getByRole("button", { name: "Remover limite" });
+    expect(remover.compareDocumentPosition(aviso)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     digitar("100000");
     expect(screen.queryByText(/dez vezes/)).toBeNull();
     digitar("10000");

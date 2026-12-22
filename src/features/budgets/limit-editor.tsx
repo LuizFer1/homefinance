@@ -70,8 +70,7 @@ export function LimitEditor({
     box.current?.querySelector("input")?.focus({ preventScroll: true });
   }, []);
   // 5.000,00 passa por 50,00 e 500,00 enquanto se digita: comparar a cada tecla acusaria erro no
-  // meio do caminho e empurraria o "Salvar". Só a pausa decide; sair do campo não, porque quem
-  // sai está tocando em "Salvar", e ele fugiria do dedo.
+  // meio do caminho. Só a pausa decide.
   const [settled, setSettled] = useState(digits);
   useEffect(() => {
     const timer = setTimeout(() => setSettled(digits), SETTLE_MS);
@@ -119,7 +118,12 @@ export function LimitEditor({
         event.stopPropagation();
         onClose();
       }}
-      class="hf-disclose scroll-mt-4 scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] pt-3 text-center"
+      // Com limite vigente sobra a altura do aviso embaixo: ele surge à vista, sem rolar a página.
+      class={`hf-disclose scroll-mt-4 pt-3 text-center ${
+        currentMinor === null
+          ? "scroll-mb-[calc(6rem+env(safe-area-inset-bottom))]"
+          : "scroll-mb-[calc(9.5rem+env(safe-area-inset-bottom))]"
+      }`}
     >
       <p aria-hidden="true" class={LABEL}>
         Limite por mês
@@ -138,13 +142,6 @@ export function LimitEditor({
       <p id="budget-limit-spent" class={HINT}>
         {spentText(spentMinor, limitMinor, month)}
       </p>
-      {/* 5000 digitado onde havia R$ 500,00 vira R$ 50,00: avisa, sem bloquear. Com valores
-          ocultos não: "dez vezes" entregaria a ordem de grandeza do limite. */}
-      {currentMinor !== null && !hideValues.value && settled === digits && (
-        <div class="text-left">
-          <TenfoldNotice previousMinor={currentMinor} nextMinor={limitMinor} />
-        </div>
-      )}
       <Button type="submit" icon="check" iconSide="left" class="mt-3 w-full">
         Salvar limite
       </Button>
@@ -156,6 +153,14 @@ export function LimitEditor({
         >
           Remover limite
         </button>
+      )}
+      {/* 5000 digitado onde havia R$ 500,00 vira R$ 50,00: avisa, sem bloquear. Fica
+          abaixo dos botões para nada sair do lugar quando ele surge. Com valores
+          ocultos não: "dez vezes" entregaria a ordem de grandeza do limite. */}
+      {currentMinor !== null && !hideValues.value && settled === digits && (
+        <div class="text-left">
+          <TenfoldNotice previousMinor={currentMinor} nextMinor={limitMinor} />
+        </div>
       )}
     </form>
   );
