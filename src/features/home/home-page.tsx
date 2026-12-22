@@ -28,6 +28,7 @@ import { greetingParts } from "../ui/greeting";
 import { GrowFill } from "../ui/grow-fill";
 import { Modal, SheetHeader } from "../ui/modal";
 import { brl, Money, signedBRL } from "../ui/money";
+import { useHoldPlace } from "../ui/use-hold-place";
 
 export interface HomePageProps {
   items: Transaction[];
@@ -440,6 +441,21 @@ export function HomePage({
   // todos os meses, então não há troca de mês que zere o recorte; sair da aba
   // desmonta a página e zera.
   const [filters, setFilters] = useState(NO_FILTERS);
+  const bar = useRef<HTMLDivElement>(null);
+  const holdPlace = useHoldPlace();
+
+  /**
+   * O botão do estado vazio some ao ser tocado: o foco vai para onde o recorte foi feito, na
+   * mesma altura da janela, como no "Limpar" da fileira.
+   */
+  function clearAll(cause: "search" | "filters" | "both") {
+    const target = bar.current?.querySelector<HTMLElement>(
+      cause === "search" ? 'input[type="search"]' : "[data-filter]",
+    );
+    holdPlace(target ?? null);
+    setFilters(NO_FILTERS);
+    target?.focus({ preventScroll: true });
+  }
   const pendingCategory = uncategorized(items, state).length;
   const atRisk = budgetAlerts(budgetReport(items, state, monthOf(today)).rows);
   const filtering = hasFilters(filters);
@@ -624,21 +640,23 @@ export function HomePage({
       />
 
       {items.length > 0 && (
-        <FilterBar
-          state={state}
-          items={items}
-          listed={items.length - ahead.items.length}
-          filters={filters}
-          onChange={setFilters}
-          onImport={onImport}
-          onCompose={() => onCompose("expense")}
-        />
+        <div ref={bar}>
+          <FilterBar
+            state={state}
+            items={items}
+            listed={items.length - ahead.items.length}
+            filters={filters}
+            onChange={setFilters}
+            onImport={onImport}
+            onCompose={() => onCompose("expense")}
+          />
+        </div>
       )}
 
       {filtering && shown.length > 0 && <FilterSummary items={shown} />}
 
       {filtering && shown.length === 0 ? (
-        <NothingFound filters={filters} onClear={() => setFilters(NO_FILTERS)} />
+        <NothingFound filters={filters} onClear={clearAll} />
       ) : (
         <TransactionList
           items={shown}

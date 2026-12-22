@@ -128,6 +128,7 @@ describe("busca na Início", () => {
     expect(screen.queryByText("Nenhum lançamento ainda")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Limpar busca" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Buscar lançamentos"));
     expect(rows()).toHaveLength(4);
     expect(screen.queryByRole("heading", { name: "Nada com “xyz”" })).toBeNull();
   });
@@ -140,6 +141,11 @@ describe("busca na Início", () => {
     expect(screen.getByRole("heading", { name: "Nada com esses filtros" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Limpar filtros" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "Limpar busca" })).toBeNull();
+
+    // O botão some: o foco vai para a fileira, que continua aberta.
+    tap("Limpar filtros");
+    expect(rows()).toHaveLength(4);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Categoria" }));
   });
 
   it("com busca e filtros juntos a mensagem cita os dois", () => {
@@ -149,6 +155,7 @@ describe("busca na Início", () => {
 
     expect(screen.getByRole("heading", { name: "Nada com “xyz” e esses filtros" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Limpar busca e filtros" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Categoria" }));
     expect(rows()).toHaveLength(4);
   });
 

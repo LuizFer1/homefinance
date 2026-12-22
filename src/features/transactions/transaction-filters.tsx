@@ -73,6 +73,11 @@ export function FilterBar({
   // filtro fica à vista, porque é ela que diz qual é o recorte.
   const [rowOpen, setRowOpen] = useState(false);
   const rowShown = rowOpen || count > 0;
+  // Aberta por um filtro, continua aberta quando ele sai, também pelo "Limpar" do estado vazio,
+  // que devolve o foco para ela.
+  useEffect(() => {
+    if (count > 0) setRowOpen(true);
+  }, [count]);
   const filterRow = useRef<HTMLDivElement>(null);
   const total = items.length;
   // "Filtrados de 12" não dizia quantos sobraram; "2 de 12 lançamentos" diz.
@@ -264,7 +269,7 @@ export function NothingFound({
   onClear,
 }: {
   filters: TransactionFilters;
-  onClear: () => void;
+  onClear: (cause: "search" | "filters" | "both") => void;
 }) {
   const cause = causeOf(filters);
   const term = filters.query.trim();
@@ -297,7 +302,7 @@ export function NothingFound({
       <p class="text-sm text-muted">
         {cause === "search" ? "Tente outro termo." : "Tente outro termo ou tire um dos filtros."}
       </p>
-      <Button variant="secondary" class="mt-1" onClick={onClear}>
+      <Button variant="secondary" class="mt-1" onClick={() => onClear(cause)}>
         {action}
       </Button>
     </section>
