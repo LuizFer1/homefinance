@@ -9,6 +9,7 @@ import { dayMonth, monthLabelShort, monthOf } from "../../domain/projections/per
 import { resolvePaymentMethodName } from "../../domain/projections/selectors";
 import { Icon } from "../icons/icon";
 import { BudgetBar } from "../ui/budget-bar";
+import { GrowFill } from "../ui/grow-fill";
 import { brl, Money } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
@@ -24,6 +25,8 @@ export interface BudgetsPageProps {
   today: string;
   store: BudgetsStore;
   onBack: () => void;
+  /** Limpa o erro global quando o editor do limite já mostra o motivo. */
+  onDismissGlobalError?: () => void;
 }
 
 /**
@@ -282,10 +285,19 @@ function UnbudgetedRow({
  * quanto passou. As categorias sem limite ficam à parte, todas, com gasto ou não: a linha
  * inteira é o convite para definir um.
  */
-export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageProps) {
+export function BudgetsPage({
+  state,
+  items,
+  today,
+  store,
+  onBack,
+  onDismissGlobalError,
+}: BudgetsPageProps) {
   const current = monthOf(today);
   const [month, setMonth] = useState(current);
   const [open, setOpen] = useState<OpenRow | null>(null);
+  const openNow = useRef(open);
+  openNow.current = open;
   // Linha que deve receber o foco: a que acabou de mudar de seção, ou a que abriu o editor.
   const [landing, setLanding] = useState<{ categoryId: Ulid; at: "row" | "opener" } | null>(null);
   const page = useRef<HTMLElement>(null);
@@ -331,6 +343,8 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
   ) {
     const settle = async (work: Promise<void>) => {
       await work;
+      // Enquanto gravava a pessoa pode ter aberto outra linha: ela fica aberta e com o foco.
+      if (openNow.current !== open) return;
       setOpen(null);
       setLanding({ categoryId, at: "row" });
     };
@@ -346,6 +360,7 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
           setOpen(null);
           setLanding({ categoryId, at: "opener" });
         }}
+        onDismissGlobalError={onDismissGlobalError}
       />
     );
   }
@@ -410,10 +425,12 @@ export function BudgetsPage({ state, items, today, store, onBack }: BudgetsPageP
               class="h-2.5 overflow-hidden rounded-full bg-surface-2"
             >
               {/* Acima de 100% a barra cheia muda para a cor de aviso, como a de cada limite. */}
-              <div
-                data-testid="summary-fill"
-                class={`h-full rounded-full ${spent > limit ? "bg-warning" : "bg-accent"}`}
-                style={{ width: `${Math.min(100, usedPercent)}%` }}
+              <GrowFill
+                // Trocar de mês mostra outro resumo, e não uma mudança neste.
+                key={month}
+                testId="summary-fill"
+                share={Math.min(100, usedPercent) / 100}
+                class={spent > limit ? "bg-warning" : "bg-accent"}
               />
             </div>
             <p

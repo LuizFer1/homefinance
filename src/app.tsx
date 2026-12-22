@@ -1018,6 +1018,9 @@ function AppContent({
                 today={today}
                 store={budgets}
                 onBack={() => setSection(null)}
+                onDismissGlobalError={() => {
+                  session.error.value = null;
+                }}
               />
             ) : section === "invoices" ? (
               <InvoicesPage

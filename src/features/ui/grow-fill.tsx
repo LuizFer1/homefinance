@@ -13,6 +13,7 @@ export function GrowFill({
   color,
   class: className = "",
   live = true,
+  testId,
 }: {
   /** Fatia do trilho, de 0 a 1. */
   share: number;
@@ -21,6 +22,7 @@ export function GrowFill({
   class?: string;
   /** Falso enquanto o boot ainda muda números sem que ninguém tenha feito nada. */
   live?: boolean;
+  testId?: string;
 }) {
   const last = useRef<{ share: number; n: number; from?: number }>({ share, n: 0 });
   if (last.current.share !== share) {
@@ -35,6 +37,7 @@ export function GrowFill({
   return (
     <span
       key={n}
+      data-testid={testId}
       data-grow={from === undefined ? undefined : "true"}
       class={`hf-grow block h-full rounded-full ${className}`.trim()}
       style={{

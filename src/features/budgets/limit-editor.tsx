@@ -12,6 +12,8 @@ import { TenfoldNotice } from "../ui/tenfold-notice";
 import { useKeyboardOpen } from "../ui/use-keyboard-open";
 
 const FIELD_ID = "budget-limit";
+/** Sem tecla nova por este tempo o valor conta como digitado. */
+const SETTLE_MS = 700;
 
 export interface LimitEditorProps {
   /** Nome da categoria, para o leitor de tela saber de quem é o valor. */
@@ -25,6 +27,8 @@ export interface LimitEditorProps {
   onSave: (limitMinor: number) => Promise<void>;
   onRemove: () => Promise<void>;
   onClose: () => void;
+  /** Limpa o erro global: o motivo já está no campo, e a faixa do topo o repetiria. */
+  onDismissGlobalError?: () => void;
 }
 
 /** "R$ 1.089,34 gastos em dezembro, 76% desse limite." */
@@ -49,6 +53,7 @@ export function LimitEditor({
   onSave,
   onRemove,
   onClose,
+  onDismissGlobalError,
 }: LimitEditorProps) {
   // Com "Ocultar valores" o campo nasce vazio: preenchido, ele mostraria o limite escondido.
   const [digits, setDigits] = useState(
@@ -64,10 +69,19 @@ export function LimitEditor({
   useEffect(() => {
     box.current?.querySelector("input")?.focus({ preventScroll: true });
   }, []);
-  // Nas últimas linhas o editor abre atrás da barra de abas, e de novo quando o teclado sobe.
+  // 5.000,00 passa por 50,00 e 500,00 enquanto se digita: comparar a cada tecla acusaria erro no
+  // meio do caminho e empurraria o "Salvar". Só a pausa decide; sair do campo não, porque quem
+  // sai está tocando em "Salvar", e ele fugiria do dedo.
+  const [settled, setSettled] = useState(digits);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(digits), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [digits]);
+  // Nas últimas linhas o editor abre atrás da barra de abas, e de novo quando o teclado sobe ou
+  // quando o texto do erro o faz crescer.
   useEffect(() => {
     box.current?.scrollIntoView?.({ block: "nearest" });
-  }, [keyboardOpen]);
+  }, [keyboardOpen, problem]);
 
   function fail(message: string) {
     setProblem(message);
@@ -81,7 +95,10 @@ export function LimitEditor({
     try {
       await work();
     } catch (cause) {
-      fail(`Não foi salvo. ${humanError(cause)}`);
+      // Fechado antes da resposta, o motivo fica na faixa do topo, e o foco com quem o tem.
+      if (box.current === null) return;
+      fail(`Não foi salvo. ${humanError(cause, "Tente de novo.")}`);
+      onDismissGlobalError?.();
     } finally {
       busy.current = false;
     }
@@ -121,8 +138,9 @@ export function LimitEditor({
       <p id="budget-limit-spent" class={HINT}>
         {spentText(spentMinor, limitMinor, month)}
       </p>
-      {/* 5000 digitado onde havia R$ 500,00 vira R$ 50,00: avisa, sem bloquear. */}
-      {currentMinor !== null && (
+      {/* 5000 digitado onde havia R$ 500,00 vira R$ 50,00: avisa, sem bloquear. Com valores
+          ocultos não: "dez vezes" entregaria a ordem de grandeza do limite. */}
+      {currentMinor !== null && !hideValues.value && settled === digits && (
         <div class="text-left">
           <TenfoldNotice previousMinor={currentMinor} nextMinor={limitMinor} />
         </div>

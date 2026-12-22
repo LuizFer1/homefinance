@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { useState } from "preact/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultId } from "../../domain/defaults/defaults";
@@ -14,6 +14,7 @@ import type { BudgetsStore } from "./store";
 afterEach(() => {
   cleanup();
   hideValues.value = false;
+  vi.useRealTimers();
 });
 
 const category = (id: string, name: string): Category => ({
@@ -478,7 +479,12 @@ describe("BudgetsPage", () => {
     abrir("Editar limite de Alimentação");
     expect(campo().value).toBe("");
     expect(screen.queryByRole("button", { name: "Remover limite" })).not.toBeNull();
+    vi.useFakeTimers();
     digitar("10000");
+    act(() => void vi.advanceTimersByTime(1_000));
+    // "dez vezes menor" entregaria a ordem de grandeza do limite escondido.
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+    vi.useRealTimers();
     const frase = screen.getByText(/gastos em setembro/).textContent ?? "";
     expect(frase).not.toContain("850");
     expect(frase).not.toContain("%");
@@ -508,14 +514,66 @@ describe("BudgetsPage", () => {
     const store = open();
     abrir("Editar limite de Alimentação");
     // Havia R$ 1.000,00; 10000 com a máscara de centavos é R$ 100,00.
+    vi.useFakeTimers();
     digitar("10000");
+    // No meio da digitação não: o aviso empurraria o "Salvar" a cada tecla.
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+    act(() => void vi.advanceTimersByTime(700));
     expect(screen.getByRole("status").textContent).toContain("dez vezes menor");
+    digitar("100000");
+    expect(screen.queryByText(/dez vezes/)).toBeNull();
+    digitar("10000");
+    vi.useRealTimers();
     salvar();
     expect(store.set).toHaveBeenCalledWith("FOOD", 10_000);
 
     abrir("Definir limite para Pet");
     digitar("5");
     expect(screen.queryByText(/dez vezes/)).toBeNull();
+  });
+
+  it("gravação que termina depois de abrir outra linha não a fecha nem leva o foco", async () => {
+    const store = open();
+    let gravou = () => {};
+    vi.mocked(store.set).mockReturnValue(
+      new Promise((resolve) => {
+        gravou = resolve;
+      }),
+    );
+    abrir("Editar limite de Alimentação");
+    digitar("120000");
+    salvar();
+    abrir("Definir limite para Pet");
+    await act(async () => gravou());
+    expect(screen.getByRole("form", { name: "Limite de Pet" })).toBeDefined();
+    expect(document.activeElement).toBe(campo());
+  });
+
+  it("falha ao gravar diz o motivo só no campo e mantém o editor à vista", async () => {
+    const store: BudgetsStore = {
+      set: vi.fn().mockRejectedValue(new Error("QuotaExceededError")),
+      remove: vi.fn(),
+    };
+    const onDismissGlobalError = vi.fn();
+    render(
+      <BudgetsPage
+        state={state}
+        items={items}
+        today="2026-09-20"
+        store={store}
+        onBack={vi.fn()}
+        onDismissGlobalError={onDismissGlobalError}
+      />,
+    );
+    abrir("Definir limite para Pet");
+    digitar("20000");
+    const form = screen.getByRole("form", { name: "Limite de Pet" });
+    const scroll = vi.fn();
+    form.scrollIntoView = scroll;
+    salvar();
+    expect((await screen.findByRole("alert")).textContent).toContain("Não há espaço livre");
+    expect(onDismissGlobalError).toHaveBeenCalledOnce();
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ block: "nearest" }));
   });
 
   it("o campo do limite recusa letras", () => {
