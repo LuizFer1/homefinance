@@ -45,9 +45,9 @@ function StatementSummary({ items }: { items: Transaction[] }) {
   const sum = totals(items);
   return (
     <p data-testid="statement-summary" class="mt-3 px-1 text-[13px] text-muted">
-      {items.length} {items.length === 1 ? "lançamento" : "lançamentos"} · entrou{" "}
-      <span class="hf-num whitespace-nowrap">{brl(sum.incomeMinor)}</span> · saiu{" "}
-      <span class="hf-num whitespace-nowrap">{brl(sum.expenseMinor)}</span>
+      {items.length} {items.length === 1 ? "lançamento" : "lançamentos"} ·{" "}
+      <span class="hf-num whitespace-nowrap">entrou {brl(sum.incomeMinor)}</span> ·{" "}
+      <span class="hf-num whitespace-nowrap">saiu {brl(sum.expenseMinor)}</span>
     </p>
   );
 }
