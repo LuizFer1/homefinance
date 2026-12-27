@@ -44,11 +44,24 @@ export interface SegmentedProps<T extends string> {
   class?: string;
 }
 
-const TONE_ON: Record<"income" | "expense", string> = {
+type Tone = "income" | "expense" | "accent";
+
+/** Fundo da opção marcada, separado do resto porque é ele que desliza. */
+const FILL_ON: Record<Tone, string> = {
+  income: "bg-income/[0.14]",
+  expense: "bg-expense/[0.14]",
+  accent: "bg-accent-900",
+};
+
+/** Texto e anel da opção marcada: ficam na própria opção e trocam no lugar. */
+const LABEL_ON: Record<Tone, string> = {
   income:
-    "bg-income/[0.14] text-income-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-income)_50%,transparent)]",
+    "text-income-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-income)_50%,transparent)]",
   expense:
-    "bg-expense/[0.14] text-expense-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-expense)_50%,transparent)]",
+    "text-expense-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-expense)_50%,transparent)]",
+  // O anel de acento importa no claro: `accent-900` sobre o trilho `surface-2` dá 1,01:1,
+  // e a opção marcada ficava invisível. O anel dá 4,3:1 contra o trilho.
+  accent: "font-semibold text-accent-200 shadow-[inset_0_0_0_1.5px_var(--color-accent)]",
 };
 
 /**
@@ -67,28 +80,41 @@ export function Segmented<T extends string>({
   fit = false,
   class: className = "",
 }: SegmentedProps<T>) {
+  const index = options.findIndex((option) => option.value === value);
+  const marked = options[index];
+
   return (
     // `aria-label` no grupo, além da legenda: é o que deixa o grupo ser achado
     // pelo nome ("Onde aparece", "Tipo") como um campo comum do formulário.
     <fieldset class={className} aria-label={legend}>
       <legend class="sr-only">{legend}</legend>
-      <div class="flex gap-1 rounded-full bg-surface-2 p-1">
+      <div class="relative flex gap-1 rounded-full bg-surface-2 p-1">
+        {/* Um fundo só para a escolha deslizar. As contas são as do trilho: `p-1` nas pontas e
+            `gap-1` entre as opções. Em `fit` as larguras são desiguais, e cada opção tem o seu. */}
+        {!fit && marked !== undefined && (
+          <span
+            aria-hidden="true"
+            data-testid="segment-thumb"
+            class={`hf-thumb pointer-events-none absolute inset-y-1 left-1 rounded-full ${
+              FILL_ON[marked.tone ?? "accent"]
+            } ${marked.disabled === true ? "opacity-40" : ""}`}
+            style={{
+              width: `calc((100% - 0.5rem - ${options.length - 1} * 0.25rem) / ${options.length})`,
+              transform: `translateX(calc(${index} * (100% + 0.25rem)))`,
+            }}
+          />
+        )}
         {options.map((option) => {
           const on = option.value === value;
-          const toneOn =
-            option.tone === undefined
-              ? // O anel de acento importa no claro: `accent-900` sobre o trilho `surface-2` dá 1,01:1,
-                // e a opção marcada ficava invisível. O anel dá 4,3:1 contra o trilho.
-                "bg-accent-900 font-semibold text-accent-200 shadow-[inset_0_0_0_1.5px_var(--color-accent)]"
-              : TONE_ON[option.tone];
+          const tone = option.tone ?? "accent";
 
           return (
             <label
               key={option.value}
-              class={`hf-press flex min-w-0 ${fit ? "flex-auto px-1" : "flex-1"} cursor-pointer items-center justify-center gap-1.5
+              class={`hf-press relative flex min-w-0 ${fit ? "flex-auto px-1" : "flex-1"} cursor-pointer items-center justify-center gap-1.5
                 ${dense ? "px-0.5 text-[13px]" : "text-sm"} has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent
                 h-10 rounded-full
-                ${on ? toneOn : "font-semibold text-muted"}
+                ${on ? `${fit ? FILL_ON[tone] : ""} ${LABEL_ON[tone]}` : "font-semibold text-muted"}
                 ${option.disabled === true ? "cursor-not-allowed opacity-40" : ""}`}
             >
               <input
