@@ -18,6 +18,7 @@ import {
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
+import { GrowFill } from "../ui/grow-fill";
 import { brl, FitAmount, Money, signedBRL, wholeBRL } from "../ui/money";
 import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
@@ -226,10 +227,7 @@ function PotCard({ state, reserve, today, onOpen }: RowProps) {
             aria-hidden="true"
             class="block h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
           >
-            <span
-              class={`block h-full rounded-full ${reached ? "bg-income" : "bg-accent"}`}
-              style={{ width: `${Math.round(fraction * 100)}%` }}
-            />
+            <GrowFill share={fraction} class={reached ? "bg-income" : "bg-accent"} />
           </span>
         ) : (
           <span

@@ -4,13 +4,37 @@ import { goalAriaLabel, MeterGoal, MonthsMeter } from "./months-meter";
 
 afterEach(cleanup);
 
+/** Deslocamento do preenchimento em %: -100 ou menos é vazio e 0 é cheio. */
+function shiftOf(fill: HTMLElement | undefined): number {
+  const bar = fill?.firstElementChild as HTMLElement;
+  return Number(/translateX\((.+)%\)/u.exec(bar.style.transform)?.[1]);
+}
+
 describe("MonthsMeter", () => {
   it("oito segmentos; o quarto 90% cheio em 3,9 meses", () => {
     const { container } = render(<MonthsMeter months={3.9} height={8} />);
     const fills = container.querySelectorAll<HTMLElement>("[data-fill]");
     expect(fills).toHaveLength(8);
-    expect(fills[3]?.style.width).toBe("90%");
-    expect(fills[4]?.style.width).toBe("0%");
+    expect(shiftOf(fills[3])).toBeCloseTo(-10);
+    expect(shiftOf(fills[4])).toBeLessThanOrEqual(-100);
+  });
+
+  it("guardar mais faz o segmento crescer do tamanho anterior", () => {
+    const { container, rerender } = render(<MonthsMeter months={3.5} height={14} />);
+    expect(container.querySelectorAll("[data-grow]")).toHaveLength(0);
+
+    rerender(<MonthsMeter months={3.9} height={14} />);
+    const grown = container.querySelectorAll<HTMLElement>("[data-grow]");
+    expect(grown).toHaveLength(1);
+    expect(grown[0]?.style.getPropertyValue("--hf-from")).toBe("translateX(-50%)");
+  });
+
+  it("na simulação da retirada nada anima: o medidor muda a cada tecla", () => {
+    const { container, rerender } = render(
+      <MonthsMeter months={3.9} removedMonths={0} height={8} />,
+    );
+    rerender(<MonthsMeter months={3.1} removedMonths={0.8} height={8} />);
+    expect(container.querySelectorAll("[data-grow]")).toHaveLength(0);
   });
 
   it("parte removida desenhada na cor de despesa", () => {
