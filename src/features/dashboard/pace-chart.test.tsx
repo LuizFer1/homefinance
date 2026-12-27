@@ -56,3 +56,27 @@ describe("PaceChart: rótulos dos pontos", () => {
     }
   });
 });
+
+describe("PaceChart: revelação das curvas", () => {
+  it("revela só as curvas e recomeça a cada mês, não a cada render", () => {
+    const tree = (monthShort: string, forecastMinor: number) => (
+      <PaceChart
+        pace={pace(10)}
+        previous={[1000, 2000]}
+        showToday
+        monthShort={monthShort}
+        forecastMinor={forecastMinor}
+      />
+    );
+    const { container, rerender } = render(tree("nov", 40_000));
+    const curves = container.querySelector(".hf-reveal") as Element;
+    expect(curves.querySelectorAll("path")).toHaveLength(4);
+    expect(curves.querySelector("line, circle")).toBeNull();
+    expect(curves.contains(screen.getByTestId("pace-today-label"))).toBe(false);
+
+    rerender(tree("nov", 50_000));
+    expect(container.querySelector(".hf-reveal")).toBe(curves);
+    rerender(tree("out", 50_000));
+    expect(container.querySelector(".hf-reveal")).not.toBe(curves);
+  });
+});
