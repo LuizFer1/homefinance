@@ -22,7 +22,9 @@ export interface SwipeNavBind {
   onPointerCancel: (event: PointerEvent) => void;
   /** Marca a superfície para CSS (`touch-action`, transição). */
   "data-swiping"?: "true";
-  style?: { transform: string; transition?: string };
+  /** O último arraste trocou de aba: o deslocamento zerou sem a volta de 200ms. */
+  "data-committed"?: "true";
+  style?: { transform?: string; transition?: string };
 }
 
 /**
@@ -43,6 +45,7 @@ export function useSwipeNav<T extends string>({
 }: UseSwipeNavOptions<T>): SwipeNavBind {
   const [offset, setOffset] = useState(0);
   const [swiping, setSwiping] = useState(false);
+  const [committed, setCommitted] = useState(false);
 
   const session = useRef<{
     pointerId: number;
@@ -56,14 +59,18 @@ export function useSwipeNav<T extends string>({
   const canPrev = adjacentScreen(screens, screen, "prev") !== null;
   const canNext = adjacentScreen(screens, screen, "next") !== null;
 
-  const endSession = useCallback((target: HTMLElement | null, pointerId: number) => {
-    if (target?.hasPointerCapture?.(pointerId)) {
-      target.releasePointerCapture(pointerId);
-    }
-    session.current = null;
-    setOffset(0);
-    setSwiping(false);
-  }, []);
+  const endSession = useCallback(
+    (target: HTMLElement | null, pointerId: number, commit: boolean) => {
+      if (target?.hasPointerCapture?.(pointerId)) {
+        target.releasePointerCapture(pointerId);
+      }
+      session.current = null;
+      setOffset(0);
+      setSwiping(false);
+      setCommitted(commit);
+    },
+    [],
+  );
 
   const onPointerDown = useCallback(
     (event: PointerEvent) => {
@@ -105,6 +112,7 @@ export function useSwipeNav<T extends string>({
         // Horizontal: captura para continuar recebendo moves fora do alvo.
         (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
         setSwiping(true);
+        setCommitted(false);
       }
 
       if (s.axis !== "horizontal") return;
@@ -125,14 +133,10 @@ export function useSwipeNav<T extends string>({
       const deltaX = s.deltaX;
       const elapsed = performance.now() - s.startTime;
 
-      endSession(target, s.pointerId);
+      const direction = wasHorizontal && enabled ? resolveSwipe(deltaX, elapsed) : null;
+      const next = direction === null ? null : adjacentScreen(screens, screen, direction);
 
-      if (!wasHorizontal || !enabled) return;
-
-      const direction = resolveSwipe(deltaX, elapsed);
-      if (direction === null) return;
-
-      const next = adjacentScreen(screens, screen, direction);
+      endSession(target, s.pointerId, next !== null);
       if (next !== null) onChange(next);
     },
     [enabled, endSession, onChange, screen, screens],
@@ -146,6 +150,12 @@ export function useSwipeNav<T extends string>({
   };
 
   if (swiping) bind["data-swiping"] = "true";
+  if (committed) {
+    bind["data-committed"] = "true";
+    // A tela que aparece já é a nova: com a transição de volta ela correria para o lado
+    // contrário ao da entrada. No estilo, e não só no CSS, para valer com qualquer superfície.
+    bind.style = { transition: "none" };
+  }
   if (offset !== 0 || swiping) {
     bind.style = {
       transform: `translate3d(${offset}px, 0, 0)`,
