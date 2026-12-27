@@ -180,6 +180,8 @@
 
   /* Curva do sheet e da troca de passo (handoff: cubic-bezier(.2,.8,.2,1)). */
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Marca que anda pela tela sem entrar nem sair (pilula da barra): acelera e freia. */
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 /*
@@ -788,6 +790,53 @@
 
 .hf-step[data-dir="back"] {
   animation-name: hf-step-back;
+}
+
+/*
+ * Troca de tela, mes ou segmento: entra pelo lado de onde veio, com os quadros do passo. Sem
+ * `data-dir` (primeira montagem) nada anima.
+ *
+ * `backwards`, nunca `both`: preenchida, a animacao seguiria dona do `transform` e a tela viraria
+ * bloco de contencao dos `fixed` dentro dela, que passariam a rolar com o conteudo.
+ */
+.hf-screen[data-dir] {
+  animation: hf-step-next 200ms var(--ease-out-soft) backwards;
+}
+
+.hf-screen[data-dir="back"] {
+  animation-name: hf-step-back;
+}
+
+/* Marca da aba atual. Transicao, e nao keyframe: trocar de aba no meio do caminho so muda o alvo. */
+.hf-pill {
+  transition:
+    transform 220ms var(--ease-in-out-strong),
+    opacity 160ms ease;
+}
+
+/* Fundo da opcao marcada do segmentado. */
+.hf-thumb {
+  transition:
+    transform 200ms var(--ease-out-soft),
+    background-color 200ms ease;
+}
+
+/*
+ * Curvas do ritmo, reveladas da esquerda para a direita. A sobra de 8px nos outros lados evita
+ * aparar metade do traco nas bordas. O quadro final e explicito porque `clip-path` nao interpola
+ * de `inset()` para `none`.
+ */
+.hf-reveal {
+  animation: hf-reveal-in 420ms var(--ease-out-soft) backwards;
+}
+
+@keyframes hf-reveal-in {
+  from {
+    clip-path: inset(-8px 100% -8px -8px);
+  }
+  to {
+    clip-path: inset(-8px);
+  }
 }
 
 @keyframes hf-step-next {
