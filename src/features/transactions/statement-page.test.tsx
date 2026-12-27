@@ -1,0 +1,249 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ALIVE } from "../../domain/model/row.fake";
+import type { Transaction } from "../../domain/model/transaction";
+import { listTransactions } from "../../domain/projections/selectors";
+import { stateOf, tx } from "../../domain/reserves/fixtures.fake";
+import { hideValues } from "../privacy/privacy";
+import { StatementPage } from "./statement-page";
+
+afterEach(() => {
+  cleanup();
+  hideValues.value = false;
+});
+
+const TODAY = "2026-12-27";
+const CAT = "cat-casa";
+
+const DEFAULT = [
+  tx("nov", "expense", 4_000, "2026-11-10", null, { description: "Dentista" }),
+  tx("pao", "expense", 1_000, "2026-12-05", CAT, { description: "Padária Pão Quente" }),
+  tx("sal", "income", 9_000, "2026-12-27", null, { description: "Salário" }),
+  tx("seg", "expense", 500, "2026-12-30", null, { description: "Seguro do carro" }),
+  tx("ipva", "expense", 7_000, "2027-02-15", null, { description: "IPVA" }),
+];
+
+function setup(transactions: Transaction[] = DEFAULT) {
+  const state = {
+    ...stateOf({ transactions }),
+    categories: {
+      [CAT]: {
+        ...ALIVE,
+        id: CAT,
+        name: "Casa",
+        icon: "house",
+        color: "sky" as const,
+        kind: "expense" as const,
+      },
+    },
+  };
+  const props = { onEdit: vi.fn(), onCompose: vi.fn(), onImport: vi.fn() };
+  const view = render(
+    <StatementPage
+      items={listTransactions(state)}
+      state={state}
+      today={TODAY}
+      currentUserId={null}
+      {...props}
+    />,
+  );
+  return { ...props, ...view };
+}
+
+const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const field = () => screen.getByLabelText("Buscar lançamento") as HTMLInputElement;
+const search = (value: string) => fireEvent.input(field(), { target: { value } });
+const rows = () =>
+  screen
+    .queryAllByRole("button", { name: /^Editar / })
+    .map((b) => b.getAttribute("aria-label")?.replace("Editar ", ""));
+const next = () => screen.getByRole("button", { name: "Próximo mês" }) as HTMLButtonElement;
+const summary = () =>
+  screen.getByTestId("statement-summary").textContent?.replace(/\u00a0/g, " ") ?? "";
+
+describe("mês", () => {
+  it("abre no mês corrente, com o resumo do que está na lista", () => {
+    setup();
+    expect(rows()).toEqual(["Seguro do carro", "Salário", "Padária Pão Quente"]);
+    expect(summary()).toBe("3 lançamentos · entrou R$ 90,00 · saiu R$ 15,00");
+  });
+
+  it("o dia que não chegou leva 'Ainda vem', e hoje leva 'Hoje'", () => {
+    setup();
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Ainda vem · qua, 30 dez",
+      "Hoje · dom, 27 dez",
+      "Sáb, 5 dez",
+    ]);
+  });
+
+  it("volta, e avança até o mês do último lançamento, mesmo no ano seguinte", () => {
+    setup();
+    tap("Mês anterior");
+    expect(rows()).toEqual(["Dentista"]);
+
+    tap("Próximo mês");
+    tap("Próximo mês");
+    // Janeiro não tem nada: texto próprio, nem convite nem "nada encontrado".
+    expect(screen.getByText("Nenhum lançamento em janeiro de 2027.")).toBeDefined();
+    expect(screen.queryByText("Nenhum lançamento ainda")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Nada encontrado" })).toBeNull();
+
+    tap("Próximo mês");
+    expect(rows()).toEqual(["IPVA"]);
+    expect(screen.getByText("Ainda vem · seg, 15 fev 2027")).toBeDefined();
+    expect(next().disabled).toBe(true);
+  });
+
+  it("sem lançamento futuro a seta para no mês corrente, ainda que o último seja antigo", () => {
+    setup(DEFAULT.slice(0, 1));
+    expect(next().disabled).toBe(true);
+    expect(screen.getByText("Nenhum lançamento em dezembro.")).toBeDefined();
+  });
+
+  it("a lista entra pelo lado do mês escolhido, e não se move ao abrir", () => {
+    const { container } = setup();
+    const dir = () => container.querySelector(".hf-screen")?.getAttribute("data-dir") ?? null;
+    expect(dir()).toBeNull();
+    tap("Mês anterior");
+    expect(dir()).toBe("back");
+    tap("Próximo mês");
+    expect(dir()).toBe("next");
+  });
+});
+
+describe("busca", () => {
+  it("acha no mês, sem acento, e o resumo segue o recorte", () => {
+    setup();
+    search("padaria");
+    expect(rows()).toEqual(["Padária Pão Quente"]);
+    expect(summary()).toBe("1 lançamento · entrou R$ 0,00 · saiu R$ 10,00");
+  });
+
+  it("digitar não remonta o campo nem a lista, e nenhuma linha entra em movimento", () => {
+    const { container } = setup();
+    const input = field();
+    const list = container.querySelector(".hf-screen");
+    input.focus();
+    search("padaria");
+    search("");
+    expect(field()).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(container.querySelector(".hf-screen")).toBe(list);
+    for (const li of container.querySelectorAll("li")) expect(li.className).not.toMatch(/starting/);
+  });
+
+  it("sem resultado no mês, 'Buscar em todos os meses' acha e vira 'Só dezembro'", () => {
+    setup();
+    search("dentista");
+    expect(screen.getByRole("heading", { name: "Nada com “dentista” em dezembro" })).toBeDefined();
+
+    tap("Buscar em todos os meses");
+    expect(rows()).toEqual(["Dentista"]);
+
+    tap("Só dezembro");
+    expect(rows()).toEqual([]);
+  });
+
+  it("com resultado no mês o link também aparece; sem recorte, não", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Buscar em todos os meses" })).toBeNull();
+    search("a");
+    tap("Buscar em todos os meses");
+    expect(rows()).toContain("IPVA");
+    expect(rows()).toContain("Dentista");
+  });
+
+  it("escolher um mês com a busca em todos volta a valer só aquele mês", () => {
+    setup();
+    search("a");
+    tap("Buscar em todos os meses");
+    tap("Mês anterior");
+    expect(rows()).toEqual(["Dentista"]);
+    expect(screen.getByRole("button", { name: "Buscar em todos os meses" })).toBeDefined();
+  });
+
+  it("limpar volta ao mês, com o foco no campo, e a busca seguinte começa nele", () => {
+    setup();
+    search("xyz");
+    tap("Buscar em todos os meses");
+    expect(screen.getByRole("heading", { name: "Nada com “xyz”" })).toBeDefined();
+    tap("Limpar busca");
+    expect(rows()).toHaveLength(3);
+    expect(document.activeElement).toBe(field());
+
+    search("dentista");
+    expect(rows()).toEqual([]);
+    tap("Apagar busca");
+    expect(field().value).toBe("");
+    expect(document.activeElement).toBe(field());
+  });
+});
+
+describe("filtros", () => {
+  it("a fileira já nasce à vista; filtrar recorta o mês e oferece todos os meses", () => {
+    setup();
+    tap("Tipo");
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Tipo" })).getByRole("button", { name: "Despesas" }),
+    );
+    expect(rows()).toEqual(["Seguro do carro", "Padária Pão Quente"]);
+    tap("Buscar em todos os meses");
+    expect(rows()).toHaveLength(4);
+    tap("Limpar");
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("sem resultado, limpar os filtros devolve o foco à fileira", () => {
+    setup(DEFAULT.slice(2, 4));
+    tap("Categoria");
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Categoria" })).getByRole("button", {
+        name: "Casa",
+      }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Nada com esses filtros em dezembro" }),
+    ).toBeDefined();
+    tap("Limpar filtros");
+    expect(rows()).toHaveLength(2);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Categoria" }));
+  });
+
+  it("deslizar sobre a fileira não chega ao arraste entre abas", () => {
+    const { container } = setup();
+    const swipe = vi.fn();
+    container.addEventListener("pointerdown", swipe);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Pagamento" }));
+    expect(swipe).not.toHaveBeenCalled();
+    fireEvent.pointerDown(field());
+    expect(swipe).toHaveBeenCalledOnce();
+  });
+});
+
+describe("resto da tela", () => {
+  it("'Importar PDF' abre a importação e a linha abre a edição", () => {
+    const { onImport, onEdit } = setup();
+    tap("Importar PDF");
+    expect(onImport).toHaveBeenCalledOnce();
+    tap("Editar Salário");
+    expect(onEdit.mock.calls[0]?.[0].id).toBe("sal");
+  });
+
+  it("ocultar valores esconde o resumo da lista", () => {
+    hideValues.value = true;
+    setup();
+    expect(summary()).toMatch(/^3 lançamentos · entrou .+ · saiu .+/);
+    expect(summary().replace("3 lançamentos", "")).not.toMatch(/\d/);
+  });
+
+  it("sem lançamento algum vale o convite, sem mês nem busca", () => {
+    const { onCompose } = setup([]);
+    expect(screen.getByRole("heading", { name: "Nenhum lançamento ainda" })).toBeDefined();
+    expect(screen.queryByLabelText("Buscar lançamento")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mês anterior" })).toBeNull();
+    tap("Primeiro lançamento");
+    expect(onCompose).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "Importar PDF" })).toBeDefined();
+  });
+});
