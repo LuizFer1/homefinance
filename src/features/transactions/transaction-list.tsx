@@ -5,7 +5,7 @@ import { FREQUENCY_LABELS, type RecurrenceFrequency } from "../../domain/model/r
 import { NEUTRAL_TOKEN } from "../../domain/model/tokens";
 import { REPORT_STATE_LABELS, type Transaction } from "../../domain/model/transaction";
 import type { User } from "../../domain/model/user";
-import { dayHeading } from "../../domain/projections/periods";
+import { dayHeading, shortDate } from "../../domain/projections/periods";
 import {
   type DayGroup,
   findCategory,
@@ -41,6 +41,11 @@ export interface TransactionListProps {
   flat?: boolean;
   /** O lançamento recém-salvo: entra com um fundo que some, para achar onde ele caiu. */
   freshId?: Ulid | null;
+  /**
+   * As linhas aparecem no lugar, sem entrada. Para a lista que muda a cada letra da busca: apagar
+   * uma letra traz linhas de volta, e todas entrariam de novo em movimento.
+   */
+  still?: boolean;
 }
 
 /**
@@ -86,10 +91,15 @@ function repeatLabel(state: AppState, item: Transaction): string {
 
 function DayHeading({ group, today }: { group: DayGroup; today: string }) {
   const balance = group.totals.balanceMinor;
+  // O dia que ainda não chegou é dito no título: o saldo só conta esses lançamentos na data.
+  const heading =
+    group.date > today
+      ? `Ainda vem · ${shortDate(group.date, today)}`
+      : dayHeading(group.date, today);
 
   return (
     <div class="flex items-baseline justify-between gap-3 px-1">
-      <h3 class="text-[13px] font-semibold text-muted">{dayHeading(group.date, today)}</h3>
+      <h3 class="text-[13px] font-semibold text-muted">{heading}</h3>
       <span
         data-testid="day-total"
         class={`hf-num text-[13px] font-semibold ${balance > 0 ? "text-income-fg" : "text-muted"}`}
@@ -114,6 +124,7 @@ function Row({
   currentUserId,
   showAuthor,
   fresh = false,
+  still = false,
   onEdit,
 }: {
   item: Transaction;
@@ -122,6 +133,7 @@ function Row({
   /** Há mais de uma pessoa: só então "quem lançou" informa algo (INI-5). */
   showAuthor: boolean;
   fresh?: boolean;
+  still?: boolean;
   onEdit: (record: Transaction) => void;
 }) {
   const category = findCategory(state, item.categoryId);
@@ -146,7 +158,9 @@ function Row({
       class={`border-b border-divider last:border-b-0 ${
         fresh
           ? "hf-fresh"
-          : "transition-[opacity,translate] duration-200 ease-out-soft starting:-translate-y-1 starting:opacity-0"
+          : still
+            ? ""
+            : "transition-[opacity,translate] duration-200 ease-out-soft starting:-translate-y-1 starting:opacity-0"
       }`}
     >
       {/* A linha inteira é o alvo de editar, e excluir mora dentro da edição. */}
@@ -290,6 +304,7 @@ export function TransactionList({
   onCompose,
   flat = false,
   freshId = null,
+  still = false,
 }: TransactionListProps) {
   const showAuthor = hasSeveralUsers(state);
 
@@ -348,6 +363,7 @@ export function TransactionList({
                 currentUserId={currentUserId}
                 showAuthor={showAuthor}
                 fresh={item.id === freshId}
+                still={still}
                 onEdit={onEdit}
               />
             ))}

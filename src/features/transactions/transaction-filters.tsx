@@ -266,19 +266,23 @@ function causeOf(filters: TransactionFilters): "search" | "filters" | "both" {
  */
 export function NothingFound({
   filters,
+  where,
   onClear,
 }: {
   filters: TransactionFilters;
+  /** Onde se procurou, quando não foi em tudo ("em dezembro"): sem isso, parece que não existe. */
+  where?: string;
   onClear: (cause: "search" | "filters" | "both") => void;
 }) {
   const cause = causeOf(filters);
   const term = filters.query.trim();
-  const title =
+  const what =
     cause === "search"
       ? `Nada com “${term}”`
       : cause === "both"
         ? `Nada com “${term}” e esses filtros`
         : "Nada com esses filtros";
+  const title = where === undefined ? what : `${what} ${where}`;
   const action =
     cause === "search"
       ? "Limpar busca"
