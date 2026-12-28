@@ -63,7 +63,8 @@ export function searchHelp(entries: readonly HelpEntry[], query: string): HelpEn
   if (terms.length === 0) return [...entries];
   const hits = entries.filter((entry) => terms.every((term) => entry.haystack.includes(term)));
   const rank = (entry: HelpEntry) => {
-    if (terms.every((term) => entry.title.includes(term))) return 0;
+    // Sem o "s" final: "faturas" acha a pergunta que diz "fatura".
+    if (terms.every((term) => entry.title.includes(term.replace(/S$/, "")))) return 0;
     return entry.id === MOVED_ID ? 2 : 1;
   };
   return hits.sort((a, b) => rank(a) - rank(b));

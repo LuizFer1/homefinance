@@ -78,6 +78,15 @@ describe("searchHelp", () => {
     expect(ids("mudou de lugar")[0]).toBe("start-moved");
   });
 
+  it("a palavra do assunto traz primeiro o artigo que o explica", () => {
+    expect(ids("exportar")[0]).toBe("privacy-export");
+    expect(ids("importar")[0]).toBe("import-how");
+    expect(ids("perfil")).toContain("start-tabs");
+    // O plural digitado acha a pergunta no singular.
+    const bill = buildHelpEntries().find((entry) => entry.id === ids("faturas")[0]);
+    expect(bill?.title).toContain("FATURA");
+  });
+
   it("pula chave sem texto em vez de quebrar", () => {
     const partial = buildHelpEntries([{ id: "x", topic: "start" }], {});
     expect(partial).toEqual([]);
