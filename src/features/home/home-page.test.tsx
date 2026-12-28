@@ -262,6 +262,8 @@ describe("HomePage · gastamos no mês", () => {
         salary,
         tx("5", "expense", 7_000, "2026-09-28"),
         tx("6", "expense", 3_000, "2026-09-10", null, { estimated: true }),
+        // Receita não entra: o cartão fala do que gastamos.
+        tx("7", "income", 20_000, "2026-09-29", null, { estimated: true }),
       ],
     });
     expect(text("month-future")).toBe("Inclui R$ 70,00 com data futura");
@@ -447,6 +449,14 @@ describe("HomePage · precisa de atenção", () => {
     );
   });
 
+  it("sem seção abaixo o foco vai para o saldo, e não para o body", () => {
+    const later = { ...salary, id: "bonus", occurredOn: "2026-09-25", estimated: true };
+    const { update } = renderHome({ transactions: [later] });
+    screen.getByRole("button", { name: /^Confirmar/ }).focus();
+    update({ transactions: [{ ...later, estimated: false }] });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Podemos gastar/ }));
+  });
+
   it("com o sheet da ação ainda aberto o foco espera ele fechar", () => {
     const { update } = renderHome({ transactions: [guess(1), guess(2)] });
     confirm(1).focus();
@@ -571,7 +581,7 @@ describe("HomePage · próximas contas", () => {
     );
 
   it("as três próximas saídas; receita, transferência e oculto ficam de fora", () => {
-    const { onOpenBills } = renderHome({
+    const { onOpenBills, onEdit } = renderHome({
       transactions: [
         { ...salary, id: "bonus", occurredOn: "2026-09-21" },
         ahead("Entre contas", "2026-09-21", { reportState: "transfer" }),
@@ -586,7 +596,8 @@ describe("HomePage · próximas contas", () => {
     tap("Ver todas");
     expect(onOpenBills).toHaveBeenCalledOnce();
     fireEvent.click(within(region()).getByRole("button", { name: /Seguro/ }));
-    expect(onOpenBills).toHaveBeenCalledTimes(2);
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "Seguro" }));
+    expect(onOpenBills).toHaveBeenCalledOnce();
   });
 
   it("a fatura abre naquele cartão e mês, e não na lista das contas", () => {

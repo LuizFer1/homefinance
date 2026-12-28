@@ -120,13 +120,16 @@ function Row({
 
 const ALERT_TILE = "grid size-[38px] shrink-0 place-items-center rounded-lg";
 
-/** O próximo título da página, para onde vai o foco quando a última pendência sai. */
+/**
+ * O próximo título da página, para onde vai o foco quando a última pendência sai. Sem seção
+ * abaixo, o botão do saldo.
+ */
 function headingAfter(section: Element | null): HTMLElement | null {
   for (let el = section?.nextElementSibling ?? null; el !== null; el = el.nextElementSibling) {
     const heading = el.querySelector<HTMLElement>("h2[tabindex]");
     if (heading !== null) return heading;
   }
-  return null;
+  return document.querySelector<HTMLElement>("[data-balance]");
 }
 
 /**

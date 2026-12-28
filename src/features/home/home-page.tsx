@@ -150,9 +150,12 @@ function MonthCard({
   const month = monthOf(today);
   const monthItems = filterByMonth(items, month);
   const summary = totals(monthItems);
-  const estimated = estimatedTotals(monthItems);
-  const estimatedMinor = estimated.incomeMinor + estimated.expenseMinor;
-  const futureMinor = futureDatedMinor(items, today);
+  // Só despesa, como o total acima: com a receita junto, "Gastamos R$ 0,00" incluiria R$ 200,00.
+  const estimatedMinor = estimatedTotals(monthItems).expenseMinor;
+  const futureMinor = futureDatedMinor(
+    items.filter((item) => item.kind === "expense"),
+    today,
+  );
   const top = categoryBreakdown(monthItems, state).slice(0, TOP_CATEGORIES);
   let reach = 0;
   const layers = top.map((row) => {
@@ -319,7 +322,8 @@ export function HomePage({
 
   function openBill(bill: Bill) {
     if (bill.kind === "invoice") onOpenInvoices(bill.invoice.cardId, bill.invoice.month);
-    else onOpenBills();
+    // Lançamento já gravado abre a edição, como em Planejar: em Contas a pessoa o procuraria de novo.
+    else if (bill.kind === "entry") onEdit(bill.item);
   }
 
   return (
@@ -359,6 +363,7 @@ export function HomePage({
       <button
         type="button"
         aria-haspopup="dialog"
+        data-balance=""
         onClick={() => setExplaining(true)}
         class="hf-press mt-5 block w-full text-left"
       >
