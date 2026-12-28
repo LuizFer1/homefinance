@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ALIVE } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
+import type { User } from "../../domain/model/user";
 import { listTransactions } from "../../domain/projections/selectors";
 import { stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { hideValues } from "../privacy/privacy";
@@ -14,6 +15,8 @@ afterEach(() => {
 
 const TODAY = "2026-12-27";
 const CAT = "cat-casa";
+const SAUDE = "cat-saude";
+const PAGAMENTO = "cat-pagamento";
 
 const DEFAULT = [
   tx("nov", "expense", 4_000, "2026-11-10", null, { description: "Dentista" }),
@@ -23,19 +26,24 @@ const DEFAULT = [
   tx("ipva", "expense", 7_000, "2027-02-15", null, { description: "IPVA" }),
 ];
 
-function setup(transactions: Transaction[] = DEFAULT) {
+const category = (id: string, name: string, kind: "expense" | "income") => ({
+  ...ALIVE,
+  id,
+  name,
+  icon: "house",
+  color: "sky" as const,
+  kind,
+});
+
+function setup(transactions: Transaction[] = DEFAULT, users: User[] = []) {
   const state = {
     ...stateOf({ transactions }),
     categories: {
-      [CAT]: {
-        ...ALIVE,
-        id: CAT,
-        name: "Casa",
-        icon: "house",
-        color: "sky" as const,
-        kind: "expense" as const,
-      },
+      [CAT]: category(CAT, "Casa", "expense"),
+      [SAUDE]: category(SAUDE, "Saúde", "expense"),
+      [PAGAMENTO]: category(PAGAMENTO, "Pagamento", "income"),
     },
+    users: Object.fromEntries(users.map((user) => [user.id, user])),
   };
   const props = { onEdit: vi.fn(), onCompose: vi.fn(), onImport: vi.fn() };
   const view = render(
@@ -57,6 +65,13 @@ const rows = () =>
   screen
     .queryAllByRole("button", { name: /^Editar / })
     .map((b) => b.getAttribute("aria-label")?.replace("Editar ", ""));
+/** Abre um filtro da fileira e toca na opção: aplica na hora. */
+const filterBy = (filter: string, option: string) => {
+  tap(filter);
+  fireEvent.click(
+    within(screen.getByRole("group", { name: filter })).getByRole("button", { name: option }),
+  );
+};
 const next = () => screen.getByRole("button", { name: "Próximo mês" }) as HTMLButtonElement;
 const atEnd = () => next().getAttribute("aria-disabled") === "true";
 /** O link de todos os meses, com qualquer contagem; `null` quando não aparece. */
@@ -314,6 +329,154 @@ describe("filtros", () => {
     expect(swipe).not.toHaveBeenCalled();
     fireEvent.pointerDown(field());
     expect(swipe).toHaveBeenCalledOnce();
+  });
+});
+
+describe("opções dos filtros", () => {
+  const user = (id: string, name: string): User => ({
+    ...ALIVE,
+    id,
+    name,
+    color: "sky",
+    avatar: null,
+  });
+
+  it("escolher aplica na hora, recolhe as opções e o botão passa a mostrar o valor", async () => {
+    setup();
+    filterBy("Categoria", "Casa");
+    expect(rows()).toEqual(["Padária Pão Quente"]);
+    expect(screen.queryByRole("group", { name: "Categoria" })).toBeNull();
+    const button = screen.getByRole("button", { name: "Categoria: Casa" });
+    expect(button.textContent).toBe("Casa");
+    // A opção tocada saiu da tela: o foco volta ao botão do filtro.
+    await waitFor(() => expect(document.activeElement).toBe(button));
+  });
+
+  it("uma lista de opções por vez, e tocar no mesmo botão fecha", () => {
+    setup();
+    tap("Categoria");
+    tap("Tipo");
+    expect(screen.queryByRole("group", { name: "Categoria" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Tipo" })).toBeDefined();
+    tap("Tipo");
+    expect(screen.queryByRole("group", { name: "Tipo" })).toBeNull();
+  });
+
+  it("combina filtros e remove um a um pelo ×", () => {
+    setup();
+    filterBy("Tipo", "Despesas");
+    expect(rows()).toHaveLength(2);
+    filterBy("Categoria", "Casa");
+    expect(rows()).toHaveLength(1);
+
+    tap("Remover filtro Despesas");
+    expect(screen.queryByRole("button", { name: "Remover filtro Despesas" })).toBeNull();
+    expect(rows()).toHaveLength(1);
+    tap("Remover filtro Casa");
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("com tipo escolhido só as categorias dele são oferecidas", () => {
+    setup();
+    filterBy("Tipo", "Despesas");
+    tap("Categoria");
+    const options = within(screen.getByRole("group", { name: "Categoria" }));
+    expect(options.getByRole("button", { name: "Casa" })).toBeDefined();
+    expect(options.queryByRole("button", { name: "Pagamento" })).toBeNull();
+  });
+
+  it("trocar o tipo solta a categoria que deixou de servir, e mantém a que serve", () => {
+    setup();
+    filterBy("Categoria", "Casa");
+    filterBy("Tipo", "Receitas");
+    expect(screen.queryByRole("button", { name: "Remover filtro Casa" })).toBeNull();
+    expect(rows()).toEqual(["Salário"]);
+
+    tap("Remover filtro Receitas");
+    filterBy("Categoria", "Casa");
+    filterBy("Tipo", "Despesas");
+    expect(screen.getByRole("button", { name: "Remover filtro Casa" })).toBeDefined();
+  });
+
+  it("a categoria escolhida vem marcada e antes das outras; 'Todas' solta o filtro", () => {
+    setup();
+    filterBy("Categoria", "Saúde");
+    tap("Categoria: Saúde");
+    const group = within(screen.getByRole("group", { name: "Categoria" }));
+    expect(group.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Todas",
+      "Sem categoria",
+      "Saúde",
+      "Casa",
+      "Pagamento",
+    ]);
+    expect(group.getByRole("button", { name: "Saúde" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(group.getByRole("button", { name: "Todas" }));
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("'Sem categoria' e 'Sem forma de pagamento' recortam o que não tem", () => {
+    setup([
+      ...DEFAULT,
+      tx("pix", "expense", 300, "2026-12-06", CAT, {
+        description: "Pão no Pix",
+        paymentMethodId: "PIX",
+      }),
+    ]);
+    filterBy("Categoria", "Sem categoria");
+    expect(rows()).toEqual(["Seguro do carro", "Salário"]);
+    tap("Remover filtro Sem categoria");
+    filterBy("Pagamento", "Sem forma de pagamento");
+    expect(rows()).toEqual(["Seguro do carro", "Salário", "Padária Pão Quente"]);
+  });
+
+  it("'Quem lançou' só aparece com mais de um perfil", () => {
+    setup(DEFAULT, [user("U1", "Ana")]);
+    expect(screen.queryByRole("button", { name: "Quem lançou" })).toBeNull();
+    cleanup();
+
+    setup(
+      DEFAULT.map((item) => (item.id === "pao" ? { ...item, userId: "U1" } : item)),
+      [user("U1", "Ana"), user("U2", "Bia")],
+    );
+    filterBy("Quem lançou", "Ana");
+    expect(rows()).toEqual(["Padária Pão Quente"]);
+    expect(screen.getByRole("button", { name: "Quem lançou: Ana" })).toBeDefined();
+  });
+
+  it("o toque nas opções não chega ao arraste entre abas", () => {
+    const { container } = setup();
+    const swipe = vi.fn();
+    container.addEventListener("pointerdown", swipe);
+    tap("Categoria");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Todas" }));
+    expect(swipe).not.toHaveBeenCalled();
+  });
+
+  it("o oculto entra na busca com o selo, e o resumo não o soma", () => {
+    setup([
+      ...DEFAULT,
+      tx("ze", "expense", 500, "2026-12-08", CAT, {
+        description: "Padaria do Zé",
+        reportState: "hidden",
+      }),
+    ]);
+    search("padaria");
+    expect(rows()).toEqual(["Padaria do Zé", "Padária Pão Quente"]);
+    expect(screen.getByText("Oculto")).toBeDefined();
+    expect(summary()).toBe("2 lançamentos · entrou R$ 0,00 · saiu R$ 10,00");
+  });
+
+  it("com busca e filtro juntos a mensagem cita os dois, e limpar solta os dois", () => {
+    setup();
+    filterBy("Tipo", "Receitas");
+    search("xyz");
+    expect(
+      screen.getByRole("heading", { name: "Nada com “xyz” e esses filtros em nenhum mês" }),
+    ).toBeDefined();
+    tap("Limpar busca e filtros");
+    expect(rows()).toHaveLength(3);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Categoria" }));
   });
 });
 
