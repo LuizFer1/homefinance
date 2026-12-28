@@ -131,6 +131,8 @@ export function StatementPage({
   const visible = end < shown.length ? shown.slice(0, end) : shown;
   const beyondMonth = found.length > inMonth.length;
   const name = monthName(month, today);
+  // Sem nada em lugar nenhum, citar só o mês deixaria a dúvida de procurar nos outros.
+  const nowhere = found.length === 0 ? "em nenhum mês" : `em ${name}`;
 
   // O botão some na última página, e antes dela ficaria depois das linhas que trouxe: o foco vai
   // para a primeira linha nova.
@@ -289,9 +291,7 @@ export function StatementPage({
           ? ""
           : shown.length > 0
             ? countLabel(shown.length)
-            : wide
-              ? "Nada encontrado"
-              : `Nada encontrado em ${name}`}
+            : `Nada encontrado ${nowhere}`}
       </p>
 
       {/* Só o mês remonta a lista. A busca troca as linhas no lugar, sem movimento. */}
@@ -315,11 +315,7 @@ export function StatementPage({
             )}
           </div>
         ) : filtering ? (
-          <NothingFound
-            filters={filters}
-            where={wide ? undefined : `em ${name}`}
-            onClear={clearAll}
-          />
+          <NothingFound filters={filters} where={nowhere} onClear={clearAll} />
         ) : (
           <p class="mt-10 px-5 text-center text-sm text-muted">Nenhum lançamento em {name}.</p>
         )}

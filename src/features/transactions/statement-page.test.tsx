@@ -173,7 +173,7 @@ describe("busca", () => {
     search("a");
     tap("Buscar em todos os meses (5)");
     search("xyz");
-    expect(screen.getByRole("heading", { name: "Nada com “xyz”" })).toBeDefined();
+    expect(screen.getByRole("heading", { name: "Nada com “xyz” em nenhum mês" })).toBeDefined();
     tap("Limpar busca");
     expect(rows()).toHaveLength(3);
     expect(document.activeElement).toBe(field());
@@ -248,7 +248,7 @@ describe("busca", () => {
     tap("Buscar em todos os meses (1)");
     expect(status()).toBe("1 lançamento");
     search("xyz");
-    expect(status()).toBe("Nada encontrado");
+    expect(status()).toBe("Nada encontrado em nenhum mês");
     tap("Apagar busca");
     expect(status()).toBe("");
     expect(screen.getByRole("status")).toBe(region);
@@ -278,7 +278,7 @@ describe("filtros", () => {
       }),
     );
     expect(
-      screen.getByRole("heading", { name: "Nada com esses filtros em dezembro" }),
+      screen.getByRole("heading", { name: "Nada com esses filtros em nenhum mês" }),
     ).toBeDefined();
     tap("Limpar filtros");
     expect(rows()).toHaveLength(2);
