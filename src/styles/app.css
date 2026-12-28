@@ -773,6 +773,8 @@
  * `data-dir`, que o assistente escreve ao avancar ou voltar.
  */
 .hf-step {
+  /* A opacidade de partida da tela e herdada: o passo dentro dela segue partindo de zero. */
+  --hf-enter-opacity: 0;
   animation: hf-step-next 220ms var(--ease-out-soft) both;
 }
 
@@ -788,6 +790,11 @@
  * bloco de contencao dos `fixed` dentro dela, que passariam a rolar com o conteudo.
  */
 .hf-screen[data-dir] {
+  /*
+   * A tela velha some de uma vez (sem animacao de saida): partindo de zero, o primeiro quadro da
+   * nova era a pagina vazia, e a troca piscava.
+   */
+  --hf-enter-opacity: 0.35;
   animation: hf-step-next 200ms var(--ease-out-soft) backwards;
 }
 
@@ -830,14 +837,14 @@
 
 @keyframes hf-step-next {
   from {
-    opacity: 0;
+    opacity: var(--hf-enter-opacity, 0);
     transform: translateX(16px);
   }
 }
 
 @keyframes hf-step-back {
   from {
-    opacity: 0;
+    opacity: var(--hf-enter-opacity, 0);
     transform: translateX(-16px);
   }
 }
