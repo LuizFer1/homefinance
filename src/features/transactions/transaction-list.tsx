@@ -36,9 +36,11 @@ export interface TransactionListProps {
   onCompose?: () => void;
   /**
    * Linhas planas de uma só lista, sem título por dia nem cartão: para dentro de
-   * um sheet que já é o cartão (detalhe do dia).
+   * um sheet que já é o cartão (detalhe do dia) ou para o cartão do Início.
    */
   flat?: boolean;
+  /** Classes da `<ul>` de `flat`: quem chama decide o respiro em volta. */
+  class?: string;
   /** O lançamento recém-salvo: entra com um fundo que some, para achar onde ele caiu. */
   freshId?: Ulid | null;
   /**
@@ -303,6 +305,7 @@ export function TransactionList({
   onEdit,
   onCompose,
   flat = false,
+  class: className = "mt-2 px-1",
   freshId = null,
   still = false,
 }: TransactionListProps) {
@@ -334,7 +337,7 @@ export function TransactionList({
 
   if (flat) {
     return (
-      <ul aria-label="Lançamentos" class="mt-2 px-1">
+      <ul aria-label="Lançamentos" class={className}>
         {items.map((item) => (
           <Row
             key={item.id}
@@ -342,6 +345,8 @@ export function TransactionList({
             state={state}
             currentUserId={currentUserId}
             showAuthor={showAuthor}
+            fresh={item.id === freshId}
+            still={still}
             onEdit={onEdit}
           />
         ))}
