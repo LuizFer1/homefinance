@@ -513,7 +513,8 @@ describe("DashboardPage", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: "Próximo mês" })).toHaveProperty("disabled", true);
+    tap("Próximo mês");
+    expect(screen.getByText("Agosto de 2026")).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
 
@@ -540,10 +541,9 @@ describe("DashboardPage", () => {
     fireEvent.click(next);
     expect(content().getAttribute("data-dir")).toBe("next");
     expect(document.activeElement).toBe(next);
-    // De volta ao mês corrente a seta se desabilita: o foco passa para a que ainda anda.
+    // De volta ao mês corrente, onde a seta para de andar.
     fireEvent.click(next);
-    expect(next).toHaveProperty("disabled", true);
-    expect(document.activeElement).toBe(back);
+    expect(document.activeElement).toBe(next);
   });
 
   it("num mês fechado compara o saldo com o seu normal", () => {

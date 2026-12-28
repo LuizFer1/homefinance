@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { budgetReport } from "../../domain/budgets/status";
 import { shiftMonth } from "../../domain/dates/calendar";
 import type { Ulid } from "../../domain/ids/ulid";
@@ -157,22 +157,18 @@ export function DashboardPage({
     dir: "next",
   });
   const { month } = view;
-  const picker = useRef<HTMLDivElement>(null);
-
-  function changeMonth(next: string) {
-    // No mês corrente a seta de avançar se desabilita, e o navegador larga o foco no corpo da
-    // página: ele passa para a outra seta, que é a única que ainda anda.
-    if (next >= current) picker.current?.querySelector("button")?.focus();
-    setView({ month: next, dir: next > month ? "next" : "back" });
-  }
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
 
   const header = (
     <>
       <PageHeader title="Resumo" action={<PrivacyToggle />} />
-      <div ref={picker} class="mt-3">
-        <MonthPicker month={month} current={current} onChange={changeMonth} />
+      <div class="mt-3">
+        <MonthPicker
+          month={month}
+          current={current}
+          onChange={(next) => setView({ month: next, dir: next > month ? "next" : "back" })}
+        />
       </div>
     </>
   );
