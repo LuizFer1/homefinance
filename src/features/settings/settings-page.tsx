@@ -76,7 +76,9 @@ function dayOf(today: string): Date {
 }
 
 const ROW =
-  "hf-press flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left hover:bg-fg/[0.04]";
+  "hf-press flex min-h-[60px] w-full items-center gap-3.5 px-4 py-2.5 text-left hover:bg-fg/[0.04] " +
+  // O cartão corta o que passa da borda: por fora, o anel de foco apareceria pela metade.
+  "focus-visible:-outline-offset-2";
 const TITLE = "block text-[15px] font-medium";
 const SUB = "mt-0.5 block text-[13px] leading-snug text-muted";
 
@@ -198,7 +200,7 @@ export function SettingsPage({
             <Avatar name={profile.name} color={profile.color} avatar={profile.avatar} size={36} />
             <span class="min-w-0 flex-1">
               <span class="sr-only">Editar perfil: </span>
-              <span class={`${TITLE} truncate`}>{profile.name}</span>
+              <span class={`${TITLE} [overflow-wrap:anywhere]`}>{profile.name}</span>
               {/*
                 A bolinha já mostra a cor: o texto é o nome do aparelho, inteiro (quebra em vez
                 de cortar). Sem nome de aparelho, o nome da cor é o único texto que sobra.
