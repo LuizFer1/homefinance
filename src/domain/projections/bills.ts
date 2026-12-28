@@ -64,6 +64,10 @@ export interface CardBill {
   otherOverdue: number;
 }
 
+/** O total da fatura; na já marcada como paga, só o que falta. */
+const shownMinor = (invoice: Invoice, today: string) =>
+  invoice.payment === null ? invoice.totalMinor : owedMinor(invoice, today);
+
 /**
  * A fatura que representa o cartão em Planejar, ou `null` se ele não tem os dados completos.
  *
@@ -88,9 +92,11 @@ export function cardBill(state: AppState, card: PaymentMethod, today: string): C
       ? []
       : invoices.filter((invoice) => invoice.status === "overdue" && invoice.month > firstPaid);
   // Sem nada a pagar `invoiceToOpen` devolve o ciclo atual: aí a vencida vem na frente.
-  const hasNext = opened.dueOn >= today && owedMinor(opened, today) > 0;
+  // Pelo valor mostrado, e não só pelo que já foi comprado: com uma compra futura no ciclo a lista
+  // anuncia a fatura, e o cartão diria "Vencida" ao lado dela.
+  const hasNext = opened.dueOn >= today && shownMinor(opened, today) > 0;
   const invoice = hasNext ? opened : (overdue[0] ?? opened);
-  const amountMinor = invoice.payment === null ? invoice.totalMinor : owedMinor(invoice, today);
+  const amountMinor = shownMinor(invoice, today);
   return {
     invoice,
     status: invoice.payment !== null && amountMinor > 0 ? "rest" : invoice.status,

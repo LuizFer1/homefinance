@@ -146,6 +146,20 @@ describe("cardBill", () => {
     });
   });
 
+  it("só com compra futura no ciclo a próxima vem na frente da vencida, como na lista", () => {
+    const parts = {
+      transactions: [october, november, purchase("f", "old", "2026-12-30", 90_000)],
+      payments: [payment("p", "old", "2026-10", { amountMinor: 10_000, paidOn: "2026-10-12" })],
+    };
+    expect(bill(parts)).toMatchObject({
+      invoice: { month: "2027-01" },
+      status: "open",
+      amountMinor: 90_000,
+      otherOverdue: 1,
+    });
+    expect(billsOf({ methods: [old], ...parts })).toContain("invoice:old:2027-01-12");
+  });
+
   it("quem marcou a primeira hoje não herda os meses antigos", () => {
     const payments = [payment("p", "old", "2026-12", { amountMinor: 30_000, paidOn: TODAY })];
     expect(bill({ transactions: [october, november, december, january], payments })).toMatchObject({
