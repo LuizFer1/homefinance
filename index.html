@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#131313" />
-    <title>HomeFinance: personal finance with no account and no spam</title>
+    <title>HomeFinance: household money that never leaves the house</title>
     <meta
       name="description"
-      content="A personal finance app that works offline and keeps every number on your phone. No account, no email, no spam."
+      content="See how much your household can still spend this month. Cards, installments, limits and savings, offline and with no account."
     />
     <meta property="og:title" content="HomeFinance" />
     <meta
       property="og:description"
-      content="Your money. Your phone. Your email is nobody's business. A finance app with no account, no email and no spam."
+      content="Household money that never leaves the house. Cards, installments, limits and savings, offline and with no account."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://luizfer1.github.io/homefinance/" />
@@ -27,7 +27,6 @@
     <!-- icons:start -->
     <svg aria-hidden="true" width="0" height="0" style="position: absolute">
       <!-- Gerado por scripts/gen-landing-icons.mjs. Nao editar a mao. -->
-      <symbol id="i-arrow-up-right" viewBox="0 0 256 256"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></symbol>
       <symbol id="i-download-simple" viewBox="0 0 256 256"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></symbol>
       <symbol id="i-cell-signal-full-fill" viewBox="0 0 256 256"><path d="M208,40V200a16,16,0,0,1-16,16H32A16,16,0,0,1,20.7,188.68l160-160A16,16,0,0,1,208,40Z"/></symbol>
       <symbol id="i-battery-full-fill" viewBox="0 0 256 256"><path d="M200,56H32A24,24,0,0,0,8,80v96a24,24,0,0,0,24,24H200a24,24,0,0,0,24-24V80A24,24,0,0,0,200,56Zm8,120a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H200a8,8,0,0,1,8,8ZM192,96v64a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H184A8,8,0,0,1,192,96Zm64,0v64a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0Z"/></symbol>
@@ -40,16 +39,21 @@
       <symbol id="i-chart-pie-slice" viewBox="0 0 256 256"><path d="M100,116.43a8,8,0,0,0,4-6.93v-72A8,8,0,0,0,93.34,30,104.06,104.06,0,0,0,25.73,147a8,8,0,0,0,4.52,5.81,7.86,7.86,0,0,0,3.35.74,8,8,0,0,0,4-1.07ZM88,49.62v55.26L40.12,132.51C40,131,40,129.48,40,128A88.12,88.12,0,0,1,88,49.62ZM128,24a8,8,0,0,0-8,8v91.82L41.19,169.73a8,8,0,0,0-2.87,11A104,104,0,1,0,128,24Zm0,192a88.47,88.47,0,0,1-71.49-36.68l75.52-44a8,8,0,0,0,4-6.92V40.36A88,88,0,0,1,128,216Z"/></symbol>
       <symbol id="i-money" viewBox="0 0 256 256"><path d="M128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152ZM240,56H16a8,8,0,0,0-8,8V192a8,8,0,0,0,8,8H240a8,8,0,0,0,8-8V64A8,8,0,0,0,240,56ZM193.65,184H62.35A56.78,56.78,0,0,0,24,145.65v-35.3A56.78,56.78,0,0,0,62.35,72h131.3A56.78,56.78,0,0,0,232,110.35v35.3A56.78,56.78,0,0,0,193.65,184ZM232,93.37A40.81,40.81,0,0,1,210.63,72H232ZM45.37,72A40.81,40.81,0,0,1,24,93.37V72ZM24,162.63A40.81,40.81,0,0,1,45.37,184H24ZM210.63,184A40.81,40.81,0,0,1,232,162.63V184Z"/></symbol>
       <symbol id="i-eye" viewBox="0 0 256 256"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/></symbol>
+      <symbol id="i-eye-slash" viewBox="0 0 256 256"><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"/></symbol>
+      <symbol id="i-airplane" viewBox="0 0 256 256"><path d="M235.58,128.84,160,91.06V48a32,32,0,0,0-64,0V91.06L20.42,128.84A8,8,0,0,0,16,136v32a8,8,0,0,0,9.57,7.84L96,161.76v18.93L82.34,194.34A8,8,0,0,0,80,200v32a8,8,0,0,0,11,7.43l37-14.81,37,14.81A8,8,0,0,0,176,232V200a8,8,0,0,0-2.34-5.66L160,180.69V161.76l70.43,14.08A8,8,0,0,0,240,168V136A8,8,0,0,0,235.58,128.84ZM224,158.24l-70.43-14.08A8,8,0,0,0,144,152v32a8,8,0,0,0,2.34,5.66L160,203.31v16.87l-29-11.61a8,8,0,0,0-5.94,0L96,220.18V203.31l13.66-13.65A8,8,0,0,0,112,184V152a8,8,0,0,0-9.57-7.84L32,158.24v-17.3l75.58-37.78A8,8,0,0,0,112,96V48a16,16,0,0,1,32,0V96a8,8,0,0,0,4.42,7.16L224,140.94Z"/></symbol>
+      <symbol id="i-desktop" viewBox="0 0 256 256"><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40ZM48,56H208a8,8,0,0,1,8,8v80H40V64A8,8,0,0,1,48,56ZM208,184H48a8,8,0,0,1-8-8V160H216v16A8,8,0,0,1,208,184Z"/></symbol>
+      <symbol id="i-device-mobile" viewBox="0 0 256 256"><path d="M176,16H80A24,24,0,0,0,56,40V216a24,24,0,0,0,24,24h96a24,24,0,0,0,24-24V40A24,24,0,0,0,176,16ZM72,64H184V192H72Zm8-32h96a8,8,0,0,1,8,8v8H72V40A8,8,0,0,1,80,32Zm96,192H80a8,8,0,0,1-8-8v-8H184v8A8,8,0,0,1,176,224Z"/></symbol>
+      <symbol id="i-file-pdf" viewBox="0 0 256 256"><path d="M224,152a8,8,0,0,1-8,8H192v16h16a8,8,0,0,1,0,16H192v16a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8h32A8,8,0,0,1,224,152ZM92,172a28,28,0,0,1-28,28H56v8a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8H64A28,28,0,0,1,92,172Zm-16,0a12,12,0,0,0-12-12H56v24h8A12,12,0,0,0,76,172Zm88,8a36,36,0,0,1-36,36H112a8,8,0,0,1-8-8V152a8,8,0,0,1,8-8h16A36,36,0,0,1,164,180Zm-16,0a20,20,0,0,0-20-20h-8v40h8A20,20,0,0,0,148,180ZM40,112V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88v24a8,8,0,0,1-16,0V96H152a8,8,0,0,1-8-8V40H56v72a8,8,0,0,1-16,0ZM160,80h28.69L160,51.31Z"/></symbol>
+      <symbol id="i-island" viewBox="0 0 256 256"><path d="M238.25,229A8,8,0,0,1,227,230.25c-.37-.3-38.82-30.25-99-30.25S29.36,230,29,230.26a8,8,0,0,1-10-12.51c1.63-1.3,38.52-30.26,98.29-33.45A119.94,119.94,0,0,1,114,146.37c1.74-21.71,10.92-50.63,43-72.48A64.65,64.65,0,0,0,140.26,72c-19,.62-30.94,11.71-36.5,33.92A8,8,0,0,1,96,112a7.64,7.64,0,0,1-1.94-.24,8,8,0,0,1-5.82-9.7c9.25-36.95,33.11-45.42,51.5-46a81.48,81.48,0,0,1,21.68,2.45c-3.83-6.33-9.43-12.93-17.21-16.25-10-4.24-22.17-2.39-36.31,5.51a8,8,0,0,1-7.8-14c18.74-10.45,35.72-12.54,50.48-6.2,12.49,5.36,20.73,15.78,25.87,25,6.18-9.64,13.88-16.17,22.39-18.94,11.86-3.87,24.64-.72,38,9.37a8,8,0,0,1-9.64,12.76c-8.91-6.73-16.77-9.06-23.35-6.93-7.29,2.35-12.87,10-16.37,16.61A70.46,70.46,0,0,1,208,73.07c14.61,8.35,32,26.05,32,62.94a8,8,0,0,1-16,0c0-23.46-8.07-40-24-49a50.49,50.49,0,0,0-5.75-2.8,55.64,55.64,0,0,1,5.06,33.06,59.41,59.41,0,0,1-8.86,23.41,8,8,0,0,1-13.09-9.2c.74-1.09,16.33-24.38-3.26-49.37-27,15.21-41.89,37.25-44.16,65.59a104.27,104.27,0,0,0,3.83,36.44c62.65,1.81,101.52,32.33,103.2,33.66A8,8,0,0,1,238.25,229ZM24,140a28,28,0,1,1,28,28A28,28,0,0,1,24,140Zm16,0a12,12,0,1,0,12-12A12,12,0,0,0,40,140Z"/></symbol>
+      <symbol id="i-lightbulb" viewBox="0 0 256 256"><path d="M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.49C39.74,56.83,78.26,17.14,125.88,16A88,88,0,0,1,216,104Zm-16,0a72,72,0,0,0-73.74-72c-39,.92-70.47,33.39-70.26,72.39a71.65,71.65,0,0,0,27.64,56.3A32,32,0,0,1,96,186v6h64v-6a32.15,32.15,0,0,1,12.47-25.35A71.65,71.65,0,0,0,200,104Zm-16.11-9.34a57.6,57.6,0,0,0-46.56-46.55,8,8,0,0,0-2.66,15.78c16.57,2.79,30.63,16.85,33.44,33.45A8,8,0,0,0,176,104a9,9,0,0,0,1.35-.11A8,8,0,0,0,183.89,94.66Z"/></symbol>
+      <symbol id="i-pill" viewBox="0 0 256 256"><path d="M216.42,39.6a53.26,53.26,0,0,0-75.32,0L39.6,141.09a53.26,53.26,0,0,0,75.32,75.31h0L216.43,114.91A53.31,53.31,0,0,0,216.42,39.6ZM103.61,205.09h0a37.26,37.26,0,0,1-52.7-52.69L96,107.31,148.7,160ZM205.11,103.6,160,148.69,107.32,96l45.1-45.09a37.26,37.26,0,0,1,52.69,52.69ZM189.68,82.34a8,8,0,0,1,0,11.32l-24,24a8,8,0,1,1-11.31-11.32l24-24A8,8,0,0,1,189.68,82.34Z"/></symbol>
+      <symbol id="i-storefront" viewBox="0 0 256 256"><path d="M232,96a7.89,7.89,0,0,0-.3-2.2L217.35,43.6A16.07,16.07,0,0,0,202,32H54A16.07,16.07,0,0,0,38.65,43.6L24.31,93.8A7.89,7.89,0,0,0,24,96h0v16a40,40,0,0,0,16,32v72a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V144a40,40,0,0,0,16-32V96ZM54,48H202l11.42,40H42.61Zm50,56h48v8a24,24,0,0,1-48,0Zm-16,0v8a24,24,0,0,1-35.12,21.26,7.88,7.88,0,0,0-1.82-1.06A24,24,0,0,1,40,112v-8ZM200,208H56V151.2a40.57,40.57,0,0,0,8,.8,40,40,0,0,0,32-16,40,40,0,0,0,64,0,40,40,0,0,0,32,16,40.57,40.57,0,0,0,8-.8Zm4.93-75.8a8.08,8.08,0,0,0-1.8,1.05A24,24,0,0,1,168,112v-8h48v8A24,24,0,0,1,204.93,132.2Z"/></symbol>
       <symbol id="i-caret-down" viewBox="0 0 256 256"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
       <symbol id="i-caret-right" viewBox="0 0 256 256"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></symbol>
       <symbol id="i-backspace" viewBox="0 0 256 256"><path d="M216,40H68.53a16.08,16.08,0,0,0-13.72,7.77L9.14,123.88a8,8,0,0,0,0,8.24l45.67,76.11A16.08,16.08,0,0,0,68.53,216H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM61.67,204.12,68.53,200h0ZM216,200H68.53l-43.2-72,43.2-72H216ZM106.34,146.34,124.69,128l-18.35-18.34a8,8,0,0,1,11.32-11.32L136,116.69l18.34-18.35a8,8,0,0,1,11.32,11.32L147.31,128l18.35,18.34a8,8,0,0,1-11.32,11.32L136,139.31l-18.34,18.35a8,8,0,0,1-11.32-11.32Z"/></symbol>
       <symbol id="i-plus" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></symbol>
       <symbol id="i-x" viewBox="0 0 256 256"><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
       <symbol id="i-check" viewBox="0 0 256 256"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></symbol>
-      <symbol id="i-user-circle-minus" viewBox="0 0 256 256"><path d="M168,56a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H176A8,8,0,0,1,168,56Zm58.08,37.33a103.93,103.93,0,1,1-80.76-67.89,8,8,0,0,1-2.64,15.78A88.07,88.07,0,0,0,40,128a87.62,87.62,0,0,0,22.24,58.41A79.66,79.66,0,0,1,98.3,157.66a48,48,0,1,1,59.4,0,79.66,79.66,0,0,1,36.06,28.75A88,88,0,0,0,211,98.67a8,8,0,0,1,15.09-5.34ZM128,152a32,32,0,1,0-32-32A32,32,0,0,0,128,152Zm0,64a87.57,87.57,0,0,0,53.92-18.5,64,64,0,0,0-107.84,0A87.57,87.57,0,0,0,128,216Z"/></symbol>
-      <symbol id="i-wifi-slash" viewBox="0 0 256 256"><path d="M213.92,210.62a8,8,0,1,1-11.84,10.76l-52-57.15a60,60,0,0,0-57.41,7.24,8,8,0,1,1-9.42-12.93A75.43,75.43,0,0,1,128,144c1.28,0,2.55,0,3.82.1L104.9,114.49A108,108,0,0,0,61,135.31,8,8,0,0,1,49.73,134,8,8,0,0,1,51,122.77a124.27,124.27,0,0,1,41.71-21.66L69.37,75.4a155.43,155.43,0,0,0-40.29,24A8,8,0,0,1,18.92,87,171.87,171.87,0,0,1,58,62.86L42.08,45.38A8,8,0,1,1,53.92,34.62ZM128,192a12,12,0,1,0,12,12A12,12,0,0,0,128,192ZM237.08,87A172.3,172.3,0,0,0,106,49.4a8,8,0,1,0,2,15.87A158.33,158.33,0,0,1,128,64a156.25,156.25,0,0,1,98.92,35.37A8,8,0,0,0,237.08,87ZM195,135.31a8,8,0,0,0,11.24-1.3,8,8,0,0,0-1.3-11.24,124.25,124.25,0,0,0-51.73-24.2A8,8,0,1,0,150,114.24,108.12,108.12,0,0,1,195,135.31Z"/></symbol>
-      <symbol id="i-lock-simple" viewBox="0 0 256 256"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"/></symbol>
-      <symbol id="i-lightning" viewBox="0 0 256 256"><path d="M215.79,118.17a8,8,0,0,0-5-5.66L153.18,90.9l14.66-73.33a8,8,0,0,0-13.69-7l-112,120a8,8,0,0,0,3,13l57.63,21.61L88.16,238.43a8,8,0,0,0,13.69,7l112-120A8,8,0,0,0,215.79,118.17ZM109.37,214l10.47-52.38a8,8,0,0,0-5-9.06L62,132.71l84.62-90.66L136.16,94.43a8,8,0,0,0,5,9.06l52.8,19.8Z"/></symbol>
       <symbol id="i-coffee" viewBox="0 0 256 256"><path d="M80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm40,8a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,120,64Zm32,0a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,152,64Zm96,56v8a40,40,0,0,1-37.51,39.91,96.59,96.59,0,0,1-27,40.09H208a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H56.54A96.3,96.3,0,0,1,24,136V88a8,8,0,0,1,8-8H208A40,40,0,0,1,248,120ZM200,96H40v40a80.27,80.27,0,0,0,45.12,72h69.76A80.27,80.27,0,0,0,200,136Zm32,24a24,24,0,0,0-16-22.62V136a95.78,95.78,0,0,1-1.2,15A24,24,0,0,0,232,128Z"/></symbol>
       <symbol id="i-github-logo" viewBox="0 0 256 256"><path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z"/></symbol>
       <symbol id="i-share" viewBox="0 0 256 256"><path d="M229.66,109.66l-48,48a8,8,0,0,1-11.32-11.32L204.69,112H165a88,88,0,0,0-85.23,66,8,8,0,0,1-15.5-4A103.94,103.94,0,0,1,165,96h39.71L170.34,61.66a8,8,0,0,1,11.32-11.32l48,48A8,8,0,0,1,229.66,109.66ZM192,208H40V88a8,8,0,0,0-16,0V216a8,8,0,0,0,8,8H192a8,8,0,0,0,0-16Z"/></symbol>
@@ -58,103 +62,72 @@
     <!-- icons:end -->
 
     <div class="page">
-      <header class="top">
-        <div class="container top-row">
-          <a class="brand" href="./">
-            <span class="mark" aria-hidden="true">
-              <svg aria-hidden="true" viewBox="0 0 48 48" width="28" height="28">
-                <rect width="48" height="48" rx="11.5" fill="#131313" />
-                <g transform="translate(7.68 7.68) scale(0.68)">
-                  <path d="M9 25 L24 12.5 L39 25" stroke="#F2F2F2" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
-                  <circle cx="24" cy="33" r="6.4" fill="#E2C15A" />
-                </g>
-              </svg>
-            </span>
-            HomeFinance
-          </a>
-          <nav class="nav">
-            <a href="#extrato"><span class="num">01</span><span data-i18n="nav.statement">Statement</span></a>
-            <a href="#ganha"><span class="num">02</span><span data-i18n="nav.benefits">What you get</span></a>
-            <a href="#perguntas"><span class="num">03</span><span data-i18n="nav.faq">Questions</span></a>
-          </nav>
-          <fieldset class="lang">
-            <legend class="sr-only">Language / Idioma</legend>
-            <button type="button" data-lang="en" aria-pressed="true">EN</button>
-            <button type="button" data-lang="pt" aria-pressed="false">PT</button>
-          </fieldset>
-        </div>
+      <header class="container top">
+        <a class="brand" href="./">
+          <svg aria-hidden="true" viewBox="0 0 48 48" width="32" height="32">
+            <g transform="translate(7.68 7.68) scale(0.68)">
+              <path d="M9 25 L24 12.5 L39 25" stroke="#F2F2F2" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+              <circle cx="24" cy="33" r="6.4" fill="#E2C15A" />
+            </g>
+          </svg>
+          HomeFinance
+        </a>
+        <nav class="nav">
+          <a href="#mes" data-i18n="nav.month">The month</a>
+          <a href="#pede" data-i18n="nav.asks">What it asks</a>
+          <a href="#perguntas" data-i18n="nav.faq">Questions</a>
+        </nav>
+        <fieldset class="lang">
+          <legend class="sr-only">Language / Idioma</legend>
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="pt" aria-pressed="false">PT</button>
+        </fieldset>
       </header>
 
       <main>
         <section class="container hero">
-          <div class="hero-left">
-            <div class="panel headline" data-reveal="0">
-              <p class="eyebrow eyebrow-row">
-                <span data-i18n="hero.no1">No account</span>
-                <span data-i18n="hero.no2">No email</span>
-                <span data-i18n="hero.no3">No spam</span>
-              </p>
-              <h1>
-                <span data-i18n="hero.t1">Your money.</span>
-                <span data-i18n="hero.t2">Your phone.</span>
-                <span class="struck" data-strike-text><span data-i18n="hero.t3">Your email</span><span class="strike" data-strike></span></span>
-                <span data-i18n="hero.t4">is nobody's</span>
-                <span class="hl" data-i18n="hero.t5">business.</span>
-              </h1>
-              <p class="lead" data-i18n="hero.lead">
-                A personal finance app that works offline and keeps every number on your device.
-                Nothing to sign up for.
-              </p>
-            </div>
-
-            <div class="cta-row">
-              <button type="button" class="cta cta-main only-mobile" data-install data-reveal="120">
-                <svg class="i cta-arrow" aria-hidden="true"><use href="#i-download-simple" /></svg>
-                <span>
-                  <span class="cta-title" data-i18n="cta.install">Install app</span>
-                  <span class="cta-meta" data-i18n="cta.installMeta">Free · Android and iPhone</span>
-                </span>
+          <div>
+            <h1 data-i18n="hero.title">Household money that never leaves the house</h1>
+            <p class="lead" data-i18n="hero.lead">
+              HomeFinance shows how much you can still spend, with card purchases and savings
+              already taken out. It works offline, and no number ever goes through a server of ours.
+            </p>
+            <div class="actions">
+              <button type="button" class="act act-main only-mobile" data-install>
+                <svg class="i" aria-hidden="true"><use href="#i-download-simple" /></svg>
+                <span data-i18n="cta.install">Install app</span>
               </button>
-              <a class="cta cta-main" href="app/" data-open-app data-reveal="120">
-                <svg class="i cta-arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-                <span>
-                  <span class="cta-title" data-i18n="cta.open">Open app</span>
-                  <span class="cta-meta">luizfer1.github.io/homefinance</span>
+              <a class="act act-main" href="app/" data-open-app data-i18n="cta.open">Open app</a>
+              <a class="act only-mobile" href="app/" data-browser data-i18n="cta.browser">Use in the browser</a>
+            </div>
+            <p class="act-note only-mobile" data-i18n="cta.installMeta">Free, for Android and iPhone. The app is in Portuguese for now.</p>
+            <div class="qr only-desktop">
+              <span class="qr-tile">
+                <img
+                  src="/img/landing-qr.svg"
+                  width="96"
+                  height="96"
+                  alt="QR code for luizfer1.github.io/homefinance"
+                  data-i18n-alt="qr.alt"
+                />
+              </span>
+              <span>
+                <span class="qr-title" data-i18n="qr.title">Point your camera</span>
+                <span class="qr-text" data-i18n="qr.text">
+                  The app lives on your phone: open this page there and add it to the home screen.
+                  It's in Portuguese for now.
                 </span>
-              </a>
-              <a class="cta cta-ghost only-mobile" href="app/" data-browser data-reveal="200">
-                <svg class="i cta-arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-                <span>
-                  <span class="cta-title" data-i18n="cta.browser">Use in the browser</span>
-                  <span class="cta-meta">luizfer1.github.io/homefinance</span>
-                </span>
-              </a>
-              <div class="cta qr-card only-desktop" data-reveal="200">
-                <span class="qr-tile">
-                  <img
-                    src="/img/landing-qr.svg"
-                    width="96"
-                    height="96"
-                    alt="QR code for luizfer1.github.io/homefinance"
-                    data-i18n-alt="qr.alt"
-                  />
-                </span>
-                <span>
-                  <span class="qr-title" data-i18n="qr.title">Point your camera</span>
-                  <span class="qr-text" data-i18n="qr.text">
-                    Open it on your phone and tap “Add to Home Screen”. There's nothing to install
-                    on a computer.
-                  </span>
-                </span>
-              </div>
+              </span>
             </div>
           </div>
 
-          <div class="stage" data-reveal="160" data-demo aria-hidden="true">
-            <div class="glow" data-glow></div>
-            <div class="phone" data-float>
+          <div class="house" data-demo aria-hidden="true">
+            <svg class="roof" aria-hidden="true" viewBox="0 0 600 272">
+              <path d="M44 228 L300 44 L556 228" pathLength="1" />
+            </svg>
+            <div class="phone">
               <div class="screen">
-                <div class="screen-in" data-d="screen">
+                <div class="screen-in on" data-d="screen">
                   <div class="status">
                     <span>9:41</span>
                     <span class="status-icons">
@@ -176,16 +149,16 @@
                       <span class="balance-label muted" data-i18n="demo.canSpend">We can spend</span>
                       <div class="balance tnum" data-d="balance">
                         <span class="balance-cur muted" data-i18n="demo.cur">$</span>
-                        <span data-d="bal">2,988.00</span>
+                        <span class="m" data-d="bal">2,988.00</span>
                       </div>
                       <div class="card-debt muted">
-                        <span data-i18n="demo.cardDebt">After $412.00 due on cards</span>
+                        <span><span data-i18n="demo.cardBefore">After</span> <span class="m" data-m="41200">$412.00</span> <span data-i18n="demo.cardAfter">due on cards</span></span>
                         <svg class="i" aria-hidden="true"><use href="#i-caret-right" /></svg>
                       </div>
                       <div class="card month">
                         <div class="month-row">
                           <span class="muted" data-i18n="demo.spentLabel">Spent this month</span>
-                          <span class="month-value tnum" data-d="spent">$2,212.00</span>
+                          <span class="month-value tnum m" data-d="spent">$2,212.00</span>
                         </div>
                         <div class="bar">
                           <span class="bar-fill c-food" data-d="layer"></span>
@@ -195,15 +168,15 @@
                         <div class="legends tnum">
                           <span>
                             <span class="legend-name"><span class="dot c-housing"></span><span data-i18n="demo.housing">Housing</span></span>
-                            <span data-i18n="demo.housingSum">$1,400.00</span>
+                            <span class="m" data-m="140000">$1,400.00</span>
                           </span>
                           <span>
                             <span class="legend-name"><span class="dot c-groceries"></span><span data-i18n="demo.groceries">Groceries</span></span>
-                            <span data-i18n="demo.groceriesSum">$412.00</span>
+                            <span class="m" data-m="41200">$412.00</span>
                           </span>
                           <span>
                             <span class="legend-name"><span class="dot c-food"></span><span data-i18n="demo.food">Food</span></span>
-                            <span data-d="food">$210.00</span>
+                            <span class="m" data-d="food">$210.00</span>
                           </span>
                         </div>
                       </div>
@@ -219,7 +192,7 @@
                               <span class="row-title" data-i18n="demo.entry">Food</span>
                               <span class="row-meta" data-i18n="demo.entryMeta">Food · Debit</span>
                             </span>
-                            <span class="row-value" data-i18n="demo.entryValue">−$38.90</span>
+                            <span class="row-value m" data-sign="−" data-m="3890">−$38.90</span>
                           </div>
                         </div>
                         <div class="row">
@@ -228,7 +201,7 @@
                             <span class="row-title" data-i18n="demo.salary">Salary</span>
                             <span class="row-meta" data-i18n="demo.salaryMeta">Salary · Transfer</span>
                           </span>
-                          <span class="row-value income" data-i18n="demo.salaryValue">+$5,200.00</span>
+                          <span class="row-value income m" data-sign="+" data-m="520000">+$5,200.00</span>
                         </div>
                         <div class="row">
                           <span class="row-icon c-groceries"><svg class="i" aria-hidden="true"><use href="#i-shopping-cart" /></svg></span>
@@ -236,7 +209,7 @@
                             <span class="row-title" data-i18n="demo.market">Supermarket</span>
                             <span class="row-meta" data-i18n="demo.marketMeta">Groceries · Credit</span>
                           </span>
-                          <span class="row-value" data-i18n="demo.marketValue">−$186.40</span>
+                          <span class="row-value m" data-sign="−" data-m="18640">−$186.40</span>
                         </div>
                         <div class="row">
                           <span class="row-icon c-housing"><svg class="i" aria-hidden="true"><use href="#i-house" /></svg></span>
@@ -244,13 +217,13 @@
                             <span class="row-title" data-i18n="demo.rent">Rent</span>
                             <span class="row-meta" data-i18n="demo.rentMeta">Housing · Debit</span>
                           </span>
-                          <span class="row-value" data-i18n="demo.rentValue">−$1,400.00</span>
+                          <span class="row-value m" data-sign="−" data-m="140000">−$1,400.00</span>
                         </div>
                       </div>
                     </div>
 
                     <div class="toast" data-d="toast">
-                      <span data-i18n="demo.saved">$38.90 in Food</span>
+                      <span><span class="m" data-m="3890">$38.90</span> <span data-i18n="demo.saved">in Food</span></span>
                       <span class="undo" data-i18n="demo.undo">Undo</span>
                     </div>
                     <div class="tabbar">
@@ -278,7 +251,7 @@
                     </div>
                     <div class="amount tnum">
                       <span class="amount-cur muted" data-i18n="demo.cur">$</span>
-                      <span data-d="amount">0.00</span>
+                      <span class="m" data-d="amount">0.00</span>
                     </div>
                     <span class="label" data-i18n="demo.category">Category</span>
                     <div class="chips">
@@ -293,7 +266,7 @@
                       </span>
                       <span class="link chip-all" data-i18n="demo.allCategories">All</span>
                     </div>
-                    <span class="direction muted" data-i18n="demo.direction">Food: $351.10 left of this month's limit.</span>
+                    <span class="direction muted"><span data-i18n="demo.dirBefore">Food:</span> <span class="m" data-m="35110">$351.10</span> <span data-i18n="demo.dirAfter">left of this month's limit.</span></span>
                     <div class="keypad">
                       <div class="keys">
                         <span class="key">1</span>
@@ -348,189 +321,354 @@
                 </div>
               </div>
             </div>
-            <div class="caption">
-              <span class="live"><span class="live-dot" data-pulse></span><span data-i18n="demo.live">Live demo</span></span>
-              <span data-i18n="demo.path">Home → New expense → Saved</span>
+          </div>
+        </section>
+
+        <section id="mes" class="container month-section">
+          <div class="intro">
+            <h2 class="h2" data-i18n="month.title">A month at home, day by day</h2>
+            <p class="lead" data-i18n="month.lead">
+              Scroll and follow the balance. The math is the app's: everything that came in, minus
+              what went out, minus what you set aside.
+            </p>
+          </div>
+
+          <div class="story">
+            <aside class="ledger" data-ledger>
+              <div class="ledger-in">
+                <span class="ledger-day" data-today>March 1</span>
+                <button type="button" class="peek" data-peek aria-pressed="false" aria-label="Hide values" data-i18n-label="month.hide">
+                  <svg class="i" aria-hidden="true"><use href="#i-eye" /></svg>
+                  <svg class="i" aria-hidden="true"><use href="#i-eye-slash" /></svg>
+                </button>
+                <div class="calendar" data-calendar aria-hidden="true"></div>
+                <p class="calendar-note" data-i18n="month.note">Spending by day: the stronger the color, the more went out</p>
+                <p class="ledger-label" data-i18n="demo.canSpend">We can spend</p>
+                <p class="ledger-balance tnum"><span class="m" data-available data-of="opening" data-m="118000">$1,180.00</span></p>
+                <p class="ledger-card" data-card-debt>
+                  <span data-i18n="demo.cardBefore">After</span>
+                  <span class="m tnum" data-card-value>$0.00</span>
+                  <span data-i18n="demo.cardAfter">due on cards</span>
+                </p>
+              </div>
+            </aside>
+
+            <ol class="stops">
+              <li class="stop" data-stop="1">
+                <p class="day" data-day="1">March 1</p>
+                <h3 data-i18n="s1.title">The month starts with what was left</h3>
+                <p class="say" data-i18n="s1.text">
+                  The balance doesn't reset when the month turns: it carries everything since your
+                  first entry.
+                </p>
+                <div class="slip">
+                  <div class="split"><span data-i18n="s1.left">Left from February</span><span class="m" data-of="opening" data-m="118000">$1,180.00</span></div>
+                </div>
+              </li>
+
+              <li class="stop" data-stop="5">
+                <p class="day" data-day="5">March 5</p>
+                <h3 data-i18n="s5.title">What repeats is already in</h3>
+                <p class="say" data-i18n="s5.text">
+                  Salary lands on the 5th business day and rent on the 5th. The power bill changes
+                  every time: the app estimates it from the average, and you confirm when it arrives.
+                </p>
+                <div class="slip">
+                  <div class="item">
+                    <span class="item-icon c-income"><svg class="i" aria-hidden="true"><use href="#i-money" /></svg></span>
+                    <span class="item-body"><span data-i18n="demo.salary">Salary</span><small data-i18n="s5.salary">5th business day, every month</small></span>
+                    <span class="m income" data-of="salary" data-sign="+" data-m="520000">+$5,200.00</span>
+                  </div>
+                  <div class="item">
+                    <span class="item-icon c-housing"><svg class="i" aria-hidden="true"><use href="#i-house" /></svg></span>
+                    <span class="item-body"><span data-i18n="demo.rent">Rent</span><small data-i18n="s5.rent">On the 5th, every month</small></span>
+                    <span class="m" data-of="rent" data-sign="−" data-m="140000">−$1,400.00</span>
+                  </div>
+                  <div class="item">
+                    <span class="item-icon c-bills"><svg class="i" aria-hidden="true"><use href="#i-lightbulb" /></svg></span>
+                    <span class="item-body"><span data-i18n="s5.power">Power</span><small><span data-i18n="s5.guess">Estimate:</span> <span class="m" data-m="14800">$148.00</span></small></span>
+                    <span class="m" data-of="power" data-sign="−" data-m="16327">−$163.27</span>
+                  </div>
+                </div>
+              </li>
+
+              <li class="stop" data-stop="8">
+                <p class="day" data-day="8">March 8</p>
+                <h3 data-i18n="s8.title">No signal at the supermarket? Log it anyway</h3>
+                <p class="say" data-i18n="s8.text">The entry is saved on the phone, with or without internet.</p>
+                <div class="slip">
+                  <div class="item">
+                    <span class="item-icon c-groceries"><svg class="i" aria-hidden="true"><use href="#i-shopping-cart" /></svg></span>
+                    <span class="item-body"><span data-i18n="demo.market">Supermarket</span><small data-i18n="s8.meta">Saved with no connection</small></span>
+                    <span class="m" data-of="market" data-sign="−" data-m="39640">−$396.40</span>
+                  </div>
+                </div>
+                <p class="dare" role="status">
+                  <svg class="i" aria-hidden="true"><use href="#i-airplane" /></svg>
+                  <span class="dare-on" data-i18n="s8.dare">Try it: turn on airplane mode and reload this page. It still opens.</span>
+                  <span class="dare-off" data-i18n="s8.offline">You are offline right now, and this page is still here.</span>
+                </p>
+              </li>
+
+              <li class="stop" data-stop="12">
+                <p class="day" data-day="12">March 12</p>
+                <h3 data-i18n="s12.title">The bank's PDF becomes entries</h3>
+                <p class="say" data-i18n="s12.text">
+                  Import a statement or a card bill. The file is read on the phone itself, and
+                  categories come suggested by your history. Watch the days before it fill in.
+                </p>
+                <div class="slip pdf">
+                  <span class="sheet-icon"><svg class="i" aria-hidden="true"><use href="#i-file-pdf" /></svg></span>
+                  <span class="item-body"><span data-i18n="s12.file">statement.pdf</span><small><b data-count="import">14</b> <span data-i18n="s12.count">entries imported</span></small></span>
+                  <span class="m" data-of="import" data-sign="−" data-m="174720">−$1,747.20</span>
+                </div>
+              </li>
+
+              <li class="stop" data-stop="17">
+                <p class="day" data-day="17">March 17</p>
+                <h3 data-i18n="s17.title">A fridge in 10 payments, one each month</h3>
+                <p class="say" data-i18n="s17.text">
+                  You type the total and pick the card. The app splits it and logs each payment in
+                  its own month.
+                </p>
+                <div class="slip">
+                  <div class="split">
+                    <span class="m" data-of="fridge" data-m="239000">$2,390.00</span>
+                    <span>10x <span class="m" data-of="parcel" data-m="23900">$239.00</span></span>
+                  </div>
+                  <div class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                  <div class="split quiet"><span data-i18n="s17.first">March</span><span data-i18n="s17.last">December</span></div>
+                </div>
+              </li>
+
+              <li class="stop" data-stop="19">
+                <p class="day" data-day="19">March 19</p>
+                <h3 data-i18n="s19.title">The limit speaks up before you cross it</h3>
+                <p class="say" data-i18n="s19.text">
+                  Dinner out took food to 80% of its limit, so it shows up on the first page. It's
+                  only a warning: the app never blocks a purchase.
+                </p>
+                <div class="slip">
+                  <div class="item">
+                    <span class="item-icon c-food"><svg class="i" aria-hidden="true"><use href="#i-fork-knife" /></svg></span>
+                    <span class="item-body"><span data-i18n="s29.dinner">Dinner out</span><small data-i18n="demo.food">Food</small></span>
+                    <span class="m" data-of="dinner" data-sign="−" data-m="13200">−$132.00</span>
+                  </div>
+                  <div class="meter warn"><i style="--to: 0.802"></i></div>
+                  <div class="split quiet">
+                    <span><span class="m" data-of="food" data-m="48120">$481.20</span> <span data-i18n="of">of</span> <span class="m" data-m="60000">$600.00</span></span>
+                    <span><span data-i18n="s19.left">Left:</span> <span class="m" data-of="foodLeft" data-m="11880">$118.80</span></span>
+                  </div>
+                </div>
+              </li>
+
+              <li class="stop" data-stop="21">
+                <p class="day" data-day="21">March 21</p>
+                <h3 data-i18n="s21.title">Bia logged one from another phone</h3>
+                <p class="say" data-i18n="s21.text">
+                  The hub is an optional program that runs on your own computer. Phones trade
+                  entries through it, over your home network.
+                </p>
+                <div class="wire" aria-hidden="true">
+                  <span><svg class="i" aria-hidden="true"><use href="#i-device-mobile" /></svg><small data-i18n="s21.you">You</small></span>
+                  <hr />
+                  <span><svg class="i" aria-hidden="true"><use href="#i-desktop" /></svg><small data-i18n="s21.hub">Your computer</small></span>
+                  <hr />
+                  <span><svg class="i" aria-hidden="true"><use href="#i-device-mobile" /></svg><small>Bia</small></span>
+                </div>
+                <div class="slip">
+                  <div class="item">
+                    <span class="item-icon c-health"><svg class="i" aria-hidden="true"><use href="#i-pill" /></svg></span>
+                    <span class="item-body"><span data-i18n="s21.item">Pharmacy</span><small data-i18n="s21.meta">Health, by Bia</small></span>
+                    <span class="m" data-of="pharmacy" data-sign="−" data-m="5780">−$57.80</span>
+                  </div>
+                </div>
+              </li>
+
+              <li class="stop" data-stop="25">
+                <p class="day" data-day="25">March 25</p>
+                <h3 data-i18n="s25.title">Setting money aside isn't spending</h3>
+                <p class="say" data-i18n="s25.text">
+                  It leaves the balance, so you don't spend it by accident, but it never counts as
+                  an expense. That's why the 25th gets no color on the calendar.
+                </p>
+                <div class="slip">
+                  <div class="item">
+                    <span class="item-icon c-trip"><svg class="i" aria-hidden="true"><use href="#i-island" /></svg></span>
+                    <span class="item-body"><span data-i18n="s25.goal">Beach trip</span><small><span class="m" data-m="240000">$2,400.00</span> <span data-i18n="of">of</span> <span class="m" data-m="400000">$4,000.00</span></small></span>
+                    <span class="m" data-of="saved" data-sign="+" data-m="50000">+$500.00</span>
+                  </div>
+                  <div class="meter goal"><i style="--to: 0.6"></i></div>
+                </div>
+              </li>
+
+              <li class="stop" data-stop="29">
+                <p class="day" data-day="29">March 29</p>
+                <h3 data-i18n="s29.title">The card bill is due and the balance doesn't move</h3>
+                <p class="say" data-i18n="s29.text">
+                  Each purchase was already taken out on the day you made it. Marking the bill as
+                  paid doesn't take it out again.
+                </p>
+                <div class="bill">
+                  <div class="split"><span data-i18n="s29.card">Card bill</span><span class="m" data-of="invoice" data-m="37100">$371.00</span></div>
+                  <div class="split"><span data-i18n="s29.fridge">Fridge, 1 of 10</span><span class="m" data-of="parcel" data-m="23900">$239.00</span></div>
+                  <div class="split"><span data-i18n="s29.dinner">Dinner out</span><span class="m" data-of="dinner" data-m="13200">$132.00</span></div>
+                  <p class="paid"><svg class="i" aria-hidden="true"><use href="#i-check" /></svg><span data-i18n="s29.paid">Paid on March 29</span></p>
+                </div>
+                <div class="same">
+                  <span><small data-i18n="s29.before">Before paying</small><span class="m" data-of="after" data-m="174433">$1,744.33</span></span>
+                  <span><small data-i18n="s29.after">After paying</small><span class="m" data-of="after" data-m="174433">$1,744.33</span></span>
+                </div>
+              </li>
+
+              <li class="stop" data-stop="31">
+                <p class="day" data-day="31">March 31</p>
+                <h3 data-i18n="s31.title">The month closes and you know where it went</h3>
+                <p class="say">
+                  <span data-i18n="s31.text">The summary adds up each category and counts the days when nothing went out. This month:</span>
+                  <b data-count="quiet">16</b>.
+                </p>
+                <div class="slip">
+                  <div class="split total"><span data-i18n="s31.out">Went out</span><span class="m" data-of="spent" data-m="413567">$4,135.67</span></div>
+                  <div class="sum c-housing" style="--to: 1"><span data-i18n="demo.housing">Housing</span><span class="m" data-of="rent" data-m="140000">$1,400.00</span><i></i></div>
+                  <div class="sum c-school" style="--to: 0.614"><span data-i18n="s31.school">School</span><span class="m" data-of="education" data-m="86000">$860.00</span><i></i></div>
+                  <div class="sum c-transport" style="--to: 0.384"><span data-i18n="s31.transport">Transport</span><span class="m" data-of="transport" data-m="53800">$538.00</span><i></i></div>
+                  <div class="sum c-food" style="--to: 0.344"><span data-i18n="demo.food">Food</span><span class="m" data-of="food" data-m="48120">$481.20</span><i></i></div>
+                  <div class="sum c-groceries" style="--to: 0.283"><span data-i18n="demo.groceries">Groceries</span><span class="m" data-of="market" data-m="39640">$396.40</span><i></i></div>
+                  <div class="split quiet"><span data-i18n="s31.others">3 other categories</span><span class="m" data-of="others" data-m="46007">$460.07</span></div>
+                </div>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section class="container shop">
+          <div>
+            <h2 class="h2" data-i18n="biz.title">The business has its own books</h2>
+            <p class="lead" data-i18n="biz.text">
+              Same app, separate entries, categories, limits and savings. What the house spends and
+              what the business spends are never added together.
+            </p>
+          </div>
+          <div>
+            <p class="book-tab"><svg class="i" aria-hidden="true"><use href="#i-house" /></svg><span data-i18n="demo.book">Household</span></p>
+            <div class="book-page">
+              <p class="book-name"><svg class="i" aria-hidden="true"><use href="#i-storefront" /></svg><span data-i18n="biz.name">Bia's studio</span></p>
+              <div class="split big"><span data-i18n="biz.has">What it has</span><span class="m" data-m="1615000">$16,150.00</span></div>
+              <div class="stack" aria-hidden="true"><i style="flex: 890"></i><i style="flex: 425"></i><i style="flex: 300"></i></div>
+              <div class="split quiet"><span data-i18n="biz.gear">Equipment</span><span class="m" data-m="890000">$8,900.00</span></div>
+              <div class="split quiet"><span data-i18n="biz.stock">Stock</span><span class="m" data-m="425000">$4,250.00</span></div>
+              <div class="split quiet"><span data-i18n="biz.invested">Investments</span><span class="m" data-m="300000">$3,000.00</span></div>
+              <div class="split big rule"><span data-i18n="biz.owes">What it owes</span><span class="m" data-m="540000">$5,400.00</span></div>
+              <div class="split big rule"><span data-i18n="biz.net">What's left</span><span class="m income" data-m="1075000">$10,750.00</span></div>
             </div>
           </div>
         </section>
 
-        <section id="extrato" class="band">
-          <div class="container band-grid">
-            <div data-reveal="0">
-              <p class="eyebrow eyebrow-light" data-i18n="stmt.eyebrow">01 · Statement</p>
-              <h2 class="h2 band-title" data-i18n="stmt.title">What HomeFinance asks of you</h2>
-            </div>
-            <div class="receipt" data-reveal="120" data-rolls>
-              <div class="receipt-row">
-                <span data-i18n="stmt.accounts">Accounts created</span><span class="leader"></span>
-                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="0"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
-              </div>
-              <div class="receipt-row">
-                <span data-i18n="stmt.emails">Emails requested</span><span class="leader"></span>
-                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="120"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
-              </div>
-              <div class="receipt-row">
-                <span data-i18n="stmt.passwords">Passwords</span><span class="leader"></span>
-                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="240"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
-              </div>
-              <div class="receipt-row">
-                <span data-i18n="stmt.servers">Servers</span><span class="leader"></span>
-                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="360"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
-              </div>
-              <div class="receipt-row">
-                <span data-i18n="stmt.trackers">Trackers</span><span class="leader"></span>
-                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="480"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
-              </div>
-              <div class="receipt-total">
-                <span data-i18n="stmt.cost">Cost per month</span>
-                <span class="total tnum">
-                  <span class="total-cur" data-i18n="demo.cur">$</span>
-                  <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="640"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span><span data-i18n="stmt.dec">.00</span>
-                </span>
-              </div>
+        <section id="pede" class="container asks">
+          <div class="slot" data-print>
+            <div class="paper">
+              <svg class="mark paper-mark" aria-hidden="true" viewBox="5 8 38 33"><path d="M9 25 L24 12.5 L39 25" /><circle cx="24" cy="33" r="6.4" /></svg>
+              <p class="paper-head">HomeFinance</p>
+              <dl>
+                <div><dt data-i18n="stmt.accounts">Accounts created</dt><dd>0</dd></div>
+                <div><dt data-i18n="stmt.emails">Emails requested</dt><dd>0</dd></div>
+                <div><dt data-i18n="stmt.passwords">Passwords</dt><dd>0</dd></div>
+                <div><dt data-i18n="stmt.servers">Servers of ours</dt><dd>0</dd></div>
+                <div><dt data-i18n="stmt.trackers">Trackers</dt><dd>0</dd></div>
+                <div><dt data-i18n="stmt.ads">Ads</dt><dd>0</dd></div>
+                <div class="paper-total"><dt data-i18n="stmt.cost">Total per month</dt><dd data-m="0">$0.00</dd></div>
+              </dl>
+              <p class="paper-bye" data-i18n="stmt.bye">Come back anytime. Nothing will land in your inbox.</p>
             </div>
           </div>
-        </section>
-
-        <section id="ganha" class="container benefits">
-          <p class="eyebrow" data-reveal="0">02</p>
-          <h2 class="h2 benefits-title" data-reveal="60" data-i18n="feat.title">What you get</h2>
-          <div class="benefit" data-reveal="0">
-            <span class="benefit-num">01</span>
-            <span class="benefit-title" data-i18n="feat.account">No account, ever</span>
-            <span class="benefit-text" data-i18n="feat.accountText">Open it and start. No email, no password, no “verify your address”.</span>
-            <svg class="i benefit-icon" aria-hidden="true"><use href="#i-user-circle-minus" /></svg>
+          <div class="asks-text">
+            <h2 class="h2" data-i18n="stmt.title">What HomeFinance asks of you</h2>
+            <blockquote>
+              <p class="lead">
+                <span data-i18n="story.quote">“I got tired of creating an account for everything and watching my inbox turn into a spam dump. So I built a finance app that just</span>
+                <span class="hl" data-i18n="story.punch">doesn't ask.”</span>
+              </p>
+              <footer data-i18n="story.by">the developer</footer>
+            </blockquote>
           </div>
-          <div class="benefit" data-reveal="80">
-            <span class="benefit-num">02</span>
-            <span class="benefit-title" data-i18n="feat.offline">Works offline</span>
-            <span class="benefit-text" data-i18n="feat.offlineText">No signal at the supermarket? Doesn't matter.</span>
-            <svg class="i benefit-icon" aria-hidden="true"><use href="#i-wifi-slash" /></svg>
-          </div>
-          <div class="benefit" data-reveal="160">
-            <span class="benefit-num">03</span>
-            <span class="benefit-title" data-i18n="feat.data">Your data stays here</span>
-            <span class="benefit-text" data-i18n="feat.dataText">No server, no tracking, no analytics.</span>
-            <svg class="i benefit-icon" aria-hidden="true"><use href="#i-lock-simple" /></svg>
-          </div>
-          <div class="benefit" data-reveal="240">
-            <span class="benefit-num">04</span>
-            <span class="benefit-title" data-i18n="feat.light">Light and fast</span>
-            <span class="benefit-text" data-i18n="feat.lightText">Installs in seconds and opens instantly.</span>
-            <svg class="i benefit-icon" aria-hidden="true"><use href="#i-lightning" /></svg>
-          </div>
-          <div class="rule"></div>
-        </section>
-
-        <section id="porque" class="container why">
-          <div class="why-side" data-reveal="0">
-            <p class="eyebrow" data-i18n="story.eyebrow">Why I built it</p>
-            <p class="why-by"><span class="why-rule"></span><span data-i18n="story.by">the developer</span></p>
-          </div>
-          <blockquote class="quote" data-reveal="100">
-            <span data-i18n="story.quote">“I got tired of creating an account for everything and watching my inbox turn into a spam dump. So I built a finance app that just…</span>
-            <span class="hl" data-i18n="story.punch">doesn't ask.</span>”
-          </blockquote>
         </section>
 
         <section id="perguntas" class="container faq">
-          <p class="eyebrow" data-reveal="0">03</p>
-          <div class="faq-head" data-reveal="60">
+          <div>
             <h2 class="h2" data-i18n="faq.title">Questions</h2>
             <p class="faq-more">
               <span data-i18n="faq.more">Another question? Open an issue on</span>
               <a href="https://github.com/LuizFer1/homefinance/issues">GitHub</a>.
             </p>
           </div>
-          <div class="faq-grid" data-reveal="120">
-            <div class="qa">
-              <button type="button" class="qa-q" aria-expanded="false" aria-controls="qa-1" data-qa>
-                <span class="qa-n">Q1</span>
-                <span class="qa-text" data-i18n="faq.freeQ">Is it really free?</span>
-                <svg class="i qa-plus" aria-hidden="true"><use href="#i-plus" /></svg>
-              </button>
-              <div class="qa-a" id="qa-1">
-                <div>
-                  <p data-i18n="faq.freeA">
-                    Yes. No paid plan, no ads, no “Pro version”. If you'd like to support it,
-                    there's a coffee button down below.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="qa">
-              <button type="button" class="qa-q" aria-expanded="false" aria-controls="qa-2" data-qa>
-                <span class="qa-n">Q2</span>
-                <span class="qa-text" data-i18n="faq.lostQ">What if I lose my phone?</span>
-                <svg class="i qa-plus" aria-hidden="true"><use href="#i-plus" /></svg>
-              </button>
-              <div class="qa-a" id="qa-2">
-                <div>
-                  <p data-i18n="faq.lostA">
-                    Your data lives on your phone, so keep a copy somewhere else: in Ajustes
-                    (settings), under “Backup e dados”, you export a file and restore it on the new
-                    phone. The app itself is in Portuguese for now. If you use the sync hub, what
-                    was already synced is also on your own computer.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="qa">
-              <button type="button" class="qa-q" aria-expanded="false" aria-controls="qa-3" data-qa>
-                <span class="qa-n">Q3</span>
-                <span class="qa-text" data-i18n="faq.storeQ">Why isn't it in the app stores?</span>
-                <svg class="i qa-plus" aria-hidden="true"><use href="#i-plus" /></svg>
-              </button>
-              <div class="qa-a" id="qa-3">
-                <div>
-                  <p data-i18n="faq.storeA">
-                    It's an installable web app: it opens in the browser and goes to your home
-                    screen like any other. No store, no store account, no middleman.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="qa">
-              <button type="button" class="qa-q" aria-expanded="false" aria-controls="qa-4" data-qa>
-                <span class="qa-n">Q4</span>
-                <span class="qa-text" data-i18n="faq.twoQ">Can I use it on two phones?</span>
-                <svg class="i qa-plus" aria-hidden="true"><use href="#i-plus" /></svg>
-              </button>
-              <div class="qa-a" id="qa-4">
-                <div>
-                  <p data-i18n="faq.twoA">
-                    Yes. The sync hub is an optional program that runs on your own computer, never
-                    on someone else's server. The phones sync with it over your home network, and
-                    each one gets what the other added.
-                  </p>
-                  <p>
-                    <a href="https://github.com/LuizFer1/HubFinance" data-i18n="faq.hubLink">Get HubFinance on GitHub</a>
-                  </p>
-                </div>
-              </div>
-            </div>
+          <div>
+            <details name="faq">
+              <summary><span data-i18n="faq.freeQ">Is it really free?</span><svg class="i" aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p data-i18n="faq.freeA">
+                Yes. No paid plan, no ads, no “Pro version”. If you'd like to support it, there's a
+                coffee link down below.
+              </p>
+            </details>
+            <details name="faq">
+              <summary><span data-i18n="faq.bankQ">Does it connect to my bank?</span><svg class="i" aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p data-i18n="faq.bankA">
+                No, and it never asks for your bank password. You log entries by hand or import the
+                PDF you download from the bank. Only the first import needs internet, to fetch the
+                reader. A scanned PDF, which is only a picture, can't be read.
+              </p>
+            </details>
+            <details name="faq">
+              <summary><span data-i18n="faq.lostQ">What if I lose my phone?</span><svg class="i" aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p data-i18n="faq.lostA">
+                Your data lives on your phone, so keep a copy somewhere else: in Ajustes (settings),
+                under “Backup e dados”, you export a file and restore it on the new phone. If you
+                use the hub, what was already synced is also on your own computer.
+              </p>
+            </details>
+            <details name="faq">
+              <summary><span data-i18n="faq.storeQ">Why isn't it in the app stores?</span><svg class="i" aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p data-i18n="faq.storeA">
+                It's an installable web app: it opens in the browser and goes to your home screen
+                like any other. No store, no store account, no middleman.
+              </p>
+            </details>
+            <details name="faq">
+              <summary><span data-i18n="faq.twoQ">Can I use it on two phones?</span><svg class="i" aria-hidden="true"><use href="#i-plus" /></svg></summary>
+              <p data-i18n="faq.twoA">
+                Yes, through the hub. If your computer is off, each phone keeps working on its own
+                and catches up the next time they meet.
+              </p>
+              <p><a href="https://github.com/LuizFer1/HubFinance" data-i18n="faq.hubLink">Get HubFinance on GitHub</a></p>
+            </details>
+          </div>
+        </section>
+
+        <section class="container end">
+          <svg class="mark end-mark" aria-hidden="true" viewBox="5 8 38 33"><path d="M9 25 L24 12.5 L39 25" /><circle cx="24" cy="33" r="6.4" /></svg>
+          <h2 class="h2" data-i18n="end.title">Start with your next expense</h2>
+          <div class="actions">
+            <button type="button" class="act act-main only-mobile" data-install>
+              <svg class="i" aria-hidden="true"><use href="#i-download-simple" /></svg>
+              <span data-i18n="cta.install">Install app</span>
+            </button>
+            <a class="act act-main" href="app/" data-open-app data-i18n="cta.open">Open app</a>
           </div>
         </section>
       </main>
 
-      <footer class="foot">
-        <div class="container foot-row">
-          <span data-i18n="foot.made">Made by someone tired of spam</span>
-          <span class="foot-links">
-            <a href="https://ko-fi.com/fernandodantasdev" target="_blank" rel="noopener">
-              <svg class="i" aria-hidden="true"><use href="#i-coffee" /></svg>
-              <span data-i18n="foot.coffee">Support me on Ko-fi</span>
-            </a>
-            <a href="https://github.com/LuizFer1/homefinance" target="_blank" rel="noopener">
-              <svg class="i" aria-hidden="true"><use href="#i-github-logo" /></svg>
-              <span data-i18n="foot.source">Source on GitHub</span>
-            </a>
-          </span>
-        </div>
-        <div class="container wordmark-box" data-reveal="0" aria-hidden="true">
-          <div class="wordmark">HomeFinance</div>
-        </div>
+      <footer class="container foot">
+        <span data-i18n="foot.made">Made by someone tired of spam</span>
+        <span class="foot-links">
+          <a href="https://ko-fi.com/fernandodantasdev" target="_blank" rel="noopener">
+            <svg class="i" aria-hidden="true"><use href="#i-coffee" /></svg>
+            <span data-i18n="foot.coffee">Support me on Ko-fi</span>
+          </a>
+          <a href="https://github.com/LuizFer1/homefinance" target="_blank" rel="noopener">
+            <svg class="i" aria-hidden="true"><use href="#i-github-logo" /></svg>
+            <span data-i18n="foot.source">Source on GitHub</span>
+          </a>
+        </span>
       </footer>
     </div>
 
