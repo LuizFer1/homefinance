@@ -124,7 +124,7 @@ export function WithdrawSheet({
               type="button"
               disabled={available <= 0}
               onClick={() => setDigits(onlyDigits(String(Math.floor(available / 2))))}
-              class="hf-press h-10 flex-1 rounded-full bg-surface-2 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
+              class="hf-press h-11 flex-1 rounded-full bg-surface-2 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
             >
               Metade
             </button>
@@ -132,7 +132,7 @@ export function WithdrawSheet({
               type="button"
               disabled={available <= 0}
               onClick={() => setDigits(onlyDigits(String(Math.min(available, MAX_MINOR))))}
-              class="hf-press hf-num h-10 flex-[2] rounded-full bg-surface-2 text-sm font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
+              class="hf-press hf-num h-11 flex-[2] rounded-full bg-surface-2 text-sm font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-divider)] disabled:pointer-events-none disabled:opacity-45"
             >
               Tudo · {brl(available)}
             </button>
@@ -212,7 +212,7 @@ export function WithdrawSheet({
           {linked !== null && (
             <p class="text-[13px] text-muted">
               {expenseOn
-                ? "Excluir a retirada não apaga o lançamento de despesa. Apague no Início se quiser."
+                ? "Excluir a retirada não apaga o lançamento de despesa. Apague no Extrato se quiser."
                 : "Ao salvar, o lançamento de despesa é apagado."}
             </p>
           )}

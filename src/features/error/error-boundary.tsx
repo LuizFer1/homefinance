@@ -16,7 +16,7 @@ export interface ErrorBoundaryProps {
   fallback: (info: ErrorFallbackInfo) => ComponentChildren;
   /**
    * Avisa quando o limite passa a mostrar (ou deixa de mostrar) o fallback. A casca usa
-   * para esconder o que não faz sentido sobre a tela de erro (faixa de erro da sessão, FAB).
+   * para esconder o que não faz sentido sobre a tela de erro (faixa de erro da sessão).
    */
   onFailedChange?: (failed: boolean) => void;
   children: ComponentChildren;

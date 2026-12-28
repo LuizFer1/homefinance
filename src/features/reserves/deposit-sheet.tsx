@@ -205,7 +205,7 @@ export function DepositSheet({
                 key={minor}
                 type="button"
                 onClick={() => add(minor)}
-                class="hf-press hf-num h-10 flex-1 rounded-full bg-surface-2 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)]"
+                class="hf-press hf-num h-11 flex-1 rounded-full bg-surface-2 text-sm font-semibold shadow-[inset_0_0_0_1px_var(--color-divider)]"
               >
                 +{minor / 100}
               </button>
@@ -215,7 +215,7 @@ export function DepositSheet({
             type="button"
             disabled={monthAvailable <= 0}
             onClick={() => setDigits(onlyDigits(String(Math.min(monthAvailable, MAX_MINOR))))}
-            class="hf-press mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-surface-2
+            class="hf-press mt-2 flex h-11 w-full items-center justify-center gap-1.5 rounded-full bg-surface-2
               px-2 text-[13px] font-semibold whitespace-nowrap shadow-[inset_0_0_0_1px_var(--color-divider)]
               disabled:pointer-events-none disabled:opacity-45"
           >

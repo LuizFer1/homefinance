@@ -17,6 +17,12 @@ export interface HeatMapProps {
  */
 const MIX = [0, 16, 34, 56, 78] as const;
 
+/**
+ * Lado a lado, sete dias de 44 px só cabem em 360 px sem vão entre eles: o vão mora dentro do
+ * botão, em volta do quadrado pintado, e continua do mesmo tamanho para quem olha.
+ */
+const GRID = "-mx-[3px] grid grid-cols-7";
+
 /** Dia futuro: só contorno, sem preenchimento (o neutro cheio é "dia sem gasto"). */
 const FUTURE = "shadow-[inset_0_0_0_1px_var(--color-divider)]";
 
@@ -43,15 +49,12 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
 
   return (
     <div class="mt-4">
-      <div
-        aria-hidden="true"
-        class="grid grid-cols-7 gap-1.5 text-center text-xs font-semibold text-muted"
-      >
+      <div aria-hidden="true" class={`${GRID} text-center text-xs font-semibold text-muted`}>
         {WEEKDAYS.map((letter, index) => (
           <span key={index}>{letter}</span>
         ))}
       </div>
-      <div class="mt-1.5 grid grid-cols-7 gap-1.5">
+      <div class={`mt-[3px] ${GRID}`}>
         {shown.map((cell) => {
           if (!cell.inMonth) return <span key={cell.date} aria-hidden="true" />;
           const amount = daily.byDay[cell.day - 1] ?? 0;
@@ -74,23 +77,27 @@ export function HeatMap({ month, daily, today, onPickDay }: HeatMapProps) {
                     : `saída de ${brl(amount)}`
               }`}
               onClick={() => onPickDay(cell.date)}
-              class={`hf-press flex h-12 min-w-0 flex-col items-center justify-center rounded-[14px] ${
-                level === 0 ? (future ? FUTURE : "bg-surface-2") : ""
-              } ${level >= 4 ? "text-on-highlight" : ""} ${future && level === 0 ? "text-muted" : ""} ${
-                cell.date === today
-                  ? "shadow-[0_0_0_2px_var(--color-bg),0_0_0_4px_var(--color-accent)]"
-                  : ""
-              }`}
-              style={
-                level === 0
-                  ? undefined
-                  : {
-                      backgroundColor: `color-mix(in srgb, var(--color-expense) ${mix}%, var(--color-surface-2))`,
-                    }
-              }
+              class="hf-press flex min-w-0 p-[3px]"
             >
-              <span aria-hidden="true" class="hf-num text-[15px] leading-none font-bold">
-                {cell.day}
+              <span
+                aria-hidden="true"
+                data-testid={`heat-tile-${cell.day}`}
+                class={`flex h-12 min-w-0 flex-1 items-center justify-center rounded-[14px] ${
+                  level === 0 ? (future ? FUTURE : "bg-surface-2") : ""
+                } ${level >= 4 ? "text-on-expense" : ""} ${future && level === 0 ? "text-muted" : ""} ${
+                  cell.date === today
+                    ? "shadow-[0_0_0_2px_var(--color-bg),0_0_0_4px_var(--color-accent)]"
+                    : ""
+                }`}
+                style={
+                  level === 0
+                    ? undefined
+                    : {
+                        backgroundColor: `color-mix(in srgb, var(--color-expense) ${mix}%, var(--color-surface-2))`,
+                      }
+                }
+              >
+                <span class="hf-num text-[15px] leading-none font-bold">{cell.day}</span>
               </span>
             </button>
           );

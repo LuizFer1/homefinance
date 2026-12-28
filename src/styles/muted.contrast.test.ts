@@ -50,6 +50,27 @@ describe("muted nos dois temas", () => {
   }
 });
 
+describe("número do dia no calendário de saídas", () => {
+  // Os dois degraus mais fortes do mapa (`MIX` em heat-map.tsx): 78% e o dia de pico.
+  const mix = (over: string, under: string, share: number) =>
+    `#${[1, 3, 5]
+      .map((at) => {
+        const [a, b] = [over, under].map((hex) => Number.parseInt(hex.slice(at, at + 2), 16));
+        const value = Math.round((a as number) * share + (b as number) * (1 - share));
+        return value.toString(16).padStart(2, "0");
+      })
+      .join("")}`;
+
+  for (const [theme, tokens] of Object.entries(THEMES)) {
+    for (const share of [0.78, 1]) {
+      it(`on-expense passa de 4,5:1 com ${share * 100}% de expense no ${theme}`, () => {
+        const fill = mix(tokens.expense as string, tokens["surface-2"] as string, share);
+        expect(contrast(tokens["on-expense"] as string, fill)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+});
+
 describe("texto secundário", () => {
   it("hf-label usa muted, e não um fg com transparência", () => {
     const start = CSS.indexOf("@utility hf-label");

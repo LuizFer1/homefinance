@@ -1,87 +1,82 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/preact";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/preact";
+import { useState } from "preact/hooks";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { card, purchase } from "../../domain/cards/fixtures.fake";
 import type { AppState } from "../../domain/model/app-state";
 import { category } from "../../domain/model/books.fake";
 import { ALIVE } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
-import type { User } from "../../domain/model/user";
+import { listTransactions } from "../../domain/projections/selectors";
 import { adjustment, movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { hideValues } from "../privacy/privacy";
-import { HomePage } from "./home-page";
+import { LEAVE_ROW_MS } from "../ui/leaving-list";
+import { Modal } from "../ui/modal";
+import { HomePage, type HomePageProps } from "./home-page";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  hideValues.value = false;
+});
 
-function renderHome(
-  parts: Parameters<typeof stateOf>[0],
-  extra: {
-    onAdjustBalance?: () => void;
-    profile?: User | null;
-    methods?: AppState["paymentMethods"];
-    categories?: AppState["categories"];
-    staleSync?: string;
-  } = {},
-) {
-  const state: AppState = {
-    ...stateOf(parts),
-    paymentMethods: extra.methods ?? {},
-    categories: extra.categories ?? {},
+type Parts = Parameters<typeof stateOf>[0];
+type Extra = Partial<Omit<HomePageProps, "state" | "items">> & {
+  more?: Partial<AppState>;
+};
+
+const calls = () => ({
+  onCompose: vi.fn(),
+  onImport: vi.fn(),
+  onEdit: vi.fn(),
+  onConfirm: vi.fn(),
+  onOpenSettings: vi.fn(),
+  onOpenStatement: vi.fn(),
+  onOpenBills: vi.fn(),
+  onOpenInvoices: vi.fn(),
+  onOpenSummary: vi.fn(),
+});
+
+/** A tela e um `update`: a mesma tela com outros dados, como depois de gravar. */
+function renderHome(parts: Parts, extra: Extra = {}) {
+  const spies = calls();
+  const view = (next: Parts, { more, ...props }: Extra) => {
+    const state: AppState = { ...stateOf(next), ...more };
+    return (
+      <HomePage
+        items={listTransactions(state)}
+        state={state}
+        profile={null}
+        today="2026-09-20"
+        {...spies}
+        {...props}
+      />
+    );
   };
-  const items = Object.values(state.transactions);
-  render(
-    <HomePage
-      items={items}
-      state={state}
-      profile={extra.profile ?? null}
-      today="2026-09-20"
-      hour={10}
-      onCompose={vi.fn()}
-      onImport={vi.fn()}
-      onEdit={vi.fn()}
-      onConfirm={vi.fn()}
-      onOpenProfile={vi.fn()}
-      onAdjustBalance={extra.onAdjustBalance}
-      staleSync={extra.staleSync}
-    />,
-  );
+  const { rerender } = render(view(parts, extra));
+  return {
+    ...spies,
+    update: (next: Parts, changed: Extra = {}) => rerender(view(next, { ...extra, ...changed })),
+  };
 }
 
 /** O Intl separa "R$" e o valor com espaço não separável. */
-const text = (id: string) => screen.getByTestId(id).textContent?.replace(/ /g, " ");
+const plain = (value: string | null | undefined) => value?.replace(/\u00a0/g, " ");
+const text = (id: string) => plain(screen.getByTestId(id).textContent);
+/** Marcação sem os desenhos, cujo traçado tem números com vírgula: sobra texto e atributos. */
+const markup = (el: Element | null | undefined) =>
+  (el?.outerHTML ?? "").replace(/<svg[\s\S]*?<\/svg>/g, "");
+const tap = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 
 const salary = tx("salario", "income", 600_000, "2026-09-05");
 const goal = reserve("viagem");
-
-describe("HomePage · saudação (INI-7)", () => {
-  const luiz: User = {
-    ...ALIVE,
-    id: "01J9F3K2M7QX8YB4TVWZ0DCEHU",
-    name: "Luiz Fernando",
-    color: "teal",
-    avatar: null,
-  };
-
-  it("o periodo e o nome ficam em linhas proprias, e o texto lido segue inteiro", () => {
-    renderHome({}, { profile: luiz });
-
-    const titulo = screen.getByTestId("greeting");
-    const [periodo, nome] = Array.from(titulo.children);
-    expect(periodo?.textContent).toBe("Bom dia, ");
-    expect(periodo?.className).toContain("block");
-    expect(nome?.textContent).toBe("Luiz Fernando");
-    expect(nome?.className).toContain("line-clamp-2");
-    expect(titulo.textContent).toBe("Bom dia, Luiz Fernando");
-  });
-
-  it("sem perfil so o periodo, sem virgula solta", () => {
-    renderHome({});
-
-    expect(screen.getByTestId("greeting").textContent).toBe("Bom dia");
-  });
+const budget = (categoryId: string, limitMinor: number) => ({
+  ...ALIVE,
+  id: `B-${categoryId}`,
+  categoryId,
+  limitMinor,
 });
 
-describe("HomePage com reservas", () => {
-  it("desconta o guardado do disponível e não cita reserva em lugar nenhum", () => {
+describe("HomePage · saldo", () => {
+  it("desconta o guardado do disponível e não cita reserva fora do sheet", () => {
     renderHome({
       transactions: [salary],
       reserves: [goal],
@@ -91,34 +86,135 @@ describe("HomePage com reservas", () => {
     expect(screen.getByTestId("total-balance").textContent).toContain("4.900");
     expect(document.body.textContent).not.toMatch(/reserva/i);
   });
+
+  it("na conta comercial o rótulo é Disponível, também no sheet", () => {
+    renderHome({ transactions: [salary] }, { book: "business", businessName: "Padaria" });
+    expect(screen.queryByText("Podemos gastar")).toBeNull();
+    tap(/^Disponível/);
+    expect(screen.getByRole("dialog").textContent).toContain("Disponível");
+  });
+
+  it("lançamento futuro não mexe no disponível", () => {
+    renderHome({ transactions: [salary, tx("ipva", "expense", 100_000, "2026-10-20")] });
+    expect(screen.getByTestId("total-balance").textContent).toContain("6.000");
+  });
+});
+
+describe("HomePage · de onde vem este valor", () => {
+  const parts: Parts = {
+    transactions: [salary, tx("mercado", "expense", 100_000, "2026-09-08")],
+    reserves: [goal],
+    movements: [movement("m1", "viagem", 110_000, "2026-09-10")],
+  };
+  const lines = () =>
+    [...screen.getByRole("dialog").querySelectorAll("dl > div")].map((row) =>
+      plain(row.textContent),
+    );
+
+  it("o toque no valor mostra as parcelas, com sinal, e o mesmo total", () => {
+    renderHome(parts);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    tap(/^Podemos gastar/);
+    expect(lines()).toEqual([
+      "Tudo que entrouR$ 6.000,00",
+      "Tudo que saiu, cartão incluído−R$ 1.000,00",
+      "Guardado nas reservas−R$ 1.100,00",
+      "Podemos gastarR$ 3.900,00",
+    ]);
+    expect(screen.getByTestId("total-balance").textContent).toContain("3.900,00");
+  });
+
+  it("os ajustes só têm linha quando existem", () => {
+    renderHome({ ...parts, adjustments: [adjustment("a1", 25_000)] });
+    tap(/^Podemos gastar/);
+    expect(lines()).toContain("Ajustes de saldo+R$ 250,00");
+    expect(lines().at(-1)).toBe("Podemos gastarR$ 4.150,00");
+  });
+
+  it("com Ocultar valores nenhum número aparece, na tela nem no sheet", () => {
+    hideValues.value = true;
+    renderHome({ ...parts, adjustments: [adjustment("a1", 25_000)] });
+    tap(/^Podemos gastar/);
+    expect(lines()).toHaveLength(5);
+    expect(markup(document.body)).not.toMatch(/\d,\d\d/);
+  });
+
+  it("sem o gancho do ajuste o rodapé não aparece", () => {
+    renderHome(parts);
+    tap(/^Podemos gastar/);
+    expect(screen.queryByRole("button", { name: "Ajustar saldo" })).toBeNull();
+  });
+
+  it("Ajustar saldo fecha este sheet antes de abrir o outro, e o close atrasado não fecha o segundo", () => {
+    const openAtCall: number[] = [];
+    function Host() {
+      const [open, setOpen] = useState(false);
+      const state = stateOf(parts);
+      return (
+        <>
+          <HomePage
+            items={listTransactions(state)}
+            state={state}
+            profile={null}
+            today="2026-09-20"
+            {...calls()}
+            onAdjustBalance={() => {
+              openAtCall.push(document.querySelectorAll("dialog[open]").length);
+              setOpen(true);
+            }}
+          />
+          <Modal open={open} title="Ajustar saldo" onClose={() => setOpen(false)}>
+            ajuste
+          </Modal>
+        </>
+      );
+    }
+    render(<Host />);
+    tap(/^Podemos gastar/);
+    const first = screen.getByRole("dialog", { name: "De onde vem este valor" });
+    tap("Ajustar saldo");
+    expect(openAtCall).toEqual([0]);
+    fireEvent(first, new Event("close"));
+    expect(document.querySelectorAll("dialog[open]")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: "Ajustar saldo" })).toBeDefined();
+  });
+
+  it("deslizar sobre o sheet não chega ao arraste entre abas", () => {
+    renderHome(parts);
+    tap(/^Podemos gastar/);
+    const swipe = vi.fn();
+    document.body.addEventListener("pointerdown", swipe);
+    fireEvent.pointerDown(screen.getByText("Tudo que entrou"));
+    expect(swipe).not.toHaveBeenCalled();
+    document.body.removeEventListener("pointerdown", swipe);
+  });
+
+  it("fechar sem ajustar não abre nada", () => {
+    const onAdjustBalance = vi.fn();
+    renderHome(parts, { onAdjustBalance });
+    tap(/^Podemos gastar/);
+    tap("Fechar");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onAdjustBalance).not.toHaveBeenCalled();
+  });
 });
 
 describe("HomePage · cartão a pagar", () => {
   const nu = card("NU");
   const buy = purchase("compra", "NU", "2026-09-19", 8_500);
+  const more = { paymentMethods: { NU: nu } };
 
-  it("a compra no cartão sai do disponível na hora, e a linha explica quanto", () => {
-    renderHome({ transactions: [salary, buy] }, { methods: { NU: nu } });
+  it("a compra no cartão sai do disponível na hora; a linha explica quanto e leva às contas", () => {
+    const { onOpenBills } = renderHome({ transactions: [salary, buy] }, { more });
     expect(screen.getByTestId("total-balance").textContent).toContain("5.915");
     expect(text("card-debt")).toBe("Já descontados R$ 85,00 do cartão a pagar");
+    fireEvent.click(screen.getByTestId("card-debt"));
+    expect(onOpenBills).toHaveBeenCalledOnce();
   });
 
   it("sem compra no cartão a linha não aparece", () => {
-    renderHome({ transactions: [salary] }, { methods: { NU: nu } });
+    renderHome({ transactions: [salary] }, { more });
     expect(screen.queryByTestId("card-debt")).toBeNull();
-  });
-});
-
-describe("HomePage · ainda vem", () => {
-  const ipva = tx("ipva", "expense", 100_000, "2026-10-20", null, { description: "IPVA" });
-
-  it("lançamento futuro não mexe no disponível, sai da lista e fica numa linha própria", () => {
-    renderHome({ transactions: [salary, ipva] });
-    expect(screen.getByTestId("total-balance").textContent).toContain("6.000");
-    expect(text("coming-up")).toBe("Ainda vem · 1 lançamento−R$ 1.000,00");
-    expect(screen.queryByText("IPVA")).toBeNull();
-    fireEvent.click(screen.getByTestId("coming-up"));
-    expect(screen.getByText("IPVA")).toBeDefined();
   });
 });
 
@@ -126,9 +222,10 @@ describe("HomePage · gastamos no mês", () => {
   const categories = Object.fromEntries(
     ["Mercado", "Compras", "Contas", "Pets"].map((name) => [name, category(name, { name })]),
   );
+  const month = () => screen.getByRole("region", { name: "Resumo de setembro" });
 
-  it("total do mês e as três maiores categorias, da maior para a menor", () => {
-    renderHome(
+  it("total do mês e as três maiores categorias, da maior para a menor; o toque abre o Resumo", () => {
+    const { onOpenSummary } = renderHome(
       {
         transactions: [
           salary,
@@ -138,31 +235,61 @@ describe("HomePage · gastamos no mês", () => {
           tx("4", "expense", 30_000, "2026-09-08", "Compras"),
         ],
       },
-      { categories },
+      { more: { categories } },
     );
-    expect(screen.getByTestId("month-expense").textContent).toContain("1.010,00");
-    expect(text("month-income")).toBe("R$ 6.000,00");
-    expect(
-      screen.getAllByTestId("top-category").map((row) => row.textContent?.replace(/\s/g, " ")),
-    ).toEqual(["MercadoR$ 500,00", "ComprasR$ 300,00", "ContasR$ 200,00"]);
+    expect(text("month-expense")).toBe("R$ 1.010,00");
+    expect(screen.getAllByTestId("top-category").map((row) => plain(row.textContent))).toEqual([
+      "Mercado R$ 500,00",
+      "Compras R$ 300,00",
+      "Contas R$ 200,00",
+    ]);
+    fireEvent.click(within(month()).getByRole("button"));
+    expect(onOpenSummary).toHaveBeenCalledOnce();
   });
 
   it("com Ocultar valores nenhum número aparece", () => {
     hideValues.value = true;
-    try {
-      renderHome(
-        { transactions: [salary, tx("2", "expense", 50_000, "2026-09-08", "Mercado")] },
-        { categories },
-      );
-      expect(screen.getByRole("region", { name: /Resumo de/ }).textContent).not.toMatch(/\d/);
-    } finally {
-      hideValues.value = false;
-    }
+    renderHome(
+      { transactions: [salary, tx("2", "expense", 50_000, "2026-09-08", "Mercado")] },
+      { more: { categories } },
+    );
+    expect(month().textContent).not.toMatch(/\d/);
   });
 
-  it("avisa quanto do mês tem data futura", () => {
-    renderHome({ transactions: [salary, tx("5", "expense", 7_000, "2026-09-28")] });
+  it("avisa quanto do mês tem data futura e quanto é estimado", () => {
+    renderHome({
+      transactions: [
+        salary,
+        tx("5", "expense", 7_000, "2026-09-28"),
+        tx("6", "expense", 3_000, "2026-09-10", null, { estimated: true }),
+        // Receita não entra: o cartão fala do que gastamos.
+        tx("7", "income", 20_000, "2026-09-29", null, { estimated: true }),
+      ],
+    });
     expect(text("month-future")).toBe("Inclui R$ 70,00 com data futura");
+    expect(text("month-estimated")).toBe("Inclui ~R$ 30,00 estimado");
+  });
+
+  it("o ajuste de saldo fica fora da despesa do mês", () => {
+    const transactions = [salary, tx("mercado", "expense", 100_000, "2026-09-08")];
+    renderHome({ transactions, adjustments: [adjustment("a1", 250_000, "2026-09-12")] });
+    expect(screen.getByTestId("total-balance").textContent).toContain("7.500");
+    const summary = month().textContent;
+    cleanup();
+
+    renderHome({ transactions });
+    expect(screen.getByTestId("total-balance").textContent).toContain("5.000");
+    expect(month().textContent).toBe(summary);
+  });
+});
+
+describe("HomePage · versão nova", () => {
+  it("o aviso vem entre o cabeçalho e o saldo", () => {
+    renderHome({ transactions: [salary] }, { banner: <p>Versão nova</p> });
+    const banner = screen.getByText("Versão nova");
+    const after = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(screen.getByRole("banner").compareDocumentPosition(banner) & after).toBeTruthy();
+    expect(banner.compareDocumentPosition(screen.getByText("Podemos gastar")) & after).toBeTruthy();
   });
 });
 
@@ -176,87 +303,316 @@ describe("HomePage · última sincronização", () => {
   });
 });
 
-describe("HomePage · comparação com o mês anterior", () => {
-  const lunch = (id: string, minor: number, date: string) => tx(id, "expense", minor, date);
-
-  it("diz quanto a despesa está abaixo do mês anterior, no mesmo dia", () => {
-    renderHome({
-      transactions: [lunch("a", 10_000, "2026-08-10"), lunch("b", 8_000, "2026-09-10")],
+describe("HomePage · precisa de atenção", () => {
+  const guess = (n: number) =>
+    tx(`e${n}`, "expense", n * 1_000, `2026-08-0${n}`, "M", {
+      description: `Conta ${n}`,
+      estimated: true,
     });
-    expect(text("month-comparison")).toBe("Despesas 20% abaixo de agosto, no mesmo dia");
+  const loose = tx("pix", "expense", 12_000, "2026-09-18", null, { description: "PIX Marcos" });
+  const more = {
+    categories: { M: category("M", { name: "Mercado" }) },
+    budgets: { "B-M": budget("M", 10_000) },
+  };
+  const over = tx("super", "expense", 15_000, "2026-09-03", "M");
+  const actions = { onClassify: vi.fn(), onOpenBudgets: vi.fn() };
+  const section = () => screen.queryByTestId("attention");
+  const list = () => screen.getByRole("list", { name: "Pendências" });
+  /** Botões das linhas que valem: a que está saindo é inerte. */
+  const rows = () =>
+    [...list().querySelectorAll("li:not([inert]) button")].map(
+      (b) => b.getAttribute("aria-label") ?? plain(b.textContent),
+    );
+  const leaving = () => list().querySelectorAll("li[inert]");
+  const confirm = (n: number) => screen.getByRole("button", { name: `Confirmar Conta ${n}` });
+  const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it("some quando está tudo em dia", () => {
+    renderHome({ transactions: [{ ...salary, categoryId: "M" }] }, { ...actions, more });
+    expect(section()).toBeNull();
+    expect(screen.queryByText("Precisa de atenção")).toBeNull();
   });
 
-  it("diz acima quando gastou mais", () => {
-    renderHome({
-      transactions: [lunch("a", 10_000, "2026-08-10"), lunch("b", 15_000, "2026-09-10")],
-    });
-    expect(text("month-comparison")).toBe("Despesas 50% acima de agosto, no mesmo dia");
+  it("confirmar primeiro, depois sem categoria, depois limites, cada um com o seu destino", () => {
+    const spies = { onClassify: vi.fn(), onOpenBudgets: vi.fn() };
+    const { onConfirm } = renderHome({ transactions: [guess(1), loose, over] }, { ...spies, more });
+    expect(rows()).toEqual([
+      "Confirmar Conta 1",
+      "PIX MarcosSem categoria · R$ 120,00Classificar",
+      "Mercado passou do limiteR$ 50,00 além do definidoVer",
+    ]);
+    const [first, second, third] = list().querySelectorAll("button");
+    fireEvent.click(first as HTMLElement);
+    fireEvent.click(second as HTMLElement);
+    fireEvent.click(third as HTMLElement);
+    expect(onConfirm.mock.calls[0]?.[0].id).toBe("e1");
+    expect(spies.onClassify).toHaveBeenCalledOnce();
+    expect(spies.onOpenBudgets).toHaveBeenCalledOnce();
   });
 
-  it("some no primeiro mês, sem histórico", () => {
-    renderHome({ transactions: [lunch("b", 15_000, "2026-09-10")] });
-    expect(screen.queryByTestId("month-comparison")).toBeNull();
+  it("a confirmar diz o mês e o valor, também para o leitor de tela, em alvo de 44 px ou mais", () => {
+    renderHome({ transactions: [guess(1)] });
+    const button = confirm(1);
+    expect(button.className).toContain("min-h-16");
+    expect(plain(button.textContent)).toContain("Ago 2026 · ~R$ 10,00");
+    const described = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(plain(described?.textContent)).toBe("Ago 2026 · ~R$ 10,00");
   });
 
-  it("a porcentagem continua visível com os valores ocultos", () => {
+  it("até 3 a confirmar; acima disso, Ver todas abre no lugar e o foco vai para a primeira nova", () => {
+    renderHome({ transactions: [1, 2, 3].map(guess) });
+    expect(rows()).toHaveLength(3);
+    cleanup();
+
+    renderHome({ transactions: [1, 2, 3, 4, 5].map(guess) });
+    expect(rows()).toHaveLength(4);
+    const more = screen.getByRole("button", { name: "Ver todas as 5" });
+    more.focus();
+    fireEvent.click(more);
+    expect(rows()).toEqual([1, 2, 3, 4, 5].map((n) => `Confirmar Conta ${n}`));
+    expect(document.activeElement).toBe(confirm(4));
+  });
+
+  it("a linha confirmada recolhe, sai no prazo e não volta", () => {
+    const { update } = renderHome({ transactions: [guess(1), guess(2)] });
+    update({ transactions: [{ ...guess(1), estimated: false }, guess(2)] });
+    expect(rows()).toEqual(["Confirmar Conta 2"]);
+    expect(leaving()).toHaveLength(1);
+    wait(LEAVE_ROW_MS);
+    expect(leaving()).toHaveLength(0);
+    expect(list().textContent).not.toContain("Conta 1");
+  });
+
+  it("duas confirmações seguidas: a segunda não reaparece nem repete a saída da primeira", () => {
+    const { update } = renderHome({ transactions: [1, 2, 3].map(guess) });
+    const done = (n: number) => ({ ...guess(n), estimated: false });
+    update({ transactions: [done(1), guess(2), guess(3)] });
+    wait(100);
+    update({ transactions: [done(1), done(2), guess(3)] });
+    expect(leaving()).toHaveLength(2);
+    // A primeira sai no prazo dela, sem recomeçar com a segunda.
+    wait(LEAVE_ROW_MS - 100);
+    expect(leaving()).toHaveLength(1);
+    expect(leaving()[0]?.textContent).toContain("Conta 2");
+    wait(100);
+    expect(leaving()).toHaveLength(0);
+    expect(rows()).toEqual(["Confirmar Conta 3"]);
+  });
+
+  it("a última segura a seção até recolher, com o título junto, e então some tudo", () => {
+    const { update } = renderHome({ transactions: [guess(1)] });
+    update({ transactions: [{ ...guess(1), estimated: false }] });
+    expect(section()?.dataset.open).toBe("false");
+    expect(section()?.textContent).toContain("Conta 1");
+    wait(LEAVE_ROW_MS - 1);
+    expect(section()).not.toBeNull();
+    wait(1);
+    expect(section()).toBeNull();
+  });
+
+  it("item novo com a última ainda saindo: a mesma seção fica, sem piscar", () => {
+    const { update } = renderHome({ transactions: [guess(1)] }, actions);
+    const before = section();
+    update({ transactions: [{ ...guess(1), estimated: false }] });
+    wait(100);
+    update({ transactions: [{ ...guess(1), estimated: false }, loose] });
+    expect(section()).toBe(before);
+    expect(section()?.dataset.open).toBe("true");
+    wait(LEAVE_ROW_MS * 2);
+    expect(section()).toBe(before);
+    expect(rows()).toHaveLength(1);
+    expect(list().textContent).not.toContain("Conta 1");
+  });
+
+  it("antes do boot as linhas trocam no lugar, sem recolher nem abrir", () => {
+    const { update } = renderHome({ transactions: [guess(1)] }, { live: false });
+    update({ transactions: [guess(1), guess(2)] });
+    expect(list().querySelectorAll('li[data-open="false"], .hf-collapse-body')).toHaveLength(0);
+    update({ transactions: [guess(2)] });
+    expect(leaving()).toHaveLength(0);
+    update({ transactions: [salary] });
+    expect(section()).toBeNull();
+  });
+
+  it("o foco vai para a linha seguinte e, na última, para o título seguinte", () => {
+    const { update } = renderHome({ transactions: [guess(1), guess(2)] });
+    const done = (n: number) => ({ ...guess(n), estimated: false });
+    confirm(1).focus();
+    update({ transactions: [done(1), guess(2)] });
+    expect(document.activeElement).toBe(confirm(2));
+    update({ transactions: [done(1), done(2)] });
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Últimos lançamentos" }),
+    );
+  });
+
+  it("sem seção abaixo o foco vai para o saldo, e não para o body", () => {
+    const later = { ...salary, id: "bonus", occurredOn: "2026-09-25", estimated: true };
+    const { update } = renderHome({ transactions: [later] });
+    screen.getByRole("button", { name: /^Confirmar/ }).focus();
+    update({ transactions: [{ ...later, estimated: false }] });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Podemos gastar/ }));
+  });
+
+  it("com o sheet da ação ainda aberto o foco espera ele fechar", () => {
+    const { update } = renderHome({ transactions: [guess(1), guess(2)] });
+    confirm(1).focus();
+    const dialog = document.createElement("dialog");
+    document.body.append(dialog);
+    dialog.showModal();
+    (document.activeElement as HTMLElement | null)?.blur();
+    update({ transactions: [{ ...guess(1), estimated: false }, guess(2)] });
+    expect(document.activeElement).not.toBe(confirm(2));
+    dialog.close();
+    fireEvent(dialog, new Event("close"));
+    expect(document.activeElement).toBe(confirm(2));
+    dialog.remove();
+  });
+
+  it("quem está com o foco em outro lugar não é puxado", () => {
+    const { update } = renderHome({ transactions: [guess(1), guess(2)] });
+    confirm(1).focus();
+    const eye = screen.getByRole("button", { name: "Ocultar valores" });
+    eye.focus();
+    update({ transactions: [{ ...guess(1), estimated: false }, guess(2)] });
+    expect(document.activeElement).toBe(eye);
+  });
+
+  it("vários sem categoria e vários limites seguem em uma linha cada", () => {
+    renderHome(
+      {
+        transactions: [
+          loose,
+          { ...loose, id: "p2" },
+          over,
+          tx("cine", "expense", 9_000, "2026-09-04", "L"),
+          tx("bus", "expense", 9_000, "2026-09-04", "T"),
+        ],
+      },
+      {
+        ...actions,
+        more: {
+          categories: {
+            ...more.categories,
+            L: category("L", { name: "Lazer" }),
+            T: category("T", { name: "Transporte" }),
+          },
+          budgets: {
+            ...more.budgets,
+            "B-L": budget("L", 10_000),
+            "B-T": budget("T", 10_000),
+          },
+        },
+      },
+    );
+    expect(rows()).toEqual([
+      "2 lançamentos sem categoriaClassificar um a umClassificar",
+      "Mercado passou do limiteLazer e Transporte estão pertoVer",
+    ]);
+  });
+
+  it("com Ocultar valores nenhum número de dinheiro aparece, nem em atributo", () => {
     hideValues.value = true;
-    renderHome({
-      transactions: [lunch("a", 10_000, "2026-08-10"), lunch("b", 8_000, "2026-09-10")],
-    });
-    expect(text("month-comparison")).toContain("20%");
-    hideValues.value = false;
-  });
-
-  it("o cabeçalho traz o botão de tema", () => {
-    renderHome({ transactions: [salary] });
-    expect(screen.getByRole("button", { name: /Mudar para o tema/ })).toBeDefined();
+    renderHome({ transactions: [guess(1), loose, over] }, { ...actions, more });
+    expect(rows()).toHaveLength(3);
+    expect(markup(section())).not.toMatch(/\d,\d\d/);
   });
 });
 
-describe("HomePage com ajuste de saldo", () => {
-  it("o ajuste entra no saldo total e fica fora da renda e da despesa do mês", () => {
-    renderHome({
-      transactions: [salary, tx("mercado", "expense", 100_000, "2026-09-08")],
-      adjustments: [adjustment("a1", 250_000, "2026-09-12")],
-    });
-    expect(screen.getByTestId("total-balance").textContent).toContain("7.500");
-    const resumo = screen.getByRole("region", { name: /Resumo de/ }).textContent;
-    expect(resumo).toContain("6.000");
-    expect(resumo).toContain("1.000");
-    cleanup();
+describe("HomePage · últimos lançamentos", () => {
+  const spend = (n: number, date: string) =>
+    tx(`g${n}`, "expense", n * 1_000, date, null, { description: `Gasto ${n}` });
+  const shown = () =>
+    screen
+      .queryAllByRole("button", { name: /^Editar / })
+      .map((b) => b.getAttribute("aria-label")?.replace("Editar ", ""));
 
-    renderHome({ transactions: [salary, tx("mercado", "expense", 100_000, "2026-09-08")] });
-    expect(screen.getByTestId("total-balance").textContent).toContain("5.000");
-    expect(screen.getByRole("region", { name: /Resumo de/ }).textContent).toBe(resumo);
+  it("três, do mais novo, até hoje: o que tem data futura não entra", () => {
+    const { onOpenStatement, onEdit } = renderHome({
+      transactions: [
+        spend(1, "2026-09-17"),
+        spend(2, "2026-09-18"),
+        spend(3, "2026-09-19"),
+        spend(4, "2026-09-20"),
+        spend(5, "2026-09-21"),
+      ],
+    });
+    expect(shown()).toEqual(["Gasto 4", "Gasto 3", "Gasto 2"]);
+    expect(screen.queryByTestId("day-total")).toBeNull();
+    tap("Editar Gasto 4");
+    expect(onEdit.mock.calls[0]?.[0].id).toBe("g4");
+    tap("Ver extrato");
+    expect(onOpenStatement).toHaveBeenCalledOnce();
   });
 
-  it("a ação Ajustar saldo só aparece com o gancho e o aciona", () => {
-    renderHome({ transactions: [salary] });
-    expect(screen.queryByRole("button", { name: "Ajustar saldo" })).toBeNull();
-    cleanup();
+  it("só com data futura a seção some, sem o convite do primeiro lançamento", () => {
+    renderHome({ transactions: [spend(5, "2026-09-21")] });
+    expect(screen.queryByRole("heading", { name: "Últimos lançamentos" })).toBeNull();
+    expect(screen.queryByText("Nenhum lançamento ainda")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Próximas contas" })).toBeDefined();
+  });
 
-    const onAdjustBalance = vi.fn();
-    renderHome({ transactions: [salary] }, { onAdjustBalance });
-    fireEvent.click(screen.getByRole("button", { name: "Ajustar saldo" }));
-    expect(onAdjustBalance).toHaveBeenCalledTimes(1);
+  it("sem lançamento algum valem o convite e a importação", () => {
+    const { onImport, onCompose } = renderHome({});
+    tap("Importar fatura ou extrato");
+    expect(onImport).toHaveBeenCalledOnce();
+    tap("Primeiro lançamento");
+    expect(onCompose).toHaveBeenCalledWith("expense");
+    expect(screen.queryByRole("region", { name: /Resumo de/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ver extrato" })).toBeNull();
+  });
+
+  it("com lançamentos a importação saiu daqui", () => {
+    renderHome({ transactions: [salary] });
+    expect(screen.queryByRole("button", { name: "Importar fatura ou extrato" })).toBeNull();
   });
 });
 
-describe("HomePage: A confirmar", () => {
-  const luz = tx("luz", "expense", 20_000, "2026-12-10", null, {
-    description: "Conta de luz",
-    estimated: true,
+describe("HomePage · próximas contas", () => {
+  const ahead = (id: string, date: string, extra: Partial<Transaction> = {}) =>
+    tx(id, "expense", 10_000, date, null, { description: id, ...extra });
+  const region = () => screen.getByRole("region", { name: "Próximas contas" });
+  const titles = () =>
+    [...region().querySelectorAll("li")].map(
+      (li) => li.querySelector(".line-clamp-3")?.textContent,
+    );
+
+  it("as três próximas saídas; receita, transferência e oculto ficam de fora", () => {
+    const { onOpenBills, onEdit } = renderHome({
+      transactions: [
+        { ...salary, id: "bonus", occurredOn: "2026-09-21" },
+        ahead("Entre contas", "2026-09-21", { reportState: "transfer" }),
+        ahead("Surpresa", "2026-09-22", { reportState: "hidden" }),
+        ahead("IPVA", "2026-10-20"),
+        ahead("Seguro", "2026-09-23"),
+        ahead("Escola", "2026-09-24"),
+        ahead("Dentista", "2027-01-05"),
+      ],
+    });
+    expect(titles()).toEqual(["Seguro", "Escola", "IPVA"]);
+    tap("Ver todas");
+    expect(onOpenBills).toHaveBeenCalledOnce();
+    fireEvent.click(within(region()).getByRole("button", { name: /Seguro/ }));
+    expect(onEdit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "Seguro" }));
+    expect(onOpenBills).toHaveBeenCalledOnce();
   });
 
-  it("o link Confirmar tem alvo de 44 px e o mês vem como 'Dez 2026'", () => {
-    renderHome({ transactions: [luz] });
+  it("a fatura abre naquele cartão e mês, e não na lista das contas", () => {
+    const { onOpenBills, onOpenInvoices } = renderHome(
+      { transactions: [purchase("compra", "NU", "2026-09-19", 8_500)] },
+      { more: { paymentMethods: { NU: card("NU") } } },
+    );
+    fireEvent.click(within(region()).getByRole("button", { name: /Fatura/ }));
+    expect(onOpenInvoices).toHaveBeenCalledExactlyOnceWith("NU", "2026-10");
+    expect(onOpenBills).not.toHaveBeenCalled();
+  });
 
-    const link = screen.getByRole("button", { name: "Confirmar Conta de luz" });
-    // 31 px de altura não eram alvo de toque; `min-h-11` são os 44 px.
-    expect(link.className).toContain("min-h-11");
-    const bloco = screen.getByRole("region", { name: "A confirmar" });
-    expect(bloco.textContent).toContain("Dez 2026");
-    expect(bloco.textContent).not.toContain("dez/2026");
+  it("some quando não há nada por vir", () => {
+    renderHome({ transactions: [salary] });
+    expect(screen.queryByRole("heading", { name: "Próximas contas" })).toBeNull();
   });
 });
 
@@ -270,31 +626,25 @@ describe("HomePage · movimento", () => {
 
   /** Devolve um "gravou": a mesma tela com outros lançamentos. */
   function mount(first: Transaction[], freshId: string | null = null, live = true) {
-    const view = (rows: Transaction[], fresh: string | null, on = live) => (
-      <HomePage
-        live={on}
-        items={rows}
-        state={{ ...stateOf({ transactions: rows }), categories }}
-        profile={null}
-        today="2026-09-20"
-        hour={10}
-        freshId={fresh}
-        onCompose={vi.fn()}
-        onImport={vi.fn()}
-        onEdit={vi.fn()}
-        onConfirm={vi.fn()}
-        onOpenProfile={vi.fn()}
-      />
-    );
+    const view = (rows: Transaction[], fresh: string | null, on = live) => {
+      const state = { ...stateOf({ transactions: rows }), categories };
+      return (
+        <HomePage
+          live={on}
+          items={listTransactions(state)}
+          state={state}
+          profile={null}
+          today="2026-09-20"
+          freshId={fresh}
+          {...calls()}
+        />
+      );
+    };
     const { rerender } = render(view(first, freshId));
     return (rows: Transaction[], fresh: string | null = null, on = live) =>
       rerender(view(rows, fresh, on));
   }
   const change = () => screen.getByTestId("total-balance").parentElement?.dataset.change;
-  afterEach(() => {
-    hideValues.value = false;
-  });
-
   it("o saldo não anima ao abrir; depois diz para que lado mudou", () => {
     const update = mount([salary]);
     expect(change()).toBeUndefined();
@@ -342,23 +692,22 @@ describe("HomePage · movimento", () => {
     expect(change()).toBeUndefined();
   });
 
-  it("as barras só crescem quando a fatia muda, a partir do tamanho anterior", () => {
+  it("a barra só cresce quando a fatia muda, cada divisa a partir de onde estava", () => {
     const rows = [salary, spend("a", 1_000, "M"), spend("b", 3_000, "P")];
-    const grown = () => document.querySelectorAll("[data-grow]").length;
+    const grown = () => [...document.querySelectorAll<HTMLElement>("[data-grow]")];
     const update = mount(rows);
-    expect(grown()).toBe(0);
+    expect(grown()).toHaveLength(0);
     update([...rows, spend("c", 6_000, "M")]);
-    expect(grown()).toBe(2);
-    const first = screen.getAllByTestId("top-category")[0];
-    expect(first?.textContent).toContain("Mercado");
-    const bar = first?.querySelector<HTMLElement>("[data-grow]");
-    expect(bar?.style.getPropertyValue("--hf-from")).toBe("translateX(-75%)");
-    expect(bar?.style.transform).toMatch(/^translateX\(-30(\.0+\d*)?%\)$/);
+    // Mercado passou de 25% para 70% e tomou a frente; a soma das duas segue em 100%.
+    expect(grown()).toHaveLength(1);
+    expect(screen.getAllByTestId("top-category")[0]?.textContent).toContain("Mercado");
+    expect(grown()[0]?.style.getPropertyValue("--hf-from")).toBe("translateX(-25%)");
+    expect(grown()[0]?.style.transform).toMatch(/^translateX\(-30(\.0+\d*)?%\)$/);
   });
 
-  it("a contagem da lista não inclui o que ainda vem", () => {
+  it("abrir a tela não põe linha nenhuma em movimento", () => {
     mount([salary, spend("a", 1_000), tx("f", "expense", 2_000, "2026-09-28")]);
-    expect(screen.getByText("2 lançamentos")).toBeDefined();
+    for (const li of document.querySelectorAll("li")) expect(li.className).not.toMatch(/starting/);
   });
 
   it("só o recém-salvo recebe a marca na lista", () => {

@@ -72,6 +72,7 @@ describe("conteúdo da ajuda", () => {
   it("todo botão Abrir … tem destino conhecido e rótulo que começa com Abrir", () => {
     const targets = new Set([
       "inicio",
+      "extrato",
       "dashboard",
       "reserves",
       "config",
@@ -99,19 +100,29 @@ describe("conteúdo da ajuda", () => {
     expect(answer).toContain("remover o atalho pode apagar os dados");
     for (const platform of ["android", "iphone"] as const) {
       const text = steps(copy?.variants?.[platform]);
-      expect(text, platform).toContain("Exportar dados");
-      expect(text.indexOf("Exportar dados"), platform).toBeLessThan(text.indexOf("Remova"));
+      expect(text, platform).toContain("Exportar uma cópia");
+      expect(text.indexOf("Exportar uma cópia"), platform).toBeLessThan(text.indexOf("Remova"));
       expect(text, platform).toContain("Restaurar backup");
     }
     expect(steps(copy?.variants?.iphone)).toContain("apaga os dados do app");
     expect(steps(copy?.variants?.android)).toContain("algumas vezes");
   });
 
-  it("o tema das abas descreve o Podemos gastar e a aba Negócio", () => {
+  it("o tema das abas descreve as quatro abas e onde abrem os Ajustes", () => {
     const text = plainText((HELP_TEXT_PT["start-tabs"]?.answer ?? []).join(" "));
     expect(text).toContain("Início mostra quanto vocês podem gastar");
     expect(text).not.toContain("saldo do mês");
-    expect(text).toContain("aba Negócio");
+    for (const tab of ["Extrato tem", "Planejar reúne", "Resumo mostra"])
+      expect(text).toContain(tab);
+    expect(text).toContain("Ajustes: toque na sua foto");
+  });
+
+  it("só o artigo do que mudou cita os lugares antigos", () => {
+    const old =
+      /aba (Início|Resumo|Reservas|Ajustes|Negócio)|Seus dados\b.*toque|Zona de risco|Exportar dados|Ajustar cartões|A confirmar|Próximas saídas|botão Lançamento|toque em Lançamento|Casa · Pessoal/i;
+    for (const { id, text } of allTexts()) {
+      if (id !== "start-moved") expect(plainText(text), id).not.toMatch(old);
+    }
   });
 
   it("steps só existem onde declarado: os artigos que são passo a passo", () => {
@@ -176,7 +187,7 @@ describe("conteúdo da ajuda", () => {
     expect(all("recurrence-adjust")).toContain("Ajustar parcelas");
     expect(all("recurrence-adjust")).not.toContain("Reajustar por percentual");
     expect(all("recurrence-adjust")).not.toContain("Reajustar série");
-    expect(all("recurrence-installments")).toContain("passo Pagamento");
+    expect(all("recurrence-installments")).toContain("linha Parcelas");
     expect(all("cards-pay-invoice")).toContain("Marcar como paga");
     expect(all("cards-pay-invoice")).not.toContain("Pagar fatura");
     expect(all("budgets-set")).toContain("Salvar limite");
@@ -187,9 +198,10 @@ describe("conteúdo da ajuda", () => {
     expect(all("reserves-move")).toContain("Virou despesa");
     expect(all("dashboard-pace")).toContain("mês anterior");
     expect(all("sync-pair")).toContain("QR code");
-    expect(all("privacy-export")).toContain("Exportar dados");
+    expect(all("privacy-export")).toContain("Exportar uma cópia");
     expect(all("privacy-import")).toContain("Restaurar backup");
-    expect(all("import-how")).toContain("Seus dados");
+    expect(all("import-how")).toContain("alto do Extrato");
+    expect(all("cards-migration")).toContain("Migrar cartões");
   });
 
   it("o tema da conta comercial explica bens, dívidas, capital, o bloco Negócio e que não são receita nem despesa", () => {

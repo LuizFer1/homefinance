@@ -98,7 +98,7 @@ export function chargedMinor(invoice: Pick<Invoice, "items">, today: string): nu
 
 /**
  * Quanto da fatura ainda falta pagar ao banco: as compras até `today`, menos o que já foi
- * marcado como pago. É a mesma conta em "Já descontados", em "Próximas saídas" e na tela
+ * marcado como pago. É a mesma conta em "Já descontados", nas próximas contas e na tela
  * de Faturas. Paga a mais não vira crédito de outra fatura; estorno sem pagamento, sim.
  *
  * O resto de uma fatura com pagamento só vale até o vencimento, inclusive: depois dele a pessoa

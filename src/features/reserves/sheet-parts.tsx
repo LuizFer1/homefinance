@@ -44,7 +44,7 @@ export function SheetSubtitle({
             shape="circle"
           />
         )}
-        <span class="min-w-0 flex-1 truncate text-[15px] font-medium">
+        <span class="min-w-0 flex-1 line-clamp-2 break-words text-[15px] font-medium">
           {reserveLabel(reserve, isEmergency)}
         </span>
         {balance !== undefined && (
@@ -114,7 +114,10 @@ export function ReservePicker({
         class="hf-press flex w-full items-center gap-3 rounded-2xl bg-surface-2 px-3.5 py-3 text-left disabled:pointer-events-none"
       >
         <ReserveTile reserve={value} isEmergency={actsAsEmergency(state, value)} />
-        <span id="reserve-picker-value" class="min-w-0 flex-1 truncate text-[15px] font-medium">
+        <span
+          id="reserve-picker-value"
+          class="min-w-0 flex-1 line-clamp-2 break-words text-[15px] font-medium"
+        >
           {nameOf(value)}
         </span>
         {showBalance && (
@@ -143,7 +146,9 @@ export function ReservePicker({
                   }`}
                 >
                   <ReserveTile reserve={r} isEmergency={actsAsEmergency(state, r)} />
-                  <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{nameOf(r)}</span>
+                  <span class="min-w-0 flex-1 line-clamp-2 break-words text-[15px] font-medium">
+                    {nameOf(r)}
+                  </span>
                   <span class="hf-num text-sm text-muted">{brl(balanceOf(r))}</span>
                 </button>
               </li>

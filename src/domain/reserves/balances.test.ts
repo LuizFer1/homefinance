@@ -5,6 +5,7 @@ import { installmentPlan } from "../recurrence/installments";
 import {
   actsAsEmergency,
   availableBalance,
+  balanceBreakdown,
   emergencyOf,
   isDuplicateEmergency,
   listReserves,
@@ -12,7 +13,7 @@ import {
   reserveBalance,
   savedInMonth,
 } from "./balances";
-import { movement, reserve, stateOf, tx } from "./fixtures.fake";
+import { adjustment, movement, reserve, stateOf, tx } from "./fixtures.fake";
 
 const BASE = stateOf({
   transactions: [
@@ -149,5 +150,53 @@ describe("availableBalance · cartão", () => {
     const salary = tx("SAL", "income", 500_000, "2026-12-05");
     const state = world({ methods: [card("NU")], transactions: [salary, ...parcels] });
     expect(availableBalance(state, today)).toBe(500_000 - 10_000);
+  });
+});
+
+describe("saldo com um pouco de tudo", () => {
+  const TODAY = "2026-09-20";
+  const mixed = {
+    ...stateOf({
+      transactions: [
+        tx("SAL", "income", 600_000, "2026-09-05"),
+        tx("HOJE", "expense", 10_000, TODAY),
+        tx("CASH", "expense", 40_000, "2026-09-08", null, { cashbackMinor: 900 }),
+        tx("TRANSF", "expense", 77_000, "2026-09-09", null, { reportState: "transfer" }),
+        tx("OCULTO", "income", 33_000, "2026-09-09", null, { reportState: "hidden" }),
+        tx("APAGADO", "expense", 5_500, "2026-09-09", null, { deletedAt: DELETED_AT }),
+        tx("FUTURO", "expense", 20_000, "2026-09-21"),
+        tx("BONUS", "income", 90_000, "2027-01-10"),
+        purchase("CARTAO", "NU", "2026-09-19", 25_000),
+      ],
+      reserves: [reserve("R1")],
+      movements: [
+        movement("M1", "R1", 100_000, "2026-09-10"),
+        movement("M2", "R1", -30_000, TODAY),
+        movement("M3", "R1", 45_000, "2026-09-25"),
+      ],
+      adjustments: [adjustment("A1", 12_345), adjustment("A2", -2_000)],
+    }),
+    paymentMethods: { NU: card("NU") },
+  };
+
+  // Valor escrito à mão e conferido antes de `balanceBreakdown` existir: comparar as duas funções
+  // entre si não provaria nada, uma lê da outra.
+  it("o disponível continua o mesmo número", () => {
+    expect(availableBalance(mixed, TODAY)).toBe(465_345);
+    expect(availableBalance(mixed, "2099-12-31")).toBe(490_345);
+  });
+
+  it("as parcelas fecham no disponível", () => {
+    const parts = balanceBreakdown(mixed, TODAY);
+    expect(parts).toEqual({
+      incomeMinor: 600_000,
+      expenseMinor: 75_000,
+      savedMinor: 70_000,
+      adjustmentsMinor: 10_345,
+      availableMinor: 465_345,
+    });
+    expect(parts.incomeMinor - parts.expenseMinor - parts.savedMinor + parts.adjustmentsMinor).toBe(
+      parts.availableMinor,
+    );
   });
 });

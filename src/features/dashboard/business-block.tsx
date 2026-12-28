@@ -15,6 +15,8 @@ export interface BusinessBlockProps {
   changePercent?: number | null;
   /** Mês anterior abreviado ("out"), para "+12% vs. out". */
   previousMonthShort?: string;
+  /** Abre a tela Negócio, onde se cadastram bens e dívidas. Sem ele, sem botão. */
+  onOpen?: () => void;
 }
 
 function Row({
@@ -69,6 +71,7 @@ export function BusinessBlock({
   monthName,
   changePercent = null,
   previousMonthShort = "",
+  onOpen,
 }: BusinessBlockProps) {
   return (
     <Block title="Negócio">
@@ -149,6 +152,16 @@ export function BusinessBlock({
         <p class="mt-3 text-xs leading-normal text-on-highlight-muted text-pretty">
           Investimentos, estoque, equipamentos e dívidas não contam como receita nem despesa.
         </p>
+        {onOpen !== undefined && (
+          <button
+            type="button"
+            onClick={onOpen}
+            class="hf-press mt-4 inline-flex h-11 items-center justify-center rounded-full
+              bg-on-highlight px-5 text-sm font-semibold text-highlight"
+          >
+            Ver bens e dívidas
+          </button>
+        )}
       </section>
     </Block>
   );

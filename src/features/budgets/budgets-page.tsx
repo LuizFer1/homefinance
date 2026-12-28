@@ -12,7 +12,7 @@ import { BudgetBar } from "../ui/budget-bar";
 import { GrowFill } from "../ui/grow-fill";
 import { brl, Money } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
-import { PageHeader } from "../ui/page-header";
+import { ScreenEnter } from "../ui/screen-enter";
 import { IconTile } from "../ui/tile";
 import { useHoldPlace } from "../ui/use-hold-place";
 import { LimitEditor } from "./limit-editor";
@@ -24,7 +24,8 @@ export interface BudgetsPageProps {
   items: Transaction[];
   today: string;
   store: BudgetsStore;
-  onBack: () => void;
+  /** Mês de quem abriu a página pelo aviso de limite do Resumo; sem ele, o corrente. */
+  initialMonth?: string;
   /** Limpa o erro global quando o editor do limite já mostra o motivo. */
   onDismissGlobalError?: () => void;
 }
@@ -59,8 +60,8 @@ function ExpenseLine({
     <li class="relative flex min-h-12 items-center gap-3 py-2">
       {!first && <span aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-divider" />}
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-sm font-medium">{item.description}</span>
-        <span class="mt-0.5 block truncate text-xs text-muted">
+        <span class="line-clamp-2 break-words text-sm font-medium">{item.description}</span>
+        <span class="mt-0.5 line-clamp-2 break-words text-xs text-muted">
           {[dayMonth(item.occurredOn), method].filter((part) => part !== null).join(" · ")}
         </span>
       </span>
@@ -121,10 +122,18 @@ function BudgetRow({
             size={36}
             iconSize={18}
           />
-          <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{category.name}</span>
-          <span class="shrink-0 text-right">
-            <span class="hf-num block text-[15px] font-semibold">{brl(row.spentMinor)}</span>
-            <span class="hf-num block text-xs text-muted">de {brl(row.limitMinor)}</span>
+          {/*
+            O valor nunca encolhe, então quem cedia era o nome: com R$ 1.000.000,00 "Transporte"
+            virava "Trans…" em 360 px. Sem lugar para os dois, o valor desce para a linha de baixo.
+          */}
+          <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+            <span class="max-w-full min-w-0 text-[15px] font-medium break-words">
+              {category.name}
+            </span>
+            <span class="ml-auto text-right">
+              <span class="hf-num block text-[15px] font-semibold">{brl(row.spentMinor)}</span>
+              <span class="hf-num block text-xs text-muted">de {brl(row.limitMinor)}</span>
+            </span>
           </span>
         </button>
         <button
@@ -153,7 +162,7 @@ function BudgetRow({
           {row.level === "warning" && (
             <span class="font-semibold text-warning-fg"> · perto do limite</span>
           )}
-          {expanded && <span class="opacity-80"> · {countLabel(row.count)}</span>}
+          {expanded && <span> · {countLabel(row.count)}</span>}
         </span>
         {over ? (
           <span class="inline-flex shrink-0 items-center gap-1 font-semibold whitespace-nowrap text-warning-fg">
@@ -229,7 +238,7 @@ function UnbudgetedRow({
         />
       )}
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[15px] font-medium">{name}</span>
+        <span class="line-clamp-2 break-words text-[15px] font-medium">{name}</span>
         <span class="hf-num block truncate text-[13px] text-muted">
           {spend.spentMinor === 0 ? "Sem gasto" : brl(spend.spentMinor)} em {monthLabelShort(month)}
         </span>
@@ -264,7 +273,6 @@ function UnbudgetedRow({
     >
       <button
         type="button"
-        data-define=""
         onClick={(event) => onToggle(event.currentTarget)}
         aria-expanded={open}
         aria-label={`Definir limite para ${name}`}
@@ -290,11 +298,16 @@ export function BudgetsPage({
   items,
   today,
   store,
-  onBack,
+  initialMonth,
   onDismissGlobalError,
 }: BudgetsPageProps) {
   const current = monthOf(today);
-  const [month, setMonth] = useState(current);
+  // Mês e lado numa atualização só: separados, o conteúdo entraria uma vez pelo lado antigo.
+  const [view, setView] = useState<{ month: string; dir: "next" | "back" }>({
+    month: initialMonth ?? current,
+    dir: "next",
+  });
+  const { month } = view;
   const [open, setOpen] = useState<OpenRow | null>(null);
   const openNow = useRef(open);
   openNow.current = open;
@@ -312,9 +325,6 @@ export function BudgetsPage({
       .filter((category) => !listed.has(category.id))
       .map((category) => ({ category, spentMinor: 0, count: 0 })),
   ];
-  const canDefine = withoutLimit.some(
-    ({ category }) => category !== null && isBudgetable(category),
-  );
   const spent = rows.reduce((sum, row) => sum + row.spentMinor, 0);
   const limit = rows.reduce((sum, row) => sum + row.limitMinor, 0);
   const over = rows.filter((row) => row.level === "over").length;
@@ -328,6 +338,13 @@ export function BudgetsPage({
     (opener ?? row?.querySelector("button"))?.focus({ preventScroll: true });
     row?.scrollIntoView?.({ block: "nearest" });
   }, [landing]);
+
+  function changeMonth(next: string) {
+    setView({ month: next, dir: next > month ? "next" : "back" });
+    // O conteúdo remonta por mês: aberto, o editor perderia o que foi digitado e puxaria o foco
+    // da seta. O foco fica nela, por isso não há `landing` aqui.
+    if (open !== null && open.with !== "items") setOpen(null);
+  }
 
   function toggle(next: OpenRow, button: HTMLElement) {
     // A linha aberta acima recolhe: sem segurar, a tocada subiria sob o dedo.
@@ -365,39 +382,14 @@ export function BudgetsPage({
     );
   }
 
-  /** O "+" não abre nada: leva à lista, onde cada linha já é o convite. */
-  function goToWithoutLimit() {
-    const first = page.current?.querySelector<HTMLElement>("[data-define]");
-    first?.closest("section")?.scrollIntoView?.({ block: "start" });
-    first?.focus({ preventScroll: true });
-  }
-
   return (
-    <section ref={page} aria-label="Orçamento">
-      <PageHeader
-        title="Orçamento"
-        subtitle="Limite por categoria · vale todo mês"
-        onBack={onBack}
-        action={
-          canDefine && (
-            <button
-              type="button"
-              aria-label="Novo limite"
-              onClick={goToWithoutLimit}
-              class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
-                text-fg shadow-[var(--hf-card-ring)]"
-            >
-              <Icon name="plus" size={20} />
-            </button>
-          )
-        }
-      />
+    <section ref={page} aria-label="Limites do mês">
+      <div class="mt-4">
+        <MonthPicker month={month} current={current} onChange={changeMonth} />
+        <p class="text-center text-[13px] text-muted">O limite vale todo mês</p>
+      </div>
 
-      <div class="mt-2 flex flex-col gap-3">
-        <div class="flex">
-          <MonthPicker month={month} current={current} onChange={setMonth} />
-        </div>
-
+      <ScreenEnter id={month} dir={view.dir} class="mt-3 flex flex-col gap-3">
         {empty && (
           <section aria-label="Sem limites" class="mt-4">
             <h2 class="text-xl font-bold tracking-[-0.01em]">Defina quanto gastar por categoria</h2>
@@ -426,8 +418,6 @@ export function BudgetsPage({
             >
               {/* Acima de 100% a barra cheia muda para a cor de aviso, como a de cada limite. */}
               <GrowFill
-                // Trocar de mês mostra outro resumo, e não uma mudança neste.
-                key={month}
                 testId="summary-fill"
                 share={Math.min(100, usedPercent) / 100}
                 class={spent > limit ? "bg-warning" : "bg-accent"}
@@ -505,7 +495,7 @@ export function BudgetsPage({
             </ul>
           </section>
         )}
-      </div>
+      </ScreenEnter>
     </section>
   );
 }

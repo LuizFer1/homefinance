@@ -43,7 +43,7 @@ describe("searchHelp", () => {
     expect(ids("novo cartao de credito")).toContain("cards-register");
     expect(ids("reconhecido so pela cor")).toContain("cards-register");
     expect(ids("estimativa fechamento")).toContain("cards-invoices");
-    expect(ids("exportar dados antes")).toContain("cards-migration");
+    expect(ids("exportar uma copia antes")).toContain("cards-migration");
     expect(ids("desfazer pagamento")).toContain("cards-pay-invoice");
     expect(ids("marcar como paga")).toContain("cards-pay-invoice");
     expect(ids("filtrar a lista")).toContain("start-tabs");
@@ -51,6 +51,41 @@ describe("searchHelp", () => {
     expect(ids("uber trip")).toContain("start-apply-similar");
     expect(ids("formato desconhecido")).toContain("import-summary");
     expect(ids("ver resumo")).toContain("import-summary");
+  });
+
+  it("os nomes antigos levam ao artigo do que mudou de lugar", () => {
+    for (const query of [
+      "aba Reservas",
+      "Orçamento",
+      "Faturas",
+      "Importar PDF",
+      "Editar perfil",
+      "tema",
+      "aba Negócio",
+      "Ajustes",
+      "Próximas saídas",
+    ]) {
+      expect(ids(query), query).toContain("start-moved");
+    }
+    expect(ids("buscar em todos os meses")).toContain("start-search-all");
+    expect(ids("de onde vem este valor")).toContain("start-available");
+  });
+
+  it("o artigo do que mudou de lugar vem depois dos que explicam o assunto", () => {
+    for (const query of ["exportar", "importar", "reservas", "faturas"]) {
+      expect(ids(query).at(-1), query).toBe("start-moved");
+    }
+    expect(ids("mudou de lugar")[0]).toBe("start-moved");
+  });
+
+  it("a palavra do assunto traz primeiro o artigo que o explica", () => {
+    expect(ids("exportar")[0]).toBe("privacy-export");
+    expect(ids("importar")[0]).toBe("import-how");
+    expect(ids("apagar").slice(0, 4)).toContain("privacy-reset");
+    expect(ids("perfil")).toContain("start-tabs");
+    // O plural digitado acha a pergunta no singular.
+    const bill = buildHelpEntries().find((entry) => entry.id === ids("faturas")[0]);
+    expect(bill?.title).toContain("FATURA");
   });
 
   it("pula chave sem texto em vez de quebrar", () => {

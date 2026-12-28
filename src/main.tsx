@@ -184,7 +184,7 @@ const readPdf = createReadPdf({
 
 // Antes do primeiro render: valor nunca aparece e some.
 initPrivacy(safeStorage());
-initTheme({ storage: safeStorage(), doc: document, matchMedia: (q) => window.matchMedia(q) });
+initTheme({ storage: safeStorage(), doc: document });
 
 render(
   <App
@@ -237,7 +237,6 @@ render(
       })
     }
     today={todayISO()}
-    hour={new Date().getHours()}
   />,
   root,
 );

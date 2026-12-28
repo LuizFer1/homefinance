@@ -23,7 +23,7 @@ const MAX_NAME = 40;
 
 /** O que a conta comercial muda no app: só texto, nada daqui grava. */
 const CHANGES = [
-  { icon: "briefcase", text: "Uma aba Negócio com bens e dívidas aparece na barra de baixo." },
+  { icon: "briefcase", text: "O Resumo ganha o bloco Negócio, que leva aos bens e às dívidas." },
   { icon: "arrows-split", text: "Os lançamentos do negócio ficam separados dos da casa." },
   { icon: "coins", text: "A retirada do dono (pró-labore) pode ir para a Casa como receita." },
 ] as const;

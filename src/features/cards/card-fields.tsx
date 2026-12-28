@@ -132,7 +132,7 @@ function DayRow({ title, hint, label, id, value, onChange, error }: DayRowProps)
             aria-invalid={error !== null ? true : undefined}
             aria-describedby={error !== null ? fieldErrorId(id) : undefined}
             placeholder="Dia"
-            class="hf-num w-12 min-w-0 bg-transparent text-center text-[17px] font-semibold
+            class="hf-num h-11 w-12 min-w-0 bg-transparent text-center text-[17px] font-semibold
             outline-none placeholder:text-muted placeholder:font-normal"
             value={value}
             onInput={(event) => {
@@ -199,7 +199,7 @@ export function CardFields({ value, onChange, idPrefix = "card", error = null }:
         />
         <DayRow
           title="Vence no dia"
-          hint="Entra em Próximas saídas"
+          hint="Entra em Próximas contas"
           label="Vencimento"
           id={ids.due}
           error={errorOf(ids.due)}

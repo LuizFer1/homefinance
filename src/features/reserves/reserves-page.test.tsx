@@ -74,7 +74,6 @@ describe("ReservesPage", () => {
 
   it("mostra total separado, emergência com meses e caixinhas", () => {
     render(<ReservesPage state={STATE} today="2026-09-20" {...noop} />);
-    expect(screen.getByRole("heading", { name: "Reservas" })).toBeDefined();
     expect(screen.getByTestId("reserves-total").textContent).toContain("19.620");
     expect(screen.getByText(/\+R\$\s?1\.000,00 em setembro/)).toBeDefined();
     expect(screen.getByText("3,9")).toBeDefined();
@@ -99,6 +98,23 @@ describe("ReservesPage", () => {
     expect(pots.className).not.toContain("truncate");
     expect(pots.className).toContain("whitespace-nowrap");
     expect(screen.getByTestId("reserves-emergency-total").className).not.toContain("truncate");
+  });
+
+  it("caixinha com R$ 1.000.000,00 encolhe o valor em vez de passar da borda do quadro", () => {
+    const grande = {
+      ...STATE,
+      reserveMovements: {
+        ...STATE.reserveMovements,
+        m5: movement("m5", GOAL_ID, 99_580_000, "2026-08-20"),
+      },
+    };
+    render(<ReservesPage state={grande} today="2026-09-20" {...noop} />);
+
+    const card = screen.getByText("Viagem de julho");
+    expect(card.className).not.toContain("truncate");
+    const value = card.nextElementSibling as HTMLElement;
+    expect((value.textContent ?? "").replace(/\u00a0/gu, " ")).toBe("R$ 1.000.000,00");
+    expect(Number.parseFloat(value.style.fontSize)).toBeLessThan(18);
   });
 
   it("o cartão da emergência com o nome padrão mostra 'Emergência', sem mudar o nome gravado", () => {

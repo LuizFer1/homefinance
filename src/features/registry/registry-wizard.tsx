@@ -477,7 +477,7 @@ export function RegistryWizard({
                   <IconTile shape="circle" icon={icon} color={color} size={40} iconSize={20} />
                 )}
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[15px] font-medium">
+                  <span class="line-clamp-2 break-words text-[15px] font-medium">
                     {isPayment ? "Mercado" : "Exemplo"}
                   </span>
                   <span class="mt-0.5 block truncate text-[13px] text-muted">

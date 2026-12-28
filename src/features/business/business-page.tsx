@@ -33,6 +33,8 @@ export interface BusinessPageProps {
   onSwitchBook: () => void;
   businessName: string | null;
   businessIcon?: string | null;
+  /** Volta para o Resumo, de onde a tela é aberta. Sem ela, o cabeçalho é o de aba. */
+  onBack?: () => void;
 }
 
 /** "24 out", com o ano só quando difere do corrente. */
@@ -202,7 +204,7 @@ function DebtRow({
 }
 
 /**
- * Aba Negócio (só na conta comercial): o que o negócio tem (bens) e o que deve
+ * Tela Negócio (só na conta comercial): o que o negócio tem (bens) e o que deve
  * (dívidas). Nada daqui é receita nem despesa: são os mesmos números que o bloco
  * "Negócio" do Resumo e o painel do hub mostram, lidos de `domain/projections/business`.
  */
@@ -216,6 +218,7 @@ export function BusinessPage({
   onSwitchBook,
   businessName,
   businessIcon,
+  onBack,
 }: BusinessPageProps) {
   const assets = listAssets(state);
   const debts = listDebts(state);
@@ -231,7 +234,7 @@ export function BusinessPage({
 
   return (
     <>
-      <PageHeader title="Negócio" action={<PrivacyToggle />} />
+      <PageHeader title="Negócio" onBack={onBack} action={<PrivacyToggle />} />
       <div class="mt-3 flex">
         <BookSwitchButton
           book="business"

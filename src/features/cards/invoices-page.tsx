@@ -29,6 +29,10 @@ import type { CardsStore } from "./store";
 export interface InvoicesPageProps {
   state: AppState;
   today: string;
+  /** Cartão que a página abre (o tocado em Planejar). Sem ele, ou desconhecido, o primeiro. */
+  initialCardId?: string | null;
+  /** Fatura ('YYYY-MM') em que esse cartão abre. Sem ela, ou inexistente, a próxima a pagar. */
+  initialMonth?: string | null;
   onBack: () => void;
   /** Abre o ajuste dos cartões por completar. Sem ele, o aviso não tem ação. */
   onFixCards?: () => void;
@@ -162,6 +166,8 @@ function PurchaseRow({
 export function InvoicesPage({
   state,
   today,
+  initialCardId = null,
+  initialMonth = null,
   onBack,
   onFixCards,
   onOpenPayments,
@@ -175,7 +181,7 @@ export function InvoicesPage({
     (sum, group) => sum + group.transactions.length,
     0,
   );
-  const [cardId, setCardId] = useState<string | null>(null);
+  const [cardId, setCardId] = useState<string | null>(initialCardId);
   // Por cartão: trocar de aba e voltar reabre a fatura que se olhava.
   const [months, setMonths] = useState<Readonly<Record<string, string>>>({});
 
@@ -183,7 +189,10 @@ export function InvoicesPage({
   const invoices = card === undefined ? [] : cardInvoices(state, card, today);
   // Presa ao que abriu, e não recalculada: marcada como paga, a regra já apontaria para a próxima,
   // e o "Desfazer" sumiria da tela (e o segundo toque pagaria a fatura errada).
-  const opened = useRef<Record<string, string>>({});
+  // Começa no mês pedido, e só para o cartão pedido.
+  const opened = useRef<Record<string, string>>(
+    initialCardId !== null && initialMonth !== null ? { [initialCardId]: initialMonth } : {},
+  );
   const wanted = months[card?.id ?? ""] ?? opened.current[card?.id ?? ""];
   const invoice =
     invoices.find((item) => item.month === wanted) ??
@@ -334,7 +343,7 @@ export function InvoicesPage({
           // Quatro cartões ou mais não cabem num segmentado em 390px: fila de chips que rola.
           <fieldset aria-label="Cartão">
             <legend class="sr-only">Cartão</legend>
-            <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+            <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pt-0.5 pb-1">
               {complete.map((item) => (
                 <RadioChip
                   key={item.id}
@@ -364,7 +373,7 @@ export function InvoicesPage({
           <>
             <fieldset aria-label="Faturas do cartão">
               <legend class="sr-only">Faturas de {card.name}</legend>
-              <div ref={chips} class="flex gap-2 overflow-x-auto pb-1">
+              <div ref={chips} class="flex gap-2 overflow-x-auto pt-0.5 pb-1">
                 {invoices.map((item) => (
                   <RadioChip
                     key={item.month}
@@ -391,7 +400,7 @@ export function InvoicesPage({
                   class="size-3 shrink-0 rounded-[4px]"
                   style={{ backgroundColor: cssVarForToken(card.color) }}
                 />
-                <h2 class="min-h-7 min-w-0 flex-1 truncate text-[15px] leading-7 font-semibold">
+                <h2 class="min-h-7 min-w-0 flex-1 line-clamp-2 break-words py-1 text-[15px] leading-5 font-semibold">
                   {card.name}
                 </h2>
                 {(invoice.status === "open" || invoice.status === "closed") && (

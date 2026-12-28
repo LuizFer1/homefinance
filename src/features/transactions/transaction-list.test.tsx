@@ -4,6 +4,7 @@ import { type AppState, EMPTY_APP_STATE } from "../../domain/model/app-state";
 import { ALIVE, DELETED_AT } from "../../domain/model/row.fake";
 import type { Transaction } from "../../domain/model/transaction";
 import type { User } from "../../domain/model/user";
+import { stateOf, tx } from "../../domain/reserves/fixtures.fake";
 import { MINUS } from "../ui/money";
 import { TransactionList } from "./transaction-list";
 
@@ -185,6 +186,38 @@ describe("TransactionList", () => {
     const selos = screen.getAllByTestId("report-state").map((selo) => selo.textContent);
     expect(selos).toEqual(["Transferência", "Oculto"]);
     expect(screen.getAllByRole("listitem")).toHaveLength(4);
+  });
+});
+
+describe("lista plana (flat)", () => {
+  it("sem titulo de dia nem total, com a marca do recem-salvo e sem entrada quando still", () => {
+    const base = stateOf({
+      transactions: [
+        tx("a", "expense", 1_000, "2026-09-05"),
+        tx("b", "expense", 2_000, "2026-09-06"),
+      ],
+    });
+    render(
+      <TransactionList
+        flat
+        still
+        class="cartao"
+        freshId="b"
+        items={Object.values(base.transactions)}
+        state={base}
+        today="2026-09-20"
+        currentUserId={null}
+        onEdit={vi.fn()}
+      />,
+    );
+    const list = screen.getByRole("list", { name: "Lançamentos" });
+    expect(list.className).toBe("cartao");
+    expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.queryByTestId("day-total")).toBeNull();
+    const [first, second] = list.querySelectorAll("li");
+    expect(first?.dataset.fresh).toBeUndefined();
+    expect(first?.className).not.toMatch(/starting/);
+    expect(second?.dataset.fresh).toBe("true");
   });
 });
 

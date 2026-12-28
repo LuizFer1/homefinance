@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 function open() {
-  const calls = { onUndo: vi.fn(), onLeave: vi.fn(), onGone: vi.fn() };
+  const calls = { onUndo: vi.fn(), onGone: vi.fn() };
   const view = render(<UndoToast text="R$ 85,00 em Mercado" {...calls} />);
   return { ...calls, ...view };
 }
@@ -17,11 +17,10 @@ const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 const toast = () => document.querySelector<HTMLElement>(".hf-toast") as HTMLElement;
 
 it("sai no prazo, e só desmonta depois da saída, mesmo sem transitionend", () => {
-  const { onLeave, onGone, onUndo } = open();
+  const { onGone, onUndo } = open();
   wait(UNDO_MS - 1);
-  expect(onLeave).not.toHaveBeenCalled();
+  expect(toast().dataset.leaving).toBeUndefined();
   wait(1);
-  expect(onLeave).toHaveBeenCalledOnce();
   expect(toast().dataset.leaving).toBe("true");
   expect(onGone).not.toHaveBeenCalled();
   wait(LEAVE_MS);
@@ -30,7 +29,7 @@ it("sai no prazo, e só desmonta depois da saída, mesmo sem transitionend", () 
 });
 
 it("desfaz uma vez só, mesmo com dois toques, e já começa a sair", () => {
-  const { onUndo, onLeave } = open();
+  const { onUndo } = open();
   const button = screen.getByRole("button", { name: "Desfazer" });
   act(() => {
     button.click();
@@ -38,8 +37,9 @@ it("desfaz uma vez só, mesmo com dois toques, e já começa a sair", () => {
   });
   fireEvent.click(button);
   expect(onUndo).toHaveBeenCalledOnce();
+  expect(toast().dataset.leaving).toBe("true");
   wait(UNDO_MS);
-  expect(onLeave).toHaveBeenCalledOnce();
+  expect(onUndo).toHaveBeenCalledOnce();
 });
 
 it("desmontado, antes ou no meio da saída, avisa que acabou", () => {
@@ -53,6 +53,6 @@ it("desmontado, antes ou no meio da saída, avisa que acabou", () => {
 });
 
 it("sem onUndo só informa", () => {
-  render(<UndoToast text="R$ 300,00 em 3x" onLeave={vi.fn()} onGone={vi.fn()} />);
+  render(<UndoToast text="R$ 300,00 em 3x" onGone={vi.fn()} />);
   expect(screen.queryByRole("button")).toBeNull();
 });

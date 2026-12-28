@@ -171,7 +171,7 @@ export function ImportSheet({ onPrepare, onApply, onClose }: ImportSheetProps) {
           {step === "Arquivo" && (
             <>
               <div class="rounded-2xl bg-surface-2 px-4 py-3.5">
-                <p class="text-[15px] font-semibold">Arquivo gerado em Exportar</p>
+                <p class="text-[15px] font-semibold">Arquivo gerado em Exportar uma cópia</p>
                 <p class="mt-2 text-sm leading-normal text-muted text-pretty">
                   Escolha o arquivo JSON do HomeFinance. Nada é gravado antes de você conferir a
                   prévia e confirmar. Restaurar não apaga o que já está neste aparelho: só entra o

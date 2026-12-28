@@ -76,7 +76,7 @@ export function BookSheet({
           </span>
           <span class="min-w-0 flex-1">
             <span class="block text-base font-semibold">Casa</span>
-            <span class="block truncate text-[13px] text-muted">
+            <span class="line-clamp-2 break-words text-[13px] text-muted">
               {people === "" ? "Pessoal" : `Pessoal · ${people}`}
             </span>
           </span>
@@ -96,9 +96,9 @@ export function BookSheet({
               <Icon name={business.icon || "storefront"} size={20} />
             </span>
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-base font-semibold">{business.name}</span>
-              <span class="block truncate text-[13px] text-muted">
-                Comercial · mostra a aba Negócio
+              <span class="line-clamp-2 break-words text-base font-semibold">{business.name}</span>
+              <span class="line-clamp-2 break-words text-[13px] text-muted">
+                Comercial · com bens e dívidas
               </span>
             </span>
             {businessActive && <Check />}

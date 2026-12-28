@@ -25,34 +25,33 @@
   color-scheme: dark;
   --color-bg: #131313;
   --color-surface: #1e1e1e;
+  --color-surface-2: #262626;
+  --color-surface-3: #333333;
+  --color-muted: #a6a6a6;
   --color-fg: #f2f2f2;
   --color-accent: #e2c15a;
   --color-accent-200: #f8e9b8;
   --color-accent-300: #f0d98c;
-  --color-accent-700: #847335;
+  --color-accent-800: #5a4f24;
   --color-accent-900: #332d14;
   --color-neutral-100: #f2f2f2;
   --color-neutral-200: #e8e8e8;
-  --color-neutral-500: #989898;
   --color-neutral-700: #5e5e5e;
   --color-neutral-800: #3d3d3d;
   --color-neutral-900: #2a2a2a;
   --color-income: #8fd3a8;
-  --color-expense: #e8806f;
   --color-divider: color-mix(in srgb, #f2f2f2 10%, transparent);
 
   --landing-section: #1e1e1e;
   --landing-section-glow: #332d14;
   --demo-food: oklch(0.77 0.11 58);
   --demo-housing: oklch(0.8 0.11 85);
-  --demo-leisure: oklch(0.72 0.12 300);
-  --demo-health: oklch(0.74 0.12 5);
-  --demo-luiz: oklch(0.77 0.1 230);
-  --demo-ana: oklch(0.78 0.11 340);
+  --demo-groceries: oklch(0.8 0.11 125);
+  --demo-bills: #b2b6ca;
+  --demo-avatar: oklch(0.77 0.1 230);
   /* Coral da marca Ko-fi: o botao tem que ser reconhecivel de longe. */
   --kofi: #ff5e5b;
 
-  --shadow-md: 0 0 0 1px #5e5e5e, 0 6px 18px rgba(0, 0, 0, 0.55);
   --shadow-lg: 0 0 0 1px #989898, 0 16px 40px rgba(0, 0, 0, 0.65);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ring: inset 0 0 0 1px var(--color-divider);
@@ -552,169 +551,226 @@ button.cta {
   flex: 1;
 }
 
-.muted-65 {
-  color: color-mix(in srgb, var(--color-fg) 65%, transparent);
+.muted {
+  color: var(--color-muted);
 }
 
-.muted-55 {
-  color: color-mix(in srgb, var(--color-fg) 55%, transparent);
+.link {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-accent-300);
 }
 
-.spacer {
-  flex: 1;
-}
-
-/* Tela inicial do celular */
+/* Inicio do celular: as medidas do app, reduzidas a 73%. */
 .home {
   position: absolute;
-  inset: 0;
-  padding: 8px 18px 0;
-  display: flex;
-  flex-direction: column;
-  transform-origin: 50% 0;
-  transition:
-    opacity 0.45s ease,
-    transform 0.5s var(--ease);
-}
-
-.home.dim {
-  opacity: 0.35;
-  transform: scale(0.94);
+  inset: 0 0 58px;
+  padding: 4px 14px 0;
+  overflow: hidden;
 }
 
 .home-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
+  gap: 8px;
+}
+
+.avatar,
+.eye {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
 }
 
 .avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--demo-luiz);
+  background: var(--demo-avatar);
   color: var(--color-bg);
-  display: grid;
-  place-items: center;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.eye {
+  margin-left: auto;
+  background: var(--color-surface);
+  font-size: 15px;
+}
+
+.book {
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--color-surface);
+  font-size: 11px;
   font-weight: 600;
 }
 
-.mini-eyebrow {
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--color-fg) 55%, transparent);
+.book-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-surface-2);
 }
 
-.gap-16 {
+.balance-label {
+  display: block;
   margin-top: 16px;
+  font-size: 12px;
 }
 
 .balance {
   display: flex;
   align-items: baseline;
-  gap: 4px;
-  margin-top: 4px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.balance-cur,
-.balance-dec {
-  font-size: 16px;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
-}
-
-.balance-int {
+  gap: 6px;
   font-size: 34px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.balance-cur {
+  font-size: 0.6em;
   font-weight: 500;
 }
 
-/* O decimal cola no inteiro: o gap de 4px e so entre a moeda e o numero. */
-.balance-dec {
-  margin-left: -4px;
+/* O valor novo entra de cima, porque diminuiu: e o mesmo movimento do app. */
+.balance.changed {
+  animation: demo-drop 0.25s ease-out backwards;
 }
 
-.trend {
+@keyframes demo-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.card-debt {
   margin-top: 4px;
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  color: var(--color-income);
 }
 
-.budget {
-  margin-top: 16px;
-  padding: 12px;
-  border-radius: 8px;
+.card {
+  padding: 0 12px;
+  border-radius: 15px;
   background: var(--color-surface);
 }
 
-.budget-row {
+.month {
+  margin-top: 14px;
+  padding: 12px;
+}
+
+.month-row {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: 12px;
+}
+
+.month-value {
+  font-weight: 600;
 }
 
 .bar {
-  margin-top: 8px;
-  height: 5px;
+  position: relative;
+  margin-top: 9px;
+  height: 6px;
   border-radius: 3px;
-  background: var(--color-neutral-800);
+  background: var(--color-surface-3);
   overflow: hidden;
 }
 
+/* Camadas sobrepostas, da maior para a menor; a borda na cor do cartao e o vao entre elas. */
 .bar-fill {
-  width: 73.7%;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--color-accent);
-  box-shadow: 0 0 10px var(--color-accent);
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-right: 2px solid var(--color-surface);
+  background: currentColor;
+  transition: width 0.28s ease-out;
 }
 
-.rows {
+.legends {
   margin-top: 8px;
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.legend-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.list-head {
+  margin: 16px 0 8px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.list-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Tres linhas, como no app: a que entra em cima empurra a ultima para fora. O 1px a menos
+   esconde o divisor da terceira. */
+.list {
+  height: 149px;
+  overflow: hidden;
 }
 
 .row {
+  height: 50px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  margin-bottom: 6px;
-  border-radius: 8px;
-  background: var(--color-surface);
-}
-
-.row-new {
-  box-shadow: inset 0 0 0 1px var(--color-accent-700);
+  gap: 9px;
+  border-bottom: 1px solid var(--color-divider);
 }
 
 .new-row {
+  height: 0;
+  margin: 0 -12px;
+  padding: 0 12px;
   overflow: hidden;
-  max-height: 0;
   opacity: 0;
-  transition:
-    max-height 0.5s var(--ease),
-    opacity 0.5s ease;
 }
 
 .new-row.on {
-  max-height: 60px;
+  height: 50px;
   opacity: 1;
+  animation: demo-fresh 1.4s ease;
+  transition:
+    height 0.24s ease-out,
+    opacity 0.24s ease-out;
+}
+
+@keyframes demo-fresh {
+  0%,
+  40% {
+    background: var(--color-accent-900);
+  }
 }
 
 .row-icon {
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 7px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   font-size: 15px;
@@ -728,21 +784,20 @@ button.cta {
 
 .row-title {
   display: block;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .row-meta {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  display: block;
+  margin-top: 1px;
   font-size: 10px;
-  color: color-mix(in srgb, var(--color-fg) 55%, transparent);
+  color: var(--color-muted);
 }
 
 .row-value {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -761,54 +816,68 @@ button.cta {
 .c-housing {
   color: var(--demo-housing);
 }
-.c-leisure {
-  color: var(--demo-leisure);
+.c-groceries {
+  color: var(--demo-groceries);
 }
-.c-health {
-  color: var(--demo-health);
-}
-.c-luiz {
-  color: var(--demo-luiz);
-}
-.c-ana {
-  color: var(--demo-ana);
+.c-bills {
+  color: var(--demo-bills);
 }
 .c-income,
 .income {
   color: var(--color-income);
 }
-.c-expense,
-.expense {
-  color: var(--color-expense);
-}
 
 .tabbar {
-  margin: 0 -18px;
+  position: absolute;
+  inset: auto 0 0;
   height: 58px;
-  flex: none;
+  padding: 0 4px 4px;
   border-top: 1px solid var(--color-divider);
+  background: var(--color-surface);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   place-items: center;
-  font-size: 19px;
-  color: color-mix(in srgb, var(--color-fg) 50%, transparent);
 }
 
-.tab-on {
-  color: var(--color-accent-300);
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.tab-icon {
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+}
+
+.tab.on {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+.tab.on .tab-icon {
+  color: var(--color-accent);
+  background: var(--color-accent-900);
 }
 
 .tab-plus {
   position: relative;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  border: 1px solid var(--color-accent);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 17px;
-  color: var(--color-accent-200);
-  box-shadow: 0 0 16px -4px var(--color-accent);
+  font-size: 20px;
+  color: var(--color-bg);
+  background: var(--color-accent);
 }
 
 /* Indicador de toque: o script escreve opacidade e escala a cada quadro. */
@@ -827,364 +896,283 @@ button.cta {
   transform: scale(0.6);
 }
 
-/* Assistente "Novo lancamento" */
-.wizard {
+/* Lancamento numa tela so, por cima do Inicio escurecido. */
+.scrim {
   position: absolute;
   inset: 0;
-  padding: 6px 18px 16px;
-  display: flex;
-  flex-direction: column;
-  background:
-    radial-gradient(
-      90% 30% at 100% 0%,
-      color-mix(in srgb, var(--color-accent) 12%, transparent),
-      transparent
-    ),
-    var(--color-bg);
-  border-top: 1px solid var(--color-divider);
-  border-radius: 18px 18px 0 0;
-  transform: translateY(104%);
-  transition: transform 0.55s var(--ease);
+  background: rgb(0 0 0 / 0.62);
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
-.wizard.open {
+.scrim:has(+ .entry.open) {
+  opacity: 1;
+}
+
+.entry {
+  position: absolute;
+  inset: 40px 0 0;
+  padding: 14px 14px 0;
+  border-radius: 20px 20px 0 0;
+  overflow: hidden;
+  background: var(--color-surface);
+  transform: translateY(100%);
+  transition: transform 0.4s var(--ease);
+}
+
+.entry.open {
   transform: none;
 }
 
-.wiz-head {
+.grabber {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 30px;
+  height: 4px;
+  margin-left: -15px;
+  border-radius: 999px;
+  background: var(--color-surface-3);
+}
+
+.entry-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
-.wiz-x {
-  font-size: 16px;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
-}
-
-.wiz-title {
-  font-weight: 500;
-}
-
-.segs {
-  margin-top: 12px;
+.entry-x {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  place-items: center;
+  background: var(--color-surface-2);
 }
 
-.seg {
-  height: 3px;
-  border-radius: 2px;
-  background: var(--color-neutral-800);
-  transition: background 0.3s;
-}
-
-.seg.on {
-  background: var(--color-accent);
-}
-
-.chips {
-  margin-top: 12px;
-  height: 24px;
-  display: flex;
-  gap: 6px;
-  font-size: 10px;
-  font-weight: 500;
-}
-
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px;
+.kinds {
+  margin-top: 8px;
+  padding: 3px;
   border-radius: 999px;
-  opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity 0.3s,
-    transform 0.3s;
-}
-
-.chip.on {
-  opacity: 1;
-  transform: none;
-}
-
-.chip-expense {
-  color: var(--color-expense);
-  background: color-mix(in oklch, var(--color-expense) 16%, transparent);
-}
-
-.chip-amount {
-  background: var(--color-neutral-800);
-}
-
-.chip-food {
-  color: var(--demo-food);
-  background: color-mix(in oklch, var(--demo-food) 16%, transparent);
-}
-
-.panels {
-  position: relative;
-  flex: 1;
-  margin-top: 14px;
-}
-
-.wpanel {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  opacity: 0;
-  transform: translateX(28px);
-  transition:
-    opacity 0.35s ease,
-    transform 0.4s var(--ease);
-}
-
-.wpanel[data-pos="prev"] {
-  transform: translateX(-28px);
-}
-
-.wpanel[data-pos="cur"] {
-  opacity: 1;
-  transform: none;
-}
-
-.wpanel-title {
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.opt {
-  border: 1px solid var(--color-divider);
-  background: var(--color-surface);
-  transition:
-    background 0.25s,
-    border-color 0.25s,
-    color 0.25s;
-}
-
-.opt.sel {
-  border-color: var(--color-accent);
-  background: var(--color-accent-900);
-}
-
-.kind-grid {
-  margin-top: 16px;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  background: var(--color-surface-2);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
 }
 
 .kind {
-  position: relative;
-  height: 108px;
-  padding: 12px;
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  font-size: 14px;
-  font-weight: 500;
+  padding: 6px;
+  border-radius: 999px;
 }
 
-.kind-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  font-size: 17px;
-  background: color-mix(in oklch, currentColor 18%, transparent);
-}
-
-.transfer {
-  margin-top: 10px;
-  height: 52px;
-  padding: 0 12px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-fg) 75%, transparent);
-}
-
-.transfer .i {
-  font-size: 16px;
-  color: var(--color-accent-300);
+.kind.on,
+.picked .chip-food {
+  color: var(--color-accent-200);
+  background: var(--color-accent-900);
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
 }
 
 .amount {
-  margin-top: 10px;
+  margin: 6px 0 4px;
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  letter-spacing: -0.02em;
+  justify-content: center;
+  gap: 5px;
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .amount-cur {
-  font-size: 18px;
-  color: color-mix(in srgb, var(--color-fg) 55%, transparent);
-}
-
-.amount-val {
-  font-size: 40px;
+  font-size: 0.6em;
   font-weight: 500;
 }
 
-.amount-val.empty {
-  color: color-mix(in srgb, var(--color-fg) 35%, transparent);
+.label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-muted);
 }
 
-.caret {
-  width: 2px;
-  height: 30px;
-  align-self: center;
-  background: var(--color-accent);
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.caret.off {
+.chip,
+.chip-all {
+  position: relative;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.chip {
+  background: var(--color-surface-2);
+  box-shadow: var(--ring);
+}
+
+.entry:not(.picked) .chip-food .i,
+.entry:not(.picked) .hint-food,
+.picked .hint {
+  display: none;
+}
+
+.direction {
+  display: block;
+  min-height: 26px;
+  margin-top: 7px;
+  font-size: 10px;
+  line-height: 13px;
   opacity: 0;
 }
 
+.picked .direction {
+  opacity: 1;
+  transition: opacity 0.2s ease;
+}
+
+/* Recolhe pela linha do grid quando a categoria e escolhida, como no app. */
+.keypad {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.picked .keypad {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.2s ease-out,
+    opacity 0.2s ease-out;
+}
+
 .keys {
-  margin-top: 14px;
+  min-height: 0;
+  overflow: hidden;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 4px;
 }
 
 .key {
   position: relative;
-  height: 40px;
-  border-radius: 8px;
+  height: 33px;
+  border-radius: 11px;
   display: grid;
   place-items: center;
   font-size: 16px;
   font-weight: 500;
-  background: var(--color-surface);
+  background: var(--color-surface-2);
   transition: background 0.15s;
 }
 
+/* Acende na hora e apaga aos poucos, como a tecla do app (`.hf-key`). */
 .key.pressed {
-  background: var(--color-neutral-700);
+  background: var(--color-accent-800);
+  transition-duration: 0s;
 }
 
-.wbtn {
-  position: relative;
-  height: 44px;
-  border-radius: 8px;
+.keypad + .label {
+  margin-top: 10px;
+}
+
+.field,
+.lines {
+  border-radius: 12px;
+  background: var(--color-surface-2);
+}
+
+.field {
+  height: 36px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid var(--color-accent);
-  color: var(--color-accent-200);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  font-size: 14px;
-  font-weight: 500;
-  transition: background 0.2s;
+  box-shadow: var(--ring);
+  font-size: 12px;
 }
 
-.wbtn.pressed {
-  background: color-mix(in srgb, var(--color-accent) 28%, transparent);
+.lines {
+  margin-top: 10px;
+  padding: 0 12px;
 }
 
-.cat-grid {
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.line {
+  height: 34px;
+  display: flex;
+  align-items: center;
   gap: 8px;
   font-size: 11px;
 }
 
-.cat {
-  position: relative;
-  height: 72px;
-  border-radius: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.cat .i {
-  font-size: 20px;
-}
-
-.when-grid {
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.when {
-  position: relative;
-  height: 40px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-}
-
-.when.sel {
-  color: var(--color-accent-200);
-}
-
-.summary {
-  margin-top: 14px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: var(--color-surface);
-  font-size: 12px;
-}
-
-.sum-row {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 0;
-}
-
-.sum-row + .sum-row {
+.line + .line {
   border-top: 1px solid var(--color-divider);
 }
 
-.who {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.line-value {
+  margin-left: auto;
+  font-weight: 600;
 }
 
-.toast {
+/* O botao fica sempre a vista: o que nao cabe passa por tras do rodape. */
+.entry-foot {
   position: absolute;
-  top: 6px;
-  left: 18px;
-  right: 18px;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
+  inset: auto 0 -1px;
+  padding: 9px 14px 16px;
+  border-top: 1px solid var(--color-divider);
+  background: var(--color-surface);
+}
+
+.save {
+  position: relative;
+  height: 38px;
+  border-radius: 999px;
   display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--color-bg);
+  background: var(--color-accent);
+  font-size: 13px;
+  font-weight: 600;
+  transition: transform 0.15s ease;
+}
+
+.save.pressed {
+  transform: scale(0.97);
+}
+
+/* Vem antes da barra no HTML: sobe de tras dela e volta para la. */
+.toast {
+  position: absolute;
+  inset: auto 14px 67px;
+  height: 38px;
+  padding: 0 14px 0 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  background: var(--color-surface);
-  box-shadow:
-    var(--shadow-md),
-    inset 0 0 0 1px var(--color-accent-700);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--color-bg);
+  background: var(--color-fg);
+  font-size: 11px;
   opacity: 0;
-  transform: translateY(-14px);
+  transform: translateY(100%);
   transition:
-    opacity 0.35s ease,
-    transform 0.45s var(--ease);
+    opacity 0.2s ease-out,
+    transform 0.2s ease-out;
 }
 
 .toast.on {
@@ -1192,22 +1180,8 @@ button.cta {
   transform: none;
 }
 
-.toast-check {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  color: var(--color-income);
-  background: color-mix(in oklch, var(--color-income) 20%, transparent);
-}
-
-.toast-meta {
-  margin-left: auto;
-  font-size: 11px;
-  font-weight: 400;
-  color: color-mix(in srgb, var(--color-fg) 55%, transparent);
+.undo {
+  font-weight: 600;
 }
 
 .caption {
@@ -1499,12 +1473,19 @@ button.cta {
   transition: grid-template-rows 0.35s var(--ease);
 }
 
+/* Fechada, a resposta sai do leitor de tela e do Tab: o link dela receberia foco invisivel. */
 .qa-a > div {
   overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0.35s;
 }
 
 .qa.open .qa-a {
   grid-template-rows: 1fr;
+}
+
+.qa.open .qa-a > div {
+  visibility: visible;
 }
 
 .qa-a p {
@@ -1721,14 +1702,17 @@ button.cta {
     scroll-behavior: auto;
   }
 
+  /* A demo fica parada: "ao vivo" e o caminho ate salvar descreveriam o que nao acontece. */
+  .caption {
+    display: none;
+  }
+
   .sheet,
   .qa-a,
+  .qa-a > div,
   .qa-plus,
-  .home,
-  .wizard,
-  .wpanel,
-  .toast,
-  .new-row {
+  .screen-in,
+  .entry {
     transition: none;
   }
 }

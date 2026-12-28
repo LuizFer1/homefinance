@@ -14,10 +14,10 @@ export interface StepCaretsProps {
  */
 export function StepCarets({ current, maxReachable, onGo }: StepCaretsProps) {
   const style =
-    "hf-press grid size-9 place-items-center rounded-full text-muted focus-visible:outline-offset-[-2px] enabled:hover:bg-fg/[0.06] disabled:opacity-30";
+    "hf-press relative grid size-9 after:absolute after:-inset-1 place-items-center rounded-full text-muted focus-visible:outline-offset-[-2px] enabled:hover:bg-fg/[0.06] disabled:opacity-30";
 
   return (
-    <span class="flex gap-0.5">
+    <span class="flex gap-2">
       <button
         type="button"
         aria-label="Etapa anterior"

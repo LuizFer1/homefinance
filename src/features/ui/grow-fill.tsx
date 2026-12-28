@@ -32,7 +32,9 @@ export function GrowFill({
       : { share, n: last.current.n };
   }
   const { n, from } = last.current;
-  const shift = (value: number) => `translateX(${(value - 1) * 100}%)`;
+  // Vazia, passa um pouco da borda: em -100% exatos o arredondamento de subpixel deixava um fio
+  // de cor no começo do trilho.
+  const shift = (value: number) => `translateX(${value <= 0 ? -110 : (value - 1) * 100}%)`;
 
   return (
     <span

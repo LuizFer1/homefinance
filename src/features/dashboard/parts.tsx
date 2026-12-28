@@ -1,56 +1,35 @@
 import type { ComponentChildren } from "preact";
 import { monthLabelLong } from "../../domain/projections/periods";
-import { Icon } from "../icons/icon";
 
 /** Nome do mês sem o ano ("agosto"), para as frases de comparação. */
 export function monthWord(month: string): string {
   return monthLabelLong(month).split(" ")[0] ?? "";
 }
 
+/** "Agosto", para o começo de linha. */
+export function monthTitle(month: string): string {
+  return monthWord(month).replace(/^./u, (letter) => letter.toLocaleUpperCase("pt-BR"));
+}
+
+/** Card com texto e gráfico. */
+export const CARD = "rounded-[20px] bg-surface p-4 shadow-[var(--hf-card-ring)]";
+/** Card só de linhas: o respiro vertical é das linhas, que vão de borda a borda no toque. */
+export const LIST = "rounded-[20px] bg-surface px-4 shadow-[var(--hf-card-ring)]";
+
 export interface BlockProps {
-  /** A pergunta que o bloco responde: "Como estou", "Para onde foi", "O que vem". */
   title: string;
-  aside?: ComponentChildren;
   children: ComponentChildren;
 }
 
 /**
- * Um dos três blocos do Resumo. O título fica **fora** do card: com ele dentro,
- * cada card tinha o mesmo peso e a tela lia como nove coisas soltas em vez de
- * três perguntas.
+ * Um bloco do Resumo. O título fica **fora** do card: com ele dentro, cada card tinha o
+ * mesmo peso e a tela lia como várias coisas soltas em vez de poucas perguntas.
  */
-export function Block({ title, aside, children }: BlockProps) {
+export function Block({ title, children }: BlockProps) {
   return (
     <section aria-label={title}>
-      <div class="flex items-baseline justify-between gap-3">
-        <h2 class="text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">{title}</h2>
-        {aside !== undefined && <span class="text-xs text-muted">{aside}</span>}
-      </div>
-      <div class="mt-4 space-y-4">{children}</div>
-    </section>
-  );
-}
-
-export interface TextLinkProps {
-  onClick: () => void;
-  children: ComponentChildren;
-  /** Seta à direita: "abre uma lista", e não "sai da tela". */
-  caret?: boolean;
-}
-
-/**
- * Link de texto no rodapé de um card ("Ver todas as 8", "Ver orçamento").
- * `min-h-11` porque o texto tem 20px de altura e o dedo precisa de 44.
- */
-export function TextLink({ onClick, children, caret = false }: TextLinkProps) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      class="hf-press inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent-300"
-    >
+      <h2 class="mb-2 text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
       {children}
-      {caret && <Icon name="caret-right" size={16} />}
-    </button>
+    </section>
   );
 }

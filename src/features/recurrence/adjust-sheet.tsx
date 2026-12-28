@@ -57,7 +57,7 @@ export function keptLabel(count: number): string {
  * valor em centavos. O resumo vem do mesmo `planAdjustment` que a store usa para gravar,
  * então o que a tela promete é o que acontece.
  *
- * Vive num hook, e não dentro de um sheet próprio, para o "Ajustar recorrência" /
+ * Vive num hook, e não dentro de um sheet próprio, para o "Ajustar repetição" /
  * "Ajustar parcelas" tê-lo como um modo da etapa Valor: o reajuste já foi um sheet à parte,
  * que trocava o sheet no meio do assistente, sem etapas e sem prévia.
  *
@@ -149,7 +149,7 @@ export function ReadjustFields({ r, error }: { r: Readjust; error?: string | nul
           posicionado aqui, os rádios dos chips fora da tela contam na largura do
           <dialog> e o sheet inteiro ganha rolagem horizontal.
         */}
-        <div class="relative -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div class="relative -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pt-0.5 pb-1">
           {r.periods.map((period) => (
             <RadioChip
               key={period}

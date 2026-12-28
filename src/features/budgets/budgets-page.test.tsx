@@ -65,13 +65,21 @@ function open(overrides: Partial<{ state: typeof state; items: typeof items }> =
       items={overrides.items ?? items}
       today="2026-09-20"
       store={store}
-      onBack={vi.fn()}
     />,
   );
   return store;
 }
 
 describe("BudgetsPage", () => {
+  it("nome da categoria aparece inteiro mesmo ao lado de R$ 1.000.000,00", () => {
+    open({ items: [tx("a", "expense", 100_000_000, "2026-09-02", "FOOD")] });
+    const row = screen.getByRole("button", { name: "Lançamentos de Alimentação" });
+    const name = within(row).getByText("Alimentação");
+    expect(name.className).not.toContain("truncate");
+    // Sem lugar para os dois na mesma linha, o valor desce em vez de o nome virar "Alim…".
+    expect(name.parentElement?.className).toContain("flex-wrap");
+  });
+
   it("mostra gasto, limite, restante e uso de cada categoria", () => {
     open();
     const limites = within(screen.getByRole("list", { name: "Limites" }));
@@ -326,19 +334,37 @@ describe("BudgetsPage", () => {
     );
   });
 
-  it("o + leva o foco à primeira linha sem limite, e some quando todas têm", () => {
+  it("trocar de mês: o conteúdo entra pelo lado, o seletor fica, e o editor fecha", () => {
     open();
-    abrir("Novo limite");
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Definir limite para Pet" }),
-    );
+    const tela = () => document.querySelector(".hf-screen");
+    expect(tela()?.getAttribute("data-dir")).toBeNull();
+    abrir("Editar limite de Alimentação");
+    const seta = screen.getByRole("button", { name: "Mês anterior" });
+    expect(tela()?.contains(seta)).toBe(false);
+    seta.focus();
+    fireEvent.click(seta);
+    expect(tela()?.getAttribute("data-dir")).toBe("back");
     expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+    // O foco segue na seta: quem anda pelo teclado continua de onde estava.
+    expect(document.activeElement).toBe(seta);
+    fireEvent.click(screen.getByRole("button", { name: "Próximo mês" }));
+    expect(tela()?.getAttribute("data-dir")).toBe("next");
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+  });
 
-    cleanup();
-    open({
-      state: { ...state, budgets: { ...state.budgets, "B-PET": budget("PET", 1_000) } },
-    });
-    expect(screen.queryByRole("button", { name: "Novo limite" })).toBeNull();
+  it("diz que o limite vale todo mês, e abre no mês pedido", () => {
+    const store = { set: vi.fn(), remove: vi.fn() };
+    render(
+      <BudgetsPage
+        state={state}
+        items={items}
+        today="2026-09-20"
+        initialMonth="2026-08"
+        store={store}
+      />,
+    );
+    expect(screen.getByText("O limite vale todo mês")).toBeDefined();
+    expect(screen.getByText(/^Agosto/)).toBeDefined();
   });
 
   /** Página com a store ligada ao estado: a categoria muda de seção de verdade. */
@@ -363,15 +389,7 @@ describe("BudgetsPage", () => {
           await new Promise((resolve) => setTimeout(resolve, 5));
         },
       };
-      return (
-        <BudgetsPage
-          state={current}
-          items={items}
-          today="2026-09-20"
-          store={store}
-          onBack={vi.fn()}
-        />
-      );
+      return <BudgetsPage state={current} items={items} today="2026-09-20" store={store} />;
     }
     render(<Viva />);
   }
@@ -565,7 +583,6 @@ describe("BudgetsPage", () => {
         items={items}
         today="2026-09-20"
         store={store}
-        onBack={vi.fn()}
         onDismissGlobalError={onDismissGlobalError}
       />,
     );

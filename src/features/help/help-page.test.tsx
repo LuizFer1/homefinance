@@ -135,7 +135,7 @@ describe("HelpPage", () => {
     pendingHelp.value = "budgets-set";
     render(<HelpPage onBack={() => {}} onOpenTarget={onOpenTarget} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Abrir Orçamento por categoria/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Abrir Limites/ }));
 
     expect(onOpenTarget).toHaveBeenCalledWith("budget");
   });
@@ -244,10 +244,69 @@ describe("HelpPage", () => {
     });
   });
 
+  describe("rodapé (Atualização)", () => {
+    const footer = <p>Linha da versão</p>;
+    const buscar = (value: string) =>
+      fireEvent.input(screen.getByLabelText("Buscar na ajuda"), { target: { value } });
+    /** O rodapé vem antes do bloco de resultados na ordem do documento. */
+    const antesDosResultados = () =>
+      Boolean(
+        screen
+          .getByText("Linha da versão")
+          .compareDocumentPosition(screen.getByRole("region", { name: "Resultados da busca" })) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+
+    it("fecha a lista, depois do último tema, e some dentro do artigo", () => {
+      const { container } = render(<HelpPage onBack={() => {}} footer={footer} />);
+      const last = [...container.querySelectorAll("[id^='ajuda-topico-']")].at(-1) as Element;
+      expect(
+        last.compareDocumentPosition(screen.getByText("Linha da versão")) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: /Onde ficam meus dados/ }));
+      expect(screen.queryByText("Linha da versão")).toBeNull();
+    });
+
+    it.each([
+      "atualização",
+      "Atualizar",
+      "versão",
+      "versao nova",
+      "atualizar o app",
+      "qual a versão",
+      "atual",
+    ])(
+      "buscar %s mostra o rodapé uma vez, antes dos resultados, sem dizer que não há nada",
+      (query) => {
+        render(<HelpPage onBack={() => {}} footer={footer} />);
+        buscar(query);
+        expect(screen.getAllByText("Linha da versão")).toHaveLength(1);
+        expect(antesDosResultados()).toBe(true);
+        expect(screen.queryByText(/Nada sobre/)).toBeNull();
+      },
+    );
+
+    it.each(["atualizar fatura", "reserva", "zzzxyz"])(
+      "buscar %s deixa o rodapé no fim",
+      (query) => {
+        render(<HelpPage onBack={() => {}} footer={footer} />);
+        buscar(query);
+        expect(antesDosResultados()).toBe(false);
+      },
+    );
+
+    it("sem rodapé, buscar atualização segue dizendo que não achou", () => {
+      render(<HelpPage onBack={() => {}} />);
+      buscar("atualização");
+      expect(screen.getByText(/Nada sobre/)).toBeTruthy();
+    });
+  });
+
   it("o voltar chama onBack", () => {
     const onBack = vi.fn();
     render(<HelpPage onBack={onBack} />);
-    fireEvent.click(screen.getByRole("button", { name: "Voltar para configurações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     expect(onBack).toHaveBeenCalled();
   });
 });

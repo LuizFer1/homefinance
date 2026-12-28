@@ -1,4 +1,5 @@
 import { goalMarkerAt, METER_SEGMENTS, meterFractions } from "../../domain/reserves/goals";
+import { GrowFill } from "../ui/grow-fill";
 
 export interface MonthsMeterProps {
   /** Meses cobertos agora (já sem a parte removida). */
@@ -16,16 +17,13 @@ const pct = (fraction: number) => `${Math.round(fraction * 100)}%`;
  * Oito segmentos, um por mês de cobertura. Decorativo: o texto de cobertura (ex.: "3,9 meses")
  * ao lado (ou o `role="img"` do cartão) é o que o leitor de tela lê, então a grade inteira sai da árvore.
  */
-export function MonthsMeter({
-  months,
-  removedMonths = 0,
-  height,
-  dashed = false,
-}: MonthsMeterProps) {
+export function MonthsMeter({ months, removedMonths, height, dashed = false }: MonthsMeterProps) {
+  // Com `removedMonths` é a simulação da retirada, que muda a cada tecla: aí nada cresce.
+  const live = removedMonths === undefined;
   const kept = meterFractions(months);
   // O removido de cada segmento é a diferença entre cobrir (meses + removido) e cobrir
   // meses; calcular por segmento evita a parte removida vazar para o vizinho.
-  const total = meterFractions(months + removedMonths);
+  const total = meterFractions(months + (removedMonths ?? 0));
 
   return (
     <div class={`grid grid-cols-8 ${dashed ? "gap-1.5" : "gap-[3px]"}`} aria-hidden="true">
@@ -44,11 +42,13 @@ export function MonthsMeter({
           >
             {dashed ? null : (
               <>
-                <span
-                  data-fill
-                  class="absolute inset-y-0 left-0 bg-accent"
-                  style={{ width: pct(fraction) }}
-                />
+                <span data-fill class="absolute inset-0">
+                  <GrowFill
+                    share={Math.round(fraction * 100) / 100}
+                    class="rounded-none bg-accent"
+                    live={live}
+                  />
+                </span>
                 {removed > 0 ? (
                   <span
                     data-removed
