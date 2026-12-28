@@ -81,6 +81,7 @@ describe("searchHelp", () => {
   it("a palavra do assunto traz primeiro o artigo que o explica", () => {
     expect(ids("exportar")[0]).toBe("privacy-export");
     expect(ids("importar")[0]).toBe("import-how");
+    expect(ids("apagar").slice(0, 4)).toContain("privacy-reset");
     expect(ids("perfil")).toContain("start-tabs");
     // O plural digitado acha a pergunta no singular.
     const bill = buildHelpEntries().find((entry) => entry.id === ids("faturas")[0]);

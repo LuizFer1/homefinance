@@ -774,7 +774,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     ],
   },
   "privacy-reset": {
-    question: "Como apago tudo?",
+    question: "Como apagar tudo?",
     link: { label: "Abrir Ajustes", target: "config" },
     answer: [
       "Em **Ajustes** (sua foto, no alto do Início), abra **Backup e dados** e toque em **Apagar tudo deste aparelho**, a última linha. Apaga tudo sem desfazer e pede confirmação. Para guardar uma cópia, use antes **Exportar uma cópia**, na mesma lista. O que você já enviou ao hub continua lá.",
