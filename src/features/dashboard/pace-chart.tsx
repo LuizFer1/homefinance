@@ -96,7 +96,7 @@ export function PaceChart({
   const ticks = [1, 10, 20].filter((day) => !showToday || Math.abs(day - pace.cutoff) > 3);
 
   return (
-    <figure class="mt-4">
+    <figure class="mt-6">
       <div class="relative">
         <svg
           viewBox={`0 0 ${W} ${H}`}

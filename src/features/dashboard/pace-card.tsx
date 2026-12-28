@@ -111,7 +111,8 @@ export function PaceCard({
             <span data-testid="pace-previous-spent">{brl(previous.previous.expenseMinor)}</span>
           </Legend>
         )}
-        {forecastMinor !== null && (
+        {/* No último dia não sobra trecho a prever: o gráfico não desenha a linha, nem a legenda. */}
+        {forecastMinor !== null && pace.cutoff < pace.current.length && (
           // Sem valor aqui: ele já está no fim da linha tracejada, no próprio gráfico.
           <Legend line="border-t-2 border-dashed border-accent" label="Previsão" />
         )}

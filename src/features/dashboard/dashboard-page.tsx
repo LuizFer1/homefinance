@@ -123,7 +123,7 @@ function EmptyDashboard({ month, onGoHome }: { month: string; onGoHome?: () => v
         vai o dinheiro.
       </p>
       {onGoHome !== undefined && (
-        <Button class="mt-6" variant="small" icon="arrow-right" onClick={onGoHome}>
+        <Button class="mt-6 min-h-11" variant="small" icon="arrow-right" onClick={onGoHome}>
           Ir para Início
         </Button>
       )}
@@ -359,7 +359,7 @@ export function DashboardPage({
                 >
                   {categories.length > shown.length
                     ? `Ver as ${categories.length} categorias`
-                    : "Ver fixos e variáveis"}
+                    : "Ver gastos fixos e variáveis"}
                   <Icon name="caret-right" size={16} class="shrink-0" />
                 </button>
               </>
@@ -394,7 +394,10 @@ export function DashboardPage({
       />
       <ListSheet
         open={sheet === "categories"}
-        title="Todas as categorias"
+        // Com a lista toda já na tela, "Todas as categorias" prometeria algo novo que não há.
+        title={
+          categories.length > shown.length ? "Todas as categorias" : "Gastos fixos e variáveis"
+        }
         note={`${title} · ${brl(comparison.current.expenseMinor)} em ${categories.length} ${
           categories.length === 1 ? "categoria" : "categorias"
         }`}

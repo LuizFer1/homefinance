@@ -736,6 +736,13 @@ describe("DashboardPage", () => {
       expect(screen.getByText("Previsão")).toBeDefined();
     });
 
+    it("no último dia do mês não há linha de previsão nem legenda dela", () => {
+      renderGrafite("2026-11-30");
+      expect(screen.getByTestId("pace-spent")).toBeDefined();
+      expect(screen.queryByTestId("pace-forecast")).toBeNull();
+      expect(screen.queryByText("Previsão")).toBeNull();
+    });
+
     it("até o dia 5 não há previsão: fica o ritmo", () => {
       renderGrafite("2026-11-05");
       expect(screen.queryByRole("button", { name: /^Previsão do mês/ })).toBeNull();
@@ -759,7 +766,7 @@ describe("DashboardPage", () => {
       expect(screen.getByTestId("category-row-CAT-COMPRAS").textContent).toContain(
         "↑ 38% do normal",
       );
-      tap(/^Ver (as \d+ categorias|fixos e variáveis)$/);
+      tap(/^Ver (as \d+ categorias|gastos fixos e variáveis)$/);
       expect(screen.getByTestId("fixed-variable").textContent).toMatch(
         /^R\$\s876 fixos · R\$\s2\.237 variáveis$/u,
       );
@@ -853,7 +860,7 @@ describe("DashboardPage", () => {
     expect(screen.queryByText("75%")).toBeNull();
     // Duas linhas cabem inteiras: o link fala do que só existe no sheet.
     expect(screen.queryByRole("button", { name: /Ver as/ })).toBeNull();
-    tap("Ver fixos e variáveis");
+    tap("Ver gastos fixos e variáveis");
     expect(screen.getByTestId("fixed-variable").textContent).toMatch(
       /^R\$\s0 fixos · R\$\s100 variáveis$/u,
     );
