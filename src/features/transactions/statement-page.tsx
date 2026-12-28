@@ -148,10 +148,13 @@ export function StatementPage({
     setPages(1);
   }
 
-  /** A fileira ficou sem filtro ("Limpar" ou o × do último): volta a valer só o mês. */
+  /**
+   * Tirou o último filtro e não há busca: volta a valer só o mês. Com busca ainda ativa continua
+   * em todos, senão quem tira um filtro para achar mais acharia menos.
+   */
   function changeRow(next: TransactionFilters) {
     const onRow = (value: TransactionFilters) => hasFilters({ ...value, query: "" });
-    if (onRow(filters) && !onRow(next)) setEverywhere(false);
+    if (onRow(filters) && !hasFilters(next)) setEverywhere(false);
     changeFilters(next);
   }
 
@@ -261,7 +264,7 @@ export function StatementPage({
               onClick={(event) => {
                 // O botão some com o texto: sem devolver o foco, o teclado fecharia no meio da busca.
                 event.currentTarget.parentElement?.querySelector("input")?.focus();
-                setEverywhere(false);
+                if (!hasFilters({ ...filters, query: "" })) setEverywhere(false);
                 changeFilters({ ...filters, query: "" });
               }}
               class="hf-press absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-full text-muted"

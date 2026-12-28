@@ -269,6 +269,27 @@ describe("filtros", () => {
     expect(rows()).toHaveLength(3);
   });
 
+  it("tirar o filtro com busca ativa, ou a busca com filtro ativo, segue em todos os meses", () => {
+    setup();
+    const pickType = (name: string) => {
+      tap("Tipo");
+      const group = screen.getByRole("group", { name: "Tipo" });
+      fireEvent.click(within(group).getByRole("button", { name }));
+    };
+    search("dentista");
+    tap("Buscar em todos os meses (1)");
+    pickType("Receitas");
+    expect(rows()).toEqual([]);
+    tap("Limpar");
+    expect(rows()).toEqual(["Dentista"]);
+
+    pickType("Despesas");
+    tap("Apagar busca");
+    expect(rows()).toHaveLength(4);
+    tap("Limpar");
+    expect(rows()).toHaveLength(3);
+  });
+
   it("sem resultado, limpar os filtros devolve o foco à fileira", () => {
     setup(DEFAULT.slice(2, 4));
     tap("Categoria");
