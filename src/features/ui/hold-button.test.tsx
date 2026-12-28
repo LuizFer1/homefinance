@@ -45,6 +45,56 @@ describe("HoldToDelete", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("soltar o dedo depois de excluir não aciona o que estava embaixo; o toque seguinte, sim", () => {
+    const below = vi.fn();
+    const { rerender } = render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
+    fireEvent.pointerDown(button());
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS);
+    });
+    rerender(
+      <button type="button" onClick={below}>
+        Embaixo
+      </button>,
+    );
+    const target = screen.getByRole("button", { name: "Embaixo" });
+    fireEvent.pointerUp(target);
+    fireEvent.click(target);
+    expect(below).not.toHaveBeenCalled();
+    fireEvent.click(target);
+    expect(below).toHaveBeenCalledOnce();
+  });
+
+  it("sem o pointerup, ou sem clique depois dele, nenhum toque seguinte se perde", () => {
+    const below = vi.fn();
+    const confirmar = () => {
+      const { unmount } = render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
+      fireEvent.pointerDown(button());
+      act(() => {
+        vi.advanceTimersByTime(HOLD_MS);
+      });
+      unmount();
+    };
+    render(
+      <button type="button" onClick={below}>
+        Embaixo
+      </button>,
+    );
+    const target = screen.getByRole("button", { name: "Embaixo" });
+
+    confirmar();
+    fireEvent.click(target);
+    expect(below).toHaveBeenCalledTimes(1);
+
+    confirmar();
+    fireEvent.pointerUp(target);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    fireEvent.click(target);
+    expect(below).toHaveBeenCalledTimes(2);
+  });
+
   it("arrastar o dedo para fora é desistir de propósito: sem aviso", () => {
     render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
 

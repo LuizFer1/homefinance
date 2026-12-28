@@ -18,6 +18,36 @@ function releaseCapture(target: HTMLElement, pointerId: number) {
   if (target.hasPointerCapture?.(pointerId)) target.releasePointerCapture(pointerId);
 }
 
+/** O clique chega logo depois do `pointerup`; no toque, numa tarefa à parte. */
+const RELEASE_CLICK_MS = 100;
+
+/**
+ * O sheet fecha com o dedo ainda na tela, e o toque termina no que estava embaixo da lixeira: no
+ * Início abria "De onde vem este valor"; no Extrato, a edição de outro lançamento. Engole só esse
+ * clique.
+ *
+ * Só arma no `pointerup`: armado desde já, um `pointerup` que nunca chegasse deixaria o app
+ * inteiro sem responder a toque.
+ */
+function swallowRelease() {
+  const swallow = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    window.removeEventListener("click", swallow, true);
+  };
+  const end = (event: Event) => {
+    for (const type of ["pointerup", "pointercancel", "pointerdown"]) {
+      window.removeEventListener(type, end, true);
+    }
+    if (event.type !== "pointerup") return;
+    window.addEventListener("click", swallow, true);
+    window.setTimeout(() => window.removeEventListener("click", swallow, true), RELEASE_CLICK_MS);
+  };
+  for (const type of ["pointerup", "pointercancel", "pointerdown"]) {
+    window.addEventListener(type, end, true);
+  }
+}
+
 export interface HoldToDeleteProps {
   /** "Excluir Mercado" — a instrução de segurar é anexada ao nome acessível. */
   label: string;
@@ -70,7 +100,7 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
     }, HINT_MS);
   }
 
-  function start() {
+  function start(byPointer: boolean) {
     // O teclado repete `keydown` enquanto a tecla desce; sem a guarda, cada
     // repetição reiniciaria o cronômetro e segurar nunca chegaria ao fim.
     if (timer.current !== null) return;
@@ -79,6 +109,7 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
     timer.current = window.setTimeout(() => {
       timer.current = null;
       setHolding(false);
+      if (byPointer) swallowRelease();
       onConfirm();
     }, HOLD_MS);
   }
@@ -103,7 +134,7 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
         data-holding={holding ? "true" : undefined}
         onPointerDown={(event) => {
           releaseCapture(event.currentTarget, event.pointerId);
-          start();
+          start(true);
         }}
         onPointerUp={() => cancel(true)}
         onPointerLeave={() => cancel()}
@@ -113,7 +144,7 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
           if (event.key !== "Enter" && event.key !== " ") return;
           // Sem isto o Espaço rola a página enquanto o usuário segura o botão.
           event.preventDefault();
-          start();
+          start(false);
         }}
         onKeyUp={() => cancel(true)}
         class="hf-hold hf-press grid size-11 shrink-0 select-none place-items-center rounded-lg
