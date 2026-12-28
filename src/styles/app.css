@@ -138,6 +138,8 @@
    * (surface) e 4,60 (surface-2). O #d0564a ficava abaixo de 4,5 nos cartoes.
    */
   --color-expense-fg: #b5473c;
+  /* Texto sobre o preenchimento cheio de `expense`: `fg` (#202020) dava 3,97:1; este, 4,5:1. */
+  --color-on-expense: #131313;
 
   /*
    * Paleta de categoria e da pessoa: 12 tokens de nome fixo, gravados na linha.
@@ -240,6 +242,7 @@
   --color-income-fg: #8fd3a8;
   --color-expense: #e8806f;
   --color-expense-fg: #e8806f;
+  --color-on-expense: #131313;
   --color-tag-slate: #b2b6ca;
   --color-tag-rose: oklch(0.76 0.11 10);
   --color-tag-red: oklch(0.76 0.11 32);
@@ -316,6 +319,7 @@
     --color-income-fg: #8fd3a8;
     --color-expense: #e8806f;
     --color-expense-fg: #e8806f;
+    --color-on-expense: #131313;
     --color-tag-slate: #b2b6ca;
     --color-tag-rose: oklch(0.76 0.11 10);
     --color-tag-red: oklch(0.76 0.11 32);

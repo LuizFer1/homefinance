@@ -1213,11 +1213,13 @@ describe("DashboardPage", () => {
 
       const past = screen.getByTestId("heat-day-6"); // passado, sem saída
       const future = screen.getByTestId("heat-day-20");
-      expect(past.className).toContain("bg-surface-2");
+      const pastTile = screen.getByTestId("heat-tile-6");
+      const futureTile = screen.getByTestId("heat-tile-20");
+      expect(pastTile.className).toContain("bg-surface-2");
       expect(past.getAttribute("data-future")).toBeNull();
       expect(future.getAttribute("data-future")).toBe("true");
-      expect(future.className).not.toContain("bg-surface-2");
-      expect(future.className).toContain("inset_0_0_0_1px");
+      expect(futureTile.className).not.toContain("bg-surface-2");
+      expect(futureTile.className).toContain("inset_0_0_0_1px");
       // Hoje não é futuro.
       expect(screen.getByTestId("heat-day-10").getAttribute("data-future")).toBeNull();
       expect(future.getAttribute("aria-label")).toBe("Dia 20: ainda não chegou");
@@ -1236,6 +1238,28 @@ describe("DashboardPage", () => {
       const cell = screen.getByTestId("heat-day-3");
       expect(cell.textContent).toBe("3");
       expect(cell.getAttribute("aria-label")).toMatch(/^Dia 3: saída de R\$\s300,00$/u);
+    });
+
+    it("o vão entre os dias mora dentro do botão: sete alvos de 44px cabem em 360px", () => {
+      render(<DashboardPage items={month} state={stateWith()} today={TODAY} />);
+      tap("Saídas por dia");
+
+      const cell = screen.getByTestId("heat-day-3");
+      expect(cell.className).toContain("p-[3px]");
+      expect(cell.parentElement?.className).not.toContain("gap-");
+      expect(screen.getByTestId("heat-tile-3").className).toContain("text-on-expense");
+    });
+
+    it("valor de sete dígitos encolhe para caber no quadro", () => {
+      const caro = month.map((row) =>
+        row.id === "b" ? { ...row, amountMinor: 100_000_000 } : row,
+      );
+      render(<DashboardPage items={caro} state={stateWith()} today={TODAY} />);
+      tap("Saídas por dia");
+
+      const peak = screen.getByTestId("heat-peak");
+      expect(Number.parseFloat(peak.style.fontSize)).toBeLessThan(16);
+      expect(peak.textContent).toContain("1.000.");
     });
 
     it("tocar no dia fecha o calendario e lista os lancamentos dele", () => {
