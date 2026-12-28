@@ -23,7 +23,7 @@ afterEach(() => {
   hideValues.value = false;
 });
 
-function open(parts: Parameters<typeof world>[0] = {}, today = TODAY) {
+function open(parts: Parameters<typeof world>[0] = {}, today = TODAY, business = false) {
   const state = world(parts);
   const calls = {
     onOpenInvoices: vi.fn(),
@@ -32,7 +32,7 @@ function open(parts: Parameters<typeof world>[0] = {}, today = TODAY) {
     onEdit: vi.fn(),
   };
   const items = listTransactions(state);
-  render(<BillsView state={state} items={items} today={today} {...calls} />);
+  render(<BillsView state={state} items={items} today={today} business={business} {...calls} />);
   return calls;
 }
 
@@ -65,6 +65,14 @@ describe("Livre em", () => {
     cleanup();
     open();
     expect(screen.queryByText(/em janeiro/)).toBeNull();
+  });
+
+  it("na conta comercial o convite fala em receita, e não em salário", () => {
+    const { onRegisterIncome } = open({ recurrences: [rent] }, TODAY, true);
+    expect(screen.queryByText(/salário/i)).toBeNull();
+    expect(screen.getByText(/Cadastre uma receita recorrente/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar receita" }));
+    expect(onRegisterIncome).toHaveBeenCalledOnce();
   });
 });
 

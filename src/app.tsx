@@ -952,6 +952,7 @@ function AppContent({
                 state={state}
                 items={items}
                 today={today}
+                business={activeBook === "business"}
                 onOpenInvoices={openInvoices}
                 onAddCard={() => openSection("paymentMethod")}
                 onRegisterIncome={() => {

@@ -24,6 +24,8 @@ export interface BillsViewProps {
   /** Já filtrados por `listTransactions`. */
   items: Transaction[];
   today: string;
+  /** Conta comercial: só muda o texto do convite para cadastrar a receita. */
+  business?: boolean;
   /** Faturas naquele cartão e mês; `null` abre a página sem escolher (cartão por completar). */
   onOpenInvoices: (cardId: string | null, month?: string) => void;
   onAddCard: () => void;
@@ -130,6 +132,7 @@ export function BillsView({
   state,
   items,
   today,
+  business,
   onOpenInvoices,
   onAddCard,
   onRegisterIncome,
@@ -176,7 +179,7 @@ export function BillsView({
         <section>
           {/* O card tem título de nível 3; sem este, ele pularia direto do título da página. */}
           <h2 class="sr-only">Mês que vem</h2>
-          <FreeMoneyCard free={free} onRegisterIncome={onRegisterIncome} />
+          <FreeMoneyCard free={free} business={business} onRegisterIncome={onRegisterIncome} />
         </section>
       )}
 
