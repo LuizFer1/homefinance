@@ -78,6 +78,8 @@ const isTab = (place: Place) => TAB_IDS.some((id) => id === place.screen);
 
 /** Ir para uma aba, pela barra, pelo arraste ou por um atalho: esquece o caminho de volta. */
 export function goToTab(nav: Nav, tab: TabId): Nav {
+  // Tocar na aba já aberta não muda nada na tela: não pode, calado, esquecer o mês escolhido nela.
+  if (nav.place.screen === tab) return nav;
   // Os Ajustes não têm lugar na barra: o lado se mede da aba onde foram abertos.
   const from = markedTab(nav.place) ?? markedTab(nav.trail[0] ?? HOME.place) ?? "inicio";
   const step = TAB_IDS.indexOf(tab) - TAB_IDS.indexOf(from);

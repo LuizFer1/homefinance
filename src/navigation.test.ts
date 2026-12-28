@@ -75,6 +75,7 @@ describe("navegação", () => {
     expect(leaveBook(openPlace(summary, CONFIG), "business").trail.at(-1)).toEqual({
       screen: "dashboard",
     });
+    expect(goBack(openPlace(goToTab(summary, "dashboard"), NEGOCIO)).place).toEqual(july);
     // Um aviso atrasado da tela que já saiu não troca a que está aberta.
     expect(remember(business, july)).toBe(business);
   });
