@@ -157,8 +157,8 @@ export function useSwipeNav<T extends string>({
       // contrário ao da entrada.
       bind.style = { transition: "none" };
     } else {
-      // No estilo, e não só na classe `hf-swipe` do `<main>`: a superfície dos assistentes não
-      // tem a classe, e o formulário recusado saltaria de volta num quadro.
+      // No estilo, e não na classe `hf-swipe` do `<main>`: a superfície dos assistentes não tem a
+      // classe, e o formulário recusado saltaria de volta num quadro.
       bind.style = { transition: "transform 200ms var(--ease-out-soft)" };
     }
   }
