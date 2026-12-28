@@ -63,6 +63,15 @@ describe("InvoicesPage", () => {
     expect(screen.queryByText("Mercado")).toBeNull();
   });
 
+  it("abre no cartão pedido; id desconhecido cai no primeiro", () => {
+    const state = world({ methods: [nu, card("roxo", { name: "Roxo" })] });
+    render(<InvoicesPage state={state} today="2026-10-10" onBack={vi.fn()} initialCardId="roxo" />);
+    expect(screen.getByRole("radio", { name: "Roxo" })).toHaveProperty("checked", true);
+    cleanup();
+    render(<InvoicesPage state={state} today="2026-10-10" onBack={vi.fn()} initialCardId="x" />);
+    expect(screen.getByRole("radio", { name: "Nubank" })).toHaveProperty("checked", true);
+  });
+
   it("sem cartão completo, explica e leva ao cadastro", () => {
     const onOpenPayments = vi.fn();
     montar(world({ methods: [] }), { onOpenPayments });

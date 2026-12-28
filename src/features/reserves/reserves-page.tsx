@@ -39,6 +39,8 @@ export interface ReservesPageProps {
   onCreateEmergency: (multiple: EmergencyMultiple, essentialOverrideMinor: number | null) => void;
   /** Conta comercial ativa: o estado vazio fala do negócio, não da casa. */
   business?: boolean;
+  /** Dentro de Planejar, que já tem título e "Ocultar valores": sai só o cabeçalho próprio. */
+  embedded?: boolean;
 }
 
 interface RowProps {
@@ -263,6 +265,7 @@ export function ReservesPage({
   onEdit,
   onCreateEmergency,
   business = false,
+  embedded = false,
 }: ReservesPageProps) {
   const emergency = emergencyOf(state);
   // `listReserves` traz a emergência na frente; as caixinhas são o resto.
@@ -282,7 +285,7 @@ export function ReservesPage({
 
   return (
     <>
-      <PageHeader title="Reservas" action={<PrivacyToggle />} />
+      {!embedded && <PageHeader title="Reservas" action={<PrivacyToggle />} />}
 
       {isEmpty ? (
         <EmptyState

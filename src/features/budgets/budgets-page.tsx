@@ -24,7 +24,10 @@ export interface BudgetsPageProps {
   items: Transaction[];
   today: string;
   store: BudgetsStore;
-  onBack: () => void;
+  /** Volta da sub-tela. Embutida em Planejar não há para onde voltar. */
+  onBack?: () => void;
+  /** Dentro de Planejar, que já tem título: sai só o cabeçalho próprio. */
+  embedded?: boolean;
   /** Limpa o erro global quando o editor do limite já mostra o motivo. */
   onDismissGlobalError?: () => void;
 }
@@ -291,6 +294,7 @@ export function BudgetsPage({
   today,
   store,
   onBack,
+  embedded = false,
   onDismissGlobalError,
 }: BudgetsPageProps) {
   const current = monthOf(today);
@@ -373,27 +377,29 @@ export function BudgetsPage({
   }
 
   return (
-    <section ref={page} aria-label="Orçamento">
-      <PageHeader
-        title="Orçamento"
-        subtitle="Limite por categoria · vale todo mês"
-        onBack={onBack}
-        action={
-          canDefine && (
-            <button
-              type="button"
-              aria-label="Novo limite"
-              onClick={goToWithoutLimit}
-              class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
-                text-fg shadow-[var(--hf-card-ring)]"
-            >
-              <Icon name="plus" size={20} />
-            </button>
-          )
-        }
-      />
+    <section ref={page} aria-label={embedded ? "Limites do mês" : "Orçamento"}>
+      {!embedded && (
+        <PageHeader
+          title="Orçamento"
+          subtitle="Limite por categoria · vale todo mês"
+          onBack={onBack}
+          action={
+            canDefine && (
+              <button
+                type="button"
+                aria-label="Novo limite"
+                onClick={goToWithoutLimit}
+                class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
+                  text-fg shadow-[var(--hf-card-ring)]"
+              >
+                <Icon name="plus" size={20} />
+              </button>
+            )
+          }
+        />
+      )}
 
-      <div class="mt-2 flex flex-col gap-3">
+      <div class={`${embedded ? "mt-4" : "mt-2"} flex flex-col gap-3`}>
         <div class="flex">
           <MonthPicker month={month} current={current} onChange={setMonth} />
         </div>

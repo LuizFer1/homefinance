@@ -29,6 +29,8 @@ import type { CardsStore } from "./store";
 export interface InvoicesPageProps {
   state: AppState;
   today: string;
+  /** Cartão que a página abre (o tocado em Planejar). Sem ele, ou desconhecido, o primeiro. */
+  initialCardId?: string | null;
   onBack: () => void;
   /** Abre o ajuste dos cartões por completar. Sem ele, o aviso não tem ação. */
   onFixCards?: () => void;
@@ -162,6 +164,7 @@ function PurchaseRow({
 export function InvoicesPage({
   state,
   today,
+  initialCardId = null,
   onBack,
   onFixCards,
   onOpenPayments,
@@ -175,7 +178,7 @@ export function InvoicesPage({
     (sum, group) => sum + group.transactions.length,
     0,
   );
-  const [cardId, setCardId] = useState<string | null>(null);
+  const [cardId, setCardId] = useState<string | null>(initialCardId);
   // Por cartão: trocar de aba e voltar reabre a fatura que se olhava.
   const [months, setMonths] = useState<Readonly<Record<string, string>>>({});
 
