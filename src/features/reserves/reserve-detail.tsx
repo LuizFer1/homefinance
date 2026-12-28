@@ -17,6 +17,7 @@ import { formatMonths, monthsCovered, projectedCompletion } from "../../domain/r
 import { Icon } from "../icons/icon";
 import { MiniAvatar } from "../profile/avatar-view";
 import { Button } from "../ui/button";
+import { GrowFill } from "../ui/grow-fill";
 import { brl, compactBRL, Money, signedBRL, wholeBRL } from "../ui/money";
 import { IconTile } from "../ui/tile";
 import { BackLink } from "./back-link";
@@ -340,9 +341,9 @@ export function ReserveDetail({
             aria-label={`${barPercent}% da meta`}
             class="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-surface-2"
           >
-            <div
-              class={`h-full rounded-full ${barPercent >= 100 ? "bg-income" : "bg-accent"}`}
-              style={{ width: `${barPercent}%` }}
+            <GrowFill
+              share={barPercent / 100}
+              class={barPercent >= 100 ? "bg-income" : "bg-accent"}
             />
           </div>
         )}
