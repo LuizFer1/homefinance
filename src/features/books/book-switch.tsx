@@ -12,7 +12,7 @@ export interface BookSwitchButtonProps {
 }
 
 /**
- * Chip de conta do cabeçalho da Home: "Casa · Pessoal" ou "<negócio> · Comercial".
+ * Chip de conta do cabeçalho do Início: "Casa" ou o nome do negócio.
  *
  * Mostra a conta atual (como na prancha) e o toque abre o sheet "Trocar de conta", onde a
  * conta ativa leva o check: quem trocou sem querer acha o caminho de volta no mesmo lugar.
