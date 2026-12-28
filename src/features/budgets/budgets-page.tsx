@@ -13,6 +13,7 @@ import { GrowFill } from "../ui/grow-fill";
 import { brl, Money } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
+import { ScreenEnter } from "../ui/screen-enter";
 import { IconTile } from "../ui/tile";
 import { useHoldPlace } from "../ui/use-hold-place";
 import { LimitEditor } from "./limit-editor";
@@ -298,7 +299,12 @@ export function BudgetsPage({
   onDismissGlobalError,
 }: BudgetsPageProps) {
   const current = monthOf(today);
-  const [month, setMonth] = useState(current);
+  // Mês e lado numa atualização só: separados, o conteúdo entraria uma vez pelo lado antigo.
+  const [view, setView] = useState<{ month: string; dir: "next" | "back" }>({
+    month: current,
+    dir: "next",
+  });
+  const { month } = view;
   const [open, setOpen] = useState<OpenRow | null>(null);
   const openNow = useRef(open);
   openNow.current = open;
@@ -332,6 +338,13 @@ export function BudgetsPage({
     (opener ?? row?.querySelector("button"))?.focus({ preventScroll: true });
     row?.scrollIntoView?.({ block: "nearest" });
   }, [landing]);
+
+  function changeMonth(next: string) {
+    setView({ month: next, dir: next > month ? "next" : "back" });
+    // O conteúdo remonta por mês: aberto, o editor perderia o que foi digitado e puxaria o foco
+    // da seta. O foco fica nela, por isso não há `landing` aqui.
+    if (open !== null && open.with !== "items") setOpen(null);
+  }
 
   function toggle(next: OpenRow, button: HTMLElement) {
     // A linha aberta acima recolhe: sem segurar, a tocada subiria sob o dedo.
@@ -399,11 +412,13 @@ export function BudgetsPage({
         />
       )}
 
-      <div class={`${embedded ? "mt-4" : "mt-2"} flex flex-col gap-3`}>
-        <div class="flex">
-          <MonthPicker month={month} current={current} onChange={setMonth} />
-        </div>
+      <div class={embedded ? "mt-4" : "mt-3"}>
+        <MonthPicker month={month} current={current} onChange={changeMonth} />
+        {/* Com o cabeçalho, quem diz é o subtítulo dele. */}
+        {embedded && <p class="text-center text-[13px] text-muted">O limite vale todo mês</p>}
+      </div>
 
+      <ScreenEnter id={month} dir={view.dir} class="mt-3 flex flex-col gap-3">
         {empty && (
           <section aria-label="Sem limites" class="mt-4">
             <h2 class="text-xl font-bold tracking-[-0.01em]">Defina quanto gastar por categoria</h2>
@@ -432,8 +447,6 @@ export function BudgetsPage({
             >
               {/* Acima de 100% a barra cheia muda para a cor de aviso, como a de cada limite. */}
               <GrowFill
-                // Trocar de mês mostra outro resumo, e não uma mudança neste.
-                key={month}
                 testId="summary-fill"
                 share={Math.min(100, usedPercent) / 100}
                 class={spent > limit ? "bg-warning" : "bg-accent"}
@@ -511,7 +524,7 @@ export function BudgetsPage({
             </ul>
           </section>
         )}
-      </div>
+      </ScreenEnter>
     </section>
   );
 }

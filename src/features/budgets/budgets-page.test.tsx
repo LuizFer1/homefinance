@@ -326,6 +326,33 @@ describe("BudgetsPage", () => {
     );
   });
 
+  it("trocar de mês: o conteúdo entra pelo lado, o seletor fica, e o editor fecha", () => {
+    open();
+    const tela = () => document.querySelector(".hf-screen");
+    expect(tela()?.getAttribute("data-dir")).toBeNull();
+    abrir("Editar limite de Alimentação");
+    const seta = screen.getByRole("button", { name: "Mês anterior" });
+    expect(tela()?.contains(seta)).toBe(false);
+    seta.focus();
+    fireEvent.click(seta);
+    expect(tela()?.getAttribute("data-dir")).toBe("back");
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+    // O foco segue na seta: quem anda pelo teclado continua de onde estava.
+    expect(document.activeElement).toBe(seta);
+    fireEvent.click(screen.getByRole("button", { name: "Próximo mês" }));
+    expect(tela()?.getAttribute("data-dir")).toBe("next");
+    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
+  });
+
+  it("embutido, sem o cabeçalho, ainda diz que o limite vale todo mês", () => {
+    const store = { set: vi.fn(), remove: vi.fn() };
+    render(<BudgetsPage embedded state={state} items={items} today="2026-09-20" store={store} />);
+    expect(screen.getByText("O limite vale todo mês")).toBeDefined();
+    cleanup();
+    open();
+    expect(screen.queryByText("O limite vale todo mês")).toBeNull();
+  });
+
   it("o + leva o foco à primeira linha sem limite, e some quando todas têm", () => {
     open();
     abrir("Novo limite");
