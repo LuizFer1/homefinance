@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/preact";
+import { useState } from "preact/hooks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MoneyKeypad } from "./money-keypad";
 
@@ -63,6 +64,56 @@ describe("MoneyKeypad", () => {
         expect(key.dataset.pressed).toBeUndefined();
       }
     }
+  });
+
+  const key = (name: string) => screen.getByRole("button", { name });
+  /** Teclado ligado a um valor de verdade, como no formulário. */
+  function live() {
+    function Form() {
+      const [digits, setDigits] = useState("");
+      return (
+        <>
+          <output>{digits}</output>
+          <MoneyKeypad digits={digits} onDigits={setDigits} />
+        </>
+      );
+    }
+    render(<Form />);
+    return () => screen.getByRole("status").textContent;
+  }
+
+  it("dois dedos sobrepostos digitam os dois números, sem esperar o click", async () => {
+    const digits = live();
+    act(() => {
+      fireEvent.pointerDown(key("1"), { pointerId: 1 });
+      fireEvent.pointerDown(key("6"), { pointerId: 2 });
+      fireEvent.pointerUp(key("1"), { pointerId: 1 });
+      fireEvent.pointerUp(key("6"), { pointerId: 2 });
+    });
+    expect(digits()).toBe("16");
+  });
+
+  it("o click do mesmo toque não conta de novo; o do teclado físico conta", () => {
+    const digits = live();
+    fireEvent.pointerDown(key("5"));
+    fireEvent.pointerUp(key("5"));
+    fireEvent.click(key("5"));
+    expect(digits()).toBe("5");
+    fireEvent.click(key("5"));
+    expect(digits()).toBe("55");
+  });
+
+  it("toque que virou rolagem, saiu da tecla ou é do botão direito não digita", () => {
+    const digits = live();
+    fireEvent.pointerDown(key("5"));
+    fireEvent.pointerCancel(key("5"));
+    fireEvent.pointerUp(key("5"));
+    // O dedo escorregou e subiu fora: o evento ainda chega na tecla onde ele desceu.
+    fireEvent.pointerDown(key("5"));
+    fireEvent.pointerUp(key("5"), { clientX: 900, clientY: 900 });
+    fireEvent.pointerDown(key("5"), { button: 2 });
+    fireEvent.pointerUp(key("5"), { button: 2 });
+    expect(digits()).toBe("");
   });
 
   it("vibra só quando o valor muda", () => {

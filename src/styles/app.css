@@ -472,7 +472,8 @@
    */
   .hf-key {
     background-color: var(--color-surface-2);
-    touch-action: manipulation;
+    /* Rola a folha, mas nao da zoom: dois dedos digitando juntos nao podem virar pinca. */
+    touch-action: pan-y;
     transition:
       background-color 240ms ease,
       transform 160ms var(--ease-out-soft);
