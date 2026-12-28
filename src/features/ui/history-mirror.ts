@@ -6,14 +6,14 @@
  * foi: desceu é um voltar, subiu é um avançar, sem marca é um link que acabou de chegar.
  */
 
-export interface MirrorHistory {
+interface MirrorHistory {
   readonly state: unknown;
   pushState: (data: unknown, unused: string) => void;
   replaceState: (data: unknown, unused: string) => void;
   go: (delta: number) => void;
 }
 
-export interface MirrorDeps {
+interface MirrorDeps {
   history: MirrorHistory;
   /** Profundidade de agora. Tem de já valer logo depois de `back`, sem esperar a tela redesenhar. */
   depth: () => number;
@@ -111,6 +111,7 @@ export function createHistoryMirror({ history, depth, back }: MirrorDeps) {
     schedule,
 
     onPopState(state: unknown) {
+      if (stopped) return;
       const mark = readMark(state);
       if (mark === null) {
         arrivedByPop = true;
@@ -162,9 +163,15 @@ export function createHistoryMirror({ history, depth, back }: MirrorDeps) {
       schedule();
     },
 
+    /**
+     * O app saiu da tela sem a página fechar (a tela de erro da raiz). Ninguém mais atende o
+     * voltar: as entradas que sobrassem seriam gestos sem efeito antes de sair.
+     */
     stop() {
       stopped = true;
+      const from = target ?? position;
       settle();
+      if (from > 0) history.go(-from);
     },
   };
 }

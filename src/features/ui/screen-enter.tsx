@@ -4,8 +4,8 @@ import { useRef } from "preact/hooks";
 export interface ScreenEnterProps {
   /** Identidade do conteúdo (aba, mês, segmento): mudou, o filho remonta e entra. */
   id: string;
-  /** Lado de onde vem: `next` pela direita, `back` pela esquerda. */
-  dir: "next" | "back";
+  /** Lado de onde vem: `next` pela direita, `back` pela esquerda, `none` sem entrada. */
+  dir: "next" | "back" | "none";
   class?: string;
   children: ComponentChildren;
 }
@@ -19,7 +19,7 @@ export interface ScreenEnterProps {
  */
 export function ScreenEnter({ id, dir, class: className = "", children }: ScreenEnterProps) {
   const entered = useRef<{ id: string; dir?: "next" | "back" }>({ id });
-  if (entered.current.id !== id) entered.current = { id, dir };
+  if (entered.current.id !== id) entered.current = { id, dir: dir === "none" ? undefined : dir };
 
   return (
     <div key={id} data-dir={entered.current.dir} class={`hf-screen ${className}`.trim()}>

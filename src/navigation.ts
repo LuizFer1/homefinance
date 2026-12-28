@@ -37,8 +37,11 @@ export interface Nav {
    * Ajustes, à Ajuda e às Faturas são três voltas, cada uma para a tela de onde se veio.
    */
   trail: readonly Place[];
-  /** Lado de onde `place` entra. Muda junto com ele: separados, a entrada leria o lado antigo. */
-  dir: "next" | "back";
+  /**
+   * Lado de onde `place` entra; `none` quando o navegador já animou o gesto. Muda junto com
+   * `place`: separados, a entrada leria o lado antigo.
+   */
+  dir: "next" | "back" | "none";
 }
 
 export const HOME: Nav = { place: { screen: "inicio" }, trail: [], dir: "next" };

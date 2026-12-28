@@ -8,9 +8,10 @@ const INPUTS = ["pointerup", "click", "keydown"] as const;
 /**
  * Liga o voltar do sistema (gesto ou botão do Android, seta do navegador) ao app: fecha o sheet de
  * cima; sem nenhum, `back`. `depth` é a profundidade da navegação, sem contar os sheets, e os dois
- * leem o estado de agora, e não o do último render.
+ * leem o estado de agora, e não o do último render. `animated`: o navegador já mostrou a tela
+ * voltando (o deslize da borda do iPhone), e uma segunda entrada pareceria um tranco.
  */
-export function useSystemBack(depth: () => number, back: () => void): void {
+export function useSystemBack(depth: () => number, back: (animated: boolean) => void): void {
   const latest = useRef({ depth, back });
   latest.current = { depth, back };
   const mirror = useRef<ReturnType<typeof createHistoryMirror> | null>(null);
@@ -21,16 +22,20 @@ export function useSystemBack(depth: () => number, back: () => void): void {
     // Quem devolve a rolagem é `useScreenScroll`; a do navegador chegaria por cima, na tela errada.
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
+    let animated = false;
     const created = createHistoryMirror({
       history,
       depth: () => openSheets() + latest.current.depth(),
       back: () => {
-        if (!closeTopSheet()) latest.current.back();
+        if (!closeTopSheet()) latest.current.back(animated);
       },
     });
     mirror.current = created;
 
-    const onPop = (event: PopStateEvent) => created.onPopState(event.state);
+    const onPop = (event: PopStateEvent) => {
+      animated = event.hasUAVisualTransition === true;
+      created.onPopState(event.state);
+    };
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) created.onRestore();
     };

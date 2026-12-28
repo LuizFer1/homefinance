@@ -3033,6 +3033,41 @@ describe("voltar do sistema", () => {
     expect(history.level()).toBe(2);
   });
 
+  it("devolve a rolagem e a direção do botão Voltar; já animado pelo navegador, não anima", async () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(((o: ScrollToOptions) => {
+      window.scrollY = o.top ?? 0;
+    }) as typeof window.scrollTo);
+    try {
+      await abrirApp();
+      const entrada = () =>
+        regiao("Configurações")?.closest(".hf-screen")?.getAttribute("data-dir");
+      const abrirCategorias = () => {
+        window.scrollY = 300;
+        fireEvent.click(screen.getByRole("button", { name: /^Categorias/ }));
+        expect(window.scrollY).toBe(0);
+      };
+      abrirAjustes();
+      expect(history.scrollRestoration).toBe("manual");
+      abrirCategorias();
+      await voltarDoSistema();
+      expect(window.scrollY).toBe(300);
+      expect(entrada()).toBe("back");
+
+      abrirCategorias();
+      await assentar();
+      const animado = new PopStateEvent("popstate", { state: { hfDepth: 1 } });
+      Object.defineProperty(animado, "hasUAVisualTransition", { value: true });
+      act(() => {
+        window.dispatchEvent(animado);
+      });
+      expect(window.scrollY).toBe(300);
+      expect(entrada()).toBeNull();
+    } finally {
+      scrollTo.mockRestore();
+      window.scrollY = 0;
+    }
+  });
+
   it("no primeiro uso não empilha nada", async () => {
     render(<App {...buildStores(novoBanco())} today="2026-08-08" />);
     await waitFor(() => expect(screen.getByLabelText(/seu nome/i)).toBeDefined());

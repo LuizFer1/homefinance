@@ -72,6 +72,35 @@ describe("espelho do histórico", () => {
     expect(history.left()).toBe(true);
   });
 
+  it("empilhar não muda o endereço", async () => {
+    const { history, set } = setup();
+    const push = vi.spyOn(history, "pushState") as unknown as ReturnType<typeof vi.fn>;
+    await set("aba");
+    expect(push.mock.calls).toEqual([[{ hfDepth: 1 }, ""]]);
+  });
+
+  it("app fora da tela (erro da raiz): o próximo voltar já sai", async () => {
+    const { history, mirror, app, rest, set, pressBack } = setup();
+    await set("aba", "tela", "sheet");
+    mirror.stop();
+    await rest();
+    expect(app.levels).toEqual(["aba", "tela", "sheet"]);
+    expect(history.level()).toBe(1);
+    await pressBack();
+    expect(history.left()).toBe(true);
+  });
+
+  it("app fora da tela com um go a caminho para no mesmo lugar", async () => {
+    const { history, mirror, app, rest, set } = setup();
+    await set("aba", "tela", "sheet");
+    app.levels = ["aba"];
+    mirror.schedule();
+    await microtasks();
+    mirror.stop();
+    await rest();
+    expect(history.level()).toBe(1);
+  });
+
   it("fechar pela interface desce o histórico sem contar como gesto", async () => {
     const { history, app, set, pressBack } = setup();
     await set("aba", "tela", "sheet");

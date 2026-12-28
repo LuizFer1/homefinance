@@ -531,9 +531,10 @@ function AppContent({
   // Pela ref: dois voltares seguidos chegam antes de a tela redesenhar.
   useSystemBack(
     () => navDepth(navNow.current),
-    () => {
+    (animated) => {
       const from = navNow.current;
-      navigate(stepBack(from));
+      const next = stepBack(from);
+      navigate(animated && next !== from ? { ...next, dir: "none" } : next);
       // Como o Voltar do Perfil e a troca de aba: a cor em prova e o mês do aviso não ficam.
       setGlow(null);
       if (from.place.screen === "planejar") setPlan(({ segment }) => ({ segment }));
