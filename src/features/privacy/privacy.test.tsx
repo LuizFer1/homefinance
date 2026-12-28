@@ -13,6 +13,7 @@ import { movement, reserve, stateOf, tx } from "../../domain/reserves/fixtures.f
 import { DashboardPage } from "../dashboard/dashboard-page";
 import { HistorySheet } from "../dashboard/history-sheet";
 import { HomePage } from "../home/home-page";
+import { BillsView } from "../planning/bills-view";
 import { ReservesPage } from "../reserves/reserves-page";
 import { FilterSummary } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
@@ -342,8 +343,7 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
     it.each([
       ["Saídas por dia", "Saídas por dia"],
       ["Últimos 6 meses", "Últimos 6 meses"],
-      ["Ver todas as 6", "Todas as categorias"],
-      ["Ver todas as 4", "Próximas saídas"],
+      ["Ver as 6 categorias", "Todas as categorias"],
     ])("%s", (button, title) => {
       setHideValues(true);
       const { container } = render(<DashboardPage items={all} state={full} today="2026-09-20" />);
@@ -356,6 +356,26 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
       expect(
         sheet?.querySelectorAll("li, [data-testid^='heat-day-'], [data-testid^='bar-']").length,
       ).toBeGreaterThan(0);
+      expect(leaks(container)).toEqual([]);
+    });
+
+    it("as próximas saídas, agora em Planejar, também saem mascaradas", () => {
+      setHideValues(true);
+      const { container } = render(
+        <BillsView
+          state={full}
+          items={all}
+          today="2026-09-20"
+          onOpenInvoices={vi.fn()}
+          onAddCard={vi.fn()}
+          onRegisterIncome={vi.fn()}
+          onEdit={vi.fn()}
+        />,
+      );
+
+      const list = screen.getByRole("region", { name: "Próximos 30 dias" });
+      expect(list.querySelectorAll("li").length).toBeGreaterThanOrEqual(4);
+      expect(list.textContent).toContain(MASK_DOTS);
       expect(leaks(container)).toEqual([]);
     });
 
@@ -389,6 +409,8 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
       <DashboardPage items={listTransactions(grafite)} state={grafite} today={GRAFITE_TODAY} />,
     );
     expect(leaks(container)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /^Previsão do mês/ }));
+    expect(leaks(container)).toEqual([]);
     expect(screen.getByTestId("forecast-line").textContent).toContain(MASK);
     expect(screen.getByTestId("savings-rate").textContent).toContain("11%");
     expect(screen.getByTestId("savings-pace").textContent).toContain("27%");
@@ -401,6 +423,8 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
     const { container } = render(
       <DashboardPage items={listTransactions(state)} state={state} today={ONE_OFF_TODAY} />,
     );
+    expect(leaks(container)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /^Previsão do mês/ }));
     expect(leaks(container)).toEqual([]);
     const line = screen.getByTestId("forecast-line").textContent ?? "";
     expect(line).toContain("gastos únicos");

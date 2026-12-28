@@ -210,7 +210,7 @@ describe("limites nas categorias do Resumo", () => {
     expect(card.getByRole("progressbar", { name: "Limite de Alimentação" })).toBeDefined();
     expect(card.getByText("175% · passou do limite")).toBeDefined();
 
-    fireEvent.click(card.getByRole("button", { name: "Ver orçamento" }));
+    fireEvent.click(card.getByRole("button", { name: /Lazer passou do limite do mês\./ }));
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
