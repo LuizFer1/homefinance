@@ -18,6 +18,7 @@ const tree = (items: string[]) => (
 );
 const texts = () => [...document.querySelectorAll("li")].map((row) => row.textContent);
 const row = (text: string) => screen.getByText(text).closest("li") as HTMLElement;
+const cut = (text: string) => row(text).querySelector(".hf-collapse-body") !== null;
 const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
 
 describe("LeavingList", () => {
@@ -73,6 +74,60 @@ describe("LeavingList", () => {
     rerender(tree(["d", "c"]));
     wait(LEAVE_ROW_MS);
     expect(texts()).toEqual(["d", "c"]);
+  });
+
+  it("primeira montagem: nada abre nem corta", () => {
+    render(tree(["a", "b"]));
+    for (const text of ["a", "b"]) {
+      expect(row(text).getAttribute("data-open")).toBe("true");
+      expect(cut(text)).toBe(false);
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("a linha que ocupa a vaga abre de fechada, cortada até o fim da abertura", () => {
+    const { rerender } = render(tree(["a", "b", "c"]));
+    // O navegador só faz a transição se medir a linha fechada antes de ela abrir.
+    const measured: (string | null)[] = [];
+    const spy = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => {
+      measured.push(row("d").getAttribute("data-open"));
+      return 0;
+    });
+    rerender(tree(["b", "c", "d"]));
+    spy.mockRestore();
+
+    expect(measured).toEqual(["false"]);
+    expect(row("d").getAttribute("data-open")).toBe("true");
+    expect(row("d").hasAttribute("inert")).toBe(false);
+    expect(cut("d")).toBe(true);
+    expect(cut("b")).toBe(false);
+    wait(LEAVE_ROW_MS);
+    expect(texts()).toEqual(["b", "c", "d"]);
+    expect(cut("d")).toBe(false);
+  });
+
+  it("item que volta no meio da saída segue cortado até reabrir por inteiro", () => {
+    const { rerender } = render(tree(["a", "b"]));
+    rerender(tree(["b"]));
+    wait(200);
+    rerender(tree(["a", "b"]));
+    expect(row("a").getAttribute("data-open")).toBe("true");
+    expect(cut("a")).toBe(true);
+    wait(LEAVE_ROW_MS - 1);
+    expect(cut("a")).toBe(true);
+    wait(1);
+    expect(cut("a")).toBe(false);
+  });
+
+  it("linha que sai enquanto abria cumpre o prazo inteiro da saída", () => {
+    const { rerender } = render(tree(["a"]));
+    rerender(tree(["a", "b"]));
+    wait(200);
+    rerender(tree(["a"]));
+    wait(LEAVE_ROW_MS - 1);
+    expect(texts()).toEqual(["a", "b"]);
+    wait(1);
+    expect(texts()).toEqual(["a"]);
   });
 
   it("desmontar no meio da saída não deixa prazo pendente", () => {
