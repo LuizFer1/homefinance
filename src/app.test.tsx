@@ -11,6 +11,7 @@ import { createRowClock } from "./domain/clock/row-clock";
 import { LEGACY_CREDIT_METHOD_ID } from "./domain/defaults/defaults";
 import { stableEntityIdV1, stableEntityIdV2 } from "./domain/ids/stable-id";
 import { type BookAccount, BUSINESS_BOOK_ID } from "./domain/model/book-account";
+import type { Budget } from "./domain/model/budget";
 import type { Category } from "./domain/model/category";
 import type { PaymentMethod } from "./domain/model/payment-method";
 import type { Recurrence } from "./domain/model/recurrence";
@@ -2502,6 +2503,56 @@ describe("painel comercial", () => {
 
     aba("Extrato");
     aba("Resumo");
+    expect(screen.queryByText(/^Outubro/)).toBeNull();
+  });
+
+  it("o aviso de limite do Resumo abre Limites no mesmo mês; pela barra, no atual", async () => {
+    const db = await cadastrado();
+    const categoryId = "01JC0000000000000000000CAT";
+    await db.categories.put(
+      buildRow<Category>(
+        seedClock(),
+        { name: "Mercado", kind: "expense", color: "teal", icon: "tag" },
+        categoryId,
+      ),
+    );
+    await db.budgets.put(
+      buildRow<Budget>(
+        seedClock(),
+        { categoryId, limitMinor: 1_000 },
+        "01JC0000000000000000000BUD",
+      ),
+    );
+    await db.transactions.put(
+      buildRow<Transaction>(
+        seedClock(),
+        {
+          kind: "expense",
+          description: "Compra",
+          amountMinor: 5_000,
+          currency: "BRL",
+          categoryId,
+          paymentMethodId: null,
+          cashbackMinor: null,
+          occurredOn: "2026-10-05",
+          userId: null,
+          recurrenceId: null,
+          occurrenceKey: null,
+        },
+        "01JC0000000000000000000GAS",
+      ),
+    );
+    render(<App {...buildStores(db)} today="2026-11-11" />);
+    await waitFor(() => expect(lancar()).toBeDefined());
+    aba("Resumo");
+    fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
+    fireEvent.click(screen.getByTestId("over-budget-notice"));
+    expect(screen.getByRole("radio", { name: "Limites" })).toHaveProperty("checked", true);
+    expect(screen.getAllByText(/^Outubro/).length).toBeGreaterThan(0);
+
+    aba("Extrato");
+    aba("Planejar");
+    expect(screen.getByRole("radio", { name: "Limites" })).toHaveProperty("checked", true);
     expect(screen.queryByText(/^Outubro/)).toBeNull();
   });
 

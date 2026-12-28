@@ -15,10 +15,10 @@ export interface SummaryCardProps {
   /** Dia até onde o mês já aconteceu. */
   cutoff: number;
   /**
-   * Quanto dos totais do mês corrente tem data depois de hoje (`futureDatedMinor`).
+   * Quanto dos totais do mês corrente tem data depois de hoje (`futureDated`).
    * Com valor, a linha avisa em vez de dizer "Parcial · até hoje", que contradiria os totais.
    */
-  futureMinor?: number;
+  future: { incomeMinor: number; expenseMinor: number };
   /** Líquido guardado nas reservas no mês (`savedInMonth`); negativo = saiu. */
   savedMinor: number;
   cashback: CashbackSummary;
@@ -66,6 +66,14 @@ function percentText(value: number): string {
   return value < 0 ? `${MINUS}${Math.abs(value)}%` : `${value}%`;
 }
 
+/** Só despesa, a frase é a mesma do Início; com receita, diz qual número é qual. */
+function futureText({ incomeMinor, expenseMinor }: SummaryCardProps["future"]): string | null {
+  if (incomeMinor === 0 && expenseMinor === 0) return null;
+  if (incomeMinor === 0) return `Inclui ${brl(expenseMinor)} com data futura`;
+  if (expenseMinor === 0) return `Inclui ${brl(incomeMinor)} a entrar, com data futura`;
+  return `Inclui ${brl(incomeMinor)} a entrar e ${brl(expenseMinor)} a sair, com data futura`;
+}
+
 /**
  * "Sobra de dezembro": só o que já aconteceu no mês. O valor grande, entrou e saiu, e em
  * linhas miúdas o que dá contexto a ele. A previsão fica fora de propósito (é uma linha de
@@ -76,7 +84,7 @@ export function SummaryCard({
   isCurrent,
   comparison,
   cutoff,
-  futureMinor = 0,
+  future,
   savedMinor,
   cashback,
 }: SummaryCardProps) {
@@ -119,9 +127,7 @@ export function SummaryCard({
         {/* Os totais somam o mês inteiro; com data futura dentro deles "até hoje" mentiria. */}
         {isCurrent && (
           <p data-testid="partial-chip" class="hf-num">
-            {futureMinor > 0
-              ? `Inclui ${brl(futureMinor)} com data futura`
-              : `Parcial · até ${cutoff} ${monthLabelShort(month)}`}
+            {futureText(future) ?? `Parcial · até ${cutoff} ${monthLabelShort(month)}`}
           </p>
         )}
         {delta !== null && (

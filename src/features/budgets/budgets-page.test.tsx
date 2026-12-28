@@ -65,7 +65,6 @@ function open(overrides: Partial<{ state: typeof state; items: typeof items }> =
       items={overrides.items ?? items}
       today="2026-09-20"
       store={store}
-      onBack={vi.fn()}
     />,
   );
   return store;
@@ -353,28 +352,19 @@ describe("BudgetsPage", () => {
     expect(screen.queryByLabelText("Limite por mês")).toBeNull();
   });
 
-  it("embutido, sem o cabeçalho, ainda diz que o limite vale todo mês", () => {
+  it("diz que o limite vale todo mês, e abre no mês pedido", () => {
     const store = { set: vi.fn(), remove: vi.fn() };
-    render(<BudgetsPage embedded state={state} items={items} today="2026-09-20" store={store} />);
-    expect(screen.getByText("O limite vale todo mês")).toBeDefined();
-    cleanup();
-    open();
-    expect(screen.queryByText("O limite vale todo mês")).toBeNull();
-  });
-
-  it("o + leva o foco à primeira linha sem limite, e some quando todas têm", () => {
-    open();
-    abrir("Novo limite");
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Definir limite para Pet" }),
+    render(
+      <BudgetsPage
+        state={state}
+        items={items}
+        today="2026-09-20"
+        initialMonth="2026-08"
+        store={store}
+      />,
     );
-    expect(screen.queryByLabelText("Limite por mês")).toBeNull();
-
-    cleanup();
-    open({
-      state: { ...state, budgets: { ...state.budgets, "B-PET": budget("PET", 1_000) } },
-    });
-    expect(screen.queryByRole("button", { name: "Novo limite" })).toBeNull();
+    expect(screen.getByText("O limite vale todo mês")).toBeDefined();
+    expect(screen.getByText(/^Agosto/)).toBeDefined();
   });
 
   /** Página com a store ligada ao estado: a categoria muda de seção de verdade. */
@@ -399,15 +389,7 @@ describe("BudgetsPage", () => {
           await new Promise((resolve) => setTimeout(resolve, 5));
         },
       };
-      return (
-        <BudgetsPage
-          state={current}
-          items={items}
-          today="2026-09-20"
-          store={store}
-          onBack={vi.fn()}
-        />
-      );
+      return <BudgetsPage state={current} items={items} today="2026-09-20" store={store} />;
     }
     render(<Viva />);
   }
@@ -601,7 +583,6 @@ describe("BudgetsPage", () => {
         items={items}
         today="2026-09-20"
         store={store}
-        onBack={vi.fn()}
         onDismissGlobalError={onDismissGlobalError}
       />,
     );

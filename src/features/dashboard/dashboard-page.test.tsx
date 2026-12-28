@@ -446,9 +446,9 @@ describe("DashboardPage", () => {
         />,
       );
 
-      // Soma em módulo de receita e despesa futuras, como o hub: 40,00 + 25,60.
+      // Cada uma com o seu número: o Início diz "Inclui" só com a despesa.
       expect(screen.getByTestId("partial-chip").textContent).toMatch(
-        /^Inclui R\$\s65,60 com data futura$/u,
+        /^Inclui R\$\s25,60 a entrar e R\$\s40,00 a sair, com data futura$/u,
       );
       // Os totais não mudaram: continuam sendo o mês inteiro.
       expect(screen.getByTestId("total-expense").textContent).toContain("80,00");

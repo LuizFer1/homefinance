@@ -30,7 +30,6 @@ function Harness() {
       }
       limits={
         <BudgetsPage
-          embedded
           state={EMPTY_APP_STATE}
           items={[]}
           today={TODAY}
@@ -39,7 +38,6 @@ function Harness() {
       }
       reserves={
         <ReservesPage
-          embedded
           state={EMPTY_APP_STATE}
           today={TODAY}
           onOpen={vi.fn()}
@@ -72,7 +70,6 @@ describe("PlanningPage", () => {
     pick("Limites");
     only(limits, [bills, reserves]);
     expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Novo limite" })).toBeNull();
     pick("Reservas");
     only(reserves, [bills, limits]);
     expect(screen.getAllByRole("button", { name: /valores/ })).toHaveLength(1);

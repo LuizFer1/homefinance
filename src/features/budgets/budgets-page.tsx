@@ -12,7 +12,6 @@ import { BudgetBar } from "../ui/budget-bar";
 import { GrowFill } from "../ui/grow-fill";
 import { brl, Money } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
-import { PageHeader } from "../ui/page-header";
 import { ScreenEnter } from "../ui/screen-enter";
 import { IconTile } from "../ui/tile";
 import { useHoldPlace } from "../ui/use-hold-place";
@@ -25,10 +24,8 @@ export interface BudgetsPageProps {
   items: Transaction[];
   today: string;
   store: BudgetsStore;
-  /** Volta da sub-tela. Embutida em Planejar não há para onde voltar. */
-  onBack?: () => void;
-  /** Dentro de Planejar, que já tem título: sai só o cabeçalho próprio. */
-  embedded?: boolean;
+  /** Mês de quem abriu a página pelo aviso de limite do Resumo; sem ele, o corrente. */
+  initialMonth?: string;
   /** Limpa o erro global quando o editor do limite já mostra o motivo. */
   onDismissGlobalError?: () => void;
 }
@@ -276,7 +273,6 @@ function UnbudgetedRow({
     >
       <button
         type="button"
-        data-define=""
         onClick={(event) => onToggle(event.currentTarget)}
         aria-expanded={open}
         aria-label={`Definir limite para ${name}`}
@@ -302,14 +298,13 @@ export function BudgetsPage({
   items,
   today,
   store,
-  onBack,
-  embedded = false,
+  initialMonth,
   onDismissGlobalError,
 }: BudgetsPageProps) {
   const current = monthOf(today);
   // Mês e lado numa atualização só: separados, o conteúdo entraria uma vez pelo lado antigo.
   const [view, setView] = useState<{ month: string; dir: "next" | "back" }>({
-    month: current,
+    month: initialMonth ?? current,
     dir: "next",
   });
   const { month } = view;
@@ -330,9 +325,6 @@ export function BudgetsPage({
       .filter((category) => !listed.has(category.id))
       .map((category) => ({ category, spentMinor: 0, count: 0 })),
   ];
-  const canDefine = withoutLimit.some(
-    ({ category }) => category !== null && isBudgetable(category),
-  );
   const spent = rows.reduce((sum, row) => sum + row.spentMinor, 0);
   const limit = rows.reduce((sum, row) => sum + row.limitMinor, 0);
   const over = rows.filter((row) => row.level === "over").length;
@@ -390,40 +382,11 @@ export function BudgetsPage({
     );
   }
 
-  /** O "+" não abre nada: leva à lista, onde cada linha já é o convite. */
-  function goToWithoutLimit() {
-    const first = page.current?.querySelector<HTMLElement>("[data-define]");
-    first?.closest("section")?.scrollIntoView?.({ block: "start" });
-    first?.focus({ preventScroll: true });
-  }
-
   return (
-    <section ref={page} aria-label={embedded ? "Limites do mês" : "Orçamento"}>
-      {!embedded && (
-        <PageHeader
-          title="Orçamento"
-          subtitle="Limite por categoria · vale todo mês"
-          onBack={onBack}
-          action={
-            canDefine && (
-              <button
-                type="button"
-                aria-label="Novo limite"
-                onClick={goToWithoutLimit}
-                class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface
-                  text-fg shadow-[var(--hf-card-ring)]"
-              >
-                <Icon name="plus" size={20} />
-              </button>
-            )
-          }
-        />
-      )}
-
-      <div class={embedded ? "mt-4" : "mt-3"}>
+    <section ref={page} aria-label="Limites do mês">
+      <div class="mt-4">
         <MonthPicker month={month} current={current} onChange={changeMonth} />
-        {/* Com o cabeçalho, quem diz é o subtítulo dele. */}
-        {embedded && <p class="text-center text-[13px] text-muted">O limite vale todo mês</p>}
+        <p class="text-center text-[13px] text-muted">O limite vale todo mês</p>
       </div>
 
       <ScreenEnter id={month} dir={view.dir} class="mt-3 flex flex-col gap-3">

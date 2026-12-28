@@ -33,9 +33,7 @@ export function upcomingBills(
     ...upcomingInvoices(state, today, days).map(
       (invoice): Bill => ({ kind: "invoice", date: invoice.dueOn, invoice }),
     ),
-    ...comingUp(items, today).items.map(
-      (item): Bill => ({ kind: "entry", date: item.occurredOn, item }),
-    ),
+    ...comingUp(items, today).map((item): Bill => ({ kind: "entry", date: item.occurredOn, item })),
     ...upcomingRecurrences(state, today, days).map(
       (item): Bill => ({ kind: "series", date: item.date, item }),
     ),

@@ -9,7 +9,7 @@ import type { User } from "../../domain/model/user";
 import { type Bill, isOutgoing, upcomingBills } from "../../domain/projections/bills";
 import { filterByMonth } from "../../domain/projections/breakdown";
 import { estimatedTotals, pendingEstimates } from "../../domain/projections/estimates";
-import { futureDatedMinor } from "../../domain/projections/future-dated";
+import { futureDated } from "../../domain/projections/future-dated";
 import { categoryBreakdown } from "../../domain/projections/insights";
 import { monthLabelLong, monthOf } from "../../domain/projections/periods";
 import { totals } from "../../domain/projections/selectors";
@@ -155,10 +155,7 @@ function MonthCard({
   const summary = totals(monthItems);
   // Só despesa, como o total acima: com a receita junto, "Gastamos R$ 0,00" incluiria R$ 200,00.
   const estimatedMinor = estimatedTotals(monthItems).expenseMinor;
-  const futureMinor = futureDatedMinor(
-    items.filter((item) => item.kind === "expense"),
-    today,
-  );
+  const futureMinor = futureDated(items, today).expenseMinor;
   const top = categoryBreakdown(monthItems, state).slice(0, TOP_CATEGORIES);
   let reach = 0;
   const layers = top.map((row) => {

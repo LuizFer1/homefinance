@@ -74,7 +74,6 @@ describe("ReservesPage", () => {
 
   it("mostra total separado, emergência com meses e caixinhas", () => {
     render(<ReservesPage state={STATE} today="2026-09-20" {...noop} />);
-    expect(screen.getByRole("heading", { name: "Reservas" })).toBeDefined();
     expect(screen.getByTestId("reserves-total").textContent).toContain("19.620");
     expect(screen.getByText(/\+R\$\s?1\.000,00 em setembro/)).toBeDefined();
     expect(screen.getByText("3,9")).toBeDefined();

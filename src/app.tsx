@@ -282,7 +282,7 @@ function AppContent({
    */
   const [stored, setStored] = useState<{ nav: Nav; book: Book }>({ nav: HOME, book: "personal" });
   // Fora da navegação de propósito: sair de Planejar e voltar cai no segmento em que se estava.
-  const [planSegment, setPlanSegment] = useState<PlanSegment>("contas");
+  const [plan, setPlan] = useState<{ segment: PlanSegment; month?: string }>({ segment: "contas" });
   const [importing, setImporting] = useState(false);
   // O limite de erro está mostrando a tela de erro: some a faixa da sessão.
   const [screenFailed, setScreenFailed] = useState(false);
@@ -515,7 +515,11 @@ function AppContent({
     booted && hasPendingCards && !sheetOpen && (fixingCards || !cards.deferred.value);
   const anySheetOpen = sheetOpen || migrationOpen;
 
-  const showTab = (tab: TabId) => navigate(goToTab(navNow.current, tab));
+  function showTab(tab: TabId) {
+    navigate(goToTab(navNow.current, tab));
+    // O segmento fica lembrado; o mês, que veio do aviso do Resumo, vale só aquela ida.
+    setPlan(({ segment }) => ({ segment }));
+  }
   const open = (next: Place) => navigate(openPlace(navNow.current, next));
   /** Voltar das sub-telas: devolve a pessoa à tela de onde ela veio. */
   const back = () => navigate(goBack(navNow.current));
@@ -548,9 +552,9 @@ function AppContent({
     open({ screen: "invoices", cardId, month });
   }
 
-  function showPlan(segment: PlanSegment) {
-    setPlanSegment(segment);
+  function showPlan(segment: PlanSegment, month?: string) {
     showTab("planejar");
+    setPlan({ segment, month });
   }
 
   const screenId = placeId(place);
@@ -771,7 +775,6 @@ function AppContent({
   function renderReserves() {
     return (
       <ReservesPage
-        embedded
         state={state}
         today={today}
         onOpen={(id) => open({ screen: "reserve", id })}
@@ -942,8 +945,8 @@ function AppContent({
         return (
           <PlanningPage
             key={activeBook}
-            segment={planSegment}
-            onSegment={setPlanSegment}
+            segment={plan.segment}
+            onSegment={(segment) => setPlan({ segment })}
             bills={guardSegment(
               <BillsView
                 state={state}
@@ -960,7 +963,7 @@ function AppContent({
             )}
             limits={guardSegment(
               <BudgetsPage
-                embedded
+                initialMonth={plan.month}
                 state={state}
                 items={items}
                 today={today}
@@ -981,7 +984,7 @@ function AppContent({
             state={state}
             today={today}
             onGoHome={() => showTab("inicio")}
-            onOpenBudgets={() => showPlan("limites")}
+            onOpenBudgets={(month) => showPlan("limites", month)}
             onOpenBusiness={() => open({ screen: "negocio" })}
             currentUserId={profile?.id ?? null}
             onEdit={setEditing}
@@ -1123,7 +1126,7 @@ function AppContent({
           pessoa sai da tela quebrada (trocar de aba ou sub-tela limpa o erro).
         */}
         <ErrorBoundary
-          resetKey={place.screen === "planejar" ? `${screenId}:${planSegment}` : screenId}
+          resetKey={place.screen === "planejar" ? `${screenId}:${plan.segment}` : screenId}
           onFailedChange={setScreenFailed}
           fallback={({ error, reset }) => (
             <ErrorScreen

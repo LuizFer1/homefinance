@@ -11,7 +11,7 @@ import { dailyExpenses, expensesOn } from "../../domain/projections/daily-expens
 import { fixedVariable } from "../../domain/projections/fixed-variable";
 import { forecast } from "../../domain/projections/forecast";
 import { recurringMonth } from "../../domain/projections/free-money";
-import { futureDatedMinor } from "../../domain/projections/future-dated";
+import { futureDated } from "../../domain/projections/future-dated";
 import {
   averageSurplus,
   cashbackSummary,
@@ -64,7 +64,8 @@ export interface DashboardPageProps {
   /** Botão do estado vazio. */
   onGoHome?: () => void;
   /** Abre Limites, a partir do aviso de limite passado. Sem ele o aviso é só texto. */
-  onOpenBudgets?: () => void;
+  /** Abre os Limites no mês que está na tela. */
+  onOpenBudgets?: (month: string) => void;
   /** Abre a tela Negócio (bens e dívidas). Sem ele o bloco Negócio fica sem o botão. */
   onOpenBusiness?: () => void;
   /** Perfil deste aparelho, para o "Você" nas linhas do dia. */
@@ -315,7 +316,7 @@ export function DashboardPage({
           isCurrent={isCurrent}
           comparison={comparison}
           cutoff={pace.cutoff}
-          futureMinor={isCurrent ? futureDatedMinor(items, today) : 0}
+          future={futureDated(items, today)}
           savedMinor={savedInMonth(state, month)}
           cashback={cashbackSummary(monthItems, state)}
         />
@@ -349,7 +350,7 @@ export function DashboardPage({
                     <button
                       type="button"
                       data-testid="over-budget-notice"
-                      onClick={onOpenBudgets}
+                      onClick={() => onOpenBudgets(month)}
                       class={`hf-press ${NOTICE}`}
                     >
                       {overNotice}
