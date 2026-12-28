@@ -139,12 +139,15 @@ function MonthCard({
   state,
   today,
   live,
+  underBalance,
   onOpen,
 }: {
   items: Transaction[];
   state: AppState;
   today: string;
   live: boolean;
+  /** Sem linha de apoio entre o saldo e o cartão, que então precisa do próprio respiro. */
+  underBalance: boolean;
   onOpen: () => void;
 }) {
   const month = monthOf(today);
@@ -164,7 +167,7 @@ function MonthCard({
   });
 
   return (
-    <section aria-label={`Resumo de ${monthName(month)}`} class="mt-1.5">
+    <section aria-label={`Resumo de ${monthName(month)}`} class={underBalance ? "mt-4" : "mt-1.5"}>
       <button type="button" onClick={onOpen} class={`hf-press block w-full py-4 text-left ${CARD}`}>
         <span class="flex items-baseline justify-between gap-3">
           <span class="min-w-0 text-[15px] text-muted">Gastamos em {monthName(month)}</span>
@@ -372,31 +375,23 @@ export function HomePage({
           <Balance minor={parts.availableMinor} late={freshId !== null} live={live} />
         </span>
       </button>
-      {/* O sheet mora dentro do <main>, onde começa o arraste entre abas: parado aqui, deslizar
-          sobre ele não troca de tela por baixo. */}
-      <div onPointerDown={(event) => event.stopPropagation()}>
-        <Modal
-          open={explaining}
-          title="De onde vem este valor"
-          onClose={() => setExplaining(false)}
-        >
-          {explaining && (
-            <BalanceSheet
-              parts={parts}
-              totalLabel={balanceLabel}
-              onAdjust={
-                onAdjustBalance === undefined
-                  ? undefined
-                  : () => {
-                      adjusting.current = true;
-                      setExplaining(false);
-                    }
-              }
-              onClose={() => setExplaining(false)}
-            />
-          )}
-        </Modal>
-      </div>
+      <Modal open={explaining} title="De onde vem este valor" onClose={() => setExplaining(false)}>
+        {explaining && (
+          <BalanceSheet
+            parts={parts}
+            totalLabel={balanceLabel}
+            onAdjust={
+              onAdjustBalance === undefined
+                ? undefined
+                : () => {
+                    adjusting.current = true;
+                    setExplaining(false);
+                  }
+            }
+            onClose={() => setExplaining(false)}
+          />
+        )}
+      </Modal>
       {/* Explica por que o número difere do banco: a compra no cartão já saiu daqui. */}
       {cardDebt > 0 && (
         <button
@@ -418,7 +413,14 @@ export function HomePage({
       )}
 
       {items.length > 0 && (
-        <MonthCard items={items} state={state} today={today} live={live} onOpen={onOpenSummary} />
+        <MonthCard
+          items={items}
+          state={state}
+          today={today}
+          live={live}
+          underBalance={cardDebt <= 0 && staleSync === null}
+          onOpen={onOpenSummary}
+        />
       )}
 
       <AttentionList
