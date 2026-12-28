@@ -268,7 +268,6 @@ function AppContent({
   onImportPrepare,
   onImportApply,
   today,
-  hour,
 }: AppProps) {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [composing, setComposing] = useState<TransactionKind | null>(null);
@@ -952,7 +951,6 @@ function AppContent({
               freshId={freshId}
               live={booted}
               today={today}
-              hour={hour}
               onCompose={setComposing}
               onImport={() => setImporting(true)}
               onEdit={setEditing}
@@ -960,8 +958,11 @@ function AppContent({
               onClassify={() => setClassifying(true)}
               onAdjustBalance={() => setAdjustingBalance(true)}
               onOpenBudgets={() => openSection("budget")}
-              onOpenInvoices={() => openSection("invoices")}
-              onOpenProfile={() => openSection("profile")}
+              onOpenSettings={() => goToScreen("config")}
+              // Provisório: Extrato e Planejar ainda não têm tela na casca.
+              onOpenStatement={() => goToScreen("inicio")}
+              onOpenBills={() => openSection("invoices")}
+              onOpenSummary={() => goToScreen("dashboard")}
               // Relógio de verdade, como na tela do hub: "24 h" não se mede com o meio-dia de `today`.
               staleSync={staleSyncDay(sync.lastSyncAt.value, new Date(), sync.revoked.value)}
             />

@@ -27,12 +27,14 @@ function renderHome(
       state={state}
       profile={PROFILE}
       today="2026-09-20"
-      hour={10}
       onCompose={vi.fn()}
       onImport={vi.fn()}
       onEdit={vi.fn()}
       onConfirm={vi.fn()}
-      onOpenProfile={vi.fn()}
+      onOpenSettings={vi.fn()}
+      onOpenStatement={vi.fn()}
+      onOpenBills={vi.fn()}
+      onOpenSummary={vi.fn()}
       {...props}
     />,
   );
@@ -83,28 +85,31 @@ describe("chip de conta com nome longo", () => {
 });
 
 describe("cabeçalho da Home", () => {
-  it("o chip fica numa segunda linha, sob a saudação e o olho, com o título em até duas linhas", () => {
+  it("o chip fica na mesma linha do avatar e do olho, e cede largura sem empurrá-los", () => {
     const { container } = renderHome({ onSwitchBook: vi.fn() });
     const header = container.querySelector("header") as HTMLElement;
     const chip = screen.getByRole("button", { name: /trocar de conta/i });
 
-    expect(header.className).toContain("grid-cols-[auto_minmax(0,1fr)_auto]");
-    expect(chip.parentElement?.className).toContain("row-start-2");
-    expect(chip.parentElement?.className).toContain("col-span-2");
-    // "Bom dia," numa linha e o nome em até duas: o nome longo quebra antes de cortar (INI-7).
-    expect(header.querySelector("h1 .line-clamp-2")?.textContent).toBe(PROFILE.name);
+    expect(header.className).toContain("flex");
+    expect(chip.parentElement?.parentElement).toBe(header);
+    expect(chip.parentElement?.className).toContain("min-w-0");
+    expect(chip.parentElement?.className).toContain("flex-1");
+    for (const name of ["Perfil e ajustes", "Ocultar valores"]) {
+      expect(screen.getByRole("button", { name }).className).toContain("shrink-0");
+    }
   });
 
-  it("sem perfil a grade perde a trilha do avatar e o chip começa na primeira coluna", () => {
-    const { container } = renderHome({ profile: null, onSwitchBook: vi.fn() });
-    const header = container.querySelector("header") as HTMLElement;
-    const chip = screen.getByRole("button", { name: /trocar de conta/i });
+  it("sem perfil o botão dos ajustes continua lá, com um ícone no lugar do avatar", () => {
+    const onOpenSettings = vi.fn();
+    renderHome({ profile: null, onSwitchBook: vi.fn(), onOpenSettings });
+    const button = screen.getByRole("button", { name: "Perfil e ajustes" });
 
-    expect(header.className).toContain("grid-cols-[minmax(0,1fr)_auto]");
-    expect(chip.parentElement?.className).toContain("col-start-1");
+    expect(within(button).getByTestId("icon-user")).toBeDefined();
+    fireEvent.click(button);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("o avatar vem antes do chip e o tema e o olho fecham a linha, nas duas contas", () => {
+  it("o avatar vem antes do chip e o olho fecha a linha, nas duas contas", () => {
     const place = (book: "personal" | "business") => {
       const { container, unmount } = renderHome({
         book,
@@ -113,33 +118,34 @@ describe("cabeçalho da Home", () => {
       });
       const header = container.querySelector("header");
       const buttons = [...(header?.querySelectorAll("button") ?? [])].map((b) =>
-        // O rótulo do tema depende do tema em vigor; aqui só importa a posição.
-        b.getAttribute("aria-label")?.startsWith("Mudar para o tema")
-          ? "Tema"
-          : b.getAttribute("aria-label"),
+        b.getAttribute("aria-label"),
       );
       unmount();
       return buttons;
     };
 
     expect(place("personal")).toEqual([
-      "Editar perfil",
+      "Perfil e ajustes",
       "Casa · Pessoal, trocar de conta",
       "Ocultar valores",
-      "Tema",
     ]);
     expect(place("business")).toEqual([
-      "Editar perfil",
+      "Perfil e ajustes",
       "Padaria · Comercial, trocar de conta",
       "Ocultar valores",
-      "Tema",
     ]);
+  });
+
+  it("tocar no avatar abre os Ajustes", () => {
+    const onOpenSettings = vi.fn();
+    renderHome({ onOpenSettings });
+    fireEvent.click(screen.getByRole("button", { name: "Perfil e ajustes" }));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
   it("sem perfil o botão de troca continua lá", () => {
     renderHome({ profile: null, onSwitchBook: vi.fn() });
     expect(screen.getByRole("button", { name: /trocar de conta/i })).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Editar perfil" })).toBeNull();
   });
 
   it("sem onSwitchBook o botão não aparece", () => {
@@ -154,19 +160,26 @@ describe("cabeçalho da Home", () => {
     expect(onSwitchBook).toHaveBeenCalledTimes(1);
   });
 
-  it("na comercial o título é o nome do negócio; na pessoal, a saudação", () => {
-    const { unmount } = renderHome({ book: "business", businessName: "Padaria do Zé" });
-    expect(screen.getByTestId("business-title").textContent).toBe("Padaria do Zé");
-    expect(screen.queryByText(/Bom dia/)).toBeNull();
+  it("na comercial a etiqueta traz o nome do negócio; na pessoal, a casa", () => {
+    const onSwitchBook = vi.fn();
+    const { unmount } = renderHome({
+      book: "business",
+      businessName: "Padaria do Zé",
+      onSwitchBook,
+    });
+    const chip = () => screen.getByRole("button", { name: /trocar de conta/i });
+    expect(chip().textContent).toContain("Padaria do Zé");
     unmount();
 
-    renderHome({ book: "personal", businessName: "Padaria do Zé" });
-    expect(screen.queryByTestId("business-title")).toBeNull();
-    expect(screen.getByText(/Bom dia/)).toBeDefined();
+    renderHome({ book: "personal", businessName: "Padaria do Zé", onSwitchBook });
+    expect(chip().textContent).not.toContain("Padaria do Zé");
+    expect(chip().textContent).toContain("Casa");
   });
 
-  it("comercial sem nome ainda mostra a saudação em vez de um título vazio", () => {
-    renderHome({ book: "business", businessName: null });
-    expect(screen.getByText(/Bom dia/)).toBeDefined();
+  it("comercial sem nome mostra Negócio em vez de uma etiqueta vazia", () => {
+    renderHome({ book: "business", businessName: null, onSwitchBook: vi.fn() });
+    expect(screen.getByRole("button", { name: /trocar de conta/i }).textContent).toContain(
+      "Negócio",
+    );
   });
 });

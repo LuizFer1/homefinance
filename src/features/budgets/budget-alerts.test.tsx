@@ -61,12 +61,14 @@ function home(state: typeof withBudgets, onOpenBudgets?: () => void) {
       state={state}
       profile={null}
       today="2026-09-20"
-      hour={10}
       onCompose={vi.fn()}
       onImport={vi.fn()}
       onEdit={vi.fn()}
       onConfirm={vi.fn()}
-      onOpenProfile={vi.fn()}
+      onOpenSettings={vi.fn()}
+      onOpenStatement={vi.fn()}
+      onOpenBills={vi.fn()}
+      onOpenSummary={vi.fn()}
       onOpenBudgets={onOpenBudgets}
     />,
   );
@@ -84,12 +86,11 @@ describe("aviso de limite em risco na Início", () => {
     home(withBudgets, onOpen);
 
     const alert = screen.getByTestId("budget-alert");
-    // Um verbo só para o que ultrapassou e "perto" para o que não: 1 passou · 1 perto.
-    expect(alert.textContent).toContain("1 passou · 1 perto");
+    // Um verbo só para o que ultrapassou e "perto" para o que não.
     expect(alert.textContent).not.toContain("estourou");
     expect(alert.textContent).not.toContain("em risco");
     expect(alert.textContent).toContain("Lazer passou do limite");
-    expect(alert.textContent).toContain("Alimentação 85%");
+    expect(alert.textContent).toContain("Alimentação está perto");
     expect(alert.textContent?.indexOf("Lazer")).toBeLessThan(
       alert.textContent?.indexOf("Alimentação") ?? 0,
     );
@@ -105,11 +106,11 @@ describe("aviso de limite em risco na Início", () => {
     expect(alert.textContent).toContain("Lazer passou do limite");
   });
 
-  it("é uma etiqueta na linha de pendências, não um bloco de largura inteira", () => {
+  it("é uma linha só da lista de pendências, com qualquer número de limites", () => {
     home(withBudgets, vi.fn());
     const row = screen.getByRole("list", { name: "Pendências" });
     expect(within(row).getByTestId("budget-alert")).toBeDefined();
-    expect(screen.getByTestId("budget-alert").className).not.toContain("w-full");
+    expect(within(row).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("só atenção: gravidade 'warning', singular e porcentagem", () => {
@@ -120,8 +121,8 @@ describe("aviso de limite em risco na Início", () => {
     home(warn, vi.fn());
     const alert = screen.getByTestId("budget-alert");
     expect(alert.getAttribute("data-level")).toBe("warning");
-    expect(alert.textContent).toContain("1 perto do limite");
-    expect(alert.textContent).toContain("Alimentação 85%");
+    expect(alert.textContent).toContain("Alimentação está perto do limite");
+    expect(alert.textContent).toContain("85% já usados");
     expect(alert.textContent).not.toContain("passou");
   });
 
@@ -135,11 +136,12 @@ describe("aviso de limite em risco na Início", () => {
     home(allOver, vi.fn());
     const alert = screen.getByTestId("budget-alert");
     expect(alert.getAttribute("data-level")).toBe("over");
-    expect(alert.textContent).toContain("2 passaram do limite");
+    expect(alert.textContent).toContain("2 categorias passaram do limite");
+    expect(alert.textContent).toContain("Lazer e Alimentação");
     expect(alert.textContent).not.toContain("perto");
   });
 
-  it("limites em risco e sem categoria dividem a mesma linha, cada uma com o seu destino", () => {
+  it("limites em risco e sem categoria dividem a mesma lista, cada uma com o seu destino", () => {
     const loose = tx("z", "expense", 1_000, "2026-09-05", null);
     const all = [...items, loose];
     const onOpenBudgets = vi.fn();
@@ -153,12 +155,14 @@ describe("aviso de limite em risco na Início", () => {
         }}
         profile={null}
         today="2026-09-20"
-        hour={10}
         onCompose={vi.fn()}
         onImport={vi.fn()}
         onEdit={vi.fn()}
         onConfirm={vi.fn()}
-        onOpenProfile={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onOpenStatement={vi.fn()}
+        onOpenBills={vi.fn()}
+        onOpenSummary={vi.fn()}
         onOpenBudgets={onOpenBudgets}
         onClassify={onClassify}
       />,
@@ -195,6 +199,17 @@ describe("aviso de limite em risco na Início", () => {
     hideValues.value = true;
     home(withBudgets, vi.fn());
     expect(screen.getByTestId("budget-alert").textContent).not.toMatch(/R\$|\d\d\d,\d\d/);
+    cleanup();
+
+    // Com um só passado e nenhum perto, a linha diz quanto passou: aí a máscara entra.
+    const one = { ...withBudgets, budgets: { "B-FUN": budget("FUN", 20_000) } };
+    home(one, vi.fn());
+    expect(screen.getByTestId("budget-alert").textContent).toContain("além do definido");
+    expect(screen.getByTestId("budget-alert").textContent).not.toMatch(/\d/);
+    hideValues.value = false;
+    cleanup();
+    home(one, vi.fn());
+    expect(screen.getByTestId("budget-alert").textContent).toMatch(/R\$\s150,00 além do definido/);
   });
 });
 

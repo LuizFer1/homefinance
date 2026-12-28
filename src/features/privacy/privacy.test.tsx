@@ -128,12 +128,14 @@ describe("uma máscara só, sem sinal (INI-8)", () => {
         })}
         profile={null}
         today="2026-09-20"
-        hour={10}
         onCompose={vi.fn()}
         onImport={vi.fn()}
         onEdit={vi.fn()}
         onConfirm={vi.fn()}
-        onOpenProfile={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onOpenStatement={vi.fn()}
+        onOpenBills={vi.fn()}
+        onOpenSummary={vi.fn()}
       />,
     );
     const texto = container.textContent ?? "";
@@ -256,12 +258,14 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
           state={state}
           profile={null}
           today="2026-09-20"
-          hour={10}
           onCompose={vi.fn()}
           onImport={vi.fn()}
           onEdit={vi.fn()}
           onConfirm={vi.fn()}
-          onOpenProfile={vi.fn()}
+          onOpenSettings={vi.fn()}
+          onOpenStatement={vi.fn()}
+          onOpenBills={vi.fn()}
+          onOpenSummary={vi.fn()}
         />
       ),
     ],
