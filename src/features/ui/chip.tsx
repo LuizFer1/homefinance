@@ -6,12 +6,15 @@ import { Icon } from "../icons/icon";
  * Chip selecionável (Data, Tipo de pagamento, Frequência): cápsula de 40px.
  * Normal em `surface-2` com anel `divider`; marcado com anel de acento, fundo
  * `accent-900` e texto `accent-200`. O anel é `box-shadow` inset (não borda)
- * para o chip não mudar de tamanho ao marcar.
+ * para o chip não mudar de tamanho ao marcar. O `after` leva o alvo de toque de 40 a 44px sem
+ * mudar o desenho, e `max-w-full` faz o nome longo de um cartão ou categoria cortar dentro do
+ * chip: sem ele o chip saía da tela e o sheet inteiro rolava de lado.
  */
 export function chipClass(on: boolean): string {
   return (
-    "hf-press relative inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full " +
-    "px-3.5 text-sm font-semibold has-[:focus-visible]:outline-2 " +
+    "hf-press relative inline-flex h-10 max-w-full shrink-0 cursor-pointer items-center gap-1.5 rounded-full " +
+    "px-3.5 text-sm font-semibold after:absolute after:inset-x-0 after:-inset-y-0.5 " +
+    "has-[:focus-visible]:outline-2 " +
     "has-[:focus-visible]:outline-accent " +
     (on
       ? "bg-accent-900 text-accent-200 shadow-[inset_0_0_0_1.5px_var(--color-accent)]"

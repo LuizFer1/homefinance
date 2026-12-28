@@ -343,7 +343,7 @@ export function InvoicesPage({
           // Quatro cartões ou mais não cabem num segmentado em 390px: fila de chips que rola.
           <fieldset aria-label="Cartão">
             <legend class="sr-only">Cartão</legend>
-            <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
+            <div class="-mx-5 flex gap-2 overflow-x-auto px-5 pt-0.5 pb-1">
               {complete.map((item) => (
                 <RadioChip
                   key={item.id}
@@ -373,7 +373,7 @@ export function InvoicesPage({
           <>
             <fieldset aria-label="Faturas do cartão">
               <legend class="sr-only">Faturas de {card.name}</legend>
-              <div ref={chips} class="flex gap-2 overflow-x-auto pb-1">
+              <div ref={chips} class="flex gap-2 overflow-x-auto pt-0.5 pb-1">
                 {invoices.map((item) => (
                   <RadioChip
                     key={item.month}
@@ -400,7 +400,7 @@ export function InvoicesPage({
                   class="size-3 shrink-0 rounded-[4px]"
                   style={{ backgroundColor: cssVarForToken(card.color) }}
                 />
-                <h2 class="min-h-7 min-w-0 flex-1 truncate text-[15px] leading-7 font-semibold">
+                <h2 class="min-h-7 min-w-0 flex-1 line-clamp-2 break-words py-1 text-[15px] leading-5 font-semibold">
                   {card.name}
                 </h2>
                 {(invoice.status === "open" || invoice.status === "closed") && (

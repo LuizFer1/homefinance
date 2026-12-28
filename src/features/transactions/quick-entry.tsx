@@ -426,7 +426,7 @@ export function QuickEntry({
                 setAllCategories(true);
                 setKeypadOpen(false);
               }}
-              class="hf-press h-10 rounded-full px-3 text-sm font-semibold text-accent"
+              class="hf-press h-11 rounded-full px-3 text-sm font-semibold text-accent-300"
             >
               Todas
             </button>
@@ -596,7 +596,7 @@ export function QuickEntry({
                   if ("field" in result) show(result);
                   else onAdvanced(result);
                 }}
-                class="hf-press h-10 rounded-full px-3 text-sm font-semibold text-accent"
+                class="hf-press h-11 rounded-full px-3 text-sm font-semibold text-accent-300"
               >
                 Outra frequência
               </button>

@@ -149,7 +149,7 @@ export function ReadjustFields({ r, error }: { r: Readjust; error?: string | nul
           posicionado aqui, os rádios dos chips fora da tela contam na largura do
           <dialog> e o sheet inteiro ganha rolagem horizontal.
         */}
-        <div class="relative -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+        <div class="relative -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pt-0.5 pb-1">
           {r.periods.map((period) => (
             <RadioChip
               key={period}

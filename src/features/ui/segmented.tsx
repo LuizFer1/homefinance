@@ -116,7 +116,7 @@ export function Segmented<T extends string>({
             <label
               key={option.value}
               class={`hf-press relative flex min-w-0 ${fit ? "flex-auto px-1" : "flex-1"} cursor-pointer items-center justify-center gap-1.5
-                ${dense ? "px-0.5 text-[13px]" : "text-sm"} has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent
+                ${dense ? "px-0.5 text-[13px]" : fit ? "text-sm" : "px-1.5 text-sm"} has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent
                 h-10 rounded-full after:absolute after:inset-x-0 after:-inset-y-1
                 ${on ? `${fit ? FILL_ON[tone] : ""} ${LABEL_ON[tone]}` : "font-semibold text-muted"}
                 ${option.disabled === true ? "cursor-not-allowed opacity-40" : ""}`}

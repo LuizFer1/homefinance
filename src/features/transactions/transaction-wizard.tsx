@@ -801,7 +801,7 @@ export function TransactionWizard({
                   <button
                     type="button"
                     onClick={onAdjustRecurrence}
-                    class="hf-press inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5
+                    class="hf-press inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2
                     text-[13px] font-semibold text-accent hover:bg-fg/[0.06]"
                   >
                     <Icon name="repeat" size={14} />
