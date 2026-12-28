@@ -46,22 +46,25 @@ export interface SegmentedProps<T extends string> {
 
 type Tone = "income" | "expense" | "accent";
 
-/** Fundo da opção marcada, separado do resto porque é ele que desliza. */
+/**
+ * Fundo e anel da opção marcada, juntos porque são uma peça só: deslizam na marca, e o toque, que
+ * encolhe o rótulo, não os deixa de tamanhos diferentes.
+ */
 const FILL_ON: Record<Tone, string> = {
-  income: "bg-income/[0.14]",
-  expense: "bg-expense/[0.14]",
-  accent: "bg-accent-900",
-};
-
-/** Texto e anel da opção marcada: ficam na própria opção e trocam no lugar. */
-const LABEL_ON: Record<Tone, string> = {
   income:
-    "text-income-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-income)_50%,transparent)]",
+    "bg-income/[0.14] shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-income)_50%,transparent)]",
   expense:
-    "text-expense-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-expense)_50%,transparent)]",
+    "bg-expense/[0.14] shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-expense)_50%,transparent)]",
   // O anel de acento importa no claro: `accent-900` sobre o trilho `surface-2` dá 1,01:1,
   // e a opção marcada ficava invisível. O anel dá 4,3:1 contra o trilho.
-  accent: "font-semibold text-accent-200 shadow-[inset_0_0_0_1.5px_var(--color-accent)]",
+  accent: "bg-accent-900 shadow-[inset_0_0_0_1.5px_var(--color-accent)]",
+};
+
+/** Cor e peso do rótulo marcado: ficam na própria opção e trocam no lugar. */
+const LABEL_ON: Record<Tone, string> = {
+  income: "text-income-fg",
+  expense: "text-expense-fg",
+  accent: "font-semibold text-accent-200",
 };
 
 /**
@@ -89,7 +92,7 @@ export function Segmented<T extends string>({
     <fieldset class={className} aria-label={legend}>
       <legend class="sr-only">{legend}</legend>
       <div class="relative flex gap-1 rounded-full bg-surface-2 p-1">
-        {/* Um fundo só para a escolha deslizar. As contas são as do trilho: `p-1` nas pontas e
+        {/* Uma marca só para a escolha deslizar. As contas são as do trilho: `p-1` nas pontas e
             `gap-1` entre as opções. Em `fit` as larguras são desiguais, e cada opção tem o seu. */}
         {!fit && marked !== undefined && (
           <span
@@ -104,6 +107,7 @@ export function Segmented<T extends string>({
             }}
           />
         )}
+        {/* O `after` das opções leva o alvo de toque de 40 a 48px, até a borda do trilho. */}
         {options.map((option) => {
           const on = option.value === value;
           const tone = option.tone ?? "accent";
@@ -113,7 +117,7 @@ export function Segmented<T extends string>({
               key={option.value}
               class={`hf-press relative flex min-w-0 ${fit ? "flex-auto px-1" : "flex-1"} cursor-pointer items-center justify-center gap-1.5
                 ${dense ? "px-0.5 text-[13px]" : "text-sm"} has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent
-                h-10 rounded-full
+                h-10 rounded-full after:absolute after:inset-x-0 after:-inset-y-1
                 ${on ? `${fit ? FILL_ON[tone] : ""} ${LABEL_ON[tone]}` : "font-semibold text-muted"}
                 ${option.disabled === true ? "cursor-not-allowed opacity-40" : ""}`}
             >

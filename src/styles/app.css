@@ -814,11 +814,12 @@
     opacity 160ms ease;
 }
 
-/* Fundo da opcao marcada do segmentado. */
+/* Fundo e anel da opcao marcada do segmentado. */
 .hf-thumb {
   transition:
     transform 200ms var(--ease-out-soft),
-    background-color 200ms ease;
+    background-color 200ms ease,
+    box-shadow 200ms ease;
 }
 
 /*

@@ -15,10 +15,12 @@ describe("Segmented", () => {
       <Segmented name="sinal" legend="Sinal" options={OPTIONS} value="a" onChange={vi.fn()} />,
     );
 
-    const on = screen.getByRole("radio", { name: "Positivo" }).closest("label") as HTMLElement;
-    const off = screen.getByRole("radio", { name: "Negativo" }).closest("label") as HTMLElement;
-    expect(on.className).toContain("var(--color-accent)");
-    expect(off.className).not.toContain("var(--color-accent)");
+    // Na marca, e não no rótulo: o anel viaja com o fundo e encolhe junto com ele, ou nenhum.
+    expect(screen.getByTestId("segment-thumb").className).toContain("var(--color-accent)");
+    for (const name of ["Positivo", "Negativo"]) {
+      const label = screen.getByRole("radio", { name }).closest("label") as HTMLElement;
+      expect(label.className).not.toContain("shadow-");
+    }
   });
 
   it("escolher outra opção avisa quem chamou", () => {
@@ -44,11 +46,13 @@ describe("Segmented", () => {
     const thumb = screen.getByTestId("segment-thumb");
     expect(thumb.style.transform).toBe("translateX(calc(0 * (100% + 0.25rem)))");
     expect(thumb.className).toContain("bg-expense/");
+    expect(thumb.className).toContain("var(--color-expense)");
 
     rerender(tree("b"));
     expect(screen.getByTestId("segment-thumb")).toBe(thumb);
     expect(thumb.style.transform).toBe("translateX(calc(1 * (100% + 0.25rem)))");
     expect(thumb.className).toContain("bg-income/");
+    expect(thumb.className).toContain("var(--color-income)");
   });
 
   it("sem opção marcada não há fundo; em `fit` o fundo segue na própria opção", () => {
@@ -61,5 +65,6 @@ describe("Segmented", () => {
     expect(screen.queryByTestId("segment-thumb")).toBeNull();
     const on = screen.getByRole("radio", { name: "Positivo" }).closest("label") as HTMLElement;
     expect(on.className).toContain("bg-accent-900");
+    expect(on.className).toContain("var(--color-accent)");
   });
 });
