@@ -7,6 +7,11 @@ afterEach(cleanup);
 const next = () => screen.getByRole("button", { name: "Próximo mês" }) as HTMLButtonElement;
 
 describe("MonthPicker", () => {
+  it("o mês vai por extenso, com o ano", () => {
+    render(<MonthPicker month="2026-12" current="2026-12" onChange={vi.fn()} />);
+    expect(screen.getByText("Dezembro de 2026")).toBeDefined();
+  });
+
   it("sem max para no mês corrente", () => {
     render(<MonthPicker month="2026-12" current="2026-12" onChange={vi.fn()} />);
     expect(next().disabled).toBe(true);

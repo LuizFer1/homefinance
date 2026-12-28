@@ -1,6 +1,15 @@
 import { shiftMonth } from "../../domain/dates/calendar";
-import { monthYearLabel } from "../../domain/projections/periods";
+import { monthLabelLong } from "../../domain/projections/periods";
 import { Icon } from "../icons/icon";
+
+/** "Dezembro de 2026". */
+function fullLabel(month: string): string {
+  const label = monthLabelLong(month);
+  return label.charAt(0).toLocaleUpperCase("pt-BR") + label.slice(1);
+}
+
+const ARROW =
+  "hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg shadow-[var(--hf-card-ring)]";
 
 export function MonthPicker({
   month,
@@ -17,17 +26,17 @@ export function MonthPicker({
   const atEnd = month >= max;
 
   return (
-    <div class="flex h-11 shrink-0 items-center rounded-full bg-surface shadow-[var(--hf-card-ring)]">
+    <div class="flex w-full items-center justify-between gap-2">
       <button
         type="button"
         aria-label="Mês anterior"
         onClick={() => onChange(shiftMonth(month, -1))}
-        class="hf-press grid h-full w-11 place-items-center text-fg"
+        class={ARROW}
       >
-        <Icon name="caret-left" size={16} />
+        <Icon name="caret-left" size={18} />
       </button>
-      <span aria-live="polite" class="hf-num px-0.5 text-[13px] font-medium">
-        {monthYearLabel(month)}
+      <span aria-live="polite" class="hf-num min-w-0 text-center text-[15px] font-bold">
+        {fullLabel(month)}
       </span>
       {/* Além do limite não há lançamento: a seta fica a 30% e não anda. */}
       <button
@@ -35,9 +44,9 @@ export function MonthPicker({
         aria-label="Próximo mês"
         disabled={atEnd}
         onClick={() => onChange(shiftMonth(month, 1))}
-        class="hf-press grid h-full w-11 place-items-center text-fg disabled:opacity-30"
+        class={`${ARROW} disabled:opacity-30`}
       >
-        <Icon name="caret-right" size={16} />
+        <Icon name="caret-right" size={18} />
       </button>
     </div>
   );
