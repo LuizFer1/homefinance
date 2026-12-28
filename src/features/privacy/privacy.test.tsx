@@ -15,7 +15,6 @@ import { HistorySheet } from "../dashboard/history-sheet";
 import { HomePage } from "../home/home-page";
 import { BillsView } from "../planning/bills-view";
 import { ReservesPage } from "../reserves/reserves-page";
-import { FilterSummary } from "../transactions/transaction-filters";
 import { TransactionList } from "../transactions/transaction-list";
 import { Money, shortBRL, signedBRL } from "../ui/money";
 import { hideValues, initPrivacy, MASK, MASK_DOTS, PRIVACY_KEY, setHideValues } from "./privacy";
@@ -135,6 +134,7 @@ describe("uma máscara só, sem sinal (INI-8)", () => {
         onOpenSettings={vi.fn()}
         onOpenStatement={vi.fn()}
         onOpenBills={vi.fn()}
+        onOpenInvoices={vi.fn()}
         onOpenSummary={vi.fn()}
       />,
     );
@@ -142,22 +142,6 @@ describe("uma máscara só, sem sinal (INI-8)", () => {
     expect(texto).toContain(MASK_DOTS);
     expect(texto).not.toMatch(/[+−-]\s?(R\$\s?)?•/u);
     expect(texto).not.toMatch(/•\s+•/u);
-  });
-
-  it("o saldo do filtro negativo sai so com os pontos, sem o menos (INI-8)", () => {
-    setHideValues(true);
-    const items = Object.values(
-      stateOf({ transactions: [tx("d", "expense", 5_000, "2026-09-03")] }).transactions,
-    );
-    render(<FilterSummary items={items} />);
-
-    expect(screen.getByTestId("filter-balance").textContent).toBe(MASK);
-
-    cleanup();
-    setHideValues(false);
-    render(<FilterSummary items={items} />);
-    // Com os valores à mostra o sinal continua: a máscara é que não pode revelá-lo.
-    expect(screen.getByTestId("filter-balance").textContent).toMatch(/^−R\$\s?50,00$/u);
   });
 
   it("a sobra media negativa do Resumo sai so com os pontos, sem o menos (INI-8)", () => {
@@ -265,6 +249,7 @@ describe("com a máscara ligada nenhuma tela mostra valor", () => {
           onOpenSettings={vi.fn()}
           onOpenStatement={vi.fn()}
           onOpenBills={vi.fn()}
+          onOpenInvoices={vi.fn()}
           onOpenSummary={vi.fn()}
         />
       ),

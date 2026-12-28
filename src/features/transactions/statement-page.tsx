@@ -274,7 +274,7 @@ export function StatementPage({
           )}
         </div>
 
-        <FilterRow inline state={state} filters={filters} onChange={changeRow} />
+        <FilterRow state={state} filters={filters} onChange={changeRow} />
       </div>
 
       {/* Num lugar só, com ou sem resultado: ao tocar, o botão fica e o foco também. */}

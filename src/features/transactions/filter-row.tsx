@@ -48,24 +48,20 @@ function FilterButton({
   name,
   value,
   open,
-  inline,
   onToggle,
   onRemove,
 }: {
   name: string;
   value: string | null;
   open: boolean;
-  /** Fileira de uma linha que rola: o botão guarda a própria largura em vez de encolher. */
-  inline: boolean;
   onToggle: (button: HTMLElement) => void;
   onRemove: (button: HTMLElement) => void;
 }) {
   const on = value !== null;
   return (
     <div
-      class={`flex h-11 items-center rounded-full text-sm font-semibold ${
-        inline ? "max-w-64 shrink-0 scroll-mx-5" : "max-w-full min-w-0"
-      } ${
+      // A fileira rola: o botão guarda a própria largura em vez de encolher.
+      class={`flex h-11 max-w-64 shrink-0 scroll-mx-5 items-center rounded-full text-sm font-semibold ${
         on
           ? "bg-accent-900 text-accent-200"
           : "bg-surface text-fg shadow-[inset_0_0_0_1px_var(--color-divider)]"
@@ -141,19 +137,14 @@ export interface FilterRowProps {
   state: AppState;
   filters: TransactionFilters;
   onChange: (filters: TransactionFilters) => void;
-  /**
-   * Fileira sempre à vista, numa linha só que rola para o lado (Extrato). Sem ele os botões
-   * quebram em linhas e a fileira se abre com movimento, como a do Início pede.
-   */
-  inline?: boolean;
 }
 
 /**
- * Os filtros na própria lista: um botão por filtro, e as opções do que foi tocado logo abaixo,
+ * Os filtros do Extrato, sempre à vista numa linha que rola: um botão por filtro, e as opções do que foi tocado logo abaixo,
  * uma por vez. Escolher aplica na hora e recolhe as opções, sem rascunho nem confirmação: a
  * lista ao lado já é a prévia, e desfazer é o × do mesmo botão.
  */
-export function FilterRow({ state, filters, onChange, inline = false }: FilterRowProps) {
+export function FilterRow({ state, filters, onChange }: FilterRowProps) {
   const [open, setOpen] = useState<FilterKey | null>(null);
   const row = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLFieldSetElement>(null);
@@ -161,11 +152,6 @@ export function FilterRow({ state, filters, onChange, inline = false }: FilterRo
   // Botão que recebe o foco quando o tocado (uma opção, o × ou "Limpar") sai da tela.
   const refocus = useRef<number | null>(null);
 
-  // Ao abrir pelo ícone, a segunda linha da fileira ficaria atrás da barra de abas em 360x740.
-  // A que está sempre à vista não rola a página de quem acabou de abrir a tela.
-  useEffect(() => {
-    if (!inline) row.current?.scrollIntoView?.({ block: "nearest" });
-  }, []);
   useEffect(() => {
     if (open !== null) panel.current?.scrollIntoView?.({ block: "nearest" });
   }, [open]);
@@ -175,7 +161,7 @@ export function FilterRow({ state, filters, onChange, inline = false }: FilterRo
     const button = buttons?.[refocus.current];
     button?.focus({ preventScroll: true });
     // "Limpar" mora no fim da fileira e devolve o foco ao começo, que pode estar fora da vista.
-    if (inline) button?.parentElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    button?.parentElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     refocus.current = null;
   });
 
@@ -192,8 +178,8 @@ export function FilterRow({ state, filters, onChange, inline = false }: FilterRo
   const active = buttons.some(({ key }) => filters[key] !== null);
 
   /**
-   * Filtrar tira os cards do Início que ficam acima, e desfiltrar os devolve: a fileira fica
-   * na mesma altura da janela para o próximo toque cair onde a pessoa está olhando.
+   * Filtrar encurta a lista e pode prender a rolagem no fim dela: a fileira fica na mesma altura
+   * da janela para o próximo toque cair onde a pessoa está olhando.
    */
   function apply(next: TransactionFilters, focus: number) {
     holdPlace(row.current);
@@ -313,18 +299,11 @@ export function FilterRow({ state, filters, onChange, inline = false }: FilterRo
   return (
     // O arraste entre abas mora no <main> e começa no pointerdown: parado aqui, deslizar sobre os
     // filtros não troca de aba.
-    <div
-      class={inline ? "mt-3" : "hf-disclose mt-3"}
-      onPointerDown={(event) => event.stopPropagation()}
-    >
+    <div class="mt-3" onPointerDown={(event) => event.stopPropagation()}>
       <div
         ref={row}
-        // Na que rola, a folga de 4px em cima e embaixo é do anel de foco, que o corte comeria.
-        class={`flex items-center gap-2 ${
-          inline
-            ? "-mx-5 -my-1 overflow-x-auto overscroll-x-contain px-5 py-1 [scrollbar-width:none]"
-            : "scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] flex-wrap"
-        }`}
+        // A folga de 4px em cima e embaixo é do anel de foco, que o corte comeria.
+        class="-mx-5 -my-1 flex items-center gap-2 overflow-x-auto overscroll-x-contain px-5 py-1 [scrollbar-width:none]"
       >
         {buttons.map(({ key, name }, index) => (
           <FilterButton
@@ -332,7 +311,6 @@ export function FilterRow({ state, filters, onChange, inline = false }: FilterRo
             name={name}
             value={activeLabel(key, filters, state)}
             open={open === key}
-            inline={inline}
             onToggle={() => setOpen(open === key ? null : key)}
             onRemove={() => apply({ ...filters, [key]: null }, index)}
           />
