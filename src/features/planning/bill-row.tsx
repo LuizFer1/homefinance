@@ -150,7 +150,10 @@ export function BillRow({ bill, state, today, onOpen }: BillRowProps) {
       </span>
       <span class="min-w-0 flex-1">
         <span class="line-clamp-2 text-[15px] font-medium break-words">{title}</span>
-        <span data-testid="bill-support" class="block text-[13px] text-muted text-pretty">
+        <span
+          data-testid="bill-support"
+          class="block text-[13px] text-muted text-pretty break-words"
+        >
           {bill.date === today && "hoje · "}
           {bill.kind === "invoice" ? (
             <InvoiceSupport invoice={bill.invoice} />
