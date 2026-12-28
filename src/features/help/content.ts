@@ -207,7 +207,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "Onde ficou cada coisa que mudou de lugar?",
     answer: [
       "O que é de todo dia está na barra de baixo, o que é de todo mês está em **Planejar** e o resto está em **Ajustes**. Nada foi apagado.",
-      "**Aba Reservas:** agora em **Planejar**, **Reservas**. **Orçamento** por categoria: em **Planejar**, **Limites**. **Faturas:** em **Planejar**, **Contas**, toque no cartão. Próximas saídas e o que ainda vem: em **Planejar**, **Contas**.",
+      "**Aba Reservas:** agora em **Planejar**, **Reservas**. **Orçamento** por categoria: em **Planejar**, **Limites**. **Faturas:** em **Planejar**, **Contas**, toque no cartão. **Próximas saídas** e o que ainda vem: em **Planejar**, **Contas**, nas listas **Próximos 30 dias** e **Mais adiante**.",
       "**Lista, busca e filtros:** na aba **Extrato**. **Importar PDF:** no alto do **Extrato**. **Ajustar saldo:** toque no valor do **Podemos gastar**, no Início.",
       "**Aba Ajustes:** toque na sua foto ou inicial, no alto do Início. Lá, para editar perfil, foto e cor, toque na linha do seu nome; o **tema** claro ou escuro fica no meio da tela. **Exportar, restaurar e apagar tudo** estão em **Backup e dados**. A versão do app está no fim desta Ajuda.",
       "**Aba Negócio:** na conta comercial, abra o **Resumo** e toque em **Ver bens e dívidas**.",
@@ -464,7 +464,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     answer: [
       "As compras no cartão já são despesas, uma a uma, na data em que você as fez. Por isso o pagamento da fatura não vira outro lançamento: em **Faturas**, toque em **Marcar como paga** (o botão diz o mês da fatura). O app só marca a fatura, e o saldo e os gráficos não mudam.",
       "A fatura paga mostra **Paga em**, com a data e o valor, e sai das próximas contas. Para desfazer o pagamento, toque em **Desfazer**, ao lado de Paga em.",
-      "Se você marcar uma fatura ainda aberta e comprar de novo no cartão, a fatura diz quanto falta, e esse resto volta para **Já descontados** e para as próximas contas até o dia do vencimento. Toque em **Atualizar pagamento** para incluir as compras novas. Compra com data futura aparece como **ainda vem**.",
+      "Se você marcar uma fatura ainda aberta e comprar de novo no cartão, a fatura diz quanto falta, e o que falta volta para **Já descontados** e para as próximas contas até o dia do vencimento. Toque em **Atualizar pagamento** para incluir as compras novas. Compra com data futura aparece como **ainda vem**.",
     ],
     steps: [
       {
@@ -728,7 +728,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     question: "O que acontece se o hub estiver desligado ou eu estiver fora de casa?",
     link: { label: "Abrir Sincronizar com o hub", target: "hub" },
     answer: [
-      "Nada de grave. O app continua funcionando e guardando tudo no aparelho. Na próxima vez que o hub estiver acessível, o que mudou é trocado. Se o mesmo lançamento foi editado em dois aparelhos, vale a edição mais recente.",
+      "Nada de grave. O app continua funcionando e guardando tudo no aparelho. Na próxima vez que o hub estiver acessível, cada lado recebe o que mudou no outro. Se o mesmo lançamento foi editado em dois aparelhos, vale a edição mais recente.",
     ],
   },
   "privacy-local": {
@@ -749,7 +749,7 @@ export const HELP_TEXT_PT: Record<string, HelpText> = {
     link: { label: "Abrir Ajustes", target: "config" },
     answer: [
       "Em **Ajustes** (sua foto, no alto do Início), abra **Backup e dados** e toque em **Exportar uma cópia**. O app avisa sobre o arquivo e, na etapa seguinte, mostra uma prévia do que entra, antes de **Baixar arquivo**. O arquivo se chama homefinance-AAAA-MM-DD.json e vai para a pasta de downloads.",
-      "Ele traz todas as tabelas (perfis, categorias, formas de pagamento, lançamentos, repetições e reajustes, reservas e movimentos, limites, contas, bens e dívidas do negócio e pagamentos de fatura), incluindo o que você apagou, para que uma restauração não traga de volta o que já saiu. As credenciais do hub não entram. Funciona sem internet: o arquivo é montado no aparelho.",
+      "Ele traz tudo o que está guardado (perfis, categorias, formas de pagamento, lançamentos, repetições e reajustes, reservas e movimentos, limites, contas, bens e dívidas do negócio e pagamentos de fatura), incluindo o que você apagou, para que uma restauração não traga de volta o que já saiu. As credenciais do hub não entram. Funciona sem internet: o arquivo é montado no aparelho.",
       "Atenção: o arquivo é texto simples, sem senha nem proteção, com todos os seus valores e descrições. Quem abrir lê tudo, então guarde-o onde só você acessa. Para restaurar um arquivo, veja Como restauro um backup.",
     ],
   },

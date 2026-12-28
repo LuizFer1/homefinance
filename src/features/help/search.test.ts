@@ -71,6 +71,13 @@ describe("searchHelp", () => {
     expect(ids("de onde vem este valor")).toContain("start-available");
   });
 
+  it("o artigo do que mudou de lugar vem depois dos que explicam o assunto", () => {
+    for (const query of ["exportar", "importar", "reservas", "faturas"]) {
+      expect(ids(query).at(-1), query).toBe("start-moved");
+    }
+    expect(ids("mudou de lugar")[0]).toBe("start-moved");
+  });
+
   it("pula chave sem texto em vez de quebrar", () => {
     const partial = buildHelpEntries([{ id: "x", topic: "start" }], {});
     expect(partial).toEqual([]);
