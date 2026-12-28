@@ -117,7 +117,7 @@ export interface SheetHeaderProps {
   subtitle?: string;
 }
 
-/** Cabeçalho do sheet: título 20/700 e fechar circular de 40px. */
+/** Cabeçalho do sheet: título 20/700 e fechar circular de 44px. */
 export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderProps) {
   return (
     <div class={`flex gap-2.5 pt-2 ${subtitle === undefined ? "items-center" : "items-start"}`}>
@@ -131,7 +131,7 @@ export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderPr
         type="button"
         onClick={onClose}
         aria-label="Fechar"
-        class="hf-press grid size-10 shrink-0 place-items-center rounded-full bg-surface-2
+        class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface-2
           text-fg"
       >
         <Icon name="x" size={20} />
