@@ -45,7 +45,11 @@ export function useSwipeNav<T extends string>({
 }: UseSwipeNavOptions<T>): SwipeNavBind {
   const [offset, setOffset] = useState(0);
   const [swiping, setSwiping] = useState(false);
-  const [committed, setCommitted] = useState(false);
+  /**
+   * Tela em que o último arraste foi solto. Pedir a troca não é trocar: o assistente recusa a
+   * etapa inválida, então só vale como troca quando `screen` de fato sai daqui.
+   */
+  const [origin, setOrigin] = useState<T | null>(null);
 
   const session = useRef<{
     pointerId: number;
@@ -59,18 +63,14 @@ export function useSwipeNav<T extends string>({
   const canPrev = adjacentScreen(screens, screen, "prev") !== null;
   const canNext = adjacentScreen(screens, screen, "next") !== null;
 
-  const endSession = useCallback(
-    (target: HTMLElement | null, pointerId: number, commit: boolean) => {
-      if (target?.hasPointerCapture?.(pointerId)) {
-        target.releasePointerCapture(pointerId);
-      }
-      session.current = null;
-      setOffset(0);
-      setSwiping(false);
-      setCommitted(commit);
-    },
-    [],
-  );
+  const endSession = useCallback((target: HTMLElement | null, pointerId: number) => {
+    if (target?.hasPointerCapture?.(pointerId)) {
+      target.releasePointerCapture(pointerId);
+    }
+    session.current = null;
+    setOffset(0);
+    setSwiping(false);
+  }, []);
 
   const onPointerDown = useCallback(
     (event: PointerEvent) => {
@@ -112,7 +112,6 @@ export function useSwipeNav<T extends string>({
         // Horizontal: captura para continuar recebendo moves fora do alvo.
         (event.currentTarget as HTMLElement | null)?.setPointerCapture?.(event.pointerId);
         setSwiping(true);
-        setCommitted(false);
       }
 
       if (s.axis !== "horizontal") return;
@@ -136,7 +135,8 @@ export function useSwipeNav<T extends string>({
       const direction = wasHorizontal && enabled ? resolveSwipe(deltaX, elapsed) : null;
       const next = direction === null ? null : adjacentScreen(screens, screen, direction);
 
-      endSession(target, s.pointerId, next !== null);
+      endSession(target, s.pointerId);
+      if (wasHorizontal) setOrigin(screen);
       if (next !== null) onChange(next);
     },
     [enabled, endSession, onChange, screen, screens],
@@ -150,11 +150,17 @@ export function useSwipeNav<T extends string>({
   };
 
   if (swiping) bind["data-swiping"] = "true";
-  if (committed) {
-    bind["data-committed"] = "true";
-    // A tela que aparece já é a nova: com a transição de volta ela correria para o lado
-    // contrário ao da entrada. No estilo, e não só no CSS, para valer com qualquer superfície.
-    bind.style = { transition: "none" };
+  if (!swiping && origin !== null) {
+    if (screen !== origin) {
+      bind["data-committed"] = "true";
+      // A tela que aparece já é a nova: com a transição de volta ela correria para o lado
+      // contrário ao da entrada.
+      bind.style = { transition: "none" };
+    } else {
+      // No estilo, e não só na classe `hf-swipe` do `<main>`: a superfície dos assistentes não
+      // tem a classe, e o formulário recusado saltaria de volta num quadro.
+      bind.style = { transition: "transform 200ms var(--ease-out-soft)" };
+    }
   }
   if (offset !== 0 || swiping) {
     bind.style = {
