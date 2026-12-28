@@ -59,8 +59,11 @@ describe("HoldToDelete", () => {
     );
     const target = screen.getByRole("button", { name: "Embaixo" });
     fireEvent.pointerUp(target);
+    // `fireEvent` devolve falso quando alguém cancelou: o foco não vai para o que estava embaixo.
+    expect(fireEvent.mouseDown(target)).toBe(false);
     fireEvent.click(target);
     expect(below).not.toHaveBeenCalled();
+    expect(fireEvent.mouseDown(target)).toBe(true);
     fireEvent.click(target);
     expect(below).toHaveBeenCalledOnce();
   });

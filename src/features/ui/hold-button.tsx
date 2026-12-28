@@ -24,24 +24,29 @@ const RELEASE_CLICK_MS = 100;
 /**
  * O sheet fecha com o dedo ainda na tela, e o toque termina no que estava embaixo da lixeira: no
  * Início abria "De onde vem este valor"; no Extrato, a edição de outro lançamento. Engole só esse
- * clique.
+ * clique, e o `mousedown` que vem antes dele e poria o foco (e o teclado) na busca.
  *
  * Só arma no `pointerup`: armado desde já, um `pointerup` que nunca chegasse deixaria o app
  * inteiro sem responder a toque.
  */
 function swallowRelease() {
-  const swallow = (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
+  const disarm = () => {
+    window.removeEventListener("mousedown", swallow, true);
     window.removeEventListener("click", swallow, true);
   };
+  function swallow(event: MouseEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.type === "click") disarm();
+  }
   const end = (event: Event) => {
     for (const type of ["pointerup", "pointercancel", "pointerdown"]) {
       window.removeEventListener(type, end, true);
     }
     if (event.type !== "pointerup") return;
+    window.addEventListener("mousedown", swallow, true);
     window.addEventListener("click", swallow, true);
-    window.setTimeout(() => window.removeEventListener("click", swallow, true), RELEASE_CLICK_MS);
+    window.setTimeout(disarm, RELEASE_CLICK_MS);
   };
   for (const type of ["pointerup", "pointercancel", "pointerdown"]) {
     window.addEventListener(type, end, true);
