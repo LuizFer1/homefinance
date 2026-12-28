@@ -105,24 +105,13 @@ export function syncThemeColor(doc: Document, theme: "light" | "dark" | null): v
   if (meta.parentNode === null) doc.head.prepend(meta);
 }
 
-/** Só o que `initTheme` usa do `matchMedia`: o teste injeta um falso. */
-export interface MediaQueryLike {
-  matches: boolean;
-  addEventListener?: (type: "change", listener: () => void) => void;
-  removeEventListener?: (type: "change", listener: () => void) => void;
-}
-
 /**
- * Preferência compartilhada: o botão do cabeçalho e o segmentado dos Ajustes
- * leem e gravam o mesmo valor. Com estados locais, um deixava o outro velho.
+ * Preferência em uso. Fora do segmentado dos Ajustes, que desmonta ao sair da tela: com
+ * estado local, a volta mostraria a escolha antiga.
  */
 export const themePreference = signal<ThemePreference>("system");
 
-/** O que o sistema diz agora; só importa enquanto a preferência é 'system'. */
-export const systemDark = signal(false);
-
 let current: { storage: ThemeStorage; doc: Document } | null = null;
-let stopWatching: (() => void) | null = null;
 
 function applyCurrent(): void {
   if (current === null) return;
@@ -132,47 +121,18 @@ function applyCurrent(): void {
 }
 
 /**
- * Lê a preferência gravada, aplica no documento e passa a seguir o sistema.
- * Chamada uma vez antes do primeiro render (como `initPrivacy`); devolve a
- * função que cancela a assinatura. Em 'system' o atributo some e o CSS decide,
- * então o `change` só precisa atualizar `systemDark` para o ícone acompanhar.
+ * Lê a preferência gravada e aplica no documento. Chamada uma vez antes do primeiro render
+ * (como `initPrivacy`). Em 'system' o atributo some e o CSS segue o aparelho sozinho.
  */
-export function initTheme(deps: {
-  storage: ThemeStorage;
-  doc: Document;
-  matchMedia: (query: string) => MediaQueryLike;
-}): () => void {
-  stopWatching?.();
-  current = { storage: deps.storage, doc: deps.doc };
+export function initTheme(deps: { storage: ThemeStorage; doc: Document }): void {
+  current = deps;
   themePreference.value = readPreference(deps.storage);
   applyCurrent();
-
-  let query: MediaQueryLike | null = null;
-  try {
-    query = deps.matchMedia("(prefers-color-scheme: dark)");
-  } catch {
-    query = null;
-  }
-  systemDark.value = query?.matches ?? false;
-  const onChange = () => {
-    systemDark.value = query?.matches ?? false;
-  };
-  query?.addEventListener?.("change", onChange);
-  stopWatching = () => query?.removeEventListener?.("change", onChange);
-  return () => {
-    stopWatching?.();
-    stopWatching = null;
-  };
 }
 
-/** Escolha do usuário: vale na hora, é gravada e fica visível aos dois controles. */
+/** Escolha do usuário: vale na hora, é gravada e aparece no controle. */
 export function setThemePreference(preference: ThemePreference): void {
   themePreference.value = preference;
   if (current !== null) writePreference(current.storage, preference);
   applyCurrent();
-}
-
-/** Tema em vigor, para o ícone e o rótulo do botão do cabeçalho. */
-export function currentTheme(): "light" | "dark" {
-  return resolveTheme(themePreference.value, systemDark.value);
 }

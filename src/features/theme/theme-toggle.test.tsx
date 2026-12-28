@@ -3,16 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DATA_THEME, initTheme, THEME_KEY } from "./theme";
 import { ThemeToggle } from "./theme-toggle";
 
-let stop: (() => void) | null = null;
-afterEach(() => {
-  cleanup();
-  stop?.();
-  stop = null;
-});
+afterEach(cleanup);
 
 /** Monta o tema com storage e documento falsos, como o `main.tsx` faz de verdade. */
 function mount(storage: ReturnType<typeof fakeStorage>, doc: Document) {
-  stop = initTheme({ storage, doc, matchMedia: () => ({ matches: false }) });
+  initTheme({ storage, doc });
   render(<ThemeToggle />);
 }
 
