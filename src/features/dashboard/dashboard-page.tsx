@@ -58,6 +58,9 @@ export interface DashboardPageProps {
   state: AppState;
   /** Hoje em 'YYYY-MM-DD'. Vem de fora pelo mesmo motivo que no App. */
   today: string;
+  /** Mês em que a pessoa estava antes de abrir uma sub-tela. Lido ao montar; sem ele, o corrente. */
+  initialMonth?: string;
+  onMonth?: (month: string) => void;
   /** Botão do estado vazio. */
   onGoHome?: () => void;
   /** Abre Limites, a partir do aviso de limite passado. Sem ele o aviso é só texto. */
@@ -117,7 +120,7 @@ function EmptyDashboard({ month, onGoHome }: { month: string; onGoHome?: () => v
       <div aria-hidden="true" class="hf-rule-both" />
       <h2 class="mt-8 text-xl font-medium">O resumo de {monthWord(month)} aparece aqui</h2>
       <p class="mt-2 max-w-80 text-sm leading-normal text-muted text-pretty">
-        Registre o primeiro lançamento em Início para ver saldo do mês, ritmo de gastos e para onde
+        Toque no + para fazer o primeiro lançamento e ver saldo do mês, ritmo de gastos e para onde
         vai o dinheiro.
       </p>
       {onGoHome !== undefined && (
@@ -141,6 +144,8 @@ export function DashboardPage({
   items,
   state,
   today,
+  initialMonth,
+  onMonth,
   onGoHome,
   onOpenBudgets,
   onOpenBusiness,
@@ -151,7 +156,7 @@ export function DashboardPage({
   const current = monthOf(today);
   // Mês e lado numa atualização só: separados, o conteúdo entraria uma vez pelo lado antigo.
   const [view, setView] = useState<{ month: string; dir: "next" | "back" }>({
-    month: current,
+    month: initialMonth ?? current,
     dir: "next",
   });
   const { month } = view;
@@ -165,7 +170,10 @@ export function DashboardPage({
         <MonthPicker
           month={month}
           current={current}
-          onChange={(next) => setView({ month: next, dir: next > month ? "next" : "back" })}
+          onChange={(next) => {
+            setView({ month: next, dir: next > month ? "next" : "back" });
+            onMonth?.(next);
+          }}
         />
       </div>
     </>

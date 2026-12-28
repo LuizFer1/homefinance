@@ -14,14 +14,21 @@ export type TabId = (typeof TABS)[number]["id"];
 
 export const TAB_IDS: readonly TabId[] = TABS.map((tab) => tab.id);
 
-/** Tudo que pode estar na tela: uma aba, ou uma sub-tela aberta a partir de outra. */
+/**
+ * Tudo que pode estar na tela: uma aba, ou uma sub-tela aberta a partir de outra.
+ *
+ * `month` e `article` são o que a pessoa escolheu ali dentro (ver `remember`). Moram no lugar, e
+ * não na página, que desmonta ao abrir uma sub-tela: a volta mostraria outro mês, na mesma
+ * rolagem, e ela leria o número errado sem perceber.
+ */
 export type Place =
-  | { screen: TabId }
+  | { screen: Exclude<TabId, "dashboard"> }
+  | { screen: "dashboard"; month?: string }
   | { screen: "negocio" }
   | { screen: "invoices"; cardId: string | null; month: string | null }
   | { screen: "reserve"; id: Ulid }
   | { screen: "config" }
-  | { screen: "section"; section: SettingsSection };
+  | { screen: "section"; section: SettingsSection; article?: string | null };
 
 export interface Nav {
   place: Place;
@@ -80,8 +87,19 @@ export function goToTab(nav: Nav, tab: TabId): Nav {
 }
 
 export function openPlace(nav: Nav, place: Place): Nav {
-  if (placeId(place) === placeId(nav.place)) return nav;
+  const id = placeId(place);
+  if (id === placeId(nav.place)) return nav;
+  // Já está no caminho ("Abrir Ajustes", na Ajuda aberta pelos Ajustes): é uma volta. Empilhar de
+  // novo pediria dois toques a mais em Voltar, passando duas vezes pela mesma tela.
+  const at = nav.trail.findIndex((visited) => placeId(visited) === id);
+  const visited = nav.trail[at];
+  if (visited !== undefined) return { place: visited, trail: nav.trail.slice(0, at), dir: "back" };
   return { place, trail: [...nav.trail, nav.place], dir: "next" };
+}
+
+/** Guarda no lugar atual o que foi escolhido nele. Não troca de tela: a identidade é a mesma. */
+export function remember(nav: Nav, place: Place): Nav {
+  return placeId(place) === placeId(nav.place) ? { ...nav, place } : nav;
 }
 
 export function goBack(nav: Nav): Nav {
@@ -99,10 +117,17 @@ const isBoundToBook = ({ screen }: Place) =>
  * e do caminho de volta; as abas e os Ajustes existem nas duas e ficam.
  */
 export function leaveBook(nav: Nav, book: Book): Nav {
-  const trail = nav.trail.filter((place) => !isBoundToBook(place));
+  // O mês escolhido no Resumo também era da outra conta.
+  const forget = (place: Place): Place =>
+    place.screen === "dashboard" && place.month !== undefined ? { screen: "dashboard" } : place;
+  const trail = nav.trail.filter((place) => !isBoundToBook(place)).map(forget);
   if (nav.place.screen === "negocio" && book !== "business") return { ...HOME, dir: "back" };
   if (nav.place.screen === "invoices" || nav.place.screen === "reserve") {
     return { place: { screen: "planejar" }, trail: [], dir: "back" };
   }
-  return trail.length === nav.trail.length ? nav : { ...nav, trail };
+  const place = forget(nav.place);
+  const same = place === nav.place && trail.length === nav.trail.length;
+  return same && trail.every((visited, i) => visited === nav.trail[i])
+    ? nav
+    : { ...nav, place, trail };
 }

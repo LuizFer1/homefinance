@@ -36,6 +36,9 @@ export interface HelpPageProps {
   userAgent?: string;
   /** Artigos; o padrão é o conteúdo real. Injetável para o teste usar uma entrada com variantes. */
   entries?: readonly HelpEntry[];
+  /** Artigo aberto quando a pessoa saiu por um "Abrir …". Lido ao montar. */
+  initialArticle?: string | null;
+  onArticle?: (id: string | null) => void;
   /** Linha(s) no fim da lista: a Atualização do app, passada por quem conhece o `UpdateStore`. */
   footer?: ComponentChildren;
 }
@@ -273,7 +276,7 @@ function Article({
           <button
             type="button"
             onClick={() => void copyLink()}
-            class="hf-press flex h-9 items-center gap-1.5 rounded-md pr-2 text-sm font-semibold text-accent-300"
+            class="hf-press flex h-11 items-center gap-1.5 rounded-md pr-2 text-sm font-semibold text-accent-300"
           >
             <Icon name="arrow-up-right" size={14} />
             <span>{copied ? "Link copiado" : "Copiar link deste artigo"}</span>
@@ -300,11 +303,17 @@ export function HelpPage({
   onOpenTarget,
   userAgent,
   entries: injected,
+  initialArticle = null,
+  onArticle,
   footer,
 }: HelpPageProps) {
   const entries = useMemo(() => injected ?? buildHelpEntries(), [injected]);
   const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, showArticle] = useState<string | null>(initialArticle);
+  function setOpenId(id: string | null) {
+    showArticle(id);
+    onArticle?.(id);
+  }
   const [platform, setPlatform] = useState<HelpPlatform>(() => {
     const ua = userAgent ?? (typeof navigator === "undefined" ? "" : navigator.userAgent);
     const device = guessDeviceName(ua);
@@ -313,8 +322,9 @@ export function HelpPage({
   const searchRef = useRef<HTMLInputElement>(null);
   // Rolagem da lista e artigo de onde se saiu, para devolver a pessoa ao mesmo
   // ponto (e ao mesmo botão) ao voltar.
-  const listScroll = useRef(0);
-  const cameFrom = useRef<string | null>(null);
+  // Reaberta já num artigo, a rolagem da lista se perdeu: vale a linha dele (`null`).
+  const listScroll = useRef<number | null>(null);
+  const cameFrom = useRef<string | null>(initialArticle);
 
   function openArticle(id: string) {
     // Só guarda a partir da lista: abrir um "Talvez ajude" de dentro de um
@@ -340,16 +350,23 @@ export function HelpPage({
   // Abrir um artigo troca a tela inteira: sem ir ao topo, ele abriria no meio
   // da rolagem da lista. Ao voltar, restaura a rolagem e devolve o foco à
   // linha que abriu o artigo. `scrollTo` falta em alguns ambientes de teste.
+  const mounted = useRef(false);
   useEffect(() => {
+    const first = !mounted.current;
+    mounted.current = true;
     if (openId !== null) {
-      window.scrollTo?.(0, 0);
+      // Reaberta num artigo, quem devolve a rolagem é o app.
+      if (!first) window.scrollTo?.(0, 0);
       return;
     }
     const from = cameFrom.current;
     if (from === null) return;
     cameFrom.current = null;
-    window.scrollTo?.(0, listScroll.current);
-    document.querySelector<HTMLElement>(`#ajuda-${from} button`)?.focus({ preventScroll: true });
+    const top = listScroll.current;
+    if (top !== null) window.scrollTo?.(0, top);
+    document
+      .querySelector<HTMLElement>(`#ajuda-${from} button`)
+      ?.focus({ preventScroll: top !== null });
   }, [openId]);
 
   const open = openId === null ? undefined : entries.find((entry) => entry.id === openId);
@@ -422,9 +439,11 @@ export function HelpPage({
               setQuery("");
               searchRef.current?.focus();
             }}
-            class="hf-press grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-fg"
+            class="hf-press -mr-1 grid size-11 shrink-0 place-items-center text-fg"
           >
-            <Icon name="x" size={16} />
+            <span class="grid size-8 place-items-center rounded-full bg-surface-2">
+              <Icon name="x" size={16} />
+            </span>
           </button>
         )}
       </div>

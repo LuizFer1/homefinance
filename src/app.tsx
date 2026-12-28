@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PrepareResult } from "./data/import";
 import { listPickableMethods, pendingCardGroups } from "./domain/cards/migration";
@@ -103,6 +104,7 @@ import {
   openPlace,
   type Place,
   placeId,
+  remember,
   TAB_IDS,
   TABS,
   type TabId,
@@ -518,6 +520,25 @@ function AppContent({
   /** Voltar das sub-telas: devolve a pessoa à tela de onde ela veio. */
   const back = () => navigate(goBack(navNow.current));
 
+  /** O Planejar tem três telas numa: a que quebrar não leva junto o seletor nem as outras duas. */
+  const guardSegment = (content: ComponentChildren) => (
+    <ErrorBoundary
+      onFailedChange={setScreenFailed}
+      fallback={({ error, reset }) => (
+        <ErrorScreen
+          variant="screen"
+          nested
+          error={error}
+          onRetry={reset}
+          onReload={() => window.location.reload()}
+          onExport={onExport}
+        />
+      )}
+    >
+      {content}
+    </ErrorBoundary>
+  );
+
   function openSection(section: SettingsSection) {
     setGlow(null);
     open({ screen: "section", section });
@@ -836,6 +857,10 @@ function AppContent({
           <HelpPage
             onBack={back}
             onOpenTarget={openHelpTarget}
+            initialArticle={place.screen === "section" ? place.article : null}
+            onArticle={(article) =>
+              navigate(remember(navNow.current, { screen: "section", section: "help", article }))
+            }
             footer={<UpdateSection update={update} />}
           />
         );
@@ -919,7 +944,7 @@ function AppContent({
             key={activeBook}
             segment={planSegment}
             onSegment={setPlanSegment}
-            bills={
+            bills={guardSegment(
               <BillsView
                 state={state}
                 items={items}
@@ -931,9 +956,9 @@ function AppContent({
                   setComposing("income");
                 }}
                 onEdit={setEditing}
-              />
-            }
-            limits={
+              />,
+            )}
+            limits={guardSegment(
               <BudgetsPage
                 embedded
                 state={state}
@@ -941,15 +966,17 @@ function AppContent({
                 today={today}
                 store={budgets}
                 onDismissGlobalError={dismissGlobalError}
-              />
-            }
-            reserves={renderReserves()}
+              />,
+            )}
+            reserves={guardSegment(renderReserves())}
           />
         );
       case "dashboard":
         return (
           <DashboardPage
             key={activeBook}
+            initialMonth={place.month}
+            onMonth={(month) => navigate(remember(navNow.current, { screen: "dashboard", month }))}
             items={items}
             state={state}
             today={today}

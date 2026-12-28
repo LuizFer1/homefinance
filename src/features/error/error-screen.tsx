@@ -46,6 +46,8 @@ export interface ErrorScreenProps {
    * funciona mesmo quando a árvore que desenhava os dados é a que quebrou.
    */
   onExport: () => Promise<void>;
+  /** Dentro de uma página que segue de pé e já tem o próprio `h1` (um segmento de Planejar). */
+  nested?: boolean;
 }
 
 type ExportState = { status: "idle" | "busy" | "done" } | { status: "failed"; message: string };
@@ -54,7 +56,15 @@ type ExportState = { status: "idle" | "busy" | "done" } | { status: "failed"; me
  * O que a pessoa vê quando uma tela não pôde ser desenhada. Não promete conserto:
  * diz que os dados estão guardados e dá três saídas, da mais leve à mais drástica.
  */
-export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: ErrorScreenProps) {
+export function ErrorScreen({
+  variant,
+  error,
+  onRetry,
+  onReload,
+  onExport,
+  nested = false,
+}: ErrorScreenProps) {
+  const Title = nested ? "h2" : "h1";
   const [exporting, setExporting] = useState<ExportState>({ status: "idle" });
   const root = variant === "root";
 
@@ -81,9 +91,9 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
         <Icon name="warning-circle" size={32} />
       </span>
 
-      <h1 class="mt-5 text-[28px] leading-[1.15] font-bold tracking-[-0.02em]">
+      <Title class="mt-5 text-[28px] leading-[1.15] font-bold tracking-[-0.02em]">
         {root ? "Algo deu errado" : "Não deu para mostrar esta tela"}
-      </h1>
+      </Title>
       <p role="alert" class="mt-2.5 text-[15px] text-muted">
         Seus dados continuam guardados neste aparelho.{" "}
         <b class="font-semibold text-fg">Nada foi apagado.</b>{" "}

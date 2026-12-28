@@ -8,6 +8,7 @@ import {
   type Nav,
   openPlace,
   type Place,
+  remember,
   TAB_IDS,
 } from "./navigation";
 
@@ -55,6 +56,27 @@ describe("navegação", () => {
   it("abrir a tela que já está aberta não cria uma volta para ela mesma", () => {
     const help = open(HOME, HELP);
     expect(openPlace(help, HELP)).toBe(help);
+  });
+
+  it("abrir a tela que já está no caminho é voltar para ela, sem empilhar de novo", () => {
+    const again = openPlace(open(HOME, CONFIG, HELP), CONFIG);
+    expect(again).toMatchObject({ place: CONFIG, dir: "back" });
+    expect(goBack(again)).toMatchObject({ place: { screen: "inicio" }, trail: [] });
+  });
+
+  it("o que foi escolhido na tela volta com ela, e some ao abri-la de novo", () => {
+    const july: Place = { screen: "dashboard", month: "2026-07" };
+    const summary = remember(goToTab(HOME, "dashboard"), july);
+    const business = openPlace(summary, NEGOCIO);
+    expect(goBack(business).place).toEqual(july);
+    expect(goToTab(goToTab(summary, "extrato"), "dashboard").place).toEqual({
+      screen: "dashboard",
+    });
+    expect(leaveBook(openPlace(summary, CONFIG), "business").trail.at(-1)).toEqual({
+      screen: "dashboard",
+    });
+    // Um aviso atrasado da tela que já saiu não troca a que está aberta.
+    expect(remember(business, july)).toBe(business);
   });
 
   it("a aba marcada: Negócio é Resumo, Faturas e reserva são Planejar, Ajustes nenhuma", () => {
