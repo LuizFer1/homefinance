@@ -69,10 +69,10 @@ describe("HoldToDelete", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("a lixeira tem alvo de 40 px", () => {
+  it("a lixeira tem alvo de 44 px", () => {
     render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
 
-    expect(button().className).toContain("size-10");
+    expect(button().className).toContain("size-11");
   });
 
   it("no cabeçalho do sheet ela fica afastada do Fechar; em linha de lista não leva margem", () => {

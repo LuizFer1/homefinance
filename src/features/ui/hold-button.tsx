@@ -25,7 +25,7 @@ export interface HoldToDeleteProps {
 }
 
 /**
- * Lixeira 36×36 que exclui só depois de segurar.
+ * Lixeira 44×44 que exclui só depois de segurar.
  *
  * Excluir é a única ação sem desfazer do app: não há tela para restaurar uma
  * linha apagada, e o sync propaga o `deletedAt` para o outro aparelho. O redesign tirou a lixeira de cada linha e a trouxe para
@@ -116,7 +116,7 @@ export function HoldToDelete({ label, onConfirm }: HoldToDeleteProps) {
           start();
         }}
         onKeyUp={() => cancel(true)}
-        class="hf-hold hf-press grid size-10 shrink-0 select-none place-items-center rounded-lg
+        class="hf-hold hf-press grid size-11 shrink-0 select-none place-items-center rounded-lg
         bg-danger/[0.12] text-danger-fg shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--color-danger)_35%,transparent)]"
       >
         {/* `relative` para o ícone pintar acima do preenchimento, e não sob ele. */}
