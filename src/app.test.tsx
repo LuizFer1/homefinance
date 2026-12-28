@@ -2136,7 +2136,7 @@ describe("conta comercial", () => {
 
     const botao = chip();
     expect(within(botao).getByTestId("icon-house")).toBeDefined();
-    expect(botao.textContent).toContain("Pessoal");
+    expect(botao.textContent).toBe("Casa");
     expect(screen.queryByTestId("business-accent")).toBeNull();
     expect(screen.queryByText("Disponível")).toBeNull();
   });

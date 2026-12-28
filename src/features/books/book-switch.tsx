@@ -26,15 +26,12 @@ export function BookSwitchButton({
   icon = null,
 }: BookSwitchButtonProps) {
   const business = book === "business";
+  const name = business ? businessName?.trim() || "Negócio" : "Casa";
   return (
     <button
       type="button"
       // O nome acessível começa pelo texto visível (WCAG 2.5.3).
-      aria-label={
-        business
-          ? `${businessName ?? "Negócio"} · Comercial, trocar de conta`
-          : "Casa · Pessoal, trocar de conta"
-      }
+      aria-label={`${name} · ${business ? "Comercial" : "Pessoal"}, trocar de conta`}
       aria-haspopup="dialog"
       onClick={onSwitch}
       class="hf-press relative inline-flex h-9 max-w-full items-center gap-2 self-start rounded-full
@@ -50,11 +47,8 @@ export function BookSwitchButton({
       >
         <Icon name={business ? (icon ?? "storefront") : "house"} size={14} />
       </span>
-      {/* Só o nome cede lugar (reticências): "· Comercial" nunca some, mesmo com nome longo. */}
-      <span class="flex min-w-0 items-baseline gap-1">
-        <span class="min-w-0 truncate">{business ? (businessName ?? "Negócio") : "Casa"}</span>{" "}
-        <span class="shrink-0 font-normal text-muted">· {business ? "Comercial" : "Pessoal"}</span>
-      </span>
+      {/* Só o nome: o tipo da conta tomava o lugar dele em tela estreita, e o ícone já o diz. */}
+      <span class="min-w-0 truncate">{name}</span>
       <Icon name="caret-down" size={16} class="text-muted" />
     </button>
   );

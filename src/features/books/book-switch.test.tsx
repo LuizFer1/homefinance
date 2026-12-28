@@ -66,22 +66,26 @@ describe("BookSwitchButton", () => {
     render(<BookSwitchButton book="business" businessName="Padaria" onSwitch={vi.fn()} />);
     const button = screen.getByRole("button");
     expect(button.textContent).toContain("Padaria");
-    expect(button.textContent).toContain("Comercial");
+    expect(button.getAttribute("aria-label")).toBe("Padaria · Comercial, trocar de conta");
     expect(button.className).toContain("before:-inset-y-1");
   });
 });
 
 describe("chip de conta com nome longo", () => {
-  it("só o nome corta; o Comercial fica sempre inteiro", () => {
+  it("o nome tem a etiqueta toda e só corta no fim dela", () => {
     const nome = "Padaria e Confeitaria Pão Quente de Todas as Manhãs Ltda";
     render(<BookSwitchButton book="business" businessName={nome} onSwitch={vi.fn()} />);
 
     const button = screen.getByRole("button");
-    const comercial = within(button).getByText("· Comercial");
-    expect(comercial.className).toContain("shrink-0");
+    expect(button.textContent).toBe(nome);
     const cortavel = within(button).getByText(nome);
     expect(cortavel.className).toContain("truncate");
     expect(cortavel.className).not.toContain("shrink-0");
+  });
+
+  it("nome vazio vira Negócio", () => {
+    render(<BookSwitchButton book="business" businessName="  " onSwitch={vi.fn()} />);
+    expect(screen.getByRole("button").textContent).toBe("Negócio");
   });
 });
 
