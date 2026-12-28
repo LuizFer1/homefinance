@@ -1,5 +1,6 @@
-import { Fragment } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { normalizeDescription } from "../../domain/import/suggest-category";
 import { Icon } from "../icons/icon";
 import { guessDeviceName } from "../sync/device-name";
 import { chipClass, RadioChip } from "../ui/chip";
@@ -35,6 +36,28 @@ export interface HelpPageProps {
   userAgent?: string;
   /** Artigos; o padrão é o conteúdo real. Injetável para o teste usar uma entrada com variantes. */
   entries?: readonly HelpEntry[];
+  /** Linha(s) no fim da lista: a Atualização do app, passada por quem conhece o `UpdateStore`. */
+  footer?: ComponentChildren;
+}
+
+/**
+ * A consulta fala da versão do app? O rodapé não é artigo, então a busca no texto não o acharia.
+ *
+ * Vale a partir de quatro letras, porque a lista filtra a cada tecla ("atua", "vers"). Palavra
+ * de outro assunto desliga: quem busca "atualizar fatura" quer o artigo, não a versão.
+ */
+function asksForVersion(query: string): boolean {
+  const terms = normalizeDescription(query)
+    .split(" ")
+    .filter((term) => term.length > 2 && !["APP", "NOVA", "NOVAS"].includes(term));
+  return (
+    terms.length > 0 &&
+    terms.every(
+      (term) =>
+        /^(ATUALIZ|VERSAO|VERSOES)/.test(term) ||
+        (term.length > 3 && ["ATUALIZ", "VERSAO"].some((word) => word.startsWith(term))),
+    )
+  );
 }
 
 const CARD = "overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]";
@@ -270,7 +293,13 @@ function Article({
  * lugar nenhum, o que contrariava "nada daqui sai do aparelho"; no fim do artigo entra o "Não
  * resolveu? Veja também".
  */
-export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }: HelpPageProps) {
+export function HelpPage({
+  onBack,
+  onOpenTarget,
+  userAgent,
+  entries: injected,
+  footer,
+}: HelpPageProps) {
   const entries = useMemo(() => injected ?? buildHelpEntries(), [injected]);
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -339,6 +368,9 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
 
   const searching = query.trim() !== "";
   const results = searchHelp(entries, query);
+  // Quem busca a versão vê o rodapé logo abaixo do campo; nos outros casos ele fecha a tela.
+  const footerFirst = searching && footer !== undefined && asksForVersion(query);
+  const footerCard = footer !== undefined && <div class={`mt-6 ${CARD}`}>{footer}</div>;
   const suggestions = HELP_SUGGESTIONS.map((id) => entries.find((entry) => entry.id === id)).filter(
     (entry): entry is HelpEntry => entry !== undefined,
   );
@@ -395,26 +427,33 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
         )}
       </div>
 
+      {footerFirst && footerCard}
+
       {searching ? (
         <section aria-label="Resultados da busca" class="mt-4">
           <p role="status" class={results.length === 0 ? "sr-only" : "text-[13px] text-muted"}>
             {results.length === 0
-              ? "Nenhuma pergunta encontrada. Tente outra palavra."
+              ? footerFirst
+                ? "Nenhuma pergunta encontrada, mas a versão do app está logo acima."
+                : "Nenhuma pergunta encontrada. Tente outra palavra."
               : results.length === 1
                 ? "1 pergunta encontrada"
                 : `${results.length} perguntas encontradas`}
           </p>
           {results.length === 0 && (
             <>
-              <div class="flex flex-col items-center gap-2.5 px-5 py-8 text-center">
-                <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted">
-                  <Icon name="magnifying-glass" size={24} />
-                </span>
-                <h2 class="text-[17px] font-bold">Nada sobre “{query.trim()}”</h2>
-                <p class="text-sm text-muted">
-                  Tente outras palavras, como “{HELP_EMPTY_HINTS[0]}” ou “{HELP_EMPTY_HINTS[1]}”.
-                </p>
-              </div>
+              {/* "Nada sobre atualização" embaixo da própria linha Atualização seria mentira. */}
+              {!footerFirst && (
+                <div class="flex flex-col items-center gap-2.5 px-5 py-8 text-center">
+                  <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted">
+                    <Icon name="magnifying-glass" size={24} />
+                  </span>
+                  <h2 class="text-[17px] font-bold">Nada sobre “{query.trim()}”</h2>
+                  <p class="text-sm text-muted">
+                    Tente outras palavras, como “{HELP_EMPTY_HINTS[0]}” ou “{HELP_EMPTY_HINTS[1]}”.
+                  </p>
+                </div>
+              )}
               {suggestions.length > 0 && (
                 <section aria-label="Talvez ajude">
                   <h2 class="px-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
@@ -492,6 +531,8 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
           })}
         </>
       )}
+
+      {!footerFirst && footerCard}
     </section>
   );
 }
