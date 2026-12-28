@@ -1,4 +1,4 @@
-import { useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import type { Transaction } from "../../domain/model/transaction";
@@ -12,6 +12,7 @@ import {
 import { monthLabelLong, monthOf } from "../../domain/projections/periods";
 import { totals } from "../../domain/projections/selectors";
 import { Icon } from "../icons/icon";
+import { Button } from "../ui/button";
 import { brl } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
@@ -40,12 +41,40 @@ function monthName(month: string, today: string): string {
   return month.slice(0, 4) === today.slice(0, 4) ? (long.split(" ")[0] ?? long) : long;
 }
 
+function countLabel(count: number): string {
+  return `${count} ${count === 1 ? "lançamento" : "lançamentos"}`;
+}
+
+/** Quantos lançamentos entram na tela de cada vez: milhares de linhas travariam a digitação. */
+const PAGE_SIZE = 200;
+
+/**
+ * Onde a lista para depois de `pages` páginas, sempre entre dois dias: o total do título do dia
+ * soma as linhas que recebe, e um dia cortado ao meio mostraria um total errado. Um dia maior que
+ * a página vai inteiro.
+ */
+function pageEnd(items: Transaction[], pages: number): number {
+  const splitsDay = (at: number) => items[at - 1]?.occurredOn === items[at]?.occurredOn;
+  let end = 0;
+  for (let page = 0; page < pages; page++) {
+    const start = end;
+    end = start + PAGE_SIZE;
+    if (end >= items.length) return items.length;
+    while (end > start && splitsDay(end)) end--;
+    if (end > start) continue;
+    end = start + PAGE_SIZE;
+    while (end < items.length && splitsDay(end)) end++;
+  }
+  return end;
+}
+
 /** "21 lançamentos · entrou R$ X · saiu R$ Y", do que a lista mostra. */
 function StatementSummary({ items }: { items: Transaction[] }) {
   const sum = totals(items);
   return (
-    <p data-testid="statement-summary" class="mt-3 px-1 text-[13px] text-muted">
-      {items.length} {items.length === 1 ? "lançamento" : "lançamentos"} ·{" "}
+    // Folga por `pb`: em tela baixa a lista encosta (8px), e margem com margem não soma.
+    <p data-testid="statement-summary" class="mt-3 px-1 text-[13px] text-muted shorter:pb-2">
+      {countLabel(items.length)} ·{" "}
       <span class="hf-num whitespace-nowrap">entrou {brl(sum.incomeMinor)}</span> ·{" "}
       <span class="hf-num whitespace-nowrap">saiu {brl(sum.expenseMinor)}</span>
     </p>
@@ -74,8 +103,14 @@ export function StatementPage({
     dir: "next",
   });
   const [filters, setFilters] = useState(NO_FILTERS);
+  // Continua ligado com o campo vazio: quem apaga letra a letra para digitar outra palavra ainda
+  // está procurando em todos os meses. Só uma ação explícita desliga.
   const [everywhere, setEverywhere] = useState(false);
+  const [pages, setPages] = useState(1);
   const controls = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  /** Linha que recebe o foco depois de "Mostrar mais". */
+  const focusRow = useRef<number | null>(null);
   const holdPlace = useHoldPlace();
 
   const { month } = view;
@@ -84,20 +119,60 @@ export function StatementPage({
   const lastMonth = monthOf(items[0]?.occurredOn ?? today);
   const max = lastMonth > current ? lastMonth : current;
   const filtering = hasFilters(filters);
-  const scope = everywhere ? items : filterByMonth(items, month);
-  const shown = filtering ? filterTransactions(scope, filters, state) : scope;
+  const found = useMemo(
+    () => (filtering ? filterTransactions(items, filters, state) : items),
+    [items, filters, state, filtering],
+  );
+  const inMonth = useMemo(() => filterByMonth(found, month), [found, month]);
+  // Sem recorte a tela é o mês: a lista inteira aqui não teria link para desfazer.
+  const wide = everywhere && filtering;
+  const shown = wide ? found : inMonth;
+  const end = wide ? pageEnd(shown, pages) : shown.length;
+  const visible = end < shown.length ? shown.slice(0, end) : shown;
+  const beyondMonth = found.length > inMonth.length;
   const name = monthName(month, today);
+
+  // O botão some na última página, e antes dela ficaria depois das linhas que trouxe: o foco vai
+  // para a primeira linha nova.
+  useLayoutEffect(() => {
+    if (focusRow.current === null) return;
+    const row = list.current?.querySelectorAll<HTMLElement>("li > button")[focusRow.current];
+    focusRow.current = null;
+    row?.focus({ preventScroll: true });
+  }, [pages]);
 
   function changeFilters(next: TransactionFilters) {
     setFilters(next);
-    // Sem recorte a tela volta a ser o mês: a lista inteira aqui não teria link para desfazer.
-    if (!hasFilters(next)) setEverywhere(false);
+    setPages(1);
+  }
+
+  /** A fileira ficou sem filtro ("Limpar" ou o × do último): volta a valer só o mês. */
+  function changeRow(next: TransactionFilters) {
+    const onRow = (value: TransactionFilters) => hasFilters({ ...value, query: "" });
+    if (onRow(filters) && !onRow(next)) setEverywhere(false);
+    changeFilters(next);
   }
 
   function changeMonth(next: string) {
     setView({ month: next, dir: next > month ? "next" : "back" });
     // Escolher um mês é pedir aquele mês; com tudo na lista, a seta pareceria não fazer nada.
     setEverywhere(false);
+    setPages(1);
+  }
+
+  function toggleEverywhere() {
+    // Sem nada fora do mês o link some ao desligar. O foco vai para os filtros, e não para o
+    // campo, que abriria o teclado do celular.
+    if (everywhere && !beyondMonth) {
+      controls.current?.querySelector<HTMLElement>("[data-filter]")?.focus({ preventScroll: true });
+    }
+    setEverywhere(!everywhere);
+    setPages(1);
+  }
+
+  function showMore() {
+    focusRow.current = end;
+    setPages(pages + 1);
   }
 
   /** O botão do estado vazio some ao ser tocado: o foco vai para onde o recorte foi feito. */
@@ -106,6 +181,7 @@ export function StatementPage({
       cause === "search" ? "input" : "[data-filter]",
     );
     holdPlace(target ?? null);
+    setEverywhere(false);
     changeFilters(NO_FILTERS);
     target?.focus({ preventScroll: true });
   }
@@ -171,6 +247,10 @@ export function StatementPage({
               [&::-webkit-search-cancel-button]:hidden"
             value={filters.query}
             onInput={(event) => changeFilters({ ...filters, query: event.currentTarget.value })}
+            onKeyDown={(event) => {
+              // A lista já responde a cada letra: "Buscar" no teclado do celular só o recolhe.
+              if (event.key === "Enter" && !event.isComposing) event.currentTarget.blur();
+            }}
           />
           {filters.query !== "" && (
             <button
@@ -179,6 +259,7 @@ export function StatementPage({
               onClick={(event) => {
                 // O botão some com o texto: sem devolver o foco, o teclado fecharia no meio da busca.
                 event.currentTarget.parentElement?.querySelector("input")?.focus();
+                setEverywhere(false);
                 changeFilters({ ...filters, query: "" });
               }}
               class="hf-press absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-full text-muted"
@@ -188,27 +269,38 @@ export function StatementPage({
           )}
         </div>
 
-        <FilterRow inline state={state} filters={filters} onChange={changeFilters} />
+        <FilterRow inline state={state} filters={filters} onChange={changeRow} />
       </div>
 
       {/* Num lugar só, com ou sem resultado: ao tocar, o botão fica e o foco também. */}
-      {filtering && (
+      {filtering && (everywhere || beyondMonth) && (
         <button
           type="button"
-          onClick={() => setEverywhere(!everywhere)}
+          onClick={toggleEverywhere}
           class="hf-press mt-1 -mb-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-accent-300"
         >
-          {everywhere ? `Só ${name}` : "Buscar em todos os meses"}
+          {everywhere ? `Só ${name}` : `Buscar em todos os meses (${found.length})`}
         </button>
       )}
+
+      {/* Sempre montado e fora da tela que remonta: região que nasce já com texto não é lida. */}
+      <p role="status" class="sr-only">
+        {!filtering
+          ? ""
+          : shown.length > 0
+            ? countLabel(shown.length)
+            : wide
+              ? "Nada encontrado"
+              : `Nada encontrado em ${name}`}
+      </p>
 
       {/* Só o mês remonta a lista. A busca troca as linhas no lugar, sem movimento. */}
       <ScreenEnter id={month} dir={view.dir}>
         {shown.length > 0 ? (
-          <>
+          <div ref={list}>
             <StatementSummary items={shown} />
             <TransactionList
-              items={shown}
+              items={visible}
               state={state}
               today={today}
               currentUserId={currentUserId}
@@ -216,11 +308,16 @@ export function StatementPage({
               still
               onEdit={onEdit}
             />
-          </>
+            {end < shown.length && (
+              <Button variant="secondary" class="mt-4 w-full" onClick={showMore}>
+                Mostrar mais
+              </Button>
+            )}
+          </div>
         ) : filtering ? (
           <NothingFound
             filters={filters}
-            where={everywhere ? undefined : `em ${name}`}
+            where={wide ? undefined : `em ${name}`}
             onClear={clearAll}
           />
         ) : (

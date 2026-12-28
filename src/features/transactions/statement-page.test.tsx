@@ -58,6 +58,11 @@ const rows = () =>
     .queryAllByRole("button", { name: /^Editar / })
     .map((b) => b.getAttribute("aria-label")?.replace("Editar ", ""));
 const next = () => screen.getByRole("button", { name: "Próximo mês" }) as HTMLButtonElement;
+const atEnd = () => next().getAttribute("aria-disabled") === "true";
+/** O link de todos os meses, com qualquer contagem; `null` quando não aparece. */
+const everywhere = () =>
+  screen.queryByRole("button", { name: /^Buscar em todos os meses/ }) as HTMLButtonElement | null;
+const status = () => screen.getByRole("status").textContent;
 const summary = () =>
   screen.getByTestId("statement-summary").textContent?.replace(/\u00a0/g, " ") ?? "";
 
@@ -92,12 +97,12 @@ describe("mês", () => {
     tap("Próximo mês");
     expect(rows()).toEqual(["IPVA"]);
     expect(screen.getByText("Ainda vem · seg, 15 fev 2027")).toBeDefined();
-    expect(next().disabled).toBe(true);
+    expect(atEnd()).toBe(true);
   });
 
   it("sem lançamento futuro a seta para no mês corrente, ainda que o último seja antigo", () => {
     setup(DEFAULT.slice(0, 1));
-    expect(next().disabled).toBe(true);
+    expect(atEnd()).toBe(true);
     expect(screen.getByText("Nenhum lançamento em dezembro.")).toBeDefined();
   });
 
@@ -138,7 +143,7 @@ describe("busca", () => {
     search("dentista");
     expect(screen.getByRole("heading", { name: "Nada com “dentista” em dezembro" })).toBeDefined();
 
-    tap("Buscar em todos os meses");
+    tap("Buscar em todos os meses (1)");
     expect(rows()).toEqual(["Dentista"]);
 
     tap("Só dezembro");
@@ -147,9 +152,9 @@ describe("busca", () => {
 
   it("com resultado no mês o link também aparece; sem recorte, não", () => {
     setup();
-    expect(screen.queryByRole("button", { name: "Buscar em todos os meses" })).toBeNull();
+    expect(everywhere()).toBeNull();
     search("a");
-    tap("Buscar em todos os meses");
+    tap("Buscar em todos os meses (5)");
     expect(rows()).toContain("IPVA");
     expect(rows()).toContain("Dentista");
   });
@@ -157,16 +162,17 @@ describe("busca", () => {
   it("escolher um mês com a busca em todos volta a valer só aquele mês", () => {
     setup();
     search("a");
-    tap("Buscar em todos os meses");
+    tap("Buscar em todos os meses (5)");
     tap("Mês anterior");
     expect(rows()).toEqual(["Dentista"]);
-    expect(screen.getByRole("button", { name: "Buscar em todos os meses" })).toBeDefined();
+    expect(everywhere()).not.toBeNull();
   });
 
   it("limpar volta ao mês, com o foco no campo, e a busca seguinte começa nele", () => {
     setup();
+    search("a");
+    tap("Buscar em todos os meses (5)");
     search("xyz");
-    tap("Buscar em todos os meses");
     expect(screen.getByRole("heading", { name: "Nada com “xyz”" })).toBeDefined();
     tap("Limpar busca");
     expect(rows()).toHaveLength(3);
@@ -178,6 +184,75 @@ describe("busca", () => {
     expect(field().value).toBe("");
     expect(document.activeElement).toBe(field());
   });
+
+  it("apagar letra a letra e digitar outra palavra continua procurando em todos os meses", () => {
+    setup();
+    search("ipva");
+    tap("Buscar em todos os meses (1)");
+    for (const text of ["ipv", "ip", "i", ""]) search(text);
+    // Sem recorte a tela é o mês, não a lista inteira.
+    expect(rows()).toHaveLength(3);
+    search("dentista");
+    expect(rows()).toEqual(["Dentista"]);
+    expect(screen.getByRole("button", { name: "Só dezembro" })).toBeDefined();
+  });
+
+  it("o × da busca volta a valer só o mês", () => {
+    setup();
+    search("ipva");
+    tap("Buscar em todos os meses (1)");
+    tap("Apagar busca");
+    search("dentista");
+    expect(rows()).toEqual([]);
+    expect(everywhere()).not.toBeNull();
+  });
+
+  it("sem nada fora do mês o link não aparece, mas desligar continua à mão", () => {
+    setup();
+    search("salario");
+    expect(everywhere()).toBeNull();
+    search("xyz");
+    expect(everywhere()).toBeNull();
+
+    search("a");
+    tap("Buscar em todos os meses (5)");
+    search("salario");
+    const off = screen.getByRole("button", { name: "Só dezembro" });
+    off.focus();
+    fireEvent.click(off);
+    // O link some ao desligar: o foco não pode cair no body.
+    expect(everywhere()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Categoria" }));
+  });
+
+  it("Enter tira o foco do campo, para o teclado do celular recolher", () => {
+    setup();
+    field().focus();
+    search("salario");
+    fireEvent.keyDown(field(), { key: "Enter" });
+    expect(document.activeElement).not.toBe(field());
+    expect(field().value).toBe("salario");
+  });
+
+  it("o leitor de tela ouve o resultado, e só com busca ou filtro", () => {
+    setup();
+    const region = screen.getByRole("status");
+    expect(region.closest(".hf-screen")).toBeNull();
+    expect(status()).toBe("");
+    search("s");
+    expect(status()).toBe("2 lançamentos");
+    search("salario");
+    expect(status()).toBe("1 lançamento");
+    search("dentista");
+    expect(status()).toBe("Nada encontrado em dezembro");
+    tap("Buscar em todos os meses (1)");
+    expect(status()).toBe("1 lançamento");
+    search("xyz");
+    expect(status()).toBe("Nada encontrado");
+    tap("Apagar busca");
+    expect(status()).toBe("");
+    expect(screen.getByRole("status")).toBe(region);
+  });
 });
 
 describe("filtros", () => {
@@ -188,7 +263,7 @@ describe("filtros", () => {
       within(screen.getByRole("group", { name: "Tipo" })).getByRole("button", { name: "Despesas" }),
     );
     expect(rows()).toEqual(["Seguro do carro", "Padária Pão Quente"]);
-    tap("Buscar em todos os meses");
+    tap("Buscar em todos os meses (4)");
     expect(rows()).toHaveLength(4);
     tap("Limpar");
     expect(rows()).toHaveLength(3);
@@ -218,6 +293,83 @@ describe("filtros", () => {
     expect(swipe).not.toHaveBeenCalled();
     fireEvent.pointerDown(field());
     expect(swipe).toHaveBeenCalledOnce();
+  });
+});
+
+describe("lista longa", () => {
+  /** `perDay` por dia, do dia 28 para trás, a partir de dezembro e mês a mês. */
+  const many = (count: number, perDay: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const day = Math.floor(i / perDay);
+      const month = 12 - Math.floor(day / 28);
+      const date = `2026-${String(month).padStart(2, "0")}-${String(28 - (day % 28)).padStart(2, "0")}`;
+      return tx(`t${String(i).padStart(4, "0")}`, "expense", 100, date, null, {
+        description: `Compra ${i}`,
+      });
+    });
+  const more = () => screen.queryByRole("button", { name: "Mostrar mais" });
+
+  it("em todos os meses desenha 200 por vez, e o resumo conta todos", () => {
+    setup(many(450, 2));
+    search("compra");
+    tap("Buscar em todos os meses (450)");
+    expect(rows()).toHaveLength(200);
+    expect(summary()).toBe("450 lançamentos · entrou R$ 0,00 · saiu R$ 450,00");
+    expect(status()).toBe("450 lançamentos");
+
+    tap("Mostrar mais");
+    expect(rows()).toHaveLength(400);
+    tap("Mostrar mais");
+    expect(rows()).toHaveLength(450);
+    expect(more()).toBeNull();
+    // O botão sumiu: o foco segue na primeira linha que ele trouxe.
+    expect(document.activeElement).toBe(screen.getAllByRole("button", { name: /^Editar / })[400]);
+  });
+
+  it("mudar a busca ou o filtro volta a 200", () => {
+    setup(many(450, 2));
+    search("compra");
+    tap("Buscar em todos os meses (450)");
+    tap("Mostrar mais");
+    search("compr");
+    expect(rows()).toHaveLength(200);
+
+    tap("Mostrar mais");
+    tap("Tipo");
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Tipo" })).getByRole("button", { name: "Despesas" }),
+    );
+    expect(rows()).toHaveLength(200);
+
+    tap("Mostrar mais");
+    tap("Mês anterior");
+    tap("Buscar em todos os meses (450)");
+    expect(rows()).toHaveLength(200);
+  });
+
+  it("não corta um dia ao meio: o total do dia é a soma do dia inteiro", () => {
+    setup(many(450, 3));
+    search("compra");
+    tap("Buscar em todos os meses (450)");
+    expect(rows()).toHaveLength(198);
+    const totals = screen.getAllByTestId("day-total").map((el) => el.textContent);
+    expect(new Set(totals).size).toBe(1);
+  });
+
+  it("um dia sozinho maior que a página aparece inteiro, e a lista segue andando", () => {
+    setup(many(520, 260));
+    search("compra");
+    fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
+    tap("Buscar em todos os meses (520)");
+    expect(rows()).toHaveLength(260);
+    tap("Mostrar mais");
+    expect(rows()).toHaveLength(520);
+  });
+
+  it("o mês não tem corte", () => {
+    setup(many(260, 10));
+    expect(rows()).toHaveLength(260);
+    expect(more()).toBeNull();
   });
 });
 
