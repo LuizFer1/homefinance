@@ -513,8 +513,8 @@ describe("DashboardPage", () => {
       />,
     );
 
-    tap("Próximo mês");
-    expect(screen.getByText("Agosto de 2026")).toBeDefined();
+    const next = screen.getByRole("button", { name: "Próximo mês" }) as HTMLButtonElement;
+    expect(next.disabled || next.getAttribute("aria-disabled") === "true").toBe(true);
 
     fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
 
