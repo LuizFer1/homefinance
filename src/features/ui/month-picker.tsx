@@ -9,7 +9,7 @@ function fullLabel(month: string): string {
 }
 
 const ARROW =
-  "hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg shadow-[var(--hf-card-ring)]";
+  "grid size-11 shrink-0 place-items-center rounded-full bg-surface text-fg shadow-[var(--hf-card-ring)]";
 
 export function MonthPicker({
   month,
@@ -31,20 +31,25 @@ export function MonthPicker({
         type="button"
         aria-label="Mês anterior"
         onClick={() => onChange(shiftMonth(month, -1))}
-        class={ARROW}
+        class={`hf-press ${ARROW}`}
       >
         <Icon name="caret-left" size={18} />
       </button>
       <span aria-live="polite" class="hf-num min-w-0 text-center text-[15px] font-bold">
         {fullLabel(month)}
       </span>
-      {/* Além do limite não há lançamento: a seta fica a 30% e não anda. */}
+      {/*
+        Além do limite não há lançamento: a seta fica a 30% e não anda. `aria-disabled` e não
+        `disabled`: ao chegar no último mês pelo teclado, `disabled` jogaria o foco no body.
+      */}
       <button
         type="button"
         aria-label="Próximo mês"
-        disabled={atEnd}
-        onClick={() => onChange(shiftMonth(month, 1))}
-        class={`${ARROW} disabled:opacity-30`}
+        aria-disabled={atEnd}
+        onClick={() => {
+          if (!atEnd) onChange(shiftMonth(month, 1));
+        }}
+        class={`${atEnd ? "opacity-30" : "hf-press"} ${ARROW}`}
       >
         <Icon name="caret-right" size={18} />
       </button>

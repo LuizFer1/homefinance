@@ -14,7 +14,7 @@ describe("MonthPicker", () => {
 
   it("sem max para no mês corrente", () => {
     render(<MonthPicker month="2026-12" current="2026-12" onChange={vi.fn()} />);
-    expect(next().disabled).toBe(true);
+    expect(next().getAttribute("aria-disabled")).toBe("true");
   });
 
   it("com max passa do mês corrente, virando o ano, e para nele", () => {
@@ -26,6 +26,20 @@ describe("MonthPicker", () => {
     expect(onChange).toHaveBeenCalledWith("2027-01");
 
     rerender(<MonthPicker month="2027-01" current="2026-12" max="2027-01" onChange={onChange} />);
-    expect(next().disabled).toBe(true);
+    expect(next().getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("no último mês a seta guarda o foco e o toque não faz nada", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <MonthPicker month="2026-11" current="2026-12" onChange={onChange} />,
+    );
+    next().focus();
+    rerender(<MonthPicker month="2026-12" current="2026-12" onChange={onChange} />);
+    // `disabled` tiraria o foco do botão no navegador; o happy-dom não reproduz isso.
+    expect(next().disabled).toBe(false);
+    expect(document.activeElement).toBe(next());
+    fireEvent.click(next());
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
