@@ -575,6 +575,37 @@ describe("App", () => {
     );
   });
 
+  it("apagar devolve o foco a um título da tela, e abrir outra tela também", async () => {
+    // Sem isto o foco cai no body, e quem usa teclado recomeça do topo a cada linha apagada.
+    render(<App {...buildStores(await cadastrado())} today="2026-08-08" />);
+    await waitFor(() => expect(lancar()).toBeDefined());
+    await addTransaction("Padaria", "5,00");
+    await addTransaction("Mercado", "12,34");
+
+    const linha = screen.getByRole("button", { name: "Editar Mercado" });
+    linha.focus();
+    await abrirEdicao("Mercado");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Excluir Mercado (segure para confirmar)" }),
+    );
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS);
+    });
+    vi.useRealTimers();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Editar Mercado" })).toBeNull(),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Últimos lançamentos" }),
+    );
+
+    const verExtrato = screen.getByRole("button", { name: "Ver extrato" });
+    verExtrato.focus();
+    fireEvent.click(verExtrato);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Extrato" }));
+  });
+
   it("mostra erro quando o armazenamento não abre", async () => {
     const broken = novoBanco();
     vi.spyOn(broken.meta, "get").mockRejectedValue(new Error("IndexedDB indisponível"));
@@ -2616,6 +2647,10 @@ describe("App · erro ao desenhar uma tela", () => {
       expect(screen.getByRole("heading", { name: "Não deu para mostrar esta tela" })).toBeDefined(),
     );
     expect(screen.getByRole("button", { name: "Exportar uma cópia" })).toBeDefined();
+    // Lançar mora na barra, fora da tela quebrada: segue funcionando.
+    await abrirModal();
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    await waitFor(() => expect(screen.queryByLabelText("Descrição")).toBeNull());
     // A tela quebrada levou o próprio h1 junto: o da mensagem é o único da página.
     expect(document.querySelectorAll("h1")).toHaveLength(1);
 

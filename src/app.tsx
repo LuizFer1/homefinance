@@ -287,7 +287,7 @@ function AppContent({
   // Série em reajuste, ou null. Aberto a partir de uma ocorrência no
   // assistente, que fecha antes: dois <dialog> modais empilhados disputariam
   // o foco e o Esc.
-  // Estimativa em confirmação, ou null. Aberta pelo bloco "A confirmar".
+  // Estimativa em confirmação, ou null. Aberta por "Precisa de atenção", no Início.
   const [confirming, setConfirming] = useState<Transaction | null>(null);
   // Ocorrência a partir da qual se ajusta a recorrência, ou null. Aberto pelo
   // Confirmar valor e pelo formulário de edição, que fecham antes.
@@ -303,7 +303,7 @@ function AppContent({
   const [creatingBusiness, setCreatingBusiness] = useState(false);
   // Sheet "Trocar de conta": só escolhe a visão (meta local), não grava dado de negócio.
   const [switchingBook, setSwitchingBook] = useState(false);
-  // "Ajustar cartões" aberto à mão (pelas Faturas), mesmo depois de um "Depois".
+  // "Migrar cartões" aberto à mão (pelas Faturas), mesmo depois de um "Depois".
   const [fixingCards, setFixingCards] = useState(false);
   // O boot (fusão dos padrões, materialização) já rodou. O aviso dos cartões
   // espera por ele: as cópias antigas do genérico ainda estão para ser fundidas, e
