@@ -1,8 +1,19 @@
 import type { RefObject } from "preact";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
 /** Onde o foco pode pousar: títulos, e o saldo do Início, que não tem título visível. */
 const LANDMARKS = "h1, h2, h3, [data-balance]";
+
+/**
+ * O foco caiu no `body`, ou ficou preso num sheet que já fechou: ao apagar segurando com o dedo a
+ * linha some antes de o `<dialog>` devolver o foco a ela.
+ */
+function isFocusLost(): boolean {
+  const active = document.activeElement;
+  return (
+    active === null || active === document.body || active.closest("dialog:not([open])") !== null
+  );
+}
 
 /** Os marcos da tela, sem os títulos dos sheets, que também moram no `<main>`. */
 function landmarks(main: HTMLElement): HTMLElement[] {
@@ -27,17 +38,26 @@ export function useFocusRescue(main: RefObject<HTMLElement>): {
 } {
   const lost = useRef<{ target: HTMLElement; above: HTMLElement[] } | null>(null);
 
-  useLayoutEffect(() => {
+  function rescue() {
     const last = lost.current;
     if (last === null || last.target.isConnected || main.current === null) return;
     // Num sheet aberto, ou já em outro lugar: a pessoa sabe onde está.
-    if (document.activeElement !== null && document.activeElement !== document.body) return;
+    if (!isFocusLost()) return;
     lost.current = null;
-    const next = last.above.find((el) => el.isConnected) ?? landmarks(main.current)[0];
+    // No Início o título é invisível: o saldo mostra onde o foco está.
+    const top = main.current.querySelector<HTMLElement>("[data-balance]");
+    const next = last.above.find((el) => el.isConnected) ?? top ?? landmarks(main.current)[0];
     if (next === undefined) return;
     if (!next.hasAttribute("tabindex") && next.tagName !== "BUTTON") next.tabIndex = -1;
     next.focus({ preventScroll: true });
-  });
+  }
+
+  useLayoutEffect(rescue);
+  // O `close` chega depois do último render, e não borbulha: por isso a captura.
+  useEffect(() => {
+    document.addEventListener("close", rescue, true);
+    return () => document.removeEventListener("close", rescue, true);
+  }, []);
 
   function onFocusIn(event: FocusEvent) {
     const target = event.target as HTMLElement;

@@ -64,6 +64,23 @@ describe("useFocusRescue", () => {
     expect(document.activeElement).toBe(heading("Extrato"));
   });
 
+  it("foco preso num sheet que já fechou: o close devolve ao título da linha apagada", () => {
+    const bills = { title: "Contas", rows: ["Seguro", "Escola"] };
+    const { rerender } = render(<Screen name="Início" sections={[last, bills]} />);
+    button("Seguro").focus();
+    const sheet = document.createElement("dialog");
+    const confirm = sheet.appendChild(document.createElement("button"));
+    document.querySelector("main")?.append(sheet);
+    sheet.setAttribute("open", "");
+    confirm.focus();
+    rerender(<Screen name="Início" sections={[last, { ...bills, rows: ["Escola"] }]} />);
+    expect(document.activeElement).toBe(confirm);
+    sheet.removeAttribute("open");
+    sheet.dispatchEvent(new Event("close"));
+    expect(document.activeElement).toBe(heading("Contas"));
+    sheet.remove();
+  });
+
   it("não puxa quem está em outro lugar, nem quem nunca focou nada", () => {
     const { rerender } = render(<Screen name="Início" sections={[last]} />);
     rerender(<Screen name="Extrato" sections={[last]} />);
