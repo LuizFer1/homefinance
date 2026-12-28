@@ -8,9 +8,9 @@ import {
   series,
   world,
 } from "../../domain/cards/fixtures.fake";
+import { ALIVE } from "../../domain/model/row.fake";
 import { listTransactions } from "../../domain/projections/selectors";
 import { occurrenceKey } from "../../domain/recurrence/schedule";
-import { DashboardPage } from "../dashboard/dashboard-page";
 import { hideValues } from "../privacy/privacy";
 import { BillsView } from "./bills-view";
 
@@ -23,7 +23,7 @@ afterEach(() => {
   hideValues.value = false;
 });
 
-function open(parts: Parameters<typeof world>[0] = {}) {
+function open(parts: Parameters<typeof world>[0] = {}, today = TODAY) {
   const state = world(parts);
   const calls = {
     onOpenInvoices: vi.fn(),
@@ -32,8 +32,8 @@ function open(parts: Parameters<typeof world>[0] = {}) {
     onEdit: vi.fn(),
   };
   const items = listTransactions(state);
-  render(<BillsView state={state} items={items} today={TODAY} {...calls} />);
-  return { ...calls, state, items };
+  render(<BillsView state={state} items={items} today={today} {...calls} />);
+  return calls;
 }
 
 const group = (name: string) => within(screen.getByRole("region", { name }));
@@ -48,19 +48,14 @@ const salary = series("Salário", null, {
 const rent = series("Aluguel", null, { amountMinor: 185_000, scheduleN: 6, startOn: "2026-12-06" });
 
 describe("Livre em", () => {
-  it("mostra os mesmos números do Resumo", () => {
-    const parts = {
+  it("mostra o que sobra das repetições do mês que vem", () => {
+    open({
       recurrences: [salary, rent],
       transactions: [purchase("Padaria", null, "2026-12-20")],
-    };
-    const { state, items } = open(parts);
+    });
     expect(screen.getByText("Livre em janeiro")).toBeDefined();
-    const mine = ["free-money", "free-money-expense"].map((id) => text(screen.getByTestId(id)));
-    cleanup();
-    render(<DashboardPage state={state} items={items} today={TODAY} />);
-    expect(["free-money", "free-money-expense"].map((id) => text(screen.getByTestId(id)))).toEqual(
-      mine,
-    );
+    expect(text(screen.getByTestId("free-money"))).toContain("R$ 3.350,00");
+    expect(text(screen.getByTestId("free-money-expense"))).toContain("R$ 1.850,00");
   });
 
   it("sem renda fixa convida a cadastrar o salário; sem repetição alguma some", () => {
@@ -83,25 +78,71 @@ describe("Cartões", () => {
     expect(text(row)).toContain("Vence 12 jan · aberta");
     expect(text(row)).toContain("R$ 70,00");
     fireEvent.click(row);
-    expect(onOpenInvoices).toHaveBeenLastCalledWith("nu");
+    expect(onOpenInvoices).toHaveBeenLastCalledWith("nu", "2027-01");
     fireEvent.click(group("Cartões").getByRole("button", { name: /Inter/ }));
-    expect(onOpenInvoices).toHaveBeenLastCalledWith("inter");
+    expect(onOpenInvoices).toHaveBeenLastCalledWith("inter", "2027-01");
     expect(screen.queryByText("Cadastrar cartão")).toBeNull();
   });
 
-  it("a fatura vencida e não marcada diz Vencida, e a próxima segue na lista", () => {
-    open({
+  it("com próxima, a vencida é só contada; o toque abre o mês mostrado", () => {
+    const { onOpenInvoices } = open({
       methods: [nu],
       transactions: [
+        purchase("o", "nu", "2026-10-20", 10_000),
         purchase("a", "nu", "2026-11-20", 30_000),
         purchase("b", "nu", "2026-12-20", 7_000),
       ],
+      payments: [payment("p", "nu", "2026-11")],
     });
-    const row = text(group("Cartões").getByRole("button", { name: /Nubank/ }));
-    expect(row).toContain("Vencida");
-    expect(row).toContain("Venceu 12 dez");
-    expect(row).toContain("R$ 300,00");
-    expect(text(group("Próximos 30 dias").getByTestId("bill-amount"))).toContain("−R$ 70,00");
+    const row = group("Cartões").getByRole("button", { name: /Nubank/ });
+    expect(text(row)).toContain("Vence 12 jan · aberta · 1 vencida não marcada");
+    expect(text(row)).toContain("R$ 70,00");
+    fireEvent.click(row);
+    expect(onOpenInvoices).toHaveBeenLastCalledWith("nu", "2027-01");
+  });
+
+  it("sem próxima, a vencida aparece como Vencida e abre o mês dela", () => {
+    const { onOpenInvoices } = open({
+      methods: [nu],
+      transactions: [
+        purchase("s", "nu", "2026-08-20", 5_000),
+        purchase("o", "nu", "2026-09-20", 10_000),
+        purchase("n", "nu", "2026-10-20", 20_000),
+        purchase("a", "nu", "2026-11-20", 30_000),
+      ],
+      payments: [payment("p", "nu", "2026-09")],
+    });
+    const row = group("Cartões").getByRole("button", { name: /Nubank/ });
+    expect(text(row)).toContain("Venceu 12 dez · mais 2 vencidas não marcadas");
+    expect(text(row)).toContain("R$ 300,00");
+    expect(within(row).getByText("Vencida")).toBeDefined();
+    fireEvent.click(row);
+    expect(onOpenInvoices).toHaveBeenLastCalledWith("nu", "2026-12");
+  });
+
+  it("a vencida do ano passado diz o ano", () => {
+    open(
+      {
+        methods: [nu],
+        transactions: [
+          purchase("o", "nu", "2026-10-20", 10_000),
+          purchase("a", "nu", "2026-11-20", 30_000),
+        ],
+        payments: [payment("p", "nu", "2026-11")],
+      },
+      "2027-01-20",
+    );
+    expect(text(group("Cartões").getByRole("button"))).toContain("Venceu 12 dez 2026");
+  });
+
+  it("fatura aberta com mais estorno que compra é crédito, sem o til", () => {
+    open({
+      methods: [nu],
+      transactions: [purchase("a", "nu", "2026-12-20", 5_000, { kind: "income" })],
+    });
+    const row = group("Cartões").getByRole("button");
+    expect(text(row)).toContain("Vence 12 jan · aberta · crédito");
+    expect(text(within(row).getByTestId("card-amount"))).toBe("−R$ 50,00");
   });
 
   it("paga por inteiro diz Paga; com compra depois, só o que falta", () => {
@@ -169,12 +210,68 @@ describe("Próximos 30 dias", () => {
       const item = screen.getByText(name).closest("li") as HTMLElement;
       return text(within(item).getByTestId("bill-support"));
     };
-    expect(row("Geladeira 2")).toBe("parcela 2 de 4 · na fatura Nubank de jan");
-    expect(row("Geladeira")).toBe("parcela 3 de 4 · na fatura Nubank de fev");
+    expect(row("Geladeira 2")).toBe("parcela 2 de 4 · na fatura de jan");
+    expect(row("Geladeira")).toBe("parcela 3 de 4 · na fatura de fev");
     expect(row("Luz")).toBe("↻ mensal · a confirmar");
     expect(row("Salário")).toBe("↻ mensal");
     // Só o que já foi gravado abre alguma coisa.
     expect(screen.queryByRole("button", { name: /Luz/ })).toBeNull();
+  });
+
+  it("com dois cartões completos a linha diz o nome da fatura", () => {
+    open({
+      methods: [nu, card("inter")],
+      transactions: [purchase("Livro", "nu", "2026-12-28")],
+    });
+    const row = screen.getByText("Livro").closest("li") as HTMLElement;
+    expect(text(within(row).getByTestId("bill-support"))).toBe(
+      "Sem categoria · na fatura Nubank de jan",
+    );
+  });
+
+  it("transferência e oculto dizem o que são, com o sinal certo e sem citar a fatura", () => {
+    open({
+      methods: [nu],
+      transactions: [
+        purchase("Para a poupança", "nu", "2026-12-28", 5_000, { reportState: "transfer" }),
+        purchase("Presente", "nu", "2026-12-29", 5_000, { reportState: "hidden" }),
+      ],
+    });
+    const row = (name: string) => within(screen.getByText(name).closest("li") as HTMLElement);
+    expect(text(row("Para a poupança").getByTestId("bill-support"))).toBe("Transferência · Nubank");
+    expect(text(row("Presente").getByTestId("bill-support"))).toBe("Oculto · Nubank");
+    const amount = row("Para a poupança").getByTestId("bill-amount");
+    expect(text(amount)).toBe("−R$ 50,00");
+    expect(amount.className).not.toContain("text-income-fg");
+  });
+
+  it("categoria apagada não empresta o nome; cashback aparece na linha", () => {
+    const state = world({});
+    const gone = {
+      ...ALIVE,
+      id: "GONE",
+      name: "Assinaturas",
+      icon: "tag",
+      color: "sky",
+      kind: "expense",
+      deletedAt: ALIVE.updatedAt,
+    } as const;
+    const item = purchase("Livro", null, "2026-12-28", 5_000, {
+      categoryId: "GONE",
+      cashbackMinor: 1_000,
+    });
+    render(
+      <BillsView
+        state={{ ...state, categories: { GONE: gone }, transactions: { Livro: item } }}
+        items={[item]}
+        today={TODAY}
+        onOpenInvoices={vi.fn()}
+        onAddCard={vi.fn()}
+        onRegisterIncome={vi.fn()}
+        onEdit={vi.fn()}
+      />,
+    );
+    expect(text(screen.getByTestId("bill-support"))).toBe("Categoria removida · R$ 10,00 de volta");
   });
 
   it("a fatura diz que já está nas despesas e quanto da renda leva", () => {
@@ -188,7 +285,7 @@ describe("Próximos 30 dias", () => {
       "aberta · 50% da renda · já nas despesas",
     );
     fireEvent.click(row);
-    expect(onOpenInvoices).toHaveBeenCalledWith("nu");
+    expect(onOpenInvoices).toHaveBeenCalledWith("nu", "2027-01");
   });
 
   it("vazio diz o que vai aparecer ali; só com o distante, que não há nada perto", () => {

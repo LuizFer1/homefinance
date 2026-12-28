@@ -24,8 +24,8 @@ export interface BillsViewProps {
   /** Já filtrados por `listTransactions`. */
   items: Transaction[];
   today: string;
-  /** Faturas naquele cartão; `null` abre a página sem escolher (cartão por completar). */
-  onOpenInvoices: (cardId: string | null) => void;
+  /** Faturas naquele cartão e mês; `null` abre a página sem escolher (cartão por completar). */
+  onOpenInvoices: (cardId: string | null, month?: string) => void;
   onAddCard: () => void;
   onRegisterIncome: () => void;
   onEdit: (record: Transaction) => void;
@@ -55,21 +55,29 @@ function Group({ title, children }: { title: string; children: ComponentChildren
   );
 }
 
-/** "Vence 5 jan · fechada", "Venceu 12 dez · mais 2 vencidas", "Paga em 3 jan". */
-function cardSupport({ invoice, status, otherOverdue }: CardBill, today: string): string {
+/** "Vence 5 jan · fechada · 1 vencida não marcada", "Venceu 12 dez 2025", "Paga em 3 jan". */
+function cardSupport(
+  { invoice, status, amountMinor, otherOverdue }: CardBill,
+  today: string,
+): string {
+  const others = `${otherOverdue} ${otherOverdue === 1 ? "vencida não marcada" : "vencidas não marcadas"}`;
   if (status === "overdue") {
-    const others =
-      otherOverdue === 0
-        ? ""
-        : ` · mais ${otherOverdue} ${otherOverdue === 1 ? "vencida" : "vencidas"}`;
-    return `Venceu ${dayMonth(invoice.dueOn)}${others}`;
+    const year = invoice.dueOn.slice(0, 4);
+    const due = `${dayMonth(invoice.dueOn)}${year === today.slice(0, 4) ? "" : ` ${year}`}`;
+    return `Venceu ${due}${otherOverdue === 0 ? "" : ` · mais ${others}`}`;
   }
   if (status === "paid" && invoice.payment !== null) {
     return `Paga em ${dayMonth(invoice.payment.paidOn)}`;
   }
   const due = invoice.dueOn === today ? "Vence hoje" : `Vence ${dayMonth(invoice.dueOn)}`;
-  if (status === "rest") return `${due} · falta pagar`;
-  return `${due} · ${status === "open" ? "aberta" : "fechada"}`;
+  const parts = [
+    due,
+    status === "rest" ? "falta pagar" : status === "open" ? "aberta" : "fechada",
+    // Mais estorno que compra: sem a palavra, o valor com menos pareceria dívida.
+    amountMinor < 0 && "crédito",
+    otherOverdue > 0 && others,
+  ];
+  return parts.filter(Boolean).join(" · ");
 }
 
 function CardRow({
@@ -99,8 +107,9 @@ function CardRow({
               paid ? "text-income-fg" : ""
             }`}
           >
-            {/* Aberta ainda recebe compras: o valor é estimativa. Vazia, o zero é exato. */}
-            {bill.status === "open" && bill.amountMinor !== 0 && <Approx />}
+            {/* Aberta ainda recebe compras: o valor é estimativa. Vazia, o zero é
+                exato; no crédito o "~" colaria no menos. */}
+            {bill.status === "open" && bill.amountMinor > 0 && <Approx />}
             {paid ? "Paga" : signedBRL(bill.amountMinor)}
           </span>
           {bill.status === "overdue" && (
@@ -136,7 +145,7 @@ export function BillsView({
   const later = bills.filter((bill) => bill.date > limit);
 
   function open(bill: Bill) {
-    if (bill.kind === "invoice") onOpenInvoices(bill.invoice.cardId);
+    if (bill.kind === "invoice") onOpenInvoices(bill.invoice.cardId, bill.invoice.month);
     else if (bill.kind === "entry") onEdit(bill.item);
   }
 
@@ -182,7 +191,7 @@ export function BillsView({
                   card={card}
                   bill={bill}
                   today={today}
-                  onOpen={() => onOpenInvoices(card.id)}
+                  onOpen={() => onOpenInvoices(card.id, bill.invoice.month)}
                 />
               )
             );

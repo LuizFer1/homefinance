@@ -31,6 +31,8 @@ export interface InvoicesPageProps {
   today: string;
   /** Cartão que a página abre (o tocado em Planejar). Sem ele, ou desconhecido, o primeiro. */
   initialCardId?: string | null;
+  /** Fatura ('YYYY-MM') em que esse cartão abre. Sem ela, ou inexistente, a próxima a pagar. */
+  initialMonth?: string | null;
   onBack: () => void;
   /** Abre o ajuste dos cartões por completar. Sem ele, o aviso não tem ação. */
   onFixCards?: () => void;
@@ -165,6 +167,7 @@ export function InvoicesPage({
   state,
   today,
   initialCardId = null,
+  initialMonth = null,
   onBack,
   onFixCards,
   onOpenPayments,
@@ -186,7 +189,10 @@ export function InvoicesPage({
   const invoices = card === undefined ? [] : cardInvoices(state, card, today);
   // Presa ao que abriu, e não recalculada: marcada como paga, a regra já apontaria para a próxima,
   // e o "Desfazer" sumiria da tela (e o segundo toque pagaria a fatura errada).
-  const opened = useRef<Record<string, string>>({});
+  // Começa no mês pedido, e só para o cartão pedido.
+  const opened = useRef<Record<string, string>>(
+    initialCardId !== null && initialMonth !== null ? { [initialCardId]: initialMonth } : {},
+  );
   const wanted = months[card?.id ?? ""] ?? opened.current[card?.id ?? ""];
   const invoice =
     invoices.find((item) => item.month === wanted) ??

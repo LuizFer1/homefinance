@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { isCompleteCard } from "../../domain/cards/card";
+import { isCompleteCard, listCreditCards } from "../../domain/cards/card";
 import { invoiceMonthOf } from "../../domain/cards/invoice";
 import {
   INVOICE_WARNING_PERCENT,
@@ -9,11 +9,14 @@ import { shiftDay } from "../../domain/dates/calendar";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
 import { FREQUENCY_LABELS } from "../../domain/model/recurrence";
-import { BILLS_DAYS, type Bill, isOutgoing } from "../../domain/projections/bills";
+import { REPORT_STATE_LABELS } from "../../domain/model/transaction";
+import { BILLS_DAYS, type Bill } from "../../domain/projections/bills";
 import { monthLabelShort } from "../../domain/projections/periods";
+import { resolveCategoryName } from "../../domain/projections/selectors";
 import { type InstallmentPosition, installmentOf } from "../../domain/recurrence/installments";
+import { countsInTotals } from "../../domain/transactions/counts-in-totals";
 import { installmentFor } from "../transactions/installment-label";
-import { signedBRL } from "../ui/money";
+import { brl, signedBRL } from "../ui/money";
 
 export interface BillRowProps {
   bill: Bill;
@@ -50,18 +53,28 @@ interface Movement {
   estimated: boolean;
   /** Categoria do lançamento gravado, frequência da repetição. */
   detail: string | null;
+  /** "Transferência" ou "Oculto": fora dos totais e, por isso, fora da fatura. */
+  aside: string | null;
+  cashbackMinor: number | null;
 }
 
 function movementOf(bill: Exclude<Bill, { kind: "invoice" }>, state: AppState): Movement {
   if (bill.kind === "entry") {
     const { item } = bill;
-    const category = item.categoryId === null ? undefined : state.categories[item.categoryId];
+    const aside =
+      !countsInTotals(item) && item.reportState ? REPORT_STATE_LABELS[item.reportState] : null;
     return {
       date: bill.date,
       methodId: item.paymentMethodId,
       installment: installmentFor(state, item),
       estimated: item.estimated === true,
-      detail: category?.name ?? "Sem categoria",
+      // Fora dos totais, a falta de categoria não é pendência.
+      detail:
+        aside !== null && item.categoryId === null
+          ? null
+          : resolveCategoryName(state, item.categoryId),
+      aside,
+      cashbackMinor: item.cashbackMinor,
     };
   }
   const series = state.recurrences[bill.item.recurrenceId];
@@ -72,6 +85,8 @@ function movementOf(bill: Exclude<Bill, { kind: "invoice" }>, state: AppState): 
     installment: series ? installmentOf(series, bill.date) : null,
     estimated: bill.item.estimated,
     detail: frequency ? `↻ ${frequency.toLowerCase()}` : null,
+    aside: null,
+    cashbackMinor: null,
   };
 }
 
@@ -80,15 +95,20 @@ function MovementSupport({ movement, state }: { movement: Movement; state: AppSt
   const method = row !== undefined && row.deletedAt === null ? row : null;
   // No crédito o dinheiro sai no vencimento da fatura, não neste dia: a linha diz em qual entra.
   const invoiceMonth =
-    method !== null && isCompleteCard(method)
+    method !== null && movement.aside === null && isCompleteCard(method)
       ? invoiceMonthOf(movement.date, method.closingDay as number)
       : null;
-  const { installment } = movement;
+  // Com um cartão só o nome não distingue nada, e empurrava a linha para a segunda.
+  const cardName =
+    listCreditCards(state).filter(isCompleteCard).length > 1 ? `${method?.name} ` : "";
+  const { installment, cashbackMinor } = movement;
   const parts: ComponentChildren[] = [
+    movement.aside,
     installment === null ? movement.detail : `parcela ${installment.k} de ${installment.n}`,
     invoiceMonth === null
       ? method?.name
-      : `na fatura ${method?.name} de ${monthLabelShort(invoiceMonth)}`,
+      : `na fatura ${cardName}de ${monthLabelShort(invoiceMonth)}`,
+    cashbackMinor !== null && `${brl(cashbackMinor)} de volta`,
     movement.estimated && <span class="font-semibold text-warning-fg">a confirmar</span>,
   ].filter(Boolean);
   return (
@@ -109,7 +129,8 @@ function MovementSupport({ movement, state }: { movement: Movement; state: AppSt
  * Planejar e no Início. Renderiza um `<li>`: quem chama põe a `<ul>`.
  */
 export function BillRow({ bill, state, today, onOpen }: BillRowProps) {
-  const outgoing = isOutgoing(bill);
+  // Pelo tipo, e não por `isOutgoing`: a transferência não é saída, mas segue com o sinal dela.
+  const income = bill.kind !== "invoice" && bill.item.kind === "income";
   const title = bill.kind === "invoice" ? `Fatura ${bill.invoice.cardName}` : bill.item.description;
   const minor = bill.kind === "invoice" ? bill.invoice.totalMinor : bill.item.amountMinor;
   const movement = bill.kind === "invoice" ? null : movementOf(bill, state);
@@ -141,12 +162,16 @@ export function BillRow({ bill, state, today, onOpen }: BillRowProps) {
       <span
         data-testid="bill-amount"
         class={`hf-num shrink-0 text-[15px] font-semibold whitespace-nowrap ${
-          outgoing ? "" : "text-income-fg"
+          movement !== null && movement.aside !== null
+            ? "text-muted"
+            : income
+              ? "text-income-fg"
+              : ""
         }`}
       >
         {/* Sem "~": colado ao menos ("~−R$") lia como dois tis. A linha de apoio já diz. */}
         {approx && <span class="sr-only">aproximadamente </span>}
-        {signedBRL(outgoing ? -minor : minor, "always")}
+        {signedBRL(income ? minor : -minor, "always")}
       </span>
     </>
   );

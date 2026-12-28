@@ -72,6 +72,35 @@ describe("InvoicesPage", () => {
     expect(screen.getByRole("radio", { name: "Nubank" })).toHaveProperty("checked", true);
   });
 
+  it("abre no mês pedido, só naquele cartão; mês sem fatura cai na regra de sempre", () => {
+    const state = world({
+      methods: [nu, card("roxo", { name: "Roxo" })],
+      transactions: [
+        purchase("a", "nu", "2026-08-20", 10_000),
+        purchase("b", "nu", "2026-09-20", 4_000),
+        purchase("c", "roxo", "2026-08-20", 10_000),
+        purchase("d", "roxo", "2026-09-20", 4_000),
+      ],
+    });
+    const abrir = (initialMonth: string) =>
+      render(
+        <InvoicesPage
+          state={state}
+          today="2026-10-10"
+          onBack={vi.fn()}
+          initialCardId="nu"
+          initialMonth={initialMonth}
+        />,
+      );
+    abrir("2026-09");
+    expect(screen.getByRole("radio", { name: "Set · vencida" })).toHaveProperty("checked", true);
+    fireEvent.click(screen.getByRole("radio", { name: "Roxo" }));
+    expect(screen.getByRole("radio", { name: "Out · fechada" })).toHaveProperty("checked", true);
+    cleanup();
+    abrir("2025-01");
+    expect(screen.getByRole("radio", { name: "Out · fechada" })).toHaveProperty("checked", true);
+  });
+
   it("sem cartão completo, explica e leva ao cadastro", () => {
     const onOpenPayments = vi.fn();
     montar(world({ methods: [] }), { onOpenPayments });
