@@ -1,5 +1,5 @@
 /*
- * Landing, pelo handoff "HomeFinance Landing v2" (design_handoff_homefinance_landing).
+ * Landing: um mes da casa, dia por dia.
  *
  * CSS a mao, sem Tailwind: a pagina e fixa, e o Tailwind traria o preflight e as
  * utilities varridas de src/ inteiro para um orcamento de 15kb.
@@ -7,7 +7,7 @@
  * Sempre no tema escuro (grafite): a landing e peca de marca e nao segue o tema que a
  * pessoa escolheu no app. As `--color-*` sao copia literal do tema escuro de
  * app.css — landing-tokens.test.ts falha se uma divergir. Cor que so a landing
- * tem (a faixa do extrato, os dados da demo) usa outro prefixo, de proposito.
+ * tem (o papel do cupom, os dados da demo) usa outro prefixo, de proposito.
  */
 
 @font-face {
@@ -34,20 +34,24 @@
   --color-accent-300: #f0d98c;
   --color-accent-800: #5a4f24;
   --color-accent-900: #332d14;
-  --color-neutral-100: #f2f2f2;
   --color-neutral-200: #e8e8e8;
   --color-neutral-700: #5e5e5e;
   --color-neutral-800: #3d3d3d;
   --color-neutral-900: #2a2a2a;
   --color-income: #8fd3a8;
+  --color-expense: #e8806f;
+  --color-warning: #f2994a;
   --color-divider: color-mix(in srgb, #f2f2f2 10%, transparent);
 
-  --landing-section: #1e1e1e;
-  --landing-section-glow: #332d14;
+  /* Papel e tinta do cupom. */
+  --paper: #efebe1;
+  --ink: #26231d;
   --demo-food: oklch(0.77 0.11 58);
   --demo-housing: oklch(0.8 0.11 85);
   --demo-groceries: oklch(0.8 0.11 125);
   --demo-bills: #b2b6ca;
+  --demo-health: oklch(0.76 0.11 10);
+  --demo-school: oklch(0.74 0.12 295);
   --demo-avatar: oklch(0.77 0.1 230);
   /* Coral da marca Ko-fi: o botao tem que ser reconhecivel de longe. */
   --kofi: #ff5e5b;
@@ -80,8 +84,7 @@ body {
 h1,
 h2,
 p,
-ol,
-blockquote {
+ol {
   margin: 0;
 }
 
@@ -132,45 +135,54 @@ button:focus-visible {
 .page {
   position: relative;
   min-height: 100vh;
-  overflow: hidden;
+  /* `clip`, e nao `hidden`: `hidden` viraria caixa de rolagem e o painel do mes nao grudaria. */
+  overflow: clip;
 }
 
 .container {
-  max-width: 1240px;
+  max-width: 1200px;
   margin: 0 auto;
   padding-left: 24px;
   padding-right: 24px;
 }
 
-.eyebrow {
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-accent-300);
-}
-
 .h2 {
   font-weight: 500;
-  font-size: clamp(34px, 4.6vw, 60px);
-  letter-spacing: -0.035em;
+  font-size: clamp(32px, 4vw, 52px);
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 34em;
+  font-size: 18px;
+  line-height: 28px;
+  color: var(--color-muted);
+  text-wrap: pretty;
 }
 
 .hl {
   color: var(--color-accent-200);
 }
 
+/* Valor em dinheiro: o olho troca o texto de todos eles (main.ts). */
+.m {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 /* --- Visibilidade por plataforma e estado --------------------------------- */
 
-/* Com :root, para vencer o `display` dos cartoes (.cta), que vem depois. */
+/* Com :root, para vencer o `display` dos botoes (.act), que vem depois. */
 :root:not([data-platform="desktop"]) .only-desktop,
 :root[data-platform="desktop"] .only-mobile {
   display: none;
 }
 
 /*
- * "Abrir o app" e o cartao principal no computador (como no handoff). No
- * celular so aparece depois de instalado, no lugar do "Instalar".
+ * "Abrir o app" e a acao principal no computador. No celular so aparece depois de
+ * instalado, no lugar do "Instalar".
  */
 :root:not([data-platform="desktop"]):not([data-installed]) [data-open-app],
 :root[data-installed] [data-install],
@@ -181,13 +193,9 @@ button:focus-visible {
 /* --- Topo --------------------------------------------------------------------- */
 
 .top {
-  border-bottom: 1px solid var(--color-divider);
-}
-
-.top-row {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 32px;
   padding-top: max(16px, env(safe-area-inset-top));
   padding-bottom: 16px;
 }
@@ -195,299 +203,217 @@ button:focus-visible {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--color-fg);
-  font-size: 15px;
+  gap: 8px;
+  font-size: 16px;
   font-weight: 500;
 }
 
+.brand,
 .brand:hover {
   color: var(--color-fg);
-}
-
-/* O simbolo ja traz o proprio quadrado grafite: a moldura so da o tamanho. */
-.mark {
-  width: 28px;
-  height: 28px;
-  display: grid;
 }
 
 .nav {
   flex: 1;
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 22px;
-  font-size: 13px;
+  gap: 24px;
+  font-size: 14px;
 }
 
 .nav a {
-  display: flex;
-  gap: 6px;
-  color: color-mix(in srgb, var(--color-fg) 70%, transparent);
+  color: var(--color-muted);
 }
 
 .nav a:hover {
   color: var(--color-fg);
 }
 
-.nav .num {
-  color: var(--color-accent-300);
-}
-
 .lang {
   display: flex;
-  margin: 0;
+  margin: 0 0 0 auto;
   min-width: 0;
-  padding: 3px;
-  border-radius: 8px;
-  border: 1px solid var(--color-divider);
-  font-size: 12px;
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 13px;
   font-weight: 500;
 }
 
 .lang button {
   all: unset;
   cursor: pointer;
-  padding: 5px 9px;
-  border-radius: 5px;
-  color: color-mix(in srgb, var(--color-fg) 55%, transparent);
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--color-muted);
+}
+
+/* `all: unset` leva o contorno de foco junto. */
+.lang button:focus-visible {
+  outline: 2px solid var(--color-accent);
 }
 
 .lang button[aria-pressed="true"] {
-  background: var(--color-accent-900);
-  color: var(--color-accent-200);
-}
-
-/* Celular estreito: a navegacao vai para a linha de baixo, inteira. */
-@media (max-width: 560px) {
-  .top-row {
-    flex-wrap: wrap;
-    gap: 12px 24px;
-  }
-
-  .brand {
-    flex: 1;
-  }
-
-  .nav {
-    order: 3;
-    flex-basis: 100%;
-  }
+  background: var(--color-surface-3);
+  color: var(--color-fg);
 }
 
 /* --- Hero ----------------------------------------------------------------------- */
 
 .hero {
-  padding-top: 32px;
-  padding-bottom: 96px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));
-  gap: 16px;
-}
-
-.hero-left {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.panel {
-  border-radius: 16px;
-  box-shadow: var(--ring);
-}
-
-.headline {
-  flex: 1;
-  padding: clamp(24px, 4vw, 48px);
-  background: radial-gradient(
-    80% 60% at 0% 0%,
-    color-mix(in srgb, var(--color-accent) 12%, transparent),
-    transparent 70%
-  );
-}
-
-.eyebrow-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
+  grid-template-columns: minmax(0, 1fr) clamp(440px, 46vw, 560px);
+  gap: 48px;
+  align-items: center;
+  padding-top: 8px;
 }
 
 h1 {
-  margin-top: 28px;
   font-weight: 500;
-  font-size: clamp(46px, 6.6vw, 92px);
-  line-height: 0.98;
-  letter-spacing: -0.045em;
+  font-size: clamp(40px, 5.6vw, 76px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
   text-wrap: balance;
 }
 
-.struck {
-  position: relative;
-  white-space: nowrap;
-  color: color-mix(in srgb, var(--color-fg) 38%, transparent);
+.hero .lead {
+  margin-top: 24px;
 }
 
-.strike {
-  position: absolute;
-  left: -2%;
-  right: -2%;
-  top: 52%;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--color-accent);
-  box-shadow: 0 0 18px var(--color-accent);
-  transform-origin: left center;
-}
-
-.lead {
-  margin-top: 28px;
-  max-width: 460px;
-  font-size: 17px;
-  line-height: 1.55;
-  color: color-mix(in srgb, var(--color-fg) 70%, transparent);
-  text-wrap: pretty;
-}
-
-.cta-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 16px;
-}
-
-.cta {
-  min-height: 168px;
-  padding: 24px;
-  border-radius: 16px;
+.actions {
+  margin-top: 32px;
   display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.act {
+  height: 52px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--color-surface-2);
   color: var(--color-fg);
   font: inherit;
-  text-align: left;
-}
-
-button.cta {
+  font-size: 16px;
+  font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.15s;
 }
 
-.cta-main {
-  border: 1px solid var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 9%, transparent);
-  transition: background 0.2s ease;
-}
-
-.cta-main:hover {
+.act:hover {
+  background: var(--color-surface-3);
   color: var(--color-fg);
-  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
 }
 
-.cta-ghost {
-  border: 0;
-  background: none;
-  box-shadow: var(--ring);
-  transition: background 0.2s ease;
+.act:active {
+  transform: scale(0.97);
 }
 
-.cta-ghost:hover {
-  color: var(--color-fg);
-  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+.act .i {
+  font-size: 20px;
 }
 
-.cta-arrow {
-  align-self: flex-end;
-  font-size: 24px;
-  color: var(--color-accent-200);
+.act-main,
+.act-main:hover {
+  background: var(--color-accent);
+  color: var(--color-bg);
 }
 
-.cta-title,
-.cta-meta,
-.qr-title,
-.qr-text {
-  display: block;
+.act-main:hover {
+  background: var(--color-accent-300);
 }
 
-.cta-title {
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
+.act-note {
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-muted);
 }
 
-.cta-meta {
-  margin-top: 6px;
-  font-size: 12px;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
-}
-
-.qr-card {
-  padding: 20px;
-  flex-direction: row;
+.qr {
+  margin-top: 40px;
+  display: flex;
   align-items: center;
-  justify-content: flex-start;
   gap: 16px;
-  box-shadow: var(--ring);
 }
 
 .qr-tile {
   flex: none;
   padding: 8px;
-  border-radius: 10px;
-  background: var(--color-neutral-100);
+  border-radius: 12px;
+  background: var(--color-fg);
 }
 
 .qr-tile img {
   display: block;
-  width: 96px;
-  height: 96px;
+}
+
+.qr-title,
+.qr-text {
+  display: block;
+  max-width: 280px;
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .qr-title {
-  font-size: 14px;
   font-weight: 500;
 }
 
 .qr-text {
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
-  text-wrap: pretty;
+  color: var(--color-muted);
 }
 
-/* --- Palco da demo -------------------------------------------------------------- */
-
-.stage {
+/* O celular mora debaixo do telhado da marca; o "+" dourado da barra e a moeda. */
+.house {
   position: relative;
-  min-height: 700px;
-  border-radius: 16px;
-  box-shadow: var(--ring);
-  background: linear-gradient(
-    180deg,
-    var(--color-surface),
-    color-mix(in srgb, var(--color-surface) 30%, var(--color-bg))
-  );
-  overflow: hidden;
   display: flex;
-  align-items: center;
   justify-content: center;
-  padding: 28px 24px 64px;
+  padding-top: 148px;
 }
 
-.glow {
+.roof {
   position: absolute;
-  top: 18%;
+  top: 0;
   left: 50%;
-  width: 420px;
-  height: 420px;
+  width: 600px;
+  max-width: 116%;
   transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--color-accent) 32%, transparent),
-    transparent 66%
-  );
-  filter: blur(24px);
+  fill: none;
+  stroke: var(--color-fg);
+  stroke-width: 56;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
+
+/* A marca, no cupom e na chamada final: so a cor do traco muda. */
+.mark path {
+  fill: none;
+  stroke: var(--line, var(--color-fg));
+  stroke-width: 5.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.motion .roof path {
+  stroke-dasharray: 1;
+  animation: roof 0.9s var(--ease) backwards;
+}
+
+@keyframes roof {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* --- Celular da demo ---------------------------------------------------------------- */
 
 .phone {
   position: relative;
@@ -1184,360 +1110,909 @@ button.cta {
   font-weight: 600;
 }
 
-.caption {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 18px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
+/* --- O mes ------------------------------------------------------------------------- */
+
+.month-section {
+  padding-top: 144px;
 }
 
-.live {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  box-shadow: 0 0 10px var(--color-accent);
-}
-
-/* --- Faixa do extrato ----------------------------------------------------------- */
-
-.band {
-  background:
-    radial-gradient(60% 120% at 100% 0%, var(--landing-section-glow), transparent 65%),
-    var(--landing-section);
-}
-
-.band-grid {
-  padding-top: 96px;
-  padding-bottom: 96px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
-  gap: 48px 80px;
-  align-items: center;
-}
-
-.eyebrow-light {
-  color: var(--color-accent-200);
-}
-
-.band-title {
+.intro .lead {
   margin-top: 16px;
-  line-height: 1.02;
+}
+
+.story {
+  margin-top: 64px;
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  gap: 112px;
+}
+
+/* A coluna estica ate o fim da lista; quem gruda e o miolo. */
+.ledger-in {
+  position: sticky;
+  top: max(24px, calc(50vh - 300px));
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.ledger-day {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.peek {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-size: 20px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.peek:hover {
+  background: var(--color-surface-2);
+}
+
+.peek[aria-pressed="false"] .i:last-child,
+.peek[aria-pressed="true"] .i:first-child {
+  display: none;
+}
+
+.calendar,
+.calendar-note,
+.ledger-label,
+.ledger-balance,
+.ledger-card {
+  grid-column: 1 / -1;
+}
+
+.calendar {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+/* Os mesmos degraus do calendario do app: vermelho de despesa sobre o quadrado neutro. */
+.calendar span {
+  --mix: 0%;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--color-expense) var(--mix), var(--color-surface-2));
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar span:first-child {
+  grid-column-start: var(--first);
+}
+
+.calendar [data-heat="1"] {
+  --mix: 16%;
+}
+.calendar [data-heat="2"] {
+  --mix: 34%;
+}
+.calendar [data-heat="3"] {
+  --mix: 56%;
+}
+.calendar [data-heat="4"] {
+  --mix: 78%;
+}
+.calendar [data-heat="5"] {
+  --mix: 100%;
+  color: var(--color-bg);
+}
+
+.calendar .future {
+  background: none;
+  box-shadow: var(--ring);
+  color: var(--color-muted);
+}
+
+.calendar .today {
+  box-shadow:
+    0 0 0 2px var(--color-bg),
+    0 0 0 4px var(--color-accent);
+}
+
+.motion .calendar span {
+  transition: background-color 0.3s calc(var(--i) * 24ms);
+}
+
+.calendar-note {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-muted);
+}
+
+.ledger-label {
+  margin-top: 24px;
+  font-size: 16px;
+  color: var(--color-muted);
+}
+
+.ledger-balance {
+  font-size: 56px;
+  line-height: 68px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.ledger-balance .m {
+  display: inline-block;
+}
+
+/* O lugar da linha fica guardado: aparecer nao pode empurrar o painel. */
+.ledger-card {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-muted);
+  visibility: hidden;
+}
+
+.ledger-card.on {
+  visibility: visible;
+}
+
+.stops {
+  list-style: none;
+  padding: 0;
+}
+
+.stop {
+  max-width: 520px;
+  padding-bottom: 34vh;
+}
+
+.stop:first-child {
+  padding-top: 4vh;
+}
+
+.stop:last-child {
+  padding-bottom: 12vh;
+}
+
+.day {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-accent-300);
+}
+
+h3 {
+  margin: 8px 0 0;
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
-.receipt-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 12px 0;
-  font-size: 16px;
-  color: var(--color-neutral-100);
+.say {
+  margin-top: 12px;
+  font-size: 17px;
+  line-height: 26px;
+  color: var(--color-muted);
+  text-wrap: pretty;
 }
 
-.leader {
-  flex: 1;
-  border-bottom: 1px dotted color-mix(in srgb, var(--color-fg) 32%, transparent);
-  transform: translateY(-4px);
-}
-
-/* Odometro: coluna 9…0 numa janela de uma linha; o script rola ate o 0. */
-.roll-box {
-  display: inline-block;
-  height: 1em;
-  line-height: 1em;
-  overflow: hidden;
-  font-variant-numeric: tabular-nums;
-}
-
-.receipt-row .roll-box {
-  font-size: 24px;
-  font-weight: 500;
+.say b {
   color: var(--color-fg);
+  font-weight: 600;
 }
 
-.roll {
+.slip {
+  margin-top: 24px;
+  padding: 8px 20px;
+  border-radius: 20px;
+  background: var(--color-surface);
+  font-size: 16px;
+}
+
+.item,
+.pdf {
   display: flex;
-  flex-direction: column;
-  transform: translateY(-90%);
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
 }
 
-.receipt-total {
-  margin-top: 10px;
-  padding-top: 16px;
-  border-top: 1px solid color-mix(in srgb, var(--color-fg) 45%, transparent);
+.item + .item {
+  border-top: 1px solid var(--color-divider);
+}
+
+.item-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  background: color-mix(in oklch, currentColor 18%, transparent);
+}
+
+.item-body {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.item > .m,
+.pdf > .m,
+.split > .m {
+  font-weight: 600;
+}
+
+small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.c-health {
+  color: var(--demo-health);
+}
+.c-trip,
+.c-transport {
+  color: var(--demo-avatar);
+}
+.c-school {
+  color: var(--demo-school);
+}
+
+.split {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 16px;
-  font-weight: 500;
+  gap: 16px;
+  padding: 8px 0;
 }
 
-.total {
-  display: flex;
-  align-items: baseline;
-  font-size: 40px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.total-cur {
-  margin-right: 6px;
-  font-size: 20px;
-  color: var(--color-neutral-200);
-}
-
-/* --- O que voce ganha ------------------------------------------------------------ */
-
-.benefits {
-  padding-top: 112px;
-  padding-bottom: 32px;
-}
-
-.benefits-title {
-  margin: 12px 0 40px;
-}
-
-.benefit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 8px 24px;
-  padding: 28px 12px;
-  margin: 0 -12px;
-  border-top: 1px solid var(--color-divider);
-  border-radius: 4px;
-  transition: background 0.2s ease;
-}
-
-.benefit:hover {
-  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
-}
-
-.benefit-num {
-  flex: 0 0 40px;
+.quiet {
   font-size: 14px;
-  font-weight: 500;
-  color: var(--color-accent-300);
-  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
 }
 
-.benefit-title {
-  flex: 1 1 220px;
-  font-size: 24px;
+.quiet .m {
   font-weight: 500;
-  letter-spacing: -0.02em;
 }
 
-.benefit-text {
-  flex: 1.4 1 280px;
+/* Dia 8: a propria pagina prova que abre sem rede. */
+.dare {
+  margin-top: 16px;
+  display: flex;
+  gap: 12px;
   font-size: 15px;
-  line-height: 1.55;
-  color: color-mix(in srgb, var(--color-fg) 62%, transparent);
-  text-wrap: pretty;
+  line-height: 22px;
+  color: var(--color-accent-200);
 }
 
-.benefit-icon {
-  font-size: 22px;
-  color: var(--color-accent-300);
+.dare .i {
+  margin-top: 1px;
+  font-size: 20px;
 }
 
-.rule {
-  height: 1px;
-  background: var(--color-divider);
+:root:not([data-cached]):not([data-offline]) .dare,
+:root[data-offline] .dare-on,
+:root:not([data-offline]) .dare-off {
+  display: none;
 }
 
-/* --- Citacao ---------------------------------------------------------------------- */
-
-.why {
-  padding-top: 96px;
-  padding-bottom: 96px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px 64px;
+.sheet-icon {
+  font-size: 40px;
+  display: grid;
+  color: var(--color-expense);
 }
 
-.why-side {
-  flex: 0 0 220px;
+.pdf {
+  min-height: 88px;
 }
 
-.why-by {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
+.pdf b {
+  color: var(--color-fg);
+  font-weight: 600;
 }
 
-.why-rule {
-  width: 20px;
-  height: 1px;
+/* Dez parcelas: a deste mes ja saiu, as outras esperam o mes delas. */
+.ticks {
+  margin: 8px 0 4px;
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+}
+
+.ticks i {
+  height: 32px;
+  border-radius: 6px;
+  background: var(--color-surface-3);
+}
+
+.ticks i:first-child {
   background: var(--color-accent);
 }
 
-.quote {
-  flex: 1 1 520px;
+.meter {
+  margin: 4px 0;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-surface-3);
+  overflow: hidden;
+}
+
+.meter i,
+.sum i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform: scaleX(var(--to));
+  transform-origin: left;
+}
+
+.warn i {
+  background: var(--color-warning);
+}
+
+.goal {
+  margin: 4px 0 16px;
+}
+
+.goal i {
+  background: var(--color-accent);
+}
+
+.motion .stop .meter i,
+.motion .stop .sum i {
+  transition: transform 0.6s 0.15s var(--ease);
+}
+
+.motion .stop:not(.seen) .meter i,
+.motion .stop:not(.seen) .sum i {
+  transform: scaleX(0);
+}
+
+.wire {
+  margin-top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.wire .i {
+  font-size: 36px;
+}
+
+.wire hr {
+  flex: 1;
+  margin: 0 0 20px;
+  border: 0;
+  border-top: 2px dotted var(--color-neutral-700);
+}
+
+/* Fatura: o cartao de verdade, com a compra de cada dia dentro. */
+.bill {
+  margin-top: 24px;
+  padding: 16px 20px;
+  border-radius: 20px;
+  background: var(--color-accent-900);
+}
+
+.bill .split:first-child {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.paid {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-divider);
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 500;
-  font-size: clamp(28px, 4vw, 52px);
-  line-height: 1.14;
-  letter-spacing: -0.03em;
-  text-wrap: pretty;
+  color: var(--color-income);
+}
+
+.same {
+  margin-top: 8px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.same > span {
+  padding: 12px 20px 16px;
+  border-radius: 20px;
+  background: var(--color-surface);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.same small {
+  margin: 0 0 4px;
+}
+
+.total {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.sum {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.sum span {
+  color: var(--color-fg);
+}
+
+.sum i {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+/* Os dois dependem do script: sem ele, a legenda nao teria calendario nem o olho, efeito. */
+:root:not(.js) .peek,
+:root:not(.js) .calendar-note {
+  display: none;
+}
+
+/* --- Negocio ------------------------------------------------------------------------ */
+
+.shop {
+  padding-top: 96px;
+  display: grid;
+  grid-template-columns: 1fr 480px;
+  gap: 96px;
+  align-items: center;
+}
+
+.shop .lead,
+.asks-text .lead {
+  margin-top: 20px;
+}
+
+/* A conta da casa fica por tras, como a pasta de baixo: as duas existem, uma aberta por vez. */
+.book-tab {
+  margin: 0 20px;
+  padding: 12px 20px 28px;
+  border-radius: 20px 20px 0 0;
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+
+.book-tab,
+.book-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.book-page {
+  margin-top: -16px;
+  padding: 24px 28px;
+  border-radius: 20px;
+  background: var(--color-surface-2);
+}
+
+.book-name {
+  margin-bottom: 16px;
+}
+
+.big {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.rule {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-divider);
+}
+
+.stack {
+  margin: 4px 0 8px;
+  display: flex;
+  gap: 3px;
+}
+
+.stack i {
+  height: 12px;
+  border-radius: 3px;
+  background: var(--color-neutral-200);
+}
+
+.stack i + i {
+  background: var(--color-muted);
+}
+
+.stack i + i + i {
+  background: var(--color-neutral-700);
+}
+
+/* --- O que o app pede: o cupom -------------------------------------------------------- */
+
+.asks {
+  padding-top: 192px;
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 112px;
+  align-items: center;
+}
+
+.slot {
+  overflow: hidden;
+  border-top: 8px solid var(--color-neutral-800);
+  border-radius: 6px 6px 0 0;
+}
+
+.paper {
+  margin: 0 24px;
+  padding: 32px 28px 48px;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    15px / 24px ui-monospace,
+    "Cascadia Mono",
+    "Roboto Mono",
+    Menlo,
+    monospace;
+  /* Serrilha da borda de baixo. */
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 16px 100%;
+}
+
+.paper-mark {
+  display: block;
+  width: 56px;
+  margin: 0 auto;
+  fill: var(--ink);
+  --line: var(--ink);
+}
+
+.paper-head,
+.paper-bye {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.paper dl {
+  margin: 24px 0;
+  padding: 16px 0 0;
+  border-top: 1px dashed var(--ink);
+}
+
+.paper dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.paper dd {
+  margin: 0;
+}
+
+.paper .paper-total {
+  margin-top: 16px;
+  padding: 16px 0;
+  border: dashed var(--ink);
+  border-width: 1px 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* Sai da fenda aos trancos, como impressora termica. */
+.motion .paper {
+  transform: translateY(-100%);
+}
+
+.motion .seen .paper {
+  transform: none;
+  transition: transform 1.8s steps(22);
+}
+
+blockquote {
+  margin: 0;
+}
+
+blockquote footer {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--color-muted);
 }
 
 /* --- Perguntas -------------------------------------------------------------------- */
 
 .faq {
-  padding-bottom: 112px;
-}
-
-.faq-head {
-  margin: 12px 0 36px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px 32px;
+  padding-top: 192px;
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 112px;
 }
 
 .faq-more {
-  font-size: 14px;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
+  margin-top: 16px;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--color-muted);
 }
 
-.faq-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-  gap: 12px;
-  align-items: start;
+details {
+  border-bottom: 1px solid var(--color-divider);
 }
 
-.qa {
-  padding: 4px 24px;
-  border-radius: 14px;
-  background: var(--color-surface);
-  box-shadow: var(--ring);
-}
-
-.qa-q {
-  all: unset;
-  box-sizing: border-box;
-  width: 100%;
-  cursor: pointer;
+summary {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 20px 0;
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.qa-n {
-  flex: none;
-  font-size: 12px;
-  color: var(--color-accent-300);
-  font-variant-numeric: tabular-nums;
-}
-
-.qa-text {
-  flex: 1;
-}
-
-.qa-plus {
-  font-size: 16px;
-  color: var(--color-accent-300);
-  transition: transform 0.3s;
-}
-
-.qa-q[aria-expanded="true"] .qa-plus {
-  transform: rotate(45deg);
-}
-
-/* Altura animavel sem medir o texto: a linha do grid vai de 0fr a 1fr. */
-.qa-a {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.35s var(--ease);
-}
-
-/* Fechada, a resposta sai do leitor de tela e do Tab: o link dela receberia foco invisivel. */
-.qa-a > div {
-  overflow: hidden;
-  visibility: hidden;
-  transition: visibility 0.35s;
-}
-
-.qa.open .qa-a {
-  grid-template-rows: 1fr;
-}
-
-.qa.open .qa-a > div {
-  visibility: visible;
-}
-
-.qa-a p {
-  margin: -4px 0 0 34px;
-  padding-bottom: 22px;
-  font-size: 14px;
-  line-height: 1.6;
-  color: color-mix(in srgb, var(--color-fg) 65%, transparent);
-  text-wrap: pretty;
-}
-
-/* --- Rodape ------------------------------------------------------------------------- */
-
-.foot {
-  border-top: 1px solid var(--color-divider);
-}
-
-.foot-row {
-  padding-top: 28px;
-  padding-bottom: 0;
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  font-size: 13px;
-  color: color-mix(in srgb, var(--color-fg) 60%, transparent);
+  padding: 20px 0;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary:hover {
+  color: var(--color-accent-200);
+}
+
+summary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+summary .i {
+  font-size: 20px;
+  color: var(--color-muted);
+  transition: transform 0.2s;
+}
+
+[open] summary .i {
+  transform: rotate(45deg);
+}
+
+details p {
+  max-width: 36em;
+  padding-bottom: 20px;
+  font-size: 16px;
+  line-height: 25px;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+
+/* --- Chamada final e rodape ---------------------------------------------------------- */
+
+.end {
+  padding-top: 192px;
+  padding-bottom: 160px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.end-mark {
+  width: min(400px, 80vw);
+  margin-bottom: 40px;
+  fill: var(--color-accent);
+}
+
+.foot {
+  padding-top: 24px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--color-muted);
 }
 
 .foot-links {
   display: flex;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 8px 24px;
 }
 
 .foot-links a {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.wordmark-box {
-  padding-top: 24px;
-  overflow: hidden;
+/* --- Telas menores --------------------------------------------------------------------- */
+
+/* Notebook baixo: a casa encolhe inteira para os botoes e o celular caberem na primeira tela. */
+@media (min-width: 961px) and (max-height: 840px) {
+  .house {
+    zoom: 0.84;
+  }
 }
 
-.wordmark {
-  font-weight: 500;
-  font-size: clamp(64px, 15.4vw, 196px);
-  line-height: 0.8;
-  letter-spacing: -0.055em;
-  color: var(--color-neutral-800);
-  transform: translateY(12%);
+@media (min-width: 961px) and (max-height: 760px) {
+  .house {
+    zoom: 0.76;
+  }
+
+  h1 {
+    font-size: 52px;
+  }
+
+  .hero .lead,
+  .actions {
+    margin-top: 20px;
+  }
+
+  .qr {
+    margin-top: 24px;
+  }
+}
+
+@media (max-width: 960px) {
+  .hero,
+  .story,
+  .shop,
+  .asks,
+  .faq {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 48px;
+  }
+
+  .hero {
+    padding-top: 24px;
+  }
+
+  .month-section {
+    padding-top: 96px;
+  }
+
+  .shop {
+    padding-top: 64px;
+  }
+
+  .asks,
+  .faq,
+  .end {
+    padding-top: 128px;
+  }
+
+  .end {
+    padding-bottom: 112px;
+  }
+
+  /*
+   * O painel vira faixa no topo: dia e olho, saldo, e o calendario numa linha de 31 marcas. Gruda
+   * a coluna, e nao o miolo, que aqui tem a altura dela e nao teria por onde andar.
+   */
+  .ledger {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0 -24px;
+    padding: max(12px, env(safe-area-inset-top)) 24px 12px;
+    background: var(--color-bg);
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  .ledger-in {
+    position: static;
+    grid-template-columns: 1fr auto 44px;
+    column-gap: 12px;
+  }
+
+  .ledger-day {
+    grid-area: 1 / 1;
+    font-size: 17px;
+  }
+
+  .ledger-label {
+    grid-area: 1 / 2;
+    margin: 0 0 24px;
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .ledger-balance {
+    grid-area: 1 / 2;
+    margin-top: 16px;
+    font-size: 22px;
+    line-height: 28px;
+    text-align: right;
+  }
+
+  .peek {
+    grid-area: 1 / 3;
+  }
+
+  .calendar {
+    margin-top: 8px;
+    grid-template-columns: repeat(31, 1fr);
+    gap: 2px;
+  }
+
+  .calendar span,
+  .calendar span:first-child {
+    grid-column-start: auto;
+    height: 12px;
+    border-radius: 3px;
+    font-size: 0;
+  }
+
+  .calendar .today {
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+
+  .calendar-note,
+  .ledger-card {
+    display: none;
+  }
+
+  .stop {
+    max-width: none;
+    padding-bottom: 96px;
+  }
+
+  h3 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .asks-text {
+    order: -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .nav {
+    display: none;
+  }
+
+  .house {
+    padding-top: 116px;
+  }
+
+  .slip {
+    padding: 8px 16px;
+  }
+
+  .quiet {
+    font-size: 13px;
+    gap: 8px;
+  }
+
+  .paper {
+    margin: 0 8px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .book-page {
+    padding: 20px;
+  }
 }
 
 /* --- Folha de doacao e passo a passo ---------------------------------------------- */
@@ -1702,15 +2177,7 @@ button.cta {
     scroll-behavior: auto;
   }
 
-  /* A demo fica parada: "ao vivo" e o caminho ate salvar descreveriam o que nao acontece. */
-  .caption {
-    display: none;
-  }
-
   .sheet,
-  .qa-a,
-  .qa-a > div,
-  .qa-plus,
   .screen-in,
   .entry {
     transition: none;

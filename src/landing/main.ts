@@ -3,6 +3,7 @@ import { hubDeepLinkTarget } from "./deep-link";
 import { type DemoFrame, demoFrame, formatAmount, formatMoney, LOOP_MS, STILL_T } from "./demo";
 import { applyLang, LANG_KEY, type Lang, pickLang } from "./i18n";
 import { createInstallFlow, type InstallPromptEvent } from "./install";
+import { DAYS, FIRST_COLUMN, heatOf, monthAt } from "./month";
 import { detectPlatform, type Platform } from "./platform";
 
 // Deep link do hub: a pessoa quer o app, nao a vitrine. Antes de qualquer
@@ -11,8 +12,8 @@ const hubTarget = hubDeepLinkTarget(location.hash, location.href);
 if (hubTarget !== null) location.replace(hubTarget);
 
 const root = document.documentElement;
+root.classList.add("js");
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const EASE = "cubic-bezier(.2,.7,.2,1)";
 
 /*
  * Storage so para lembrar o idioma. Referenciar `localStorage` ja lanca em aba
@@ -74,13 +75,17 @@ const demo = {
 let lang: Lang = "en";
 let lastT = STILL_T;
 
+/** Valores escondidos pelo olho. Mascara sem sinal, como no app: "−••••" contaria se foi gasto. */
+let hidden = false;
+const masked = (text: string) => (hidden ? "••••" : text);
+
 /** Aplica um quadro. So escreve no DOM; toda decisao ja veio pronta de demoFrame. */
 function renderDemo(f: DemoFrame): void {
   demo.screen?.classList.toggle("on", f.screenVisible);
   demo.entry?.classList.toggle("open", f.entryOpen);
   demo.entry?.classList.toggle("picked", f.categoryPicked);
   if (demo.amount) {
-    demo.amount.textContent = formatAmount(f.cents / 100, lang);
+    demo.amount.textContent = masked(formatAmount(f.cents / 100, lang));
     demo.amount.classList.toggle("muted", f.cents === 0);
   }
   for (const key of demo.keys) key.classList.toggle("pressed", key.dataset.key === f.pressedKey);
@@ -95,9 +100,9 @@ function renderDemo(f: DemoFrame): void {
   demo.newRow?.classList.toggle("on", f.saved);
   demo.balance?.classList.toggle("changed", f.saved);
 
-  if (demo.bal) demo.bal.textContent = formatAmount(f.balance, lang);
-  if (demo.spent) demo.spent.textContent = formatMoney(f.spent, lang);
-  if (demo.food) demo.food.textContent = formatMoney(f.food, lang);
+  if (demo.bal) demo.bal.textContent = masked(formatAmount(f.balance, lang));
+  if (demo.spent) demo.spent.textContent = masked(formatMoney(f.spent, lang));
+  if (demo.food) demo.food.textContent = masked(formatMoney(f.food, lang));
   // No HTML a camada maior vem primeiro, para as menores ficarem por cima dela.
   demo.layers.forEach((layer, i) => {
     layer.style.width = `${(f.reach[2 - i] ?? 0).toFixed(2)}%`;
@@ -151,6 +156,118 @@ function startDemo(): void {
   renderDemo(demoFrame(clock));
 }
 
+// --- O mes: calendario e saldo andam com a rolagem ---------------------------------------
+
+const get = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel);
+const calendar = get("[data-calendar]");
+const available = get("[data-available]");
+const cardLine = get("[data-card-debt]");
+const cardValue = get("[data-card-value]");
+const todayLabel = get("[data-today]");
+const stops = [...document.querySelectorAll<HTMLElement>("[data-stop]")];
+
+const cells = Array.from({ length: DAYS }, (_, i) => {
+  const cell = document.createElement("span");
+  cell.textContent = String(i + 1);
+  // Atraso so da pintura: os dias do PDF aparecem um atras do outro.
+  cell.style.setProperty("--i", String(i));
+  return cell;
+});
+cells[0]?.style.setProperty("--first", String(FIRST_COLUMN));
+calendar?.append(...cells);
+
+const dayLabel = (day: number) => (lang === "pt" ? `${day} de março` : `March ${day}`);
+
+let today = 1;
+
+function renderMonth(): void {
+  const view = monthAt(today);
+  const max = Math.max(...view.byDay);
+  cells.forEach((cell, i) => {
+    cell.dataset.heat = String(heatOf(view.byDay[i] ?? 0, max));
+    cell.classList.toggle("future", i + 1 > today);
+    cell.classList.toggle("today", i + 1 === today);
+  });
+  if (todayLabel) todayLabel.textContent = dayLabel(today);
+  if (cardValue) cardValue.textContent = masked(formatMoney(view.cardDebt / 100, lang));
+  cardLine?.classList.toggle("on", view.cardDebt > 0);
+
+  if (!available) return;
+  // O saldo troca de uma vez e entra do lado para onde foi, como no app: contar de um ao outro
+  // mostraria saldos que nunca existiram. Trocar so de idioma nao e mudanca de saldo, e com os
+  // valores escondidos nada se move: a direcao contaria se subiu ou desceu.
+  const before = Number(available.dataset.m);
+  available.dataset.m = String(view.available);
+  available.textContent = masked(formatMoney(view.available / 100, lang));
+  if (reduceMotion || hidden || before === view.available) return;
+  const from = view.available < before ? "-10px" : "10px";
+  available.animate([{ opacity: 0, transform: `translateY(${from})` }, {}], {
+    duration: 250,
+    easing: "ease-out",
+  });
+}
+
+/*
+ * A parada atual e a ultima cujo topo passou da linha de leitura. Medir a cada rolagem, em vez de
+ * somar entradas e saidas de um observer, deixa o saldo certo tambem quando a pessoa pula pelo
+ * menu, volta ou recarrega no meio da pagina.
+ */
+function followScroll(): void {
+  const line = window.innerHeight * 0.6;
+  let next = 1;
+  for (const stop of stops) {
+    if (stop.getBoundingClientRect().top > line) break;
+    next = Number(stop.dataset.stop);
+    stop.classList.add("seen");
+  }
+  if (next === today) return;
+  today = next;
+  renderMonth();
+}
+
+let queued = false;
+function queueFollow(): void {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    followScroll();
+  });
+}
+window.addEventListener("scroll", queueFollow, { passive: true });
+window.addEventListener("resize", queueFollow);
+
+/** Escreve de novo todo valor da pagina: muda com o idioma e com o olho. */
+function renderValues(): void {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-m]")) {
+    const text = `${el.dataset.sign ?? ""}${formatMoney(Number(el.dataset.m) / 100, lang)}`;
+    // Sem `.m` fica so o total do cupom: o preco do app nao e segredo de ninguem.
+    el.textContent = el.classList.contains("m") ? masked(text) : text;
+  }
+  renderDemo(demoFrame(lastT));
+  renderMonth();
+}
+
+// O olho do app, valendo para a pagina inteira.
+const peek = get<HTMLButtonElement>("[data-peek]");
+peek?.addEventListener("click", () => {
+  hidden = !hidden;
+  peek.setAttribute("aria-pressed", String(hidden));
+  renderValues();
+});
+
+// --- Sem internet -------------------------------------------------------------------------
+
+// O convite para testar sem rede so aparece com a pagina ja guardada pelo service worker: antes
+// disso (primeiros segundos, aba privada) recarregar daria a tela de erro do navegador.
+void navigator.serviceWorker?.ready.then(() => {
+  root.dataset.cached = "";
+});
+const markOffline = () => root.toggleAttribute("data-offline", !navigator.onLine);
+window.addEventListener("online", markOffline);
+window.addEventListener("offline", markOffline);
+markOffline();
+
 // --- Idioma ---------------------------------------------------------------------------
 
 function setLang(next: Lang): void {
@@ -159,8 +276,11 @@ function setLang(next: Lang): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lang]")) {
     button.setAttribute("aria-pressed", String(button.dataset.lang === next));
   }
-  // Valores que o script monta (saldo, gasto, digitado) seguem o idioma na hora.
-  renderDemo(demoFrame(lastT));
+  // Valores e datas nao estao no dicionario: sao os mesmos nos dois idiomas, so muda o formato.
+  for (const el of document.querySelectorAll<HTMLElement>("[data-day]")) {
+    el.textContent = dayLabel(Number(el.dataset.day));
+  }
+  renderValues();
 }
 
 setLang(pickLang(readLang(), navigator.language));
@@ -175,108 +295,26 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-lang]")
 
 startDemo();
 
-// --- Perguntas: uma aberta por vez -------------------------------------------------
+// --- Movimento ------------------------------------------------------------------------
 
-const questions = [...document.querySelectorAll<HTMLButtonElement>("[data-qa]")];
-for (const button of questions) {
-  button.addEventListener("click", () => {
-    const opening = button.getAttribute("aria-expanded") !== "true";
-    for (const other of questions) {
-      const open = other === button && opening;
-      other.setAttribute("aria-expanded", String(open));
-      other.closest(".qa")?.classList.toggle("open", open);
-    }
-  });
-}
-
-// --- Movimento: entradas, risco, flutuacao, odometro -------------------------------
-
-function animateIn(): void {
-  if (reduceMotion) return;
-
-  const reveals = [...document.querySelectorAll<HTMLElement>("[data-reveal]")];
-  for (const el of reveals) {
-    el.style.opacity = "0";
-    el.style.transform = "translateY(22px)";
+// `motion` liga os estados iniciais escondidos do CSS (barras vazias, cupom dentro da fenda).
+// Vem do script: sem ele, ou com movimento reduzido, tudo nasce no estado final.
+if (!reduceMotion) {
+  root.classList.add("motion");
+  const print = get("[data-print]");
+  if (print) {
+    const printer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        printer.disconnect();
+        print.classList.add("seen");
+      },
+      { threshold: 0.35 },
+    );
+    printer.observe(print);
   }
-  // Reflow antes de ligar a transicao: sem ele o estado inicial nao e pintado e
-  // os elementos aparecem sem animar.
-  void root.offsetWidth;
-  for (const el of reveals) {
-    const delay = `${el.dataset.reveal ?? 0}ms`;
-    el.style.transition = `opacity .8s ${EASE} ${delay}, transform .8s ${EASE} ${delay}`;
-  }
-  const revealer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        const el = entry.target as HTMLElement;
-        el.style.opacity = "1";
-        el.style.transform = "none";
-        revealer.unobserve(el);
-      }
-    },
-    { threshold: 0.12 },
-  );
-  for (const el of reveals) revealer.observe(el);
-
-  const strike = document.querySelector<HTMLElement>("[data-strike]");
-  const struck = document.querySelector<HTMLElement>("[data-strike-text]");
-  const late = { duration: 700, delay: 1100, easing: EASE, fill: "backwards" } as const;
-  strike?.animate([{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }], late);
-  struck?.animate(
-    [
-      { color: "var(--color-fg)" },
-      { color: "color-mix(in srgb, var(--color-fg) 38%, transparent)" },
-    ],
-    late,
-  );
-
-  const loop = { iterations: Number.POSITIVE_INFINITY, direction: "alternate" } as const;
-  document
-    .querySelector("[data-float]")
-    ?.animate([{ transform: "translateY(0)" }, { transform: "translateY(-10px)" }], {
-      ...loop,
-      duration: 4200,
-      easing: "ease-in-out",
-    });
-  document.querySelector("[data-glow]")?.animate(
-    [
-      { opacity: 0.7, transform: "translateX(-50%) scale(.95)" },
-      { opacity: 1, transform: "translateX(-50%) scale(1.06)" },
-    ],
-    { ...loop, duration: 3600, easing: "ease-in-out" },
-  );
-  document.querySelector("[data-pulse]")?.animate([{ opacity: 1 }, { opacity: 0.25 }], {
-    ...loop,
-    duration: 900,
-    easing: "ease-in-out",
-  });
-
-  // Odometros: comecam no 9 e rolam ate o 0 quando a faixa aparece.
-  const rolls = [...document.querySelectorAll<HTMLElement>("[data-roll]")];
-  const band = document.querySelector("[data-rolls]");
-  if (!band) return;
-  for (const roll of rolls) roll.style.transform = "translateY(0)";
-  const roller = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      roller.disconnect();
-      for (const roll of rolls) {
-        roll.animate([{ transform: "translateY(0)" }, { transform: "translateY(-90%)" }], {
-          duration: 1400,
-          delay: 300 + Number(roll.dataset.roll ?? 0),
-          easing: "cubic-bezier(.3,.9,.2,1)",
-          fill: "forwards",
-        });
-      }
-    },
-    { threshold: 0.4 },
-  );
-  roller.observe(band);
 }
-
-animateIn();
+followScroll();
 
 // --- Instalacao -----------------------------------------------------------------------
 
