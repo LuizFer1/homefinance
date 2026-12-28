@@ -81,6 +81,21 @@ describe("upcomingBills", () => {
 });
 
 describe("isOutgoing", () => {
+  it("o que não conta nos totais não é saída", () => {
+    const state = world({
+      transactions: [
+        purchase("a", null, "2026-12-28", 1_000, { reportState: "transfer" }),
+        purchase("b", null, "2026-12-29", 1_000, { reportState: "hidden" }),
+        purchase("c", null, "2026-12-30"),
+      ],
+    });
+    expect(upcomingBills(state, listTransactions(state), TODAY).map(isOutgoing)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+  });
+
   it("só receita não é saída", () => {
     const state = world({
       methods: [nu],
@@ -110,36 +125,73 @@ describe("cardBill", () => {
   const bill = (parts: Parameters<typeof world>[0]) =>
     cardBill(world({ methods: [old], ...parts }), old, TODAY);
 
-  it("a vencida e não marcada vem na frente da próxima", () => {
-    const found = bill({
-      transactions: [
-        purchase("a", "old", "2026-11-20", 30_000),
-        purchase("b", "old", "2026-12-20", 7_000),
-      ],
+  const october = purchase("o", "old", "2026-09-20", 10_000);
+  const november = purchase("n", "old", "2026-10-20", 20_000);
+  const december = purchase("d", "old", "2026-11-20", 30_000);
+  const january = purchase("j", "old", "2026-12-20", 7_000);
+
+  it("quem nunca marcou vê a próxima, sem conta de vencidas", () => {
+    expect(bill({ transactions: [october, november, december, january] })).toMatchObject({
+      invoice: { month: "2027-01" },
+      status: "open",
+      amountMinor: 7_000,
+      otherOverdue: 0,
     });
-    expect(found).toMatchObject({ status: "overdue", amountMinor: 30_000, otherOverdue: 0 });
-    expect(found?.invoice.dueOn).toBe("2026-12-12");
+    // Sem próxima, o ciclo atual, e não uma "Vencida" que ficaria ali para sempre.
+    expect(bill({ transactions: [october, november, december] })).toMatchObject({
+      invoice: { month: "2027-01" },
+      status: "open",
+      amountMinor: 0,
+      otherOverdue: 0,
+    });
   });
 
-  it("com várias vencidas mostra a mais recente e conta as outras", () => {
-    const found = bill({
-      transactions: [
-        purchase("a", "old", "2026-10-20", 10_000),
-        purchase("b", "old", "2026-11-20", 30_000),
-      ],
+  it("quem marcou a primeira hoje não herda os meses antigos", () => {
+    const payments = [payment("p", "old", "2026-12", { amountMinor: 30_000, paidOn: TODAY })];
+    expect(bill({ transactions: [october, november, december, january], payments })).toMatchObject({
+      status: "open",
+      amountMinor: 7_000,
+      otherOverdue: 0,
     });
-    expect(found).toMatchObject({ status: "overdue", amountMinor: 30_000, otherOverdue: 1 });
+    expect(bill({ transactions: [october, november, december], payments })).toMatchObject({
+      invoice: { month: "2027-01" },
+      status: "open",
+      otherOverdue: 0,
+    });
   });
 
-  it("marcada como paga, a vencida dá lugar à próxima", () => {
-    const found = bill({
-      transactions: [
-        purchase("a", "old", "2026-11-20", 30_000),
-        purchase("b", "old", "2026-12-20", 7_000),
-      ],
-      payments: [payment("p", "old", "2026-12")],
+  it("vencida depois de uma paga: com próxima, só é contada", () => {
+    const payments = [payment("p", "old", "2026-10", { amountMinor: 10_000 })];
+    expect(bill({ transactions: [october, november, december, january], payments })).toMatchObject({
+      invoice: { month: "2027-01" },
+      status: "open",
+      amountMinor: 7_000,
+      otherOverdue: 2,
     });
-    expect(found).toMatchObject({ status: "open", amountMinor: 7_000 });
+  });
+
+  it("vencida depois de uma paga, sem próxima: a mais recente aparece e conta as outras", () => {
+    const payments = [payment("p", "old", "2026-10", { amountMinor: 10_000 })];
+    expect(bill({ transactions: [october, november, december], payments })).toMatchObject({
+      invoice: { month: "2026-12", dueOn: "2026-12-12" },
+      status: "overdue",
+      amountMinor: 30_000,
+      otherOverdue: 1,
+    });
+  });
+
+  it("a paga em parte também marca o começo, e vencida não cobra a diferença", () => {
+    const payments = [payment("p", "old", "2026-11", { amountMinor: 5_000 })];
+    expect(bill({ transactions: [october, november, january], payments })).toMatchObject({
+      status: "open",
+      amountMinor: 7_000,
+      otherOverdue: 0,
+    });
+    expect(bill({ transactions: [october, november, december], payments })).toMatchObject({
+      invoice: { month: "2026-12" },
+      status: "overdue",
+      otherOverdue: 0,
+    });
   });
 
   it("paga com compras depois: só o que falta, e o mesmo valor da lista", () => {
