@@ -135,7 +135,7 @@ describe("HelpPage", () => {
     pendingHelp.value = "budgets-set";
     render(<HelpPage onBack={() => {}} onOpenTarget={onOpenTarget} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /Abrir Orçamento por categoria/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Abrir Limites/ }));
 
     expect(onOpenTarget).toHaveBeenCalledWith("budget");
   });
