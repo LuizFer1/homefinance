@@ -127,7 +127,7 @@ describe("SettingsPage", () => {
   });
 
   it.each([
-    [/^Exportar uma cópia/, "Exportar dados"],
+    [/^Exportar uma cópia/, "Exportar uma cópia"],
     [/^Restaurar backup/, "Restaurar backup"],
     [/^Apagar tudo deste aparelho/, "Apagar tudo deste aparelho"],
   ])("%s fecha o sheet de dados e o close atrasado dele não fecha a ação", (name, title) => {

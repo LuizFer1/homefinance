@@ -89,7 +89,7 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
         <b class="font-semibold text-fg">Nada foi apagado.</b>{" "}
         {root
           ? "Recarregue o app. Se continuar, exporte uma cópia dos dados antes de qualquer outra coisa."
-          : "Você pode trocar de aba no menu, tentar de novo ou exportar uma cópia dos dados."}
+          : "Você pode trocar de aba na barra de baixo, tentar de novo ou exportar uma cópia dos dados."}
       </p>
 
       <details class="mt-5 rounded-2xl bg-surface px-4 shadow-[var(--hf-card-ring)]">
@@ -138,7 +138,7 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
           onClick={() => void exportData()}
           class="w-full"
         >
-          {exporting.status === "busy" ? "Gerando arquivo…" : "Exportar meus dados"}
+          {exporting.status === "busy" ? "Gerando arquivo…" : "Exportar uma cópia"}
         </Button>
       </div>
 

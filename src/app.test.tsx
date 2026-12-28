@@ -1661,7 +1661,7 @@ describe("perfil e reset nas configuracoes", () => {
     await emAjustes(async () => {}, onExport);
 
     escolherEmDados(/^exportar/i);
-    const sheet = screen.getByRole("dialog", { name: "Exportar dados" });
+    const sheet = screen.getByRole("dialog", { name: "Exportar uma cópia" });
     expect(onExport).not.toHaveBeenCalled();
 
     fireEvent.click(within(sheet).getByRole("button", { name: "Continuar" }));
@@ -2615,7 +2615,7 @@ describe("App · erro ao desenhar uma tela", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Não deu para mostrar esta tela" })).toBeDefined(),
     );
-    expect(screen.getByRole("button", { name: "Exportar meus dados" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Exportar uma cópia" })).toBeDefined();
     // A tela quebrada levou o próprio h1 junto: o da mensagem é o único da página.
     expect(document.querySelectorAll("h1")).toHaveLength(1);
 
@@ -2702,7 +2702,7 @@ describe("App · erro ao desenhar uma tela", () => {
     fireEvent.click(screen.getByRole("button", { name: "Recarregar" }));
     expect(reload).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exportar uma cópia" }));
     await waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
   });
 });

@@ -93,7 +93,7 @@ export function ExportSheet({ state, today, onExport, onClose }: ExportSheetProp
 
   return (
     <div class="flex flex-col">
-      <SheetHeader title="Exportar dados" onClose={onClose} />
+      <SheetHeader title="Exportar uma cópia" onClose={onClose} />
 
       <div class="mt-5">
         <Progress

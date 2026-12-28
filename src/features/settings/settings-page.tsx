@@ -276,7 +276,7 @@ export function SettingsPage({
         )}
       </Modal>
 
-      <Modal open={sheet === "export"} title="Exportar dados" onClose={close("export")}>
+      <Modal open={sheet === "export"} title="Exportar uma cópia" onClose={close("export")}>
         {sheet === "export" && (
           <ExportSheet state={state} today={today} onExport={onExport} onClose={close("export")} />
         )}
