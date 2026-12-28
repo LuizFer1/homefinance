@@ -154,7 +154,11 @@ export interface AppProps {
   reload?: () => void;
 }
 
-const SHELL = "hf-backdrop min-h-dvh text-fg";
+/**
+ * O recorte lateral segura a tela que entra ou é arrastada: sem ele o deslocamento alarga a página
+ * no celular e a barra fixa estica junto. `clip`, e não `hidden`, para o `sticky` seguir colando.
+ */
+const SHELL = "hf-backdrop min-h-dvh overflow-x-clip text-fg";
 /** Passa do fim do destaque da linha recém-salva (`.hf-fresh`, 900 ms) com folga. */
 const FRESH_MS = 1_500;
 
