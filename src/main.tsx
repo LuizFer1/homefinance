@@ -237,7 +237,6 @@ render(
       })
     }
     today={todayISO()}
-    hour={new Date().getHours()}
   />,
   root,
 );

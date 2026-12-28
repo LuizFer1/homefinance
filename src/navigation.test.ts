@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import {
+  goBack,
+  goToTab,
+  HOME,
+  leaveBook,
+  markedTab,
+  type Nav,
+  openPlace,
+  type Place,
+  TAB_IDS,
+} from "./navigation";
+
+const CONFIG: Place = { screen: "config" };
+const NEGOCIO: Place = { screen: "negocio" };
+const HELP: Place = { screen: "section", section: "help" };
+const CATEGORIES: Place = { screen: "section", section: "category" };
+const RESERVE: Place = { screen: "reserve", id: "01JC0000000000000000000001" };
+const invoices = (cardId: string, month: string): Place => ({ screen: "invoices", cardId, month });
+const open = (nav: Nav, ...places: Place[]) => places.reduce(openPlace, nav);
+
+describe("navegação", () => {
+  it("as abas vêm na ordem da barra", () => {
+    expect(TAB_IDS).toEqual(["inicio", "extrato", "planejar", "dashboard"]);
+  });
+
+  it("entre abas, o lado é o da barra", () => {
+    const extrato = goToTab(HOME, "extrato");
+    expect(extrato.dir).toBe("next");
+    expect(goToTab(extrato, "dashboard").dir).toBe("next");
+    expect(goToTab(extrato, "inicio").dir).toBe("back");
+  });
+
+  it("de uma sub-tela, o lado conta da aba a que ela pertence", () => {
+    const bill = open(HOME, invoices("a", "2026-08"));
+    expect(goToTab(bill, "dashboard").dir).toBe("next");
+    expect(goToTab(bill, "planejar").dir).toBe("back");
+    expect(goToTab(bill, "extrato").dir).toBe("back");
+    // Os Ajustes não são de aba nenhuma: conta a aba onde foram abertos.
+    const settings = open(goToTab(HOME, "extrato"), CONFIG, HELP);
+    expect(goToTab(settings, "planejar").dir).toBe("next");
+    expect(goToTab(settings, "extrato").dir).toBe("back");
+  });
+
+  it("cada volta leva à tela de onde se veio, uma de cada vez", () => {
+    const deep = open(HOME, CONFIG, HELP, CATEGORIES);
+    expect(deep.dir).toBe("next");
+    const once = goBack(deep);
+    expect(once).toMatchObject({ place: HELP, dir: "back" });
+    const twice = goBack(once);
+    expect(twice.place).toEqual(CONFIG);
+    expect(goBack(twice)).toMatchObject({ place: { screen: "inicio" }, trail: [] });
+  });
+
+  it("abrir a tela que já está aberta não cria uma volta para ela mesma", () => {
+    const help = open(HOME, HELP);
+    expect(openPlace(help, HELP)).toBe(help);
+  });
+
+  it("a aba marcada: Negócio é Resumo, Faturas e reserva são Planejar, Ajustes nenhuma", () => {
+    expect(markedTab(NEGOCIO)).toBe("dashboard");
+    expect(markedTab(invoices("a", "2026-08"))).toBe("planejar");
+    expect(markedTab(RESERVE)).toBe("planejar");
+    expect(markedTab(CONFIG)).toBeNull();
+    expect(markedTab(HELP)).toBeNull();
+  });
+
+  it("trocar de conta tira da tela e do caminho o que é só da outra", () => {
+    const business = open(goToTab(HOME, "dashboard"), NEGOCIO);
+    expect(leaveBook(business, "personal")).toMatchObject({
+      place: { screen: "inicio" },
+      trail: [],
+      dir: "back",
+    });
+    expect(leaveBook(open(HOME, invoices("a", "2026-08")), "business")).toMatchObject({
+      place: { screen: "planejar" },
+      trail: [],
+    });
+    // Nos Ajustes a pessoa fica, mas a volta não passa mais pelo Negócio.
+    const settings = leaveBook(open(business, CONFIG), "personal");
+    expect(settings.place).toEqual(CONFIG);
+    expect(goBack(settings).place).toEqual({ screen: "dashboard" });
+    const extrato = goToTab(HOME, "extrato");
+    expect(leaveBook(extrato, "business")).toBe(extrato);
+  });
+});

@@ -1,12 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { Icon } from "../icons/icon";
-import { ThemeButton } from "../theme/theme-button";
 
 export interface PageHeaderProps {
   title: string;
   /** Linha de apoio sob o título de sub-tela ("15 na conta Casa"). */
   subtitle?: string;
-  /** Sub-telas: círculo de voltar à esquerda do título. Volta para a aba de onde foi aberta. */
+  /** Sub-telas: círculo de voltar à esquerda do título. Volta para a tela de onde foi aberta. */
   onBack?: () => void;
   /** Ação à direita do título ("+ Nova", seletor de mês). */
   action?: ComponentChildren;
@@ -42,7 +41,6 @@ export function PageHeader({ title, subtitle, onBack, action }: PageHeaderProps)
         {subtitle !== undefined && <p class="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
       </div>
       {action}
-      {!sub && <ThemeButton />}
     </div>
   );
 }

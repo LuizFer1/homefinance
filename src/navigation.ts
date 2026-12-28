@@ -1,0 +1,108 @@
+import type { Ulid } from "./domain/ids/ulid";
+import type { Book } from "./domain/model/book";
+import type { SettingsSection } from "./features/settings/settings-page";
+
+/** As abas, na ordem da barra, que é também a do arraste. Iguais nas duas contas. */
+export const TABS = [
+  { id: "inicio", label: "Início", icon: "house" },
+  { id: "extrato", label: "Extrato", icon: "file-text" },
+  { id: "planejar", label: "Planejar", icon: "calendar-check" },
+  { id: "dashboard", label: "Resumo", icon: "chart-pie-slice" },
+] as const;
+
+export type TabId = (typeof TABS)[number]["id"];
+
+export const TAB_IDS: readonly TabId[] = TABS.map((tab) => tab.id);
+
+/** Tudo que pode estar na tela: uma aba, ou uma sub-tela aberta a partir de outra. */
+export type Place =
+  | { screen: TabId }
+  | { screen: "negocio" }
+  | { screen: "invoices"; cardId: string | null; month: string | null }
+  | { screen: "reserve"; id: Ulid }
+  | { screen: "config" }
+  | { screen: "section"; section: SettingsSection };
+
+export interface Nav {
+  place: Place;
+  /**
+   * O caminho até `place`, da aba para cá. É uma pilha, e não uma origem só: de Início aos
+   * Ajustes, à Ajuda e às Faturas são três voltas, cada uma para a tela de onde se veio.
+   */
+  trail: readonly Place[];
+  /** Lado de onde `place` entra. Muda junto com ele: separados, a entrada leria o lado antigo. */
+  dir: "next" | "back";
+}
+
+export const HOME: Nav = { place: { screen: "inicio" }, trail: [], dir: "next" };
+
+/** Identidade da tela: mudou, a anterior sai e a nova é montada do zero. */
+export function placeId(place: Place): string {
+  switch (place.screen) {
+    // Cartão e mês fazem parte: Faturas só os lê ao montar.
+    case "invoices":
+      return `invoices:${place.cardId ?? ""}:${place.month ?? ""}`;
+    case "reserve":
+      return `reserve:${place.id}`;
+    case "section":
+      return `section:${place.section}`;
+    default:
+      return place.screen;
+  }
+}
+
+/** Aba marcada na barra, ou `null` nos Ajustes, que não são de aba nenhuma. */
+export function markedTab(place: Place): TabId | null {
+  switch (place.screen) {
+    case "negocio":
+      return "dashboard";
+    case "invoices":
+    case "reserve":
+      return "planejar";
+    case "config":
+    case "section":
+      return null;
+    default:
+      return place.screen;
+  }
+}
+
+const isTab = (place: Place) => TAB_IDS.some((id) => id === place.screen);
+
+/** Ir para uma aba, pela barra, pelo arraste ou por um atalho: esquece o caminho de volta. */
+export function goToTab(nav: Nav, tab: TabId): Nav {
+  // Os Ajustes não têm lugar na barra: o lado se mede da aba onde foram abertos.
+  const from = markedTab(nav.place) ?? markedTab(nav.trail[0] ?? HOME.place) ?? "inicio";
+  const step = TAB_IDS.indexOf(tab) - TAB_IDS.indexOf(from);
+  // Da sub-tela para a própria aba é uma volta.
+  const back = step < 0 || (step === 0 && !isTab(nav.place));
+  return { place: { screen: tab }, trail: [], dir: back ? "back" : "next" };
+}
+
+export function openPlace(nav: Nav, place: Place): Nav {
+  if (placeId(place) === placeId(nav.place)) return nav;
+  return { place, trail: [...nav.trail, nav.place], dir: "next" };
+}
+
+export function goBack(nav: Nav): Nav {
+  const place = nav.trail.at(-1);
+  if (place === undefined) return { ...HOME, dir: "back" };
+  return { place, trail: nav.trail.slice(0, -1), dir: "back" };
+}
+
+/** Telas que mostram uma linha (cartão, reserva) ou um recurso que só existe numa das contas. */
+const isBoundToBook = ({ screen }: Place) =>
+  screen === "negocio" || screen === "invoices" || screen === "reserve";
+
+/**
+ * A conta ativa mudou (na escolha, no reparo ou pelo sync). O que é só da outra conta sai da tela
+ * e do caminho de volta; as abas e os Ajustes existem nas duas e ficam.
+ */
+export function leaveBook(nav: Nav, book: Book): Nav {
+  const trail = nav.trail.filter((place) => !isBoundToBook(place));
+  if (nav.place.screen === "negocio" && book !== "business") return { ...HOME, dir: "back" };
+  if (nav.place.screen === "invoices" || nav.place.screen === "reserve") {
+    return { place: { screen: "planejar" }, trail: [], dir: "back" };
+  }
+  return trail.length === nav.trail.length ? nav : { ...nav, trail };
+}

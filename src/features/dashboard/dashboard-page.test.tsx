@@ -143,7 +143,6 @@ describe("DashboardPage", () => {
         items={[record({ id: "a" })]}
         state={{ ...stateWith(), recurrences: { SAL: salary, RENT: rent } }}
         today={TODAY}
-        onRegisterIncome={() => {}}
       />,
     );
 

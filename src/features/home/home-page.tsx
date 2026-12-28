@@ -53,6 +53,8 @@ export interface HomePageProps {
   onOpenStatement: () => void;
   /** Planejar, em Contas. */
   onOpenBills: () => void;
+  /** Faturas naquele cartão e mês, pela linha da fatura em "Próximas contas". */
+  onOpenInvoices: (cardId: string, month: string) => void;
   onOpenSummary: () => void;
   /** Abre a fila de lançamentos sem categoria. Sem ele, a pendência não aparece. */
   onClassify?: () => void;
@@ -280,6 +282,7 @@ export function HomePage({
   onOpenSettings,
   onOpenStatement,
   onOpenBills,
+  onOpenInvoices,
   onOpenSummary,
   onClassify,
   onAdjustBalance,
@@ -313,6 +316,11 @@ export function HomePage({
   // Até hoje: o que ainda vem tem a lista própria, logo abaixo.
   const recent = items.filter((item) => item.occurredOn <= today).slice(0, SHORT_LIST);
   const bills = upcomingBills(state, items, today).filter(isOutgoing).slice(0, SHORT_LIST);
+
+  function openBill(bill: Bill) {
+    if (bill.kind === "invoice") onOpenInvoices(bill.invoice.cardId, bill.invoice.month);
+    else onOpenBills();
+  }
 
   return (
     <>
@@ -472,7 +480,7 @@ export function HomePage({
                 state={state}
                 today={today}
                 // A repetição ainda não foi gravada: não há o que abrir.
-                onOpen={bill.kind === "series" ? undefined : onOpenBills}
+                onOpen={bill.kind === "series" ? undefined : openBill}
               />
             ))}
           </ul>

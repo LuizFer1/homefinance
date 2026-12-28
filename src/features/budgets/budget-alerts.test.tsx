@@ -68,6 +68,7 @@ function home(state: typeof withBudgets, onOpenBudgets?: () => void) {
       onOpenSettings={vi.fn()}
       onOpenStatement={vi.fn()}
       onOpenBills={vi.fn()}
+      onOpenInvoices={vi.fn()}
       onOpenSummary={vi.fn()}
       onOpenBudgets={onOpenBudgets}
     />,
@@ -162,6 +163,7 @@ describe("aviso de limite em risco na Início", () => {
         onOpenSettings={vi.fn()}
         onOpenStatement={vi.fn()}
         onOpenBills={vi.fn()}
+        onOpenInvoices={vi.fn()}
         onOpenSummary={vi.fn()}
         onOpenBudgets={onOpenBudgets}
         onClassify={onClassify}

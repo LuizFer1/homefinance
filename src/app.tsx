@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PrepareResult } from "./data/import";
-import { listBudgets } from "./domain/budgets/list";
-import { isCompleteCard, listCreditCards } from "./domain/cards/card";
 import { listPickableMethods, pendingCardGroups } from "./domain/cards/migration";
 import type { ImportPlan } from "./domain/export/import-data";
 import type { Ulid } from "./domain/ids/ulid";
@@ -48,12 +46,13 @@ import type { HelpTarget } from "./features/help/content";
 import { pendingHelp } from "./features/help/deep-link";
 import { HelpPage } from "./features/help/help-page";
 import { HomePage } from "./features/home/home-page";
-import { Icon } from "./features/icons/icon";
 import { ImportSheet } from "./features/import/import-sheet";
 import type { ReadPdf } from "./features/import/read-pdf";
 import type { ImportStore } from "./features/import/store";
 import type { OnboardingStore } from "./features/onboarding/store";
 import { OnboardingWizard } from "./features/onboarding/wizard";
+import { BillsView } from "./features/planning/bills-view";
+import { PlanningPage, type PlanSegment } from "./features/planning/planning-page";
 import { ProfilePage } from "./features/profile/profile-page";
 import type { ProfileStore } from "./features/profile/store";
 import { ConfirmSheet } from "./features/recurrence/confirm-sheet";
@@ -78,20 +77,35 @@ import { installmentFor } from "./features/transactions/installment-label";
 import { QuickEntry } from "./features/transactions/quick-entry";
 import type { EditScope } from "./features/transactions/series-scope-choice";
 import { SimilarSheet } from "./features/transactions/similar-sheet";
+import { StatementPage } from "./features/transactions/statement-page";
 import type { TransactionsStore } from "./features/transactions/store";
 import { TransactionWizard } from "./features/transactions/transaction-wizard";
 import { UncategorizedSheet } from "./features/transactions/uncategorized-sheet";
-import { Fab } from "./features/ui/fab";
 import { humanError, knownError, stripUrls } from "./features/ui/human-error";
 import { Modal } from "./features/ui/modal";
 import { brl } from "./features/ui/money";
+import { ScreenEnter } from "./features/ui/screen-enter";
+import { TabBar } from "./features/ui/tab-bar";
 import { UndoToast } from "./features/ui/undo-toast";
-import { useKeyboardOpen } from "./features/ui/use-keyboard-open";
 import { useScreenScroll } from "./features/ui/use-screen-scroll";
-import { useAnchorOutOfSight, useScrolled } from "./features/ui/use-scrolled";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
 import { UpdateBanner } from "./features/update/update-banner";
+import { UpdateSection } from "./features/update/update-section";
+import {
+  goBack,
+  goToTab,
+  HOME,
+  leaveBook,
+  markedTab,
+  type Nav,
+  openPlace,
+  type Place,
+  placeId,
+  TAB_IDS,
+  TABS,
+  type TabId,
+} from "./navigation";
 
 export interface AppProps {
   /**
@@ -136,8 +150,6 @@ export interface AppProps {
   onImportApply: (plan: ImportPlan) => Promise<void>;
   /** Data de hoje em 'YYYY-MM-DD'. Vem de fora para o teste não depender do relógio. */
   today: string;
-  /** Hora local 0..23, injetada pelo mesmo motivo que `today`. */
-  hour: number;
   /** Recarrega a página (limite de erro da raiz). Injetável para o teste; padrão: `location.reload`. */
   reload?: () => void;
 }
@@ -146,39 +158,6 @@ const SHELL = "hf-backdrop min-h-dvh text-fg";
 /** Passa do fim do destaque da linha recém-salva (`.hf-fresh`, 900 ms) com folga. */
 const FRESH_MS = 1_500;
 
-/**
- * Navegação sem router.
- *
- * Uma dependência de roteamento para quatro destinos não se paga contra o teto
- * de bundle, e não há URL a preservar: o app é local-first e abre sempre no
- * mesmo lugar.
- *
- * Reservas ganhou aba própria porque guardar e retirar é algo que a pessoa faz
- * todo mês, como lançar uma despesa. Já o cadastro de Configurações é
- * manutenção: fica numa sub-tela guardada em estado próprio, e uma aba para ele
- * competiria com as coisas que o usuário realmente faz. O detalhe e o
- * formulário de uma reserva seguem a mesma regra — sub-telas, não destinos.
- */
-const SCREENS = [
-  { id: "dashboard", label: "Resumo", icon: "chart-pie-slice" },
-  { id: "inicio", label: "Início", icon: "house" },
-  // Só na conta comercial (ver `screensFor`): na pessoal a barra segue com quatro abas.
-  { id: "negocio", label: "Negócio", icon: "briefcase" },
-  { id: "reservas", label: "Reservas", icon: "vault" },
-  { id: "config", label: "Ajustes", icon: "gear-six" },
-] as const;
-
-type ScreenId = (typeof SCREENS)[number]["id"];
-
-/**
- * As abas da conta ativa, na ordem esquerda → direita do arraste (Resumo · Início ·
- * [Negócio] · Reservas · Ajustes). A lista é a mesma da barra: com o Negócio só na
- * comercial, a pessoal mantém exatamente as quatro abas de antes.
- */
-function screensFor(book: Book): readonly (typeof SCREENS)[number][] {
-  return book === "business" ? SCREENS : SCREENS.filter((s) => s.id !== "negocio");
-}
-
 /** Sheet de bem ou dívida aberto: `editing` nulo é um cadastro novo. */
 interface AssetTarget {
   editing: Asset | null;
@@ -186,9 +165,6 @@ interface AssetTarget {
 interface DebtTarget {
   editing: Debt | null;
 }
-
-/** Sub-tela da aba Reservas. */
-type ReserveView = { kind: "list" } | { kind: "detail"; id: Ulid };
 
 /** Formulário de reserva aberto no sheet: `id` nulo é criar. */
 interface ReserveFormTarget {
@@ -202,8 +178,6 @@ interface ReserveFormTarget {
 type ReserveSheet =
   | { kind: "deposit"; reserveId: Ulid; editing: ReserveMovement | null }
   | { kind: "withdraw"; reserveId: Ulid; editing: ReserveMovement | null };
-
-const RESERVE_LIST: ReserveView = { kind: "list" };
 
 /** Nome do sheet de ajuste da série: compra parcelada não é "recorrência" para quem a lê. */
 function seriesTitle(series: Recurrence | undefined): string {
@@ -271,7 +245,7 @@ function AppContent({
 }: AppProps) {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [composing, setComposing] = useState<TransactionKind | null>(null);
-  // "Cadastrar salário" do Resumo abre o lançamento já como receita que se repete.
+  // "Cadastrar salário" de Planejar abre o lançamento já como receita que se repete.
   const [composeRepeats, setComposeRepeats] = useState(false);
   // Rascunho que saiu do lançamento rápido por "Outra frequência"; abre o assistente.
   const [advancedDraft, setAdvancedDraft] = useState<TransactionDraft | null>(null);
@@ -285,8 +259,6 @@ function AppContent({
     what: string | null;
     row: Transaction | null;
     key: number;
-    /** O aviso já está saindo: o FAB desce junto, e não depois. */
-    leaving?: boolean;
   } | null>(null);
   // Lançamento que acaba de entrar na lista. Vive menos que `saved`: preso ao aviso, trocar de
   // aba ou filtrar nesses segundos remontaria a linha e repetiria o destaque.
@@ -296,16 +268,16 @@ function AppContent({
     const timer = setTimeout(() => setFreshId(null), FRESH_MS);
     return () => clearTimeout(timer);
   }, [freshId]);
-  const [screen, setScreen] = useState<ScreenId>("inicio");
-  const [section, setSection] = useState<SettingsSection | null>(null);
-  // Aba de onde a sub-tela de Ajustes foi aberta por um atalho (Faturas pelo Início), ou null
-  // se foi pelos próprios Ajustes. É para lá que a volta leva.
-  const [sectionOrigin, setSectionOrigin] = useState<ScreenId | null>(null);
-  // A sub-tela de agora, para quem termina depois de esperar (salvar o perfil).
-  const sectionNow = useRef(section);
-  sectionNow.current = section;
+  /*
+   * Navegação sem router: uma dependência de roteamento não se paga contra o teto de bundle, e
+   * não há URL a preservar, porque o app é local-first e abre sempre no mesmo lugar. O estado
+   * guarda também a conta em que valia (ver `leaveBook`).
+   */
+  const [stored, setStored] = useState<{ nav: Nav; book: Book }>({ nav: HOME, book: "personal" });
+  // Fora da navegação de propósito: sair de Planejar e voltar cai no segmento em que se estava.
+  const [planSegment, setPlanSegment] = useState<PlanSegment>("contas");
   const [importing, setImporting] = useState(false);
-  // O limite de erro está mostrando a tela de erro: some a faixa da sessão e o FAB.
+  // O limite de erro está mostrando a tela de erro: some a faixa da sessão.
   const [screenFailed, setScreenFailed] = useState(false);
   // Série em reajuste, ou null. Aberto a partir de uma ocorrência no
   // assistente, que fecha antes: dois <dialog> modais empilhados disputariam
@@ -343,22 +315,39 @@ function AppContent({
   // Cor do brilho do topo enquanto o Perfil está aberto: acompanha a cor que a
   // pessoa está escolhendo, antes mesmo de salvar.
   const [glow, setGlow] = useState<string | null>(null);
-  const [reserveView, setReserveView] = useState<ReserveView>(RESERVE_LIST);
   const [reserveSheet, setReserveSheet] = useState<ReserveSheet | null>(null);
-  // Separado de `reserveView`: o formulário é um sheet por cima da lista ou do
+  // Fora da navegação: o formulário é um sheet por cima da lista ou do
   // detalhe, e fechar devolve para onde ele foi aberto sem ter que lembrar.
   const [reserveForm, setReserveForm] = useState<ReserveFormTarget | null>(null);
-  // Sheets de bem e de dívida (aba Negócio). Montados só enquanto abertos.
+  // Sheets de bem e de dívida (tela Negócio). Montados só enquanto abertos.
   const [assetSheet, setAssetSheet] = useState<AssetTarget | null>(null);
   const [debtSheet, setDebtSheet] = useState<DebtTarget | null>(null);
 
-  // Reserva apagada por baixo (sync, outra aba) enquanto o detalhe, o
-  // formulário ou um sheet dela estava aberto. O render já mostra a lista
-  // nesse caso; o efeito só alinha o estado, para o arraste voltar a
-  // funcionar e o detalhe não ressuscitar se a linha for revivida depois.
   const reservesById = session.state.value.reserves;
-  const viewedReserveId = reserveView.kind === "list" ? null : reserveView.id;
-  const viewedReserveGone = viewedReserveId !== null && !isAlive(reservesById[viewedReserveId]);
+  const activeBook = session.activeBook.value;
+
+  // Decidido no render, e não num efeito: depois da pintura a pessoa já teria visto, por um
+  // quadro, a tela em branco ou o cartão da outra conta. O efeito só grava o que foi decidido,
+  // para o detalhe não ressuscitar se a linha for revivida depois.
+  let nav = stored.book === activeBook ? stored.nav : leaveBook(stored.nav, activeBook);
+  // Reserva apagada por baixo (sync, outra aba) com o detalhe aberto: volta para a lista.
+  if (nav.place.screen === "reserve" && !isAlive(reservesById[nav.place.id])) nav = goBack(nav);
+  const settled = nav === stored.nav && activeBook === stored.book;
+  useEffect(() => {
+    // Pela ref: um toque entre a pintura e este efeito já pode ter levado a pessoa a outra tela.
+    if (!settled) setStored({ nav: navNow.current, book: activeBook });
+  }, [settled]);
+  // A tela de agora, para quem termina depois de esperar (salvar o perfil) e para dois passos
+  // no mesmo toque.
+  const navNow = useRef(nav);
+  navNow.current = nav;
+  const navigate = (next: Nav) => {
+    navNow.current = next;
+    setStored({ nav: next, book: activeBook });
+  };
+  const { place } = nav;
+
+  // Formulário ou sheet de uma reserva apagada por baixo: fecha.
   const sheetReserveGone = reserveSheet !== null && !isAlive(reservesById[reserveSheet.reserveId]);
   const formReserveGone =
     reserveForm !== null && reserveForm.id !== null && !isAlive(reservesById[reserveForm.id]);
@@ -372,9 +361,6 @@ function AppContent({
       : reserveForm?.initialKind === "emergency"
         ? EMERGENCY_LABEL
         : "Nova caixinha";
-  useEffect(() => {
-    if (viewedReserveGone) setReserveView(RESERVE_LIST);
-  }, [viewedReserveGone]);
   useEffect(() => {
     if (sheetReserveGone) setReserveSheet(null);
   }, [sheetReserveGone]);
@@ -450,9 +436,7 @@ function AppContent({
   const hubLoaded = sync.loaded.value;
   useEffect(() => {
     if (deepLink === null || !canPair || !hubLoaded) return;
-    setScreen("config");
-    setSection("hub");
-    setSectionOrigin(null);
+    openSection("hub");
   }, [deepLink, canPair, hubLoaded]);
 
   // Link de uma pergunta da Ajuda (`#ajuda=<id>`): mesma espera do deep link
@@ -460,15 +444,12 @@ function AppContent({
   const helpRequest = pendingHelp.value;
   useEffect(() => {
     if (helpRequest === null || !canPair) return;
-    setScreen("config");
-    setSection("help");
-    setSectionOrigin(null);
+    openSection("help");
   }, [helpRequest, canPair]);
 
   // Conta ativa comercial sem linha `books` viva (removida, ou a meta de uma conta que
   // este aparelho não tem) volta para a pessoal. Efeito e não render: precisa gravar
   // a meta, e reage também a uma linha apagada que chegue depois pelo sync.
-  const activeBook = session.activeBook.value;
   const business = books.business.value;
   const ready = session.status.value === "ready";
   useEffect(() => {
@@ -487,15 +468,6 @@ function AppContent({
     [booted, firstSyncSettled, fullState, activeBook, today],
   );
 
-  const tabs = screensFor(activeBook);
-  // A aba Negócio só existe na comercial. Se a conta ativa voltar para a pessoal por
-  // baixo dela (reparo, sync), a tela cairia em branco e o arraste ficaria sem índice:
-  // renderiza a Início já neste quadro e alinha o estado no efeito.
-  const orphanTab = screen === "negocio" && activeBook !== "business";
-  const currentScreen: ScreenId = orphanTab ? "inicio" : screen;
-  useEffect(() => {
-    if (orphanTab) setScreen("inicio");
-  }, [orphanTab]);
   // Sheets de bem e dívida só valem na comercial (as stores recusam na pessoal).
   useEffect(() => {
     if (activeBook === "business") return;
@@ -511,46 +483,65 @@ function AppContent({
   // nasce como repetição) e para "Outra frequência".
   const quickOpen =
     composing !== null && editing === null && !composeRepeats && advancedDraft === null;
-  const keyboardOpen = useKeyboardOpen();
-  const scrolled = useScrolled();
-  // No Início o FAB só entra quando o "+" da linha de Lançamentos não está inteiro à vista (#161).
-  const addRowOutOfSight = useAnchorOutOfSight("[data-add-anchor]", currentScreen === "inicio");
 
-  function goToScreen(id: ScreenId) {
-    setScreen(id);
-    // Voltar para Ajustes depois sempre cai na raiz, e não na sub-tela de onde
-    // o usuário saiu — que ele já não lembra ter deixado aberta. Vale igual
-    // para o detalhe de uma reserva.
-    setSection(null);
-    setSectionOrigin(null);
-    setReserveView(RESERVE_LIST);
+  // Um só lugar para "há sheet por cima": sheet novo entra aqui, ou a página trocaria de aba por
+  // baixo dele.
+  const sheetOpen =
+    modalOpen ||
+    importing ||
+    confirming !== null ||
+    seriesOf !== null ||
+    similar !== null ||
+    classifying ||
+    adjustingBalance ||
+    (recovering && lost.length > 0) ||
+    creatingBusiness ||
+    switchingBook ||
+    reserveSheet !== null ||
+    reserveForm !== null ||
+    assetSheet !== null ||
+    debtSheet !== null;
+  // Gatilho derivado do estado: some sozinho quando o último grupo é atribuído.
+  const hasPendingCards = pendingCardGroups(session.state.value).length > 0;
+  // Não interrompe quem está no meio de um formulário: o aviso espera ele fechar.
+  const migrationOpen =
+    booted && hasPendingCards && !sheetOpen && (fixingCards || !cards.deferred.value);
+  const anySheetOpen = sheetOpen || migrationOpen;
+
+  const showTab = (tab: TabId) => navigate(goToTab(navNow.current, tab));
+  const open = (next: Place) => navigate(openPlace(navNow.current, next));
+  /** Voltar das sub-telas: devolve a pessoa à tela de onde ela veio. */
+  const back = () => navigate(goBack(navNow.current));
+
+  function openSection(section: SettingsSection) {
+    setGlow(null);
+    open({ screen: "section", section });
   }
 
-  // Sub-tela da aba atual, ou null na raiz. Uma reserva apagada por baixo já mostra a lista.
-  const subScreen =
-    currentScreen === "config" ? section : viewedReserveGone ? null : viewedReserveId;
-  useScreenScroll(currentScreen, subScreen);
+  function openInvoices(cardId: string | null, month: string | null = null) {
+    open({ screen: "invoices", cardId, month });
+  }
 
-  // Hook antes de qualquer return: arraste só nas abas raiz. Modal, sheet ou
-  // sub-tela (perfil/cadastro em Ajustes, detalhe em Reservas)
-  // desliga o gesto para não trocar de aba no meio de um formulário.
+  function showPlan(segment: PlanSegment) {
+    setPlanSegment(segment);
+    showTab("planejar");
+  }
+
+  const screenId = placeId(place);
+  const tab = markedTab(place);
+  useScreenScroll(screenId, nav.trail.map(placeId));
+
+  // Hook antes de qualquer return: arraste só nas abas. Sheet ou sub-tela desliga o gesto para
+  // não trocar de aba no meio de um formulário.
   const swipe = useSwipeNav({
-    screens: tabs.map((tab) => tab.id),
-    screen: currentScreen,
+    screens: TAB_IDS,
+    screen: tab ?? "inicio",
     enabled:
       session.status.value === "ready" &&
       !onboarding.needsOnboarding.value &&
-      section === null &&
-      !modalOpen &&
-      !importing &&
-      !creatingBusiness &&
-      !switchingBook &&
-      reserveView.kind === "list" &&
-      reserveSheet === null &&
-      reserveForm === null &&
-      assetSheet === null &&
-      debtSheet === null,
-    onChange: goToScreen,
+      nav.trail.length === 0 &&
+      !anySheetOpen,
+    onChange: showTab,
   });
 
   if (session.status.value === "loading") return <LoadingScreen />;
@@ -584,25 +575,6 @@ function AppContent({
   const paymentMethods = listPaymentMethods(state);
   // O genérico que ninguém usa não é oferecido ao lançar (ver `unusedGenericCard`).
   const pickableMethods = listPickableMethods(state);
-  // Gatilho derivado do estado: some sozinho quando o último grupo é atribuído.
-  const hasPendingCards = pendingCardGroups(state).length > 0;
-  const otherSheetOpen =
-    modalOpen ||
-    importing ||
-    confirming !== null ||
-    seriesOf !== null ||
-    classifying ||
-    recovering ||
-    creatingBusiness ||
-    switchingBook ||
-    reserveSheet !== null ||
-    reserveForm !== null ||
-    assetSheet !== null ||
-    debtSheet !== null;
-  // Não interrompe quem está no meio de um formulário: o aviso espera ele fechar.
-  const migrationOpen =
-    booted && hasPendingCards && !otherSheetOpen && (fixingCards || !cards.deferred.value);
-
   // O `<dialog>` dispara `close` também quando fecha por ter migrado: só adia se
   // ainda há pendência, senão um grupo que o sync trouxer depois nunca avisaria.
   function closeMigration() {
@@ -705,28 +677,23 @@ function AppContent({
     void store.remove(id).catch(ignoreHandled);
   }
 
-  function openSection(next: SettingsSection) {
-    // De uma sub-tela para outra (Faturas → Formas de pagamento) a origem segue a mesma.
-    if (section === null) setSectionOrigin(currentScreen === "config" ? null : currentScreen);
-    setScreen("config");
-    setSection(next);
-    if (next !== "profile") setGlow(null);
-  }
-
-  /** A seta de voltar das sub-telas: devolve a pessoa à aba em que ela estava. */
-  function closeSection() {
-    goToScreen(sectionOrigin ?? "config");
-  }
-
   /** O botão "Abrir …" do fim de um artigo da Ajuda: leva à tela de que ele fala. */
   function openHelpTarget(target: HelpTarget) {
     switch (target) {
       case "inicio":
+      case "extrato":
       case "dashboard":
-      case "config":
-        return goToScreen(target);
+        return showTab(target);
+      case "bills":
+        return showPlan("contas");
+      case "budget":
+        return showPlan("limites");
       case "reserves":
-        return goToScreen("reservas");
+        return showPlan("reservas");
+      case "invoices":
+        return openInvoices(null);
+      case "config":
+        return open({ screen: "config" });
       default:
         return openSection(target);
     }
@@ -745,37 +712,41 @@ function AppContent({
     });
   }
 
-  const viewedReserve = viewedReserveId === null ? null : (reservesById[viewedReserveId] ?? null);
   const sheetReserve =
     reserveSheet === null || sheetReserveGone
       ? null
       : (reservesById[reserveSheet.reserveId] ?? null);
 
+  function dismissGlobalError() {
+    session.error.value = null;
+  }
+
+  function renderReserve(id: Ulid) {
+    return (
+      <ReserveDetail
+        key={id}
+        state={state}
+        reserveId={id}
+        today={today}
+        onBack={back}
+        onEdit={(initialStep) =>
+          setReserveForm({ id, initialKind: reservesById[id]?.kind ?? "goal", initialStep })
+        }
+        onDeposit={() => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
+        onWithdraw={() => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
+        onOpenMovement={openMovement}
+        onOpenExpense={setEditing}
+      />
+    );
+  }
+
   function renderReserves() {
-    if (reserveView.kind === "detail" && !viewedReserveGone) {
-      const id = reserveView.id;
-      return (
-        <ReserveDetail
-          key={id}
-          state={state}
-          reserveId={id}
-          today={today}
-          onBack={() => setReserveView(RESERVE_LIST)}
-          onEdit={(initialStep) =>
-            setReserveForm({ id, initialKind: viewedReserve?.kind ?? "goal", initialStep })
-          }
-          onDeposit={() => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
-          onWithdraw={() => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
-          onOpenMovement={openMovement}
-          onOpenExpense={setEditing}
-        />
-      );
-    }
     return (
       <ReservesPage
+        embedded
         state={state}
         today={today}
-        onOpen={(id) => setReserveView({ kind: "detail", id })}
+        onOpen={(id) => open({ screen: "reserve", id })}
         onNew={(kind) => setReserveForm({ id: null, initialKind: kind })}
         onDeposit={(id) => setReserveSheet({ kind: "deposit", reserveId: id, editing: null })}
         onWithdraw={(id) => setReserveSheet({ kind: "withdraw", reserveId: id, editing: null })}
@@ -834,25 +805,232 @@ function AppContent({
   const editingAuthor = editing === null ? null : findUser(state, editing.userId);
   const editingSeriesId = editing?.recurrenceId ?? null;
 
-  // Um só lugar para "há sheet por cima": o FAB some com qualquer um. Sheet novo
-  // entra aqui, ou o botão ficaria sobre ele.
-  const anySheetOpen =
-    modalOpen ||
-    importing ||
-    similar !== null ||
-    (recovering && lost.length > 0) ||
-    classifying ||
-    creatingBusiness ||
-    switchingBook ||
-    migrationOpen ||
-    confirming !== null ||
-    reserveSheet !== null ||
-    reserveForm !== null ||
-    assetSheet !== null ||
-    debtSheet !== null;
+  function renderSection(section: SettingsSection) {
+    switch (section) {
+      case "profile":
+        return (
+          profile !== null && (
+            <ProfilePage
+              profile={profile}
+              store={profileStore}
+              processFile={processFile}
+              onColorPreview={setGlow}
+              onDismissGlobalError={dismissGlobalError}
+              onBack={() => {
+                setGlow(null);
+                // Salvar volta só depois de gravar: quem já trocou de tela não é puxado.
+                if (placeId(navNow.current.place) === "section:profile") back();
+              }}
+            />
+          )
+        );
+      case "help":
+        return (
+          <HelpPage
+            onBack={back}
+            onOpenTarget={openHelpTarget}
+            footer={<UpdateSection update={update} />}
+          />
+        );
+      case "hub":
+        return (
+          <HubPage
+            sync={sync}
+            deviceNameGuess={deviceNameGuess}
+            onBack={back}
+            onHome={() => showTab("inicio")}
+            onStale={() => void update.check(true)}
+          />
+        );
+      default:
+        return (
+          <RegistryPage
+            entity={section}
+            state={state}
+            items={items}
+            today={today}
+            store={registry}
+            onBack={back}
+            onFixCards={() => setFixingCards(true)}
+          />
+        );
+    }
+  }
+
+  function renderPlace() {
+    switch (place.screen) {
+      case "inicio":
+        return (
+          <HomePage
+            // `key` pela conta, como nas outras abas: o que a página guarda (o recorte da lista, o
+            // mês, a linha aberta) é da conta de onde se saiu.
+            key={activeBook}
+            book={activeBook}
+            businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
+            onSwitchBook={handleSwitchBook}
+            banner={update.ready.value && <UpdateBanner onApply={update.apply} />}
+            items={items}
+            state={state}
+            profile={profile}
+            freshId={freshId}
+            live={booted}
+            today={today}
+            onCompose={setComposing}
+            onImport={() => setImporting(true)}
+            onEdit={setEditing}
+            onConfirm={setConfirming}
+            onClassify={() => setClassifying(true)}
+            onAdjustBalance={() => setAdjustingBalance(true)}
+            onOpenBudgets={() => showPlan("limites")}
+            onOpenSettings={() => open({ screen: "config" })}
+            onOpenStatement={() => showTab("extrato")}
+            onOpenBills={() => showPlan("contas")}
+            onOpenInvoices={openInvoices}
+            onOpenSummary={() => showTab("dashboard")}
+            // Relógio de verdade, como na tela do hub: "24 h" não se mede com o meio-dia de `today`.
+            staleSync={staleSyncDay(sync.lastSyncAt.value, new Date(), sync.revoked.value)}
+          />
+        );
+      case "extrato":
+        return (
+          <StatementPage
+            key={activeBook}
+            items={items}
+            state={state}
+            today={today}
+            currentUserId={profile?.id ?? null}
+            freshId={freshId}
+            onEdit={setEditing}
+            onCompose={() => setComposing("expense")}
+            onImport={() => setImporting(true)}
+          />
+        );
+      case "planejar":
+        return (
+          <PlanningPage
+            key={activeBook}
+            segment={planSegment}
+            onSegment={setPlanSegment}
+            bills={
+              <BillsView
+                state={state}
+                items={items}
+                today={today}
+                onOpenInvoices={openInvoices}
+                onAddCard={() => openSection("paymentMethod")}
+                onRegisterIncome={() => {
+                  setComposeRepeats(true);
+                  setComposing("income");
+                }}
+                onEdit={setEditing}
+              />
+            }
+            limits={
+              <BudgetsPage
+                embedded
+                state={state}
+                items={items}
+                today={today}
+                store={budgets}
+                onDismissGlobalError={dismissGlobalError}
+              />
+            }
+            reserves={renderReserves()}
+          />
+        );
+      case "dashboard":
+        return (
+          <DashboardPage
+            key={activeBook}
+            items={items}
+            state={state}
+            today={today}
+            onGoHome={() => showTab("inicio")}
+            onOpenBudgets={() => showPlan("limites")}
+            onOpenBusiness={() => open({ screen: "negocio" })}
+            currentUserId={profile?.id ?? null}
+            onEdit={setEditing}
+            business={activeBook === "business"}
+          />
+        );
+      case "negocio":
+        return (
+          <BusinessPage
+            state={state}
+            today={today}
+            onNewAsset={() => setAssetSheet({ editing: null })}
+            onEditAsset={(asset) => setAssetSheet({ editing: asset })}
+            onNewDebt={() => setDebtSheet({ editing: null })}
+            onEditDebt={(debt) => setDebtSheet({ editing: debt })}
+            onSwitchBook={handleSwitchBook}
+            businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
+            onBack={back}
+          />
+        );
+      case "invoices":
+        return (
+          <InvoicesPage
+            // Cartão e mês só são lidos ao montar.
+            key={screenId}
+            state={state}
+            today={today}
+            initialCardId={place.cardId}
+            initialMonth={place.month}
+            onBack={back}
+            onFixCards={() => setFixingCards(true)}
+            onOpenPayments={() => openSection("paymentMethod")}
+            store={cards}
+            onDismissGlobalError={dismissGlobalError}
+          />
+        );
+      case "reserve":
+        return renderReserve(place.id);
+      case "config":
+        return (
+          <SettingsPage
+            categoryCount={categories.length}
+            paymentMethodCount={paymentMethods.length}
+            profile={profile}
+            onOpen={openSection}
+            onReset={onReset}
+            // O arquivo exporta o banco inteiro (as duas contas): a prévia conta o
+            // estado completo, e não a visão filtrada pela conta ativa.
+            state={session.fullState.value}
+            today={today}
+            onExport={onExport}
+            onImportPrepare={onImportPrepare}
+            onImportApply={onImportApply}
+            sync={sync}
+            deviceName={sync.link.value?.deviceName || deviceNameGuess}
+            transactionCount={
+              Object.values(session.fullState.value.transactions).filter(
+                (row) => row.deletedAt === null,
+              ).length
+            }
+            book={activeBook}
+            businessName={business?.name ?? null}
+            businessIcon={business?.icon ?? null}
+            onSwitchBook={handleSwitchBook}
+            estimate={estimate}
+            onBack={back}
+          />
+        );
+      case "section":
+        return renderSection(place.section);
+    }
+  }
 
   return (
-    <div class={SHELL} style={glow === null ? undefined : { "--hf-glow": cssVarForToken(glow) }}>
+    <div
+      class={SHELL}
+      style={
+        glow === null || screenId !== "section:profile"
+          ? undefined
+          : { "--hf-glow": cssVarForToken(glow) }
+      }
+    >
       {/*
         O padding inferior reserva a altura da barra mais o safe area. Sem ele o
         último item da lista fica permanentemente sob a barra, inalcançável.
@@ -870,16 +1048,19 @@ function AppContent({
       <main
         class="hf-swipe mx-auto w-full max-w-md px-5 pt-[max(1.25rem,env(safe-area-inset-top))]
           pb-[calc(var(--hf-nav-h)+env(safe-area-inset-bottom)+6rem)]"
-        onPointerDown={swipe.onPointerDown}
+        onPointerDown={(event) => {
+          // O sheet de uma página mora aqui dentro: deslizar sobre ele não troca a aba por baixo.
+          if (event.target instanceof Element && event.target.closest("dialog") !== null) return;
+          swipe.onPointerDown(event);
+        }}
         onPointerMove={swipe.onPointerMove}
         onPointerUp={swipe.onPointerUp}
         onPointerCancel={swipe.onPointerCancel}
         data-swiping={swipe["data-swiping"]}
+        data-committed={swipe["data-committed"]}
         style={swipe.style}
       >
-        {update.ready.value && currentScreen !== "inicio" && (
-          <UpdateBanner onApply={update.apply} />
-        )}
+        {update.ready.value && place.screen !== "inicio" && <UpdateBanner onApply={update.apply} />}
 
         {lost.length > 0 && (
           <RecoveryBanner count={lost.length} onOpen={() => setRecovering(true)} />
@@ -906,7 +1087,7 @@ function AppContent({
           pessoa sai da tela quebrada (trocar de aba ou sub-tela limpa o erro).
         */}
         <ErrorBoundary
-          resetKey={`${currentScreen}:${section ?? ""}:${reserveView.kind}`}
+          resetKey={place.screen === "planejar" ? `${screenId}:${planSegment}` : screenId}
           onFailedChange={setScreenFailed}
           fallback={({ error, reset }) => (
             <ErrorScreen
@@ -918,214 +1099,21 @@ function AppContent({
             />
           )}
         >
-          {currentScreen === "dashboard" && (
-            <DashboardPage
-              items={items}
-              state={state}
-              today={today}
-              onGoHome={() => goToScreen("inicio")}
-              onOpenBudgets={() => openSection("budget")}
-              onRegisterIncome={() => {
-                setComposeRepeats(true);
-                setComposing("income");
-              }}
-              currentUserId={profile?.id ?? null}
-              onEdit={setEditing}
-              business={activeBook === "business"}
-            />
-          )}
-
-          {currentScreen === "inicio" && (
-            <HomePage
-              // `key` pela conta: o recorte da lista (filtro por categoria, busca) é da
-              // conta de onde saiu, e na outra apontaria para uma categoria que não existe.
-              key={activeBook}
-              book={activeBook}
-              businessName={business?.name ?? null}
-              businessIcon={business?.icon ?? null}
-              onSwitchBook={handleSwitchBook}
-              banner={update.ready.value && <UpdateBanner onApply={update.apply} />}
-              items={items}
-              state={state}
-              profile={profile}
-              freshId={freshId}
-              live={booted}
-              today={today}
-              onCompose={setComposing}
-              onImport={() => setImporting(true)}
-              onEdit={setEditing}
-              onConfirm={setConfirming}
-              onClassify={() => setClassifying(true)}
-              onAdjustBalance={() => setAdjustingBalance(true)}
-              onOpenBudgets={() => openSection("budget")}
-              onOpenSettings={() => goToScreen("config")}
-              // Provisório: Extrato e Planejar ainda não têm tela na casca.
-              onOpenStatement={() => goToScreen("inicio")}
-              onOpenBills={() => openSection("invoices")}
-              onOpenSummary={() => goToScreen("dashboard")}
-              // Relógio de verdade, como na tela do hub: "24 h" não se mede com o meio-dia de `today`.
-              staleSync={staleSyncDay(sync.lastSyncAt.value, new Date(), sync.revoked.value)}
-            />
-          )}
-
-          {currentScreen === "negocio" && (
-            <BusinessPage
-              state={state}
-              today={today}
-              onNewAsset={() => setAssetSheet({ editing: null })}
-              onEditAsset={(asset) => setAssetSheet({ editing: asset })}
-              onNewDebt={() => setDebtSheet({ editing: null })}
-              onEditDebt={(debt) => setDebtSheet({ editing: debt })}
-              onSwitchBook={handleSwitchBook}
-              businessName={business?.name ?? null}
-              businessIcon={business?.icon ?? null}
-            />
-          )}
-
-          {currentScreen === "reservas" && renderReserves()}
-
-          {currentScreen === "config" &&
-            (section === null ? (
-              <SettingsPage
-                categoryCount={categories.length}
-                paymentMethodCount={paymentMethods.length}
-                cardCount={listCreditCards(state).filter(isCompleteCard).length}
-                budgetCount={listBudgets(state).length}
-                profile={profile}
-                update={update}
-                onOpen={openSection}
-                onReset={onReset}
-                // O arquivo exporta o banco inteiro (as duas contas): a prévia conta o
-                // estado completo, e não a visão filtrada pela conta ativa.
-                state={session.fullState.value}
-                today={today}
-                onExport={onExport}
-                onImportPrepare={onImportPrepare}
-                onImportApply={onImportApply}
-                sync={sync}
-                deviceName={sync.link.value?.deviceName || deviceNameGuess}
-                transactionCount={
-                  Object.values(session.fullState.value.transactions).filter(
-                    (row) => row.deletedAt === null,
-                  ).length
-                }
-                // Só com conta comercial a contagem do aparelho difere da conta atual:
-                // sem ela, nada muda na tela.
-                book={business !== null ? activeBook : undefined}
-                businessName={business?.name ?? null}
-                businessIcon={business?.icon ?? null}
-                onSwitchBook={handleSwitchBook}
-                estimate={estimate}
-                onImportPdf={() => setImporting(true)}
-              />
-            ) : section === "profile" ? (
-              profile !== null ? (
-                <ProfilePage
-                  profile={profile}
-                  store={profileStore}
-                  processFile={processFile}
-                  onColorPreview={setGlow}
-                  onDismissGlobalError={() => {
-                    session.error.value = null;
-                  }}
-                  onBack={() => {
-                    setGlow(null);
-                    // Salvar volta só depois de gravar: quem já trocou de tela não é puxado.
-                    if (sectionNow.current === "profile") closeSection();
-                  }}
-                />
-              ) : null
-            ) : section === "budget" ? (
-              <BudgetsPage
-                state={state}
-                items={items}
-                today={today}
-                store={budgets}
-                onBack={closeSection}
-                onDismissGlobalError={() => {
-                  session.error.value = null;
-                }}
-              />
-            ) : section === "invoices" ? (
-              <InvoicesPage
-                state={state}
-                today={today}
-                onBack={closeSection}
-                onFixCards={() => setFixingCards(true)}
-                onOpenPayments={() => openSection("paymentMethod")}
-                store={cards}
-                onDismissGlobalError={() => {
-                  session.error.value = null;
-                }}
-              />
-            ) : section === "help" ? (
-              <HelpPage onBack={closeSection} onOpenTarget={openHelpTarget} />
-            ) : section === "hub" ? (
-              <HubPage
-                sync={sync}
-                deviceNameGuess={deviceNameGuess}
-                onBack={closeSection}
-                onHome={() => goToScreen("inicio")}
-                onStale={() => void update.check(true)}
-              />
-            ) : (
-              <RegistryPage
-                entity={section}
-                state={state}
-                items={items}
-                today={today}
-                store={registry}
-                onBack={closeSection}
-                onFixCards={() => setFixingCards(true)}
-              />
-            ))}
+          <ScreenEnter id={screenId} dir={nav.dir}>
+            {renderPlace()}
+          </ScreenEnter>
         </ErrorBoundary>
       </main>
 
-      {/*
-        Barra de abas: 80px com 18 de área segura desenhada. Fundo em degradê do
-        `bg` a 80% para o `bg` cheio — a lista passa por baixo e some, em vez de
-        ser cortada por uma faixa opaca. Régua superior esmaecida nas pontas.
-      */}
-      <nav
-        aria-label="Seções"
-        class="fixed inset-x-0 bottom-0 z-10 border-t border-divider bg-surface
-          pb-[max(1.125rem,env(safe-area-inset-bottom))]"
-      >
-        <div
-          class={`mx-auto grid h-[var(--hf-nav-h)] w-full max-w-md px-1.5 ${
-            tabs.length === 5 ? "grid-cols-5" : "grid-cols-4"
-          }`}
-        >
-          {tabs.map(({ id, label, icon }) => {
-            const active = currentScreen === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                aria-current={active ? "page" : undefined}
-                onClick={() => goToScreen(id)}
-                class={`hf-press flex min-h-[52px] flex-col items-center justify-center gap-1 text-xs ${
-                  active ? "font-semibold text-fg" : "font-medium text-muted"
-                }`}
-              >
-                <span
-                  class={`grid h-[30px] w-14 place-items-center rounded-full transition-colors duration-200 ${
-                    active ? "bg-accent-900 text-accent" : "bg-transparent"
-                  }`}
-                >
-                  <Icon name={icon} size={22} weight="regular" />
-                </span>
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      <TabBar
+        tabs={TABS}
+        current={tab}
+        onSelect={showTab}
+        onCompose={() => setComposing("expense")}
+      />
 
-      {/* Acima da barra de abas; o FAB sobe uma linha enquanto ele está no ar, para o
-          segundo gasto seguido não esperar o aviso sumir. `z-[9]`: abaixo da barra (z-10), é de
-          trás dela que ele sobe e é para lá que volta. */}
+      {/* Acima da barra de abas. `z-[9]`: abaixo dela (z-10), é de trás dela que o aviso sobe e é
+          para lá que volta. */}
       {/* A região fica sempre montada e o aviso entra nela depois: é a inserção numa região
           que já existia que o leitor de tela anuncia. */}
       <div
@@ -1150,45 +1138,11 @@ function AppContent({
                     }
               }
               // Pela `key`: o fim do aviso anterior não pode levar embora o que veio depois.
-              onLeave={() =>
-                setSaved((now) => (now?.key === saved.key ? { ...now, leaving: true } : now))
-              }
               onGone={() => setSaved((now) => (now?.key === saved.key ? null : now))}
             />
           </div>
         )}
       </div>
-
-      {/*
-        FAB: no Resumo, e no Início só quando o "+" da linha de Lançamentos
-        não está inteiro à vista (abaixo da barra de abas ou rolado para cima); nunca sobre um sheet, o teclado ou a tela de
-        erro. Sem nenhum lançamento o Início já tem o "Primeiro lançamento" no meio da tela: um
-        segundo botão para a mesma ação, 200px abaixo, só confundia (#180, INI-7). Com lista, no topo
-        o "+" mora na linha de Lançamentos (FilterBar): o FAB flutuante parava sobre a coluna dos
-        valores e cobria o primeiro lançamento e os chips de pendência na primeira dobra (#161); ao
-        rolar ele aparece, recolhido no "+" (a pílula com texto cobria a coluna dos valores, INI-3).
-      */}
-      {(currentScreen === "dashboard" ||
-        (currentScreen === "inicio" && items.length > 0 && addRowOutOfSight)) &&
-        !screenFailed &&
-        !keyboardOpen &&
-        !anySheetOpen && (
-          <div
-            data-up={saved !== null && saved.leaving !== true ? "true" : undefined}
-            class="hf-lift pointer-events-none fixed inset-x-0 z-10 bottom-[calc(var(--hf-nav-h)+max(1.125rem,env(safe-area-inset-bottom))+1rem+1px)]"
-          >
-            <div class="mx-auto flex w-full max-w-md justify-end px-5">
-              <div class="pointer-events-auto">
-                <Fab
-                  onClick={() => setComposing("expense")}
-                  compact={scrolled || currentScreen === "inicio"}
-                >
-                  Lançamento
-                </Fab>
-              </div>
-            </div>
-          </div>
-        )}
 
       <Modal
         open={importing}
@@ -1545,7 +1499,7 @@ function AppContent({
             onDelete={() => {
               const id = reserveForm.id;
               setReserveForm(null);
-              setReserveView(RESERVE_LIST);
+              if (place.screen === "reserve") back();
               if (id !== null) void reserves.remove(id, today).catch(ignoreHandled);
             }}
             onCancel={() => setReserveForm(null)}

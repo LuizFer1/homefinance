@@ -64,8 +64,6 @@ export interface DashboardPageProps {
   onOpenBudgets?: () => void;
   /** Abre a tela Negócio (bens e dívidas). Sem ele o bloco Negócio fica sem o botão. */
   onOpenBusiness?: () => void;
-  /** Sem uso: "Livre em" mora em Planejar. Aceita até o App deixar de passar. */
-  onRegisterIncome?: () => void;
   /** Perfil deste aparelho, para o "Você" nas linhas do dia. */
   currentUserId?: Ulid | null;
   /** Abre a edição de um lançamento da lista do dia. Sem ele, tocar na linha não faz nada. */

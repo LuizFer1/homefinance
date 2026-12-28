@@ -14,32 +14,18 @@ import { ThemeToggle } from "../theme/theme-toggle";
 import { Modal, SheetHeader } from "../ui/modal";
 import { PageHeader } from "../ui/page-header";
 import { SettingsTile } from "../ui/settings-tile";
-import type { UpdateStore } from "../update/store";
 import { type DataAction, DataSheet } from "./data-sheet";
 import { ExportSheet } from "./export-sheet";
 import { ImportSheet } from "./import-sheet";
 import { ResetSection } from "./reset-section";
 
-export type SettingsSection =
-  | "category"
-  | "paymentMethod"
-  | "budget"
-  | "invoices"
-  | "profile"
-  | "hub"
-  | "help";
+export type SettingsSection = "category" | "paymentMethod" | "profile" | "hub" | "help";
 
 export interface SettingsPageProps {
   categoryCount: number;
   paymentMethodCount: number;
-  /** @deprecated Faturas mora em Planejar; ninguém lê. */
-  cardCount?: number;
-  /** @deprecated Orçamento mora em Planejar; ninguém lê. */
-  budgetCount?: number;
   /** Perfil local, ou null enquanto ele não existe. */
   profile: User | null;
-  /** @deprecated A linha Atualização vai no `footer` da Ajuda; ninguém lê. */
-  update?: UpdateStore;
   onOpen: (section: SettingsSection) => void;
   onReset: () => Promise<void>;
   /** Estado para a prévia da exportação (contagens). */
@@ -63,8 +49,6 @@ export interface SettingsPageProps {
   onSwitchBook?: () => void;
   /** Bytes usados pelo site, ou null quando o navegador não sabe. */
   estimate?: () => Promise<number | null>;
-  /** @deprecated Importar PDF mora no Extrato; ninguém lê. */
-  onImportPdf?: () => void;
   /** Volta para a tela de onde os Ajustes foram abertos. Sem ela, o cabeçalho é o de aba. */
   onBack?: () => void;
 }

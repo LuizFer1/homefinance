@@ -245,6 +245,7 @@ describe("contador na Início", () => {
         onOpenSettings={vi.fn()}
         onOpenStatement={vi.fn()}
         onOpenBills={vi.fn()}
+        onOpenInvoices={vi.fn()}
         onOpenSummary={vi.fn()}
         onClassify={onClassify}
       />,

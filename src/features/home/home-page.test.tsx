@@ -31,6 +31,7 @@ const calls = () => ({
   onOpenSettings: vi.fn(),
   onOpenStatement: vi.fn(),
   onOpenBills: vi.fn(),
+  onOpenInvoices: vi.fn(),
   onOpenSummary: vi.fn(),
 });
 
@@ -588,13 +589,14 @@ describe("HomePage · próximas contas", () => {
     expect(onOpenBills).toHaveBeenCalledTimes(2);
   });
 
-  it("a fatura também leva às contas", () => {
-    const { onOpenBills } = renderHome(
+  it("a fatura abre naquele cartão e mês, e não na lista das contas", () => {
+    const { onOpenBills, onOpenInvoices } = renderHome(
       { transactions: [purchase("compra", "NU", "2026-09-19", 8_500)] },
       { more: { paymentMethods: { NU: card("NU") } } },
     );
     fireEvent.click(within(region()).getByRole("button", { name: /Fatura/ }));
-    expect(onOpenBills).toHaveBeenCalledOnce();
+    expect(onOpenInvoices).toHaveBeenCalledExactlyOnceWith("NU", "2026-10");
+    expect(onOpenBills).not.toHaveBeenCalled();
   });
 
   it("some quando não há nada por vir", () => {

@@ -61,7 +61,7 @@ function abrirDados(): HTMLDialogElement {
 
 describe("SettingsPage", () => {
   it("tem sete linhas e o tema, sem o que mudou de tela", () => {
-    montar({ cardCount: 2, budgetCount: 3, onImportPdf: vi.fn(), onSwitchBook: vi.fn() });
+    montar({ onSwitchBook: vi.fn() });
     const page = screen.getByRole("region", { name: "Configurações" });
     const rows = within(page)
       .getAllByRole("button")

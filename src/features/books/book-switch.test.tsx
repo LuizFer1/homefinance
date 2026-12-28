@@ -34,6 +34,7 @@ function renderHome(
       onOpenSettings={vi.fn()}
       onOpenStatement={vi.fn()}
       onOpenBills={vi.fn()}
+      onOpenInvoices={vi.fn()}
       onOpenSummary={vi.fn()}
       {...props}
     />,
