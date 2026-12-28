@@ -119,11 +119,13 @@ export function MethodRow({
       )}
       <span class="min-w-0 flex-1">
         <span
-          class={`block truncate text-[15px] font-medium ${color === null ? "text-muted" : ""}`}
+          class={`line-clamp-2 break-words text-[15px] font-medium ${color === null ? "text-muted" : ""}`}
         >
           {name}
         </span>
-        {detail != null && <span class="block truncate text-[13px] text-muted">{detail}</span>}
+        {detail != null && (
+          <span class="line-clamp-2 break-words text-[13px] text-muted">{detail}</span>
+        )}
       </span>
       <span
         aria-hidden="true"

@@ -200,6 +200,9 @@ function metaLine(state: AppState, r: Reserve, today: string, balance: number): 
   return parts.join(" · ");
 }
 
+/** Miolo do quadro da caixinha em 360 px: meia tela menos o `p-4` dos dois lados. */
+const POT_PX = 122;
+
 function PotCard({ state, reserve, today, onOpen }: RowProps) {
   const balance = reserveBalance(state, reserve.id);
   const target = reserve.targetMinor;
@@ -222,8 +225,15 @@ function PotCard({ state, reserve, today, onOpen }: RowProps) {
           iconSize={18}
           shape="circle"
         />
-        <span class="block w-full truncate text-sm font-semibold">{reserve.name}</span>
-        <span class="hf-num text-lg font-semibold tracking-[-0.01em]">{brl(balance)}</span>
+        <span class="block w-full line-clamp-2 break-words text-sm font-semibold">
+          {reserve.name}
+        </span>
+        <FitAmount
+          minor={balance}
+          size={18}
+          widthPx={POT_PX}
+          class="font-semibold tracking-[-0.01em]"
+        />
         {target !== null && !duplicate ? (
           <span
             aria-hidden="true"

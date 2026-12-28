@@ -577,7 +577,7 @@ describe("HomePage · próximas contas", () => {
   const region = () => screen.getByRole("region", { name: "Próximas contas" });
   const titles = () =>
     [...region().querySelectorAll("li")].map(
-      (li) => li.querySelector(".line-clamp-2")?.textContent,
+      (li) => li.querySelector(".line-clamp-3")?.textContent,
     );
 
   it("as três próximas saídas; receita, transferência e oculto ficam de fora", () => {

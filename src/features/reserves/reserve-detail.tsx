@@ -299,7 +299,7 @@ export function ReserveDetail({
       <div class="-ml-2 flex items-center gap-1">
         <BackLink onClick={onBack} />
         <div class="min-w-0 flex-1">
-          <h1 class="truncate text-xl font-bold tracking-[-0.01em]">{reserve.name}</h1>
+          <h1 class="break-words text-xl font-bold tracking-[-0.01em]">{reserve.name}</h1>
           <p class="mt-0.5 text-[13px] text-muted">{isEmergency ? "Emergência" : "Caixinha"}</p>
         </div>
         <button
@@ -433,7 +433,7 @@ export function ReserveDetail({
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
-            class="hf-press text-[13px] font-semibold text-accent-300"
+            class="hf-press -my-2 min-h-11 px-2 -mr-2 text-[13px] font-semibold text-accent-300"
           >
             {expanded ? "Ver menos" : "Ver todos"}
           </button>

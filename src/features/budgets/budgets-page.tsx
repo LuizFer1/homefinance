@@ -63,8 +63,8 @@ function ExpenseLine({
     <li class="relative flex min-h-12 items-center gap-3 py-2">
       {!first && <span aria-hidden="true" class="absolute inset-x-0 top-0 h-px bg-divider" />}
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-sm font-medium">{item.description}</span>
-        <span class="mt-0.5 block truncate text-xs text-muted">
+        <span class="line-clamp-2 break-words text-sm font-medium">{item.description}</span>
+        <span class="mt-0.5 line-clamp-2 break-words text-xs text-muted">
           {[dayMonth(item.occurredOn), method].filter((part) => part !== null).join(" · ")}
         </span>
       </span>
@@ -125,10 +125,18 @@ function BudgetRow({
             size={36}
             iconSize={18}
           />
-          <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{category.name}</span>
-          <span class="shrink-0 text-right">
-            <span class="hf-num block text-[15px] font-semibold">{brl(row.spentMinor)}</span>
-            <span class="hf-num block text-xs text-muted">de {brl(row.limitMinor)}</span>
+          {/*
+            O valor nunca encolhe, então quem cedia era o nome: com R$ 1.000.000,00 "Transporte"
+            virava "Trans…" em 360 px. Sem lugar para os dois, o valor desce para a linha de baixo.
+          */}
+          <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+            <span class="max-w-full min-w-0 text-[15px] font-medium break-words">
+              {category.name}
+            </span>
+            <span class="ml-auto text-right">
+              <span class="hf-num block text-[15px] font-semibold">{brl(row.spentMinor)}</span>
+              <span class="hf-num block text-xs text-muted">de {brl(row.limitMinor)}</span>
+            </span>
           </span>
         </button>
         <button
@@ -157,7 +165,7 @@ function BudgetRow({
           {row.level === "warning" && (
             <span class="font-semibold text-warning-fg"> · perto do limite</span>
           )}
-          {expanded && <span class="opacity-80"> · {countLabel(row.count)}</span>}
+          {expanded && <span> · {countLabel(row.count)}</span>}
         </span>
         {over ? (
           <span class="inline-flex shrink-0 items-center gap-1 font-semibold whitespace-nowrap text-warning-fg">
@@ -233,7 +241,7 @@ function UnbudgetedRow({
         />
       )}
       <span class="min-w-0 flex-1">
-        <span class="block truncate text-[15px] font-medium">{name}</span>
+        <span class="line-clamp-2 break-words text-[15px] font-medium">{name}</span>
         <span class="hf-num block truncate text-[13px] text-muted">
           {spend.spentMinor === 0 ? "Sem gasto" : brl(spend.spentMinor)} em {monthLabelShort(month)}
         </span>

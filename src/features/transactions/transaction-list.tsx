@@ -242,7 +242,7 @@ function Row({
                     </span>
                   )}
                   {unclassified && (
-                    <span class="shrink-0 whitespace-nowrap font-semibold text-warning-fg">
+                    <span class="shrink-0 whitespace-nowrap font-semibold tracking-[-0.02em] text-warning-fg">
                       Sem categoria
                     </span>
                   )}

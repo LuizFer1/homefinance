@@ -149,7 +149,7 @@ export function BillRow({ bill, state, today, onOpen }: BillRowProps) {
         {showYear && <span class="hf-num block text-xs text-muted">{year}</span>}
       </span>
       <span class="min-w-0 flex-1">
-        <span class="line-clamp-2 text-[15px] font-medium break-words">{title}</span>
+        <span class="line-clamp-3 text-[15px] font-medium break-words">{title}</span>
         <span
           data-testid="bill-support"
           class="block text-[13px] text-muted text-pretty break-words"

@@ -125,7 +125,7 @@ export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderPr
   return (
     <div class={`flex gap-2.5 pt-2 ${subtitle === undefined ? "items-center" : "items-start"}`}>
       <div class={`min-w-0 flex-1 ${subtitle === undefined ? "" : "pt-1.5"}`}>
-        <h2 class="truncate text-xl font-bold tracking-[-0.01em]">{title}</h2>
+        <h2 class="line-clamp-2 text-xl break-words font-bold tracking-[-0.01em]">{title}</h2>
         {subtitle !== undefined && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {/* `mr-2`: a lixeira da edição fica longe do "Fechar", onde um dedo apressado a alcançaria. */}

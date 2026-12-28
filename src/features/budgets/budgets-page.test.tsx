@@ -72,6 +72,15 @@ function open(overrides: Partial<{ state: typeof state; items: typeof items }> =
 }
 
 describe("BudgetsPage", () => {
+  it("nome da categoria aparece inteiro mesmo ao lado de R$ 1.000.000,00", () => {
+    open({ items: [tx("a", "expense", 100_000_000, "2026-09-02", "FOOD")] });
+    const row = screen.getByRole("button", { name: "Lançamentos de Alimentação" });
+    const name = within(row).getByText("Alimentação");
+    expect(name.className).not.toContain("truncate");
+    // Sem lugar para os dois na mesma linha, o valor desce em vez de o nome virar "Alim…".
+    expect(name.parentElement?.className).toContain("flex-wrap");
+  });
+
   it("mostra gasto, limite, restante e uso de cada categoria", () => {
     open();
     const limites = within(screen.getByRole("list", { name: "Limites" }));
