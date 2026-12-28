@@ -1,5 +1,6 @@
-import { Fragment } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { normalizeDescription } from "../../domain/import/suggest-category";
 import { Icon } from "../icons/icon";
 import { guessDeviceName } from "../sync/device-name";
 import { chipClass, RadioChip } from "../ui/chip";
@@ -35,6 +36,36 @@ export interface HelpPageProps {
   userAgent?: string;
   /** Artigos; o padrão é o conteúdo real. Injetável para o teste usar uma entrada com variantes. */
   entries?: readonly HelpEntry[];
+  /**
+   * Artigo aberto. Com `onArticle`, quem manda é o pai: o app o guarda na navegação, para o voltar
+   * do sistema sair do artigo e para a volta de um "Abrir …" reabri-lo.
+   */
+  article?: string | null;
+  onArticle?: (id: string | null) => void;
+  /** Linha(s) no fim da lista: a Atualização do app, passada por quem conhece o `UpdateStore`. */
+  footer?: ComponentChildren;
+}
+
+/**
+ * A consulta fala da versão do app? O rodapé não é artigo, então a busca no texto não o acharia.
+ *
+ * Vale a partir de quatro letras, porque a lista filtra a cada tecla ("atua", "vers"). Palavra
+ * de outro assunto desliga: quem busca "atualizar fatura" quer o artigo, não a versão.
+ */
+function asksForVersion(query: string): boolean {
+  const terms = normalizeDescription(query)
+    .split(" ")
+    .filter(
+      (term) => term.length > 2 && !["APP", "NOVA", "NOVAS", "QUAL", "COMO", "QUE"].includes(term),
+    );
+  return (
+    terms.length > 0 &&
+    terms.every(
+      (term) =>
+        /^(ATUALIZ|VERSAO|VERSOES)/.test(term) ||
+        (term.length > 3 && ["ATUALIZ", "VERSAO"].some((word) => word.startsWith(term))),
+    )
+  );
 }
 
 const CARD = "overflow-hidden rounded-[20px] bg-surface shadow-[var(--hf-card-ring)]";
@@ -248,7 +279,7 @@ function Article({
           <button
             type="button"
             onClick={() => void copyLink()}
-            class="hf-press flex h-9 items-center gap-1.5 rounded-md pr-2 text-sm font-semibold text-accent-300"
+            class="hf-press flex h-11 items-center gap-1.5 rounded-md pr-2 text-sm font-semibold text-accent-300"
           >
             <Icon name="arrow-up-right" size={14} />
             <span>{copied ? "Link copiado" : "Copiar link deste artigo"}</span>
@@ -270,10 +301,20 @@ function Article({
  * lugar nenhum, o que contrariava "nada daqui sai do aparelho"; no fim do artigo entra o "Não
  * resolveu? Veja também".
  */
-export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }: HelpPageProps) {
+export function HelpPage({
+  onBack,
+  onOpenTarget,
+  userAgent,
+  entries: injected,
+  article = null,
+  onArticle,
+  footer,
+}: HelpPageProps) {
   const entries = useMemo(() => injected ?? buildHelpEntries(), [injected]);
   const [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [ownId, setOwnId] = useState<string | null>(article);
+  const openId = onArticle === undefined ? ownId : article;
+  const setOpenId = onArticle ?? setOwnId;
   const [platform, setPlatform] = useState<HelpPlatform>(() => {
     const ua = userAgent ?? (typeof navigator === "undefined" ? "" : navigator.userAgent);
     const device = guessDeviceName(ua);
@@ -282,8 +323,9 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
   const searchRef = useRef<HTMLInputElement>(null);
   // Rolagem da lista e artigo de onde se saiu, para devolver a pessoa ao mesmo
   // ponto (e ao mesmo botão) ao voltar.
-  const listScroll = useRef(0);
-  const cameFrom = useRef<string | null>(null);
+  // Reaberta já num artigo, a rolagem da lista se perdeu: vale a linha dele (`null`).
+  const listScroll = useRef<number | null>(null);
+  const cameFrom = useRef<string | null>(article);
 
   function openArticle(id: string) {
     // Só guarda a partir da lista: abrir um "Talvez ajude" de dentro de um
@@ -309,16 +351,23 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
   // Abrir um artigo troca a tela inteira: sem ir ao topo, ele abriria no meio
   // da rolagem da lista. Ao voltar, restaura a rolagem e devolve o foco à
   // linha que abriu o artigo. `scrollTo` falta em alguns ambientes de teste.
+  const mounted = useRef(false);
   useEffect(() => {
+    const first = !mounted.current;
+    mounted.current = true;
     if (openId !== null) {
-      window.scrollTo?.(0, 0);
+      // Reaberta num artigo, quem devolve a rolagem é o app.
+      if (!first) window.scrollTo?.(0, 0);
       return;
     }
     const from = cameFrom.current;
     if (from === null) return;
     cameFrom.current = null;
-    window.scrollTo?.(0, listScroll.current);
-    document.querySelector<HTMLElement>(`#ajuda-${from} button`)?.focus({ preventScroll: true });
+    const top = listScroll.current;
+    if (top !== null) window.scrollTo?.(0, top);
+    document
+      .querySelector<HTMLElement>(`#ajuda-${from} button`)
+      ?.focus({ preventScroll: top !== null });
   }, [openId]);
 
   const open = openId === null ? undefined : entries.find((entry) => entry.id === openId);
@@ -339,6 +388,9 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
 
   const searching = query.trim() !== "";
   const results = searchHelp(entries, query);
+  // Quem busca a versão vê o rodapé logo abaixo do campo; nos outros casos ele fecha a tela.
+  const footerFirst = searching && footer !== undefined && asksForVersion(query);
+  const footerCard = footer !== undefined && <div class={`mt-6 ${CARD}`}>{footer}</div>;
   const suggestions = HELP_SUGGESTIONS.map((id) => entries.find((entry) => entry.id === id)).filter(
     (entry): entry is HelpEntry => entry !== undefined,
   );
@@ -388,33 +440,42 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
               setQuery("");
               searchRef.current?.focus();
             }}
-            class="hf-press grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-fg"
+            class="hf-press -mr-1 grid size-11 shrink-0 place-items-center text-fg"
           >
-            <Icon name="x" size={16} />
+            <span class="grid size-8 place-items-center rounded-full bg-surface-2">
+              <Icon name="x" size={16} />
+            </span>
           </button>
         )}
       </div>
+
+      {footerFirst && footerCard}
 
       {searching ? (
         <section aria-label="Resultados da busca" class="mt-4">
           <p role="status" class={results.length === 0 ? "sr-only" : "text-[13px] text-muted"}>
             {results.length === 0
-              ? "Nenhuma pergunta encontrada. Tente outra palavra."
+              ? footerFirst
+                ? "Nenhuma pergunta encontrada, mas a versão do app está logo acima."
+                : "Nenhuma pergunta encontrada. Tente outra palavra."
               : results.length === 1
                 ? "1 pergunta encontrada"
                 : `${results.length} perguntas encontradas`}
           </p>
           {results.length === 0 && (
             <>
-              <div class="flex flex-col items-center gap-2.5 px-5 py-8 text-center">
-                <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted">
-                  <Icon name="magnifying-glass" size={24} />
-                </span>
-                <h2 class="text-[17px] font-bold">Nada sobre “{query.trim()}”</h2>
-                <p class="text-sm text-muted">
-                  Tente outras palavras, como “{HELP_EMPTY_HINTS[0]}” ou “{HELP_EMPTY_HINTS[1]}”.
-                </p>
-              </div>
+              {/* "Nada sobre atualização" embaixo da própria linha Atualização seria mentira. */}
+              {!footerFirst && (
+                <div class="flex flex-col items-center gap-2.5 px-5 py-8 text-center">
+                  <span class="grid size-14 place-items-center rounded-full bg-surface-2 text-muted">
+                    <Icon name="magnifying-glass" size={24} />
+                  </span>
+                  <h2 class="text-[17px] font-bold">Nada sobre “{query.trim()}”</h2>
+                  <p class="text-sm text-muted">
+                    Tente outras palavras, como “{HELP_EMPTY_HINTS[0]}” ou “{HELP_EMPTY_HINTS[1]}”.
+                  </p>
+                </div>
+              )}
               {suggestions.length > 0 && (
                 <section aria-label="Talvez ajude">
                   <h2 class="px-1 text-[13px] font-semibold tracking-[0.06em] text-muted uppercase">
@@ -452,14 +513,15 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
           {/* Um chip por seção, na ordem delas; a fileira rola de lado em vez de ocupar a tela. */}
           <nav
             aria-label="Tópicos"
-            class="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]"
+            class="-mx-5 mt-3.5 flex gap-2 overflow-x-auto px-5 pt-0.5 pb-1 [scrollbar-width:none]"
           >
             {HELP_CHIPS.map((chip) => (
               <button
                 key={chip.label}
                 type="button"
                 onClick={() => goToChip(chip)}
-                class={`${chipClass(false)} whitespace-nowrap`}
+                class={`${chipClass(false)} whitespace-nowrap before:absolute before:inset-x-0
+                  before:-inset-y-0.5 before:content-['']`}
               >
                 {chip.label}
               </button>
@@ -492,6 +554,8 @@ export function HelpPage({ onBack, onOpenTarget, userAgent, entries: injected }:
           })}
         </>
       )}
+
+      {!footerFirst && footerCard}
     </section>
   );
 }

@@ -17,9 +17,8 @@ import {
 } from "../../domain/reserves/essential";
 import { formatMonths, monthsCovered } from "../../domain/reserves/goals";
 import { Icon } from "../icons/icon";
-import { PrivacyToggle } from "../privacy/privacy-toggle";
+import { GrowFill } from "../ui/grow-fill";
 import { brl, FitAmount, Money, signedBRL, wholeBRL } from "../ui/money";
-import { PageHeader } from "../ui/page-header";
 import { IconTile } from "../ui/tile";
 import { EmptyState } from "./empty-state";
 import { deadlineLabel, monthName, reserveLabel } from "./format";
@@ -197,6 +196,9 @@ function metaLine(state: AppState, r: Reserve, today: string, balance: number): 
   return parts.join(" · ");
 }
 
+/** Miolo do quadro da caixinha em 360 px: meia tela menos o `p-4` dos dois lados. */
+const POT_PX = 122;
+
 function PotCard({ state, reserve, today, onOpen }: RowProps) {
   const balance = reserveBalance(state, reserve.id);
   const target = reserve.targetMinor;
@@ -219,17 +221,21 @@ function PotCard({ state, reserve, today, onOpen }: RowProps) {
           iconSize={18}
           shape="circle"
         />
-        <span class="block w-full truncate text-sm font-semibold">{reserve.name}</span>
-        <span class="hf-num text-lg font-semibold tracking-[-0.01em]">{brl(balance)}</span>
+        <span class="block w-full line-clamp-2 break-words text-sm font-semibold">
+          {reserve.name}
+        </span>
+        <FitAmount
+          minor={balance}
+          size={18}
+          widthPx={POT_PX}
+          class="font-semibold tracking-[-0.01em]"
+        />
         {target !== null && !duplicate ? (
           <span
             aria-hidden="true"
             class="block h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
           >
-            <span
-              class={`block h-full rounded-full ${reached ? "bg-income" : "bg-accent"}`}
-              style={{ width: `${Math.round(fraction * 100)}%` }}
-            />
+            <GrowFill share={fraction} class={reached ? "bg-income" : "bg-accent"} />
           </span>
         ) : (
           <span
@@ -254,7 +260,7 @@ function PotCard({ state, reserve, today, onOpen }: RowProps) {
   );
 }
 
-/** Aba Reservas (2a); sem nenhuma reserva viva, mostra o estado vazio (2f). */
+/** Reservas, em Planejar (2a); sem nenhuma reserva viva, mostra o estado vazio (2f). */
 export function ReservesPage({
   state,
   today,
@@ -284,8 +290,6 @@ export function ReservesPage({
 
   return (
     <>
-      <PageHeader title="Reservas" action={<PrivacyToggle />} />
-
       {isEmpty ? (
         <EmptyState
           // Sem emergência não há categorias gravadas: vale o conjunto essencial padrão.

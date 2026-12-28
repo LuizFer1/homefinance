@@ -270,7 +270,7 @@ export const BUSINESS_CATEGORIES: readonly DefaultEntry<CategoryDraft>[] = [
  * Formas de pagamento do comércio. Boleto não tem tipo próprio (`PAYMENT_KINDS` é
  * dinheiro, pix, crédito, débito e outro), então é `other`: nenhum tipo afirma
  * algo errado sobre ele. O crédito sai sem banco nem fechamento, como todo
- * `credit` genérico: usar pela primeira vez abre "Ajustar cartões".
+ * `credit` genérico: usar pela primeira vez abre "Migrar cartões".
  */
 export const BUSINESS_METHODS: readonly DefaultEntry<PaymentMethodDraft>[] = [
   entry(

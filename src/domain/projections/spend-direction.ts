@@ -16,7 +16,7 @@ export interface SpendDirection {
  * Para onde vai este gasto, já somado ao que a categoria gastou no mês dele. Uma
  * informação só: com limite, quanto sobra ou passa; sem limite, o total da categoria.
  *
- * Recebe o `budgetReport` do mês (`entry.month`), a mesma conta do Orçamento e do Início:
+ * Recebe o `budgetReport` do mês (`entry.month`), a mesma conta dos Limites e do Início:
  * se a frase somasse por conta própria, as telas discordariam sobre o mesmo mês. Vem pronto
  * porque quem pergunta o faz a cada tecla, e o relatório só muda com o estado ou o mês.
  * `null` quando não há o que dizer (sem valor, sem categoria viva).

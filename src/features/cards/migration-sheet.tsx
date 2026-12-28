@@ -276,7 +276,7 @@ export function MigrationSheet({
                         disabled={exporting}
                         onClick={() => void exportFirst()}
                       >
-                        {exporting ? "Gerando..." : "Exportar dados antes"}
+                        {exporting ? "Gerando..." : "Exportar uma cópia antes"}
                       </Button>
                     </div>
                     {exported && (

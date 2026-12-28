@@ -129,7 +129,16 @@ const REGULAR = [
 ];
 
 /** Peso preenchido: aba ativa e "Escuro" selecionado. */
-const FILL = ["chart-pie-slice", "house", "gear-six", "moon", "vault", "briefcase"];
+const FILL = [
+  "chart-pie-slice",
+  "house",
+  "gear-six",
+  "moon",
+  "vault",
+  "briefcase",
+  "file-text",
+  "calendar-check",
+];
 
 function pathsOf(file) {
   const svg = readFileSync(file, "utf8");

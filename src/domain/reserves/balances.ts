@@ -74,19 +74,43 @@ export function listAdjustments(state: AppState): BalanceAdjustment[] {
     });
 }
 
+export interface BalanceBreakdown {
+  incomeMinor: number;
+  /** Compras no cartão incluídas: contam no dia da compra. */
+  expenseMinor: number;
+  /** Líquido nas reservas (retirada desconta). */
+  savedMinor: number;
+  adjustmentsMinor: number;
+  /** `income − expense − saved + adjustments`. */
+  availableMinor: number;
+}
+
 /**
- * "Saldo total" do Início: o dinheiro que não está separado em reserva nenhuma,
- * corrigido pelos ajustes de saldo. Os ajustes entram **só aqui**: não são
- * receita nem despesa, então `totals`, `monthBalance`, o detalhamento, os
- * insights e a taxa de poupança seguem sem enxergá-los.
+ * De onde vem o disponível: o dinheiro que não está separado em reserva nenhuma, corrigido
+ * pelos ajustes de saldo. Os ajustes entram **só aqui**: não são receita nem despesa, então
+ * `totals`, `monthBalance`, o detalhamento, os insights e a taxa de poupança seguem sem
+ * enxergá-los.
  */
-export function availableBalance(state: AppState, today: string): number {
-  let saved = 0;
+export function balanceBreakdown(state: AppState, today: string): BalanceBreakdown {
+  let savedMinor = 0;
   // `!(x > today)`, e não `x <= today`: sem data (linha antiga ou vinda do sync) a comparação
   // dá falso nos dois sentidos, e o que já descontava antes do corte tem de continuar.
-  for (const m of aliveMovements(state)) if (!(m.occurredOn > today)) saved += m.amountMinor;
+  for (const m of aliveMovements(state)) if (!(m.occurredOn > today)) savedMinor += m.amountMinor;
   const happened = listTransactions(state).filter((row) => !(row.occurredOn > today));
-  return totals(happened).balanceMinor - saved + adjustmentsTotal(state);
+  const { incomeMinor, expenseMinor, balanceMinor } = totals(happened);
+  const adjustmentsMinor = adjustmentsTotal(state);
+  return {
+    incomeMinor,
+    expenseMinor,
+    savedMinor,
+    adjustmentsMinor,
+    availableMinor: balanceMinor - savedMinor + adjustmentsMinor,
+  };
+}
+
+/** O número de "Podemos gastar". Lê da conta aberta no Início, para as duas nunca discordarem. */
+export function availableBalance(state: AppState, today: string): number {
+  return balanceBreakdown(state, today).availableMinor;
 }
 
 /**

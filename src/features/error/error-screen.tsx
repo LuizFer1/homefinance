@@ -46,6 +46,8 @@ export interface ErrorScreenProps {
    * funciona mesmo quando a árvore que desenhava os dados é a que quebrou.
    */
   onExport: () => Promise<void>;
+  /** Dentro de uma página que segue de pé e já tem o próprio `h1` (um segmento de Planejar). */
+  nested?: boolean;
 }
 
 type ExportState = { status: "idle" | "busy" | "done" } | { status: "failed"; message: string };
@@ -54,7 +56,15 @@ type ExportState = { status: "idle" | "busy" | "done" } | { status: "failed"; me
  * O que a pessoa vê quando uma tela não pôde ser desenhada. Não promete conserto:
  * diz que os dados estão guardados e dá três saídas, da mais leve à mais drástica.
  */
-export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: ErrorScreenProps) {
+export function ErrorScreen({
+  variant,
+  error,
+  onRetry,
+  onReload,
+  onExport,
+  nested = false,
+}: ErrorScreenProps) {
+  const Title = nested ? "h2" : "h1";
   const [exporting, setExporting] = useState<ExportState>({ status: "idle" });
   const root = variant === "root";
 
@@ -81,15 +91,15 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
         <Icon name="warning-circle" size={32} />
       </span>
 
-      <h1 class="mt-5 text-[28px] leading-[1.15] font-bold tracking-[-0.02em]">
+      <Title class="mt-5 text-[28px] leading-[1.15] font-bold tracking-[-0.02em]">
         {root ? "Algo deu errado" : "Não deu para mostrar esta tela"}
-      </h1>
+      </Title>
       <p role="alert" class="mt-2.5 text-[15px] text-muted">
         Seus dados continuam guardados neste aparelho.{" "}
         <b class="font-semibold text-fg">Nada foi apagado.</b>{" "}
         {root
           ? "Recarregue o app. Se continuar, exporte uma cópia dos dados antes de qualquer outra coisa."
-          : "Você pode trocar de aba no menu, tentar de novo ou exportar uma cópia dos dados."}
+          : `Você pode ${nested ? "abrir outra parte aqui em cima" : "trocar de aba na barra de baixo"}, tentar de novo ou exportar uma cópia dos dados.`}
       </p>
 
       <details class="mt-5 rounded-2xl bg-surface px-4 shadow-[var(--hf-card-ring)]">
@@ -138,7 +148,7 @@ export function ErrorScreen({ variant, error, onRetry, onReload, onExport }: Err
           onClick={() => void exportData()}
           class="w-full"
         >
-          {exporting.status === "busy" ? "Gerando arquivo…" : "Exportar meus dados"}
+          {exporting.status === "busy" ? "Gerando arquivo…" : "Exportar uma cópia"}
         </Button>
       </div>
 

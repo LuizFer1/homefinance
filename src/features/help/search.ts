@@ -9,6 +9,8 @@ import {
 } from "./content";
 import { plainText } from "./plain-text";
 
+const MOVED_ID = "start-moved";
+
 export interface HelpEntry extends HelpEntryShape, HelpText {
   /** Pergunta, resposta e tema já normalizados: a busca vira `includes`, sem refazer o trabalho a cada tecla. */
   haystack: string;
@@ -52,13 +54,20 @@ export function buildHelpEntries(
  * para comparar texto, então "Alimentação" e "ALIMENTACAO" são a mesma coisa.
  * Resultado: perguntas que casam no título primeiro, depois as do corpo, cada
  * grupo na ordem do conteúdo. Consulta vazia devolve tudo.
+ *
+ * O artigo do que mudou de lugar cita o nome de quase tudo: fica por último, senão quem busca
+ * "exportar" acharia primeiro onde o botão foi parar, e não como se exporta.
  */
 export function searchHelp(entries: readonly HelpEntry[], query: string): HelpEntry[] {
   const terms = normalizeDescription(query).split(" ").filter(Boolean);
   if (terms.length === 0) return [...entries];
   const hits = entries.filter((entry) => terms.every((term) => entry.haystack.includes(term)));
-  const inTitle = hits.filter((entry) => terms.every((term) => entry.title.includes(term)));
-  return [...inTitle, ...hits.filter((entry) => !inTitle.includes(entry))];
+  const rank = (entry: HelpEntry) => {
+    // Sem o "s" final: "faturas" acha a pergunta que diz "fatura".
+    if (terms.every((term) => entry.title.includes(term.replace(/S$/, "")))) return 0;
+    return entry.id === MOVED_ID ? 2 : 1;
+  };
+  return hits.sort((a, b) => rank(a) - rank(b));
 }
 
 const WORDS_PER_MINUTE = 200;

@@ -28,9 +28,9 @@ function Approx() {
  * Sem renda recorrente não há "livre": o número seria só a conta das saídas sem a entrada
  * que falta cadastrar, e o "−R$ 869,90" em letra grande lia como "fico no vermelho". O
  * card diz o que é verdade (quanto já está comprometido), sem barra (não há renda para
- * ser a régua) e com o caminho para cadastrar o salário.
+ * ser a régua) e com o caminho para cadastrar o salário, ou a receita na conta comercial.
  */
-function CommittedOnly({ free, onRegisterIncome }: Pick<Props, "free" | "onRegisterIncome">) {
+function CommittedOnly({ free, business = false, onRegisterIncome }: Props) {
   return (
     <section
       aria-label="Comprometido no mês que vem"
@@ -49,7 +49,9 @@ function CommittedOnly({ free, onRegisterIncome }: Pick<Props, "free" | "onRegis
         />
       </p>
       <p class="mt-2 text-xs text-on-highlight-muted text-pretty">
-        Cadastre o salário como recorrente para ver quanto da renda já está comprometido
+        {business
+          ? "Cadastre uma receita recorrente para ver quanto dela já está comprometido"
+          : "Cadastre o salário como recorrente para ver quanto da renda já está comprometido"}
       </p>
       {free.estimated && (
         <p class="mt-1 text-xs text-on-highlight-muted text-pretty">
@@ -63,7 +65,7 @@ function CommittedOnly({ free, onRegisterIncome }: Pick<Props, "free" | "onRegis
           class="hf-press mt-4 inline-flex h-11 items-center justify-center rounded-full
             bg-on-highlight px-5 text-sm font-semibold text-highlight"
         >
-          Cadastrar salário
+          {business ? "Cadastrar receita" : "Cadastrar salário"}
         </button>
       )}
     </section>
@@ -72,6 +74,8 @@ function CommittedOnly({ free, onRegisterIncome }: Pick<Props, "free" | "onRegis
 
 interface Props {
   free: FreeMoney;
+  /** Conta comercial: negócio não tem salário a receber, e o convite fala em receita. */
+  business?: boolean;
   /** Abre o lançamento de receita recorrente. Sem ele o convite perde o botão e fica o texto. */
   onRegisterIncome?: () => void;
 }
@@ -89,9 +93,9 @@ interface Props {
  * Sem renda recorrente o card vira "Já comprometido em <mês>" (ver `CommittedOnly`): o
  * número negativo só aparece quando há entrada cadastrada, como no painel do hub.
  */
-export function FreeMoneyCard({ free, onRegisterIncome }: Props) {
+export function FreeMoneyCard({ free, business, onRegisterIncome }: Props) {
   if (free.incomeMinor <= 0)
-    return <CommittedOnly free={free} onRegisterIncome={onRegisterIncome} />;
+    return <CommittedOnly free={free} business={business} onRegisterIncome={onRegisterIncome} />;
 
   const committed = Math.min(1, free.expenseMinor / free.incomeMinor);
   const percent = committedPercent(free);

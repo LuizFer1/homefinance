@@ -1,10 +1,9 @@
 import { signal } from "@preact/signals";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_APP_STATE } from "../../domain/model/app-state";
 import type { User } from "../../domain/model/user";
 import type { SyncStore } from "../sync/store";
-import { createUpdateStore } from "../update/store";
 import { SettingsPage, type SettingsPageProps } from "./settings-page";
 
 afterEach(cleanup);
@@ -33,10 +32,7 @@ function montar(over: Partial<SettingsPageProps> = {}) {
   const props: SettingsPageProps = {
     categoryCount: 15,
     paymentMethodCount: 8,
-    cardCount: 1,
-    budgetCount: 1,
     profile: PROFILE,
-    update: createUpdateStore({ reload: () => {}, now: () => 0 }),
     onOpen: vi.fn(),
     onReset: vi.fn(async () => {}),
     state: EMPTY_APP_STATE,
@@ -51,7 +47,119 @@ function montar(over: Partial<SettingsPageProps> = {}) {
   return props;
 }
 
+/** O único `<dialog>` aberto; falha se houver dois. */
+function aberto(): HTMLDialogElement {
+  const open = Array.from(document.querySelectorAll("dialog")).filter((item) => item.open);
+  expect(open).toHaveLength(1);
+  return open[0] as HTMLDialogElement;
+}
+
+function abrirDados(): HTMLDialogElement {
+  fireEvent.click(screen.getByRole("button", { name: /^Backup e dados/ }));
+  return aberto();
+}
+
 describe("SettingsPage", () => {
+  it("tem sete linhas e o tema, sem o que mudou de tela", () => {
+    montar({ onSwitchBook: vi.fn() });
+    const page = screen.getByRole("region", { name: "Configurações" });
+    const rows = within(page)
+      .getAllByRole("button")
+      .filter((button) => button.querySelector('[data-testid="icon-caret-right"]') !== null)
+      .map((button) => button.textContent);
+    expect(rows).toEqual([
+      "AEditar perfil: AnaRosa",
+      "Conta: CasaTrocar ou criar conta do negócio",
+      "Categorias15 cadastradas",
+      "Formas de pagamento8 cadastradas",
+      "Sincronizar com o hubUm programa no seu computador — nunca um servidor de terceiros.",
+      "Backup e dadosExportar, restaurar ou apagar",
+      "Ajuda e versão",
+    ]);
+    expect(screen.getByRole("radio", { name: "Sistema" })).toBeTruthy();
+    for (const gone of [/Orçamento/, /Faturas/, /Importar PDF/, /Atualização/]) {
+      expect(screen.queryByText(gone)).toBeNull();
+    }
+  });
+
+  it("singular com um cadastro só", () => {
+    montar({ categoryCount: 1, paymentMethodCount: 1 });
+    expect(screen.getAllByText("1 cadastrada")).toHaveLength(2);
+  });
+
+  it.each([
+    [/^Categorias/, "category"],
+    [/^Formas de pagamento/, "paymentMethod"],
+    [/^Ajuda e versão/, "help"],
+  ])("%s abre a tela dela", (name, section) => {
+    const props = montar();
+    fireEvent.click(screen.getByRole("button", { name }));
+    expect(props.onOpen).toHaveBeenCalledWith(section);
+  });
+
+  it("com onBack é sub-tela e volta; sem ele não há Voltar", () => {
+    montar();
+    expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
+    // Não há dinheiro na tela: nada para o olho esconder.
+    expect(screen.queryByRole("button", { name: "Ocultar valores" })).toBeNull();
+    cleanup();
+    const onBack = vi.fn();
+    montar({ onBack });
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
+  it("Backup e dados: exportar, restaurar, o guardado e apagar por último, em vermelho", () => {
+    montar();
+    const items = within(abrirDados()).getAllByRole("listitem");
+    expect(items.map((item) => item.querySelector(".font-medium")?.textContent)).toEqual([
+      "Exportar uma cópia",
+      "Restaurar backup",
+      "Guardados neste aparelho",
+      "Apagar tudo deste aparelho",
+    ]);
+    expect(items.map((item) => item.querySelector(".text-danger-fg") !== null)).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it.each([
+    [/^Exportar uma cópia/, "Exportar uma cópia"],
+    [/^Restaurar backup/, "Restaurar backup"],
+    [/^Apagar tudo deste aparelho/, "Apagar tudo deste aparelho"],
+  ])("%s fecha o sheet de dados e o close atrasado dele não fecha a ação", (name, title) => {
+    montar();
+    const data = abrirDados();
+    // No navegador o `close` sai numa tarefa depois; aqui ele é segurado e solto à mão.
+    const hold = (event: Event) => event.stopImmediatePropagation();
+    window.addEventListener("close", hold, true);
+    fireEvent.click(within(data).getByRole("button", { name }));
+    window.removeEventListener("close", hold, true);
+
+    expect(data.open).toBe(false);
+    expect(aberto().getAttribute("aria-label")).toBe(title);
+    fireEvent(data, new Event("close"));
+    expect(aberto().getAttribute("aria-label")).toBe(title);
+
+    fireEvent.click(within(aberto()).getByRole("button", { name: "Fechar" }));
+    expect(document.querySelector("dialog[open]")).toBeNull();
+  });
+
+  it("apagar continua pedindo a palavra exata", () => {
+    const props = montar();
+    fireEvent.click(within(abrirDados()).getByRole("button", { name: /^Apagar tudo/ }));
+    const confirm = () =>
+      fireEvent.click(within(aberto()).getByRole("button", { name: "Apagar tudo deste aparelho" }));
+    confirm();
+    expect(props.onReset).not.toHaveBeenCalled();
+    fireEvent.input(screen.getByLabelText(/digite APAGAR/), { target: { value: "APAGAR" } });
+    confirm();
+    expect(props.onReset).toHaveBeenCalledOnce();
+  });
+
   it("o cartao do perfil mostra o nome do aparelho inteiro, sem a cor que a bolinha ja diz", () => {
     montar({ deviceName: "Pixel 8 do quarto da Ana, com capa verde" });
     const sub = screen.getByText("Pixel 8 do quarto da Ana, com capa verde");
@@ -77,28 +185,9 @@ describe("SettingsPage", () => {
     expect(props.onOpen).toHaveBeenCalledWith("profile");
   });
 
-  it("as linhas de Dados e Cadastros cabem numa linha: Importar PDF sem selo e Faturas", () => {
-    montar({ onImportPdf: vi.fn() });
-    const pdf = screen.getByRole("button", { name: "Importar PDF" });
-    expect(pdf.textContent).toBe("Importar PDF");
-    const faturas = screen.getByRole("button", { name: /^Faturas/ });
-    expect(faturas.textContent).toBe("Faturas1 cartão");
-    expect(screen.queryByText("Faturas dos cartões")).toBeNull();
-    expect(screen.queryByText("Importar fatura ou extrato")).toBeNull();
-  });
-
-  it("plurais certos de metas e cartoes", () => {
-    montar({ budgetCount: 1, cardCount: 1 });
-    expect(screen.getByText("1 limite · valem todo mês")).toBeTruthy();
-    expect(screen.getByText("1 cartão")).toBeTruthy();
-    cleanup();
-    montar({ budgetCount: 5, cardCount: 2 });
-    expect(screen.getByText("5 limites · valem todo mês")).toBeTruthy();
-    expect(screen.getByText("2 cartões")).toBeTruthy();
-  });
-
   it("mostra lancamentos, tamanho e sem nuvem", async () => {
     montar({ transactionCount: 1284, estimate: async () => 3.2 * 1024 * 1024 });
+    abrirDados();
     await waitFor(() =>
       expect(screen.getByText("1.284 lançamentos · 3,2 MB · sem nuvem")).toBeTruthy(),
     );
@@ -106,6 +195,7 @@ describe("SettingsPage", () => {
 
   it("sem estimate o MB some", async () => {
     montar({ transactionCount: 1, estimate: async () => null });
+    abrirDados();
     await waitFor(() => expect(screen.getByText("1 lançamento · sem nuvem")).toBeTruthy());
   });
 
@@ -138,34 +228,41 @@ describe("SettingsPage", () => {
     expect(props.onOpen).toHaveBeenCalledWith("hub");
   });
 
-  it("com conta comercial: etiqueta da conta atual e contagem com o escopo dito", async () => {
+  it("conta comercial ativa: nome, ícone, aviso do escopo e contagem das duas contas", () => {
     const onSwitchBook = vi.fn();
     montar({
       book: "business",
       businessName: "Padaria",
+      businessIcon: "scissors",
       transactionCount: 30,
-      estimate: async () => null,
       onSwitchBook,
     });
-    fireEvent.click(screen.getByRole("button", { name: /Padaria · Comercial/ }));
+    const row = screen.getByRole("button", { name: /Conta: Padaria/ });
+    expect(row.querySelector('[data-testid="icon-scissors"]')).not.toBeNull();
+    expect(row.textContent).toContain("Comercial · Cadastros e limites são desta conta.");
+    fireEvent.click(row);
     expect(onSwitchBook).toHaveBeenCalledOnce();
-    await waitFor(() =>
-      expect(screen.getByText("30 lançamentos nas duas contas · sem nuvem")).toBeTruthy(),
-    );
+    abrirDados();
+    expect(screen.getByText("30 lançamentos nas duas contas · sem nuvem")).toBeTruthy();
   });
 
-  it("sem conta comercial nada muda: sem etiqueta e contagem sem escopo", async () => {
-    montar({ transactionCount: 30, estimate: async () => null });
-    expect(screen.queryByRole("button", { name: /trocar de conta/i })).toBeNull();
-    await waitFor(() => expect(screen.getByText("30 lançamentos · sem nuvem")).toBeTruthy());
+  it("na Casa, com conta comercial: a linha é da Casa e o aviso continua", () => {
+    montar({ book: "personal", businessName: "Padaria", transactionCount: 30 });
+    const row = screen.getByRole("button", { name: /Conta: Casa/ });
+    expect(row.querySelector('[data-testid="icon-house"]')).not.toBeNull();
+    expect(row.textContent).toContain("Pessoal · Cadastros e limites são desta conta.");
+    abrirDados();
+    expect(screen.getByText("30 lançamentos nas duas contas · sem nuvem")).toBeTruthy();
   });
 
-  it("a linha de PDF chama onImportPdf", () => {
-    const onImportPdf = vi.fn();
-    montar({ onImportPdf });
-    fireEvent.click(screen.getByRole("button", { name: "Importar PDF" }));
-    expect(onImportPdf).toHaveBeenCalledOnce();
-    expect(screen.getByText("Exportar dados")).toBeTruthy();
-    expect(screen.getByText("Restaurar backup")).toBeTruthy();
+  it("sem conta comercial a linha convida a criar e a contagem não fala em contas", () => {
+    const onSwitchBook = vi.fn();
+    // O App pode passar a conta ativa mesmo sem comercial: quem decide é o nome dela.
+    montar({ book: "personal", transactionCount: 30, onSwitchBook });
+    const row = screen.getByRole("button", { name: /Trocar ou criar conta do negócio/ });
+    fireEvent.click(row);
+    expect(onSwitchBook).toHaveBeenCalledOnce();
+    abrirDados();
+    expect(screen.getByText("30 lançamentos · sem nuvem")).toBeTruthy();
   });
 });

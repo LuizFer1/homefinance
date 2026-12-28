@@ -15,12 +15,6 @@
  * 360x800 e 375x812; `shorter` cobre 360x740 e menos.
  */
 @custom-variant short (@media (max-height: 830px));
-/*
- * `snug` cobre 360x776 e 360x740: com pendência em "A confirmar" o "+" da linha de Lançamentos
- * nascia atrás da barra de abas (#161). Abaixo de 790 px de altura o Início aperta os espaços para
- * o "+" caber inteiro na primeira dobra; 800 px (e mais) já cabe e não muda.
- */
-@custom-variant snug (@media (max-height: 790px));
 @custom-variant shorter (@media (max-height: 760px));
 
 /*
@@ -144,6 +138,8 @@
    * (surface) e 4,60 (surface-2). O #d0564a ficava abaixo de 4,5 nos cartoes.
    */
   --color-expense-fg: #b5473c;
+  /* Texto sobre o preenchimento cheio de `expense`: `fg` (#202020) dava 3,97:1; este, 4,5:1. */
+  --color-on-expense: #131313;
 
   /*
    * Paleta de categoria e da pessoa: 12 tokens de nome fixo, gravados na linha.
@@ -180,6 +176,8 @@
 
   /* Curva do sheet e da troca de passo (handoff: cubic-bezier(.2,.8,.2,1)). */
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Marca que anda pela tela sem entrar nem sair (pilula da barra): acelera e freia. */
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 /*
@@ -244,6 +242,7 @@
   --color-income-fg: #8fd3a8;
   --color-expense: #e8806f;
   --color-expense-fg: #e8806f;
+  --color-on-expense: #131313;
   --color-tag-slate: #b2b6ca;
   --color-tag-rose: oklch(0.76 0.11 10);
   --color-tag-red: oklch(0.76 0.11 32);
@@ -320,6 +319,7 @@
     --color-income-fg: #8fd3a8;
     --color-expense: #e8806f;
     --color-expense-fg: #e8806f;
+    --color-on-expense: #131313;
     --color-tag-slate: #b2b6ca;
     --color-tag-rose: oklch(0.76 0.11 10);
     --color-tag-red: oklch(0.76 0.11 32);
@@ -419,6 +419,16 @@
     min-width: 0;
   }
 
+  /*
+   * Com o teclado aberto o navegador rola ate o campo focado e para na primeira posicao visivel,
+   * que era embaixo da barra de abas ou do rodape do sheet (os dois tem quase a mesma altura).
+   * A folga alem da barra deixa o anel de foco inteiro.
+   */
+  input,
+  textarea {
+    scroll-margin-bottom: calc(var(--hf-nav-h) + env(safe-area-inset-bottom) + 2.5rem);
+  }
+
   /* Todo valor em dinheiro usa digito de largura fixa, ou as colunas dançam. */
   .hf-num {
     font-variant-numeric: tabular-nums;
@@ -427,16 +437,15 @@
   /*
    * Superficie das abas: scroll vertical livre; arraste horizontal troca de
    * secao (ver `use-swipe-nav`). `pan-y` evita o browser roubar o eixo X antes
-   * do JS travar o gesto.
+   * do JS travar o gesto. A transicao da volta e do hook, no estilo: aqui ela
+   * so repetiria a dele.
    */
   .hf-swipe {
     touch-action: pan-y;
-    transition: transform 200ms var(--ease-out-soft);
   }
 
   .hf-swipe[data-swiping="true"] {
     touch-action: none;
-    transition: none;
     will-change: transform;
   }
 
@@ -452,6 +461,29 @@
 
   .hf-press:active {
     transform: scale(0.97);
+  }
+
+  /*
+   * Tecla do teclado de valor. Os 3% do `hf-press` somem embaixo do dedo: aqui a tecla inteira
+   * acende, sem transicao, e so o apagar e suave. Digitando depressa, cada tecla ainda esta
+   * apagando quando a seguinte acende, e da para ver o que foi tocado.
+   *
+   * O fundo de repouso mora aqui: um `bg-*` do Tailwind na tecla venceria a cor do toque.
+   */
+  .hf-key {
+    background-color: var(--color-surface-2);
+    /* Rola a folha, mas nao da zoom: dois dedos digitando juntos nao podem virar pinca. */
+    touch-action: pan-y;
+    transition:
+      background-color 240ms ease,
+      transform 160ms var(--ease-out-soft);
+  }
+
+  .hf-key:active,
+  .hf-key[data-pressed] {
+    background-color: var(--color-accent-800);
+    transform: scale(0.95);
+    transition-duration: 0s, 80ms;
   }
 
   /*
@@ -641,25 +673,6 @@
   }
 }
 
-/*
- * FAB que cede a linha ao aviso. A subida e keyframe porque o sheet desmonta o FAB: ao
- * gravar ele volta ja no alto, e uma transicao nao teria de onde partir. A descida e transicao.
- */
-.hf-lift {
-  transition: transform 220ms var(--ease-out-soft);
-}
-
-.hf-lift[data-up="true"] {
-  transform: translateY(-4rem);
-  animation: hf-lift-in 220ms var(--ease-out-soft) backwards;
-}
-
-@keyframes hf-lift-in {
-  from {
-    transform: none;
-  }
-}
-
 /* Saldo que mudou: o novo vem de cima quando diminuiu e de baixo quando aumentou. */
 .hf-change[data-change] {
   animation: hf-change-down 200ms var(--ease-out-soft) backwards;
@@ -783,6 +796,8 @@
  * `data-dir`, que o assistente escreve ao avancar ou voltar.
  */
 .hf-step {
+  /* A opacidade de partida da tela e herdada: o passo dentro dela segue partindo de zero. */
+  --hf-enter-opacity: 0;
   animation: hf-step-next 220ms var(--ease-out-soft) both;
 }
 
@@ -790,16 +805,69 @@
   animation-name: hf-step-back;
 }
 
+/*
+ * Troca de tela, mes ou segmento: entra pelo lado de onde veio, com os quadros do passo. Sem
+ * `data-dir` (primeira montagem) nada anima.
+ *
+ * `backwards`, nunca `both`: preenchida, a animacao seguiria dona do `transform` e a tela viraria
+ * bloco de contencao dos `fixed` dentro dela, que passariam a rolar com o conteudo.
+ */
+.hf-screen[data-dir] {
+  /*
+   * A tela velha some de uma vez (sem animacao de saida): partindo de zero, o primeiro quadro da
+   * nova era a pagina vazia, e a troca piscava.
+   */
+  --hf-enter-opacity: 0.35;
+  animation: hf-step-next 200ms var(--ease-out-soft) backwards;
+}
+
+.hf-screen[data-dir="back"] {
+  animation-name: hf-step-back;
+}
+
+/* Marca da aba atual. Transicao, e nao keyframe: trocar de aba no meio do caminho so muda o alvo. */
+.hf-pill {
+  transition:
+    transform 220ms var(--ease-in-out-strong),
+    opacity 160ms ease;
+}
+
+/* Fundo e anel da opcao marcada do segmentado. */
+.hf-thumb {
+  transition:
+    transform 200ms var(--ease-out-soft),
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+/*
+ * Curvas do ritmo, reveladas da esquerda para a direita. A sobra de 8px nos outros lados evita
+ * aparar metade do traco nas bordas. O quadro final e explicito porque `clip-path` nao interpola
+ * de `inset()` para `none`.
+ */
+.hf-reveal {
+  animation: hf-reveal-in 420ms var(--ease-out-soft) backwards;
+}
+
+@keyframes hf-reveal-in {
+  from {
+    clip-path: inset(-8px 100% -8px -8px);
+  }
+  to {
+    clip-path: inset(-8px);
+  }
+}
+
 @keyframes hf-step-next {
   from {
-    opacity: 0;
+    opacity: var(--hf-enter-opacity, 0);
     transform: translateX(16px);
   }
 }
 
 @keyframes hf-step-back {
   from {
-    opacity: 0;
+    opacity: var(--hf-enter-opacity, 0);
     transform: translateX(-16px);
   }
 }
@@ -844,8 +912,13 @@
   *,
   *::before,
   *::after {
+    /*
+     * Zero, e nao 0.01ms: qualquer duracao positiva ainda pinta um quadro do inicio do keyframe, e
+     * a tela trocada aparecia 16px ao lado e transparente antes de assentar. `animationend`
+     * dispara do mesmo jeito.
+     */
     /* biome-ignore lint/complexity/noImportantStyles: preferencia do sistema vence utility */
-    animation-duration: 0.01ms !important;
+    animation-duration: 0s !important;
     /* biome-ignore lint/complexity/noImportantStyles: preferencia do sistema vence utility */
     animation-iteration-count: 1 !important;
     /* biome-ignore lint/complexity/noImportantStyles: sem isto a espera deixaria o saldo em branco */
@@ -859,6 +932,12 @@
   .hf-press:active {
     transform: none;
     opacity: 0.7;
+  }
+
+  /* A cor da tecla fica: e ela, e nao o movimento, que responde ao toque. */
+  .hf-key:active,
+  .hf-key[data-pressed] {
+    transform: none;
   }
 
   /*

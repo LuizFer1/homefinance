@@ -28,7 +28,7 @@ describe("BusinessWizard", () => {
   it("a primeira etapa tem a dica do nome e os três itens de O que muda", () => {
     renderWizard();
     expect(screen.getByText("Aparece no seletor de conta e no Início.")).toBeDefined();
-    expect(screen.getByText(/Uma aba Negócio com bens e dívidas/)).toBeDefined();
+    expect(screen.getByText(/O Resumo ganha o bloco Negócio/)).toBeDefined();
     expect(screen.getByText(/lançamentos do negócio ficam separados/)).toBeDefined();
     expect(
       screen.getByText("A retirada do dono (pró-labore) pode ir para a Casa como receita."),

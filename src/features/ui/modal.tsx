@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
 import { Button, InSheetFooter, SECONDARY } from "./button";
+import { pushSheet } from "./sheet-stack";
 
 export interface ModalProps {
   open: boolean;
@@ -27,6 +28,13 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
   const [drag, setDrag] = useState(0);
+  const latestClose = useRef(onClose);
+  latestClose.current = onClose;
+
+  // Para o voltar do sistema. De layout: um gesto logo depois do toque já tem de achar o sheet.
+  useLayoutEffect(() => {
+    if (open) return pushSheet(() => latestClose.current());
+  }, [open]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -77,6 +85,9 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
         // fora do conteúdo, porque o conteúdo é um filho.
         if (event.target === ref.current) onClose();
       }}
+      // O sheet é filho da tela no DOM: sem parar aqui, deslizar sobre ele arrastaria a tela de
+      // trás e trocaria de aba com o sheet aberto. Os gestos de dentro já receberam o evento.
+      onPointerDown={(event) => event.stopPropagation()}
       data-dragging={start.current !== null ? "true" : undefined}
       style={{ "--hf-drag": `${drag}px` }}
       class="hf-sheet m-0 mt-auto w-full max-w-none bg-transparent p-0 text-fg
@@ -117,12 +128,12 @@ export interface SheetHeaderProps {
   subtitle?: string;
 }
 
-/** Cabeçalho do sheet: título 20/700 e fechar circular de 40px. */
+/** Cabeçalho do sheet: título 20/700 e fechar circular de 44px. */
 export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderProps) {
   return (
     <div class={`flex gap-2.5 pt-2 ${subtitle === undefined ? "items-center" : "items-start"}`}>
       <div class={`min-w-0 flex-1 ${subtitle === undefined ? "" : "pt-1.5"}`}>
-        <h2 class="truncate text-xl font-bold tracking-[-0.01em]">{title}</h2>
+        <h2 class="line-clamp-2 text-xl break-words font-bold tracking-[-0.01em]">{title}</h2>
         {subtitle !== undefined && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
       {/* `mr-2`: a lixeira da edição fica longe do "Fechar", onde um dedo apressado a alcançaria. */}
@@ -131,7 +142,7 @@ export function SheetHeader({ title, onClose, actions, subtitle }: SheetHeaderPr
         type="button"
         onClick={onClose}
         aria-label="Fechar"
-        class="hf-press grid size-10 shrink-0 place-items-center rounded-full bg-surface-2
+        class="hf-press grid size-11 shrink-0 place-items-center rounded-full bg-surface-2
           text-fg"
       >
         <Icon name="x" size={20} />

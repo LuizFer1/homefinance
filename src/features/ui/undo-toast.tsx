@@ -13,8 +13,6 @@ export interface UndoToastProps {
   text: string;
   /** Sem ele o aviso só informa (parcelas e repetição não se desfazem num toque). */
   onUndo?: () => void;
-  /** Começou a sair, no prazo ou no toque: quem cedeu espaço ao aviso já pode voltar. */
-  onLeave: () => void;
   /** Terminou de sair: pode desmontar. */
   onGone: () => void;
 }
@@ -23,7 +21,7 @@ export interface UndoToastProps {
  * Confirmação do que acabou de ser gravado, com "Desfazer". Quem monta dá uma `key`
  * por gravação: sem ela, o segundo gasto seguido herdaria o relógio do primeiro.
  */
-export function UndoToast({ text, onUndo, onLeave, onGone }: UndoToastProps) {
+export function UndoToast({ text, onUndo, onGone }: UndoToastProps) {
   const [leaving, setLeaving] = useState(false);
   // Ref, e não só o estado: dois toques no mesmo quadro leriam `leaving` ainda falso e
   // desfariam duas vezes.
@@ -33,7 +31,6 @@ export function UndoToast({ text, onUndo, onLeave, onGone }: UndoToastProps) {
     if (left.current) return;
     left.current = true;
     setLeaving(true);
-    onLeave();
   }
 
   useEffect(() => {

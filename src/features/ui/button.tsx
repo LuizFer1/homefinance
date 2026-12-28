@@ -48,9 +48,11 @@ export const OUTLINE =
   `${BASE}gap-2 h-11 border border-divider px-4 text-sm text-fg ` +
   "active:bg-fg/[0.08] disabled:text-muted/60";
 
-/** Pequeno: dentro de linha ou card, onde 52px empurraria o layout (36px, 44 de largura minima). */
+/** Pequeno: dentro de linha ou card, onde 52px empurraria o layout (36px, 44 de largura minima).
+ * O toque alcanca 4px acima e abaixo, para os 44px. */
 export const SMALL =
-  `${BASE}h-9 min-w-11 gap-1.5 bg-surface-2 px-3.5 text-sm text-fg ` +
+  `${BASE}relative h-9 min-w-11 gap-1.5 bg-surface-2 px-3.5 text-sm text-fg ` +
+  "before:absolute before:inset-x-0 before:-inset-y-1 before:content-[''] " +
   "active:bg-surface-3 disabled:text-muted/60";
 
 /**

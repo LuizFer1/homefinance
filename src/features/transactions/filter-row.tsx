@@ -60,7 +60,8 @@ function FilterButton({
   const on = value !== null;
   return (
     <div
-      class={`flex h-11 max-w-full min-w-0 items-center rounded-full text-sm font-semibold ${
+      // A fileira rola: o botão guarda a própria largura em vez de encolher.
+      class={`flex h-11 max-w-64 shrink-0 scroll-mx-5 items-center rounded-full text-sm font-semibold ${
         on
           ? "bg-accent-900 text-accent-200"
           : "bg-surface text-fg shadow-[inset_0_0_0_1px_var(--color-divider)]"
@@ -73,7 +74,7 @@ function FilterButton({
         aria-expanded={open}
         aria-controls={open ? PANEL_ID : undefined}
         onClick={(event) => onToggle(event.currentTarget)}
-        class={`hf-press flex h-full min-w-11 items-center gap-1.5 rounded-full ${
+        class={`hf-press flex h-full min-w-11 items-center whitespace-nowrap gap-1.5 rounded-full ${
           on ? "pr-1 pl-3.5" : "pr-3 pl-3.5"
         }`}
       >
@@ -139,7 +140,7 @@ export interface FilterRowProps {
 }
 
 /**
- * Os filtros na própria lista: um botão por filtro, e as opções do que foi tocado logo abaixo,
+ * Os filtros do Extrato, sempre à vista numa linha que rola: um botão por filtro, e as opções do que foi tocado logo abaixo,
  * uma por vez. Escolher aplica na hora e recolhe as opções, sem rascunho nem confirmação: a
  * lista ao lado já é a prévia, e desfazer é o × do mesmo botão.
  */
@@ -151,17 +152,16 @@ export function FilterRow({ state, filters, onChange }: FilterRowProps) {
   // Botão que recebe o foco quando o tocado (uma opção, o × ou "Limpar") sai da tela.
   const refocus = useRef<number | null>(null);
 
-  // Ao abrir pelo ícone, a segunda linha da fileira ficaria atrás da barra de abas em 360x740.
-  useEffect(() => {
-    row.current?.scrollIntoView?.({ block: "nearest" });
-  }, []);
   useEffect(() => {
     if (open !== null) panel.current?.scrollIntoView?.({ block: "nearest" });
   }, [open]);
   useEffect(() => {
     if (refocus.current === null) return;
     const buttons = row.current?.querySelectorAll<HTMLElement>("[data-filter]");
-    buttons?.[refocus.current]?.focus({ preventScroll: true });
+    const button = buttons?.[refocus.current];
+    button?.focus({ preventScroll: true });
+    // "Limpar" mora no fim da fileira e devolve o foco ao começo, que pode estar fora da vista.
+    button?.parentElement?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     refocus.current = null;
   });
 
@@ -178,8 +178,8 @@ export function FilterRow({ state, filters, onChange }: FilterRowProps) {
   const active = buttons.some(({ key }) => filters[key] !== null);
 
   /**
-   * Filtrar tira os cards do Início que ficam acima, e desfiltrar os devolve: a fileira fica
-   * na mesma altura da janela para o próximo toque cair onde a pessoa está olhando.
+   * Filtrar encurta a lista e pode prender a rolagem no fim dela: a fileira fica na mesma altura
+   * da janela para o próximo toque cair onde a pessoa está olhando.
    */
   function apply(next: TransactionFilters, focus: number) {
     holdPlace(row.current);
@@ -299,10 +299,11 @@ export function FilterRow({ state, filters, onChange }: FilterRowProps) {
   return (
     // O arraste entre abas mora no <main> e começa no pointerdown: parado aqui, deslizar sobre os
     // filtros não troca de aba.
-    <div class="hf-disclose mt-3" onPointerDown={(event) => event.stopPropagation()}>
+    <div class="mt-3" onPointerDown={(event) => event.stopPropagation()}>
       <div
         ref={row}
-        class="flex scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] flex-wrap items-center gap-2"
+        // A folga de 4px em cima e embaixo é do anel de foco, que o corte comeria.
+        class="-mx-5 -my-1 flex items-center gap-2 overflow-x-auto overscroll-x-contain px-5 py-1 [scrollbar-width:none]"
       >
         {buttons.map(({ key, name }, index) => (
           <FilterButton
@@ -319,7 +320,7 @@ export function FilterRow({ state, filters, onChange }: FilterRowProps) {
             type="button"
             // A busca tem o próprio ×: "Limpar" solta só os filtros.
             onClick={() => apply({ ...NO_FILTERS, query: filters.query }, 0)}
-            class="hf-press h-11 min-w-11 px-2 text-sm font-semibold text-accent-300"
+            class="hf-press h-11 min-w-11 shrink-0 px-2 text-sm font-semibold text-accent-300"
           >
             Limpar
           </button>

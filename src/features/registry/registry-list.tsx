@@ -90,9 +90,9 @@ export function RegistryList({
             >
               <RegistryTile item={item} />
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-[15px] font-medium">{item.name}</span>
+                <span class="line-clamp-2 break-words text-[15px] font-medium">{item.name}</span>
                 {detail !== "" && (
-                  <span class="block truncate text-[13px] text-muted">{detail}</span>
+                  <span class="line-clamp-2 break-words text-[13px] text-muted">{detail}</span>
                 )}
               </span>
               <Icon name="caret-right" size={16} class="shrink-0 text-muted" />

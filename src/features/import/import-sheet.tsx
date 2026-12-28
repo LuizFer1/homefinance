@@ -737,7 +737,7 @@ export function ImportSheet({
             onReadAs={readAsOther ? readAs : undefined}
           />
         </div>
-        <fieldset class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1">
+        <fieldset class="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pt-0.5 pb-1">
           <legend class="sr-only">Filtrar linhas</legend>
           {FILTERS.map((item) => (
             <RadioChip

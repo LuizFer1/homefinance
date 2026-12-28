@@ -96,7 +96,7 @@ export function PaceChart({
   const ticks = [1, 10, 20].filter((day) => !showToday || Math.abs(day - pace.cutoff) > 3);
 
   return (
-    <figure class="mt-4">
+    <figure class="mt-6">
       <div class="relative">
         <svg
           viewBox={`0 0 ${W} ${H}`}
@@ -108,40 +108,44 @@ export function PaceChart({
               : "Gasto acumulado por dia"
           }
         >
-          {previous.length > 0 && (
-            <path
-              data-testid="pace-previous"
-              d={line(previous)}
-              fill="none"
-              stroke="var(--color-muted)"
-              stroke-width="2"
-              stroke-dasharray="4 4"
-            />
-          )}
-          {forecastEnd !== null && (
-            <path
-              data-testid="pace-forecast"
-              d={`M${lastX.toFixed(1)},${lastY.toFixed(1)} L${x(days).toFixed(1)},${y(forecastEnd).toFixed(1)}`}
-              fill="none"
-              stroke="var(--color-accent)"
-              stroke-width="1.5"
-              stroke-dasharray="4 4"
-              stroke-linecap="round"
-            />
-          )}
-          {pace.cutoff > 0 && (
-            <>
-              <path d={area} fill="color-mix(in srgb, var(--color-accent) 14%, transparent)" />
+          {/* Só as curvas se revelam: régua, ponto e rótulos já estão no lugar para ler. A `key`
+              recomeça a revelação a cada mês, e não quando um lançamento muda o traçado. */}
+          <g key={monthShort} class="hf-reveal">
+            {previous.length > 0 && (
               <path
-                d={currentPath}
+                data-testid="pace-previous"
+                d={line(previous)}
+                fill="none"
+                stroke="var(--color-muted)"
+                stroke-width="2"
+                stroke-dasharray="4 4"
+              />
+            )}
+            {forecastEnd !== null && (
+              <path
+                data-testid="pace-forecast"
+                d={`M${lastX.toFixed(1)},${lastY.toFixed(1)} L${x(days).toFixed(1)},${y(forecastEnd).toFixed(1)}`}
                 fill="none"
                 stroke="var(--color-accent)"
-                stroke-width="2.5"
-                stroke-linejoin="round"
+                stroke-width="1.5"
+                stroke-dasharray="4 4"
                 stroke-linecap="round"
               />
-            </>
-          )}
+            )}
+            {pace.cutoff > 0 && (
+              <>
+                <path d={area} fill="color-mix(in srgb, var(--color-accent) 14%, transparent)" />
+                <path
+                  d={currentPath}
+                  fill="none"
+                  stroke="var(--color-accent)"
+                  stroke-width="2.5"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                />
+              </>
+            )}
+          </g>
           {showToday && (
             <line
               x1={lastX}

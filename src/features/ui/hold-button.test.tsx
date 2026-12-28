@@ -45,6 +45,59 @@ describe("HoldToDelete", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("soltar o dedo depois de excluir não aciona o que estava embaixo; o toque seguinte, sim", () => {
+    const below = vi.fn();
+    const { rerender } = render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
+    fireEvent.pointerDown(button());
+    act(() => {
+      vi.advanceTimersByTime(HOLD_MS);
+    });
+    rerender(
+      <button type="button" onClick={below}>
+        Embaixo
+      </button>,
+    );
+    const target = screen.getByRole("button", { name: "Embaixo" });
+    fireEvent.pointerUp(target);
+    // `fireEvent` devolve falso quando alguém cancelou: o foco não vai para o que estava embaixo.
+    expect(fireEvent.mouseDown(target)).toBe(false);
+    fireEvent.click(target);
+    expect(below).not.toHaveBeenCalled();
+    expect(fireEvent.mouseDown(target)).toBe(true);
+    fireEvent.click(target);
+    expect(below).toHaveBeenCalledOnce();
+  });
+
+  it("sem o pointerup, ou sem clique depois dele, nenhum toque seguinte se perde", () => {
+    const below = vi.fn();
+    const confirmar = () => {
+      const { unmount } = render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
+      fireEvent.pointerDown(button());
+      act(() => {
+        vi.advanceTimersByTime(HOLD_MS);
+      });
+      unmount();
+    };
+    render(
+      <button type="button" onClick={below}>
+        Embaixo
+      </button>,
+    );
+    const target = screen.getByRole("button", { name: "Embaixo" });
+
+    confirmar();
+    fireEvent.click(target);
+    expect(below).toHaveBeenCalledTimes(1);
+
+    confirmar();
+    fireEvent.pointerUp(target);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    fireEvent.click(target);
+    expect(below).toHaveBeenCalledTimes(2);
+  });
+
   it("arrastar o dedo para fora é desistir de propósito: sem aviso", () => {
     render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
 
@@ -69,10 +122,10 @@ describe("HoldToDelete", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("a lixeira tem alvo de 40 px", () => {
+  it("a lixeira tem alvo de 44 px", () => {
     render(<HoldToDelete label="Excluir Mercado" onConfirm={vi.fn()} />);
 
-    expect(button().className).toContain("size-10");
+    expect(button().className).toContain("size-11");
   });
 
   it("no cabeçalho do sheet ela fica afastada do Fechar; em linha de lista não leva margem", () => {

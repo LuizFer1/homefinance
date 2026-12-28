@@ -1,8 +1,8 @@
 import type { Lang } from "./i18n";
 
 /**
- * Demonstracao do celular no hero: 15s em loop — toca no "+", preenche um
- * lancamento de R$ 38,90 em Alimentacao, salva, e o saldo desce.
+ * Demonstracao do celular no hero: 15s em loop. Toca no "+", digita R$ 38,90, escolhe
+ * Alimentacao, salva, e o Inicio mostra o gasto novo com o aviso de "Desfazer".
  *
  * Todo valor da tela e derivado so do relogio `t` (ms desde o inicio do ciclo),
  * como no handoff. Sem estado acumulado, nao ha como a demo "dessincronizar":
@@ -11,21 +11,18 @@ import type { Lang } from "./i18n";
  */
 export const LOOP_MS = 15_000;
 
-/** Tela parada para quem pede menos movimento: o inicio, sem o assistente. */
+/** Tela parada para quem pede menos movimento: o Inicio, sem o lancamento aberto. */
 export const STILL_T = 1000;
 
-/** Instantes (ms) de cada toque, do roteiro do handoff. */
+/** Instantes (ms) de cada toque. Entre `food` e `save` ha tempo de ler as linhas ja respondidas. */
 const TAP = {
-  plus: 2200,
-  expense: 3700,
-  k3: 4700,
-  k8: 5100,
-  k9: 5500,
-  k0: 5900,
-  next: 6300,
-  food: 7500,
-  today: 8900,
-  save: 9600,
+  plus: 2300,
+  k3: 3700,
+  k8: 4150,
+  k9: 4600,
+  k0: 5050,
+  food: 6200,
+  save: 9300,
 } as const;
 
 export type TapName = keyof typeof TAP;
@@ -37,8 +34,16 @@ const KEY_TAPS: ReadonlyArray<[key: string, tap: TapName]> = [
   ["0", "k0"],
 ];
 
-/** 0 = inicio; 1–4 = passos do assistente; 5 = salvo, de volta ao inicio. */
-export type Step = 0 | 1 | 2 | 3 | 4 | 5;
+/** Depois do toque em salvar, o lancamento desce e o Inicio ja mostra o gasto. */
+const CLOSE_T = 9600;
+const SAVED_T = 9750;
+
+/**
+ * O mes desenhado, em reais. As contas fecham entre si (entrou 5.200, gastou 2.212, sobram
+ * 2.988): a pagina vende um app de contas, e quem confere a soma nao pode achar erro.
+ */
+const ENTRY = 38.9;
+const MONTH = { balance: 2988, spent: 2212, housing: 1400, groceries: 412, food: 210 };
 
 export interface Tap {
   /** Opacidade do circulo do toque. */
@@ -49,28 +54,25 @@ export interface Tap {
 
 export interface DemoFrame {
   screenVisible: boolean;
-  step: Step;
-  wizardOpen: boolean;
-  /** Passo exibido no cabecalho "N de 4". */
-  stepNumber: number;
-  chips: { type: boolean; amount: boolean; category: boolean };
-  selected: { expense: boolean; food: boolean; today: boolean };
+  /** O lancamento aberto por cima do Inicio. */
+  entryOpen: boolean;
+  /** Categoria escolhida: o teclado recolhe e as linhas ja respondidas aparecem. */
+  categoryPicked: boolean;
   savePressed: boolean;
   /** Valor digitado no teclado, em centavos. */
   cents: number;
-  caretOn: boolean;
   /** Tecla afundada neste quadro, se houver. */
   pressedKey: string | null;
   taps: Record<TapName, Tap>;
+  /** O gasto ja entrou no Inicio. */
+  saved: boolean;
   toast: boolean;
-  newRow: boolean;
   balance: number;
   spent: number;
-  /** Largura da barra de gasto, em %. */
-  barPct: number;
+  food: number;
+  /** Ate onde vai cada camada da barra do mes, em %: moradia, mercado, alimentacao. */
+  reach: [housing: number, groceries: number, food: number];
 }
-
-const easeOutCubic = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 1 - (1 - x) ** 3);
 
 /** Circulo do toque: cresce de .7 a 1.2 e some em 600ms. */
 function tap(t: number, at: number): Tap {
@@ -79,59 +81,51 @@ function tap(t: number, at: number): Tap {
   return { o: p < 0.3 ? p / 0.3 : 1 - (p - 0.3) / 0.7, s: 0.7 + 0.5 * p };
 }
 
-function stepAt(t: number): Step {
-  if (t < 2600) return 0;
-  if (t < 4300) return 1;
-  if (t < 6600) return 2;
-  if (t < 8100) return 3;
-  if (t < 10000) return 4;
-  return 5;
-}
-
 export function demoFrame(rawT: number): DemoFrame {
   const t = ((rawT % LOOP_MS) + LOOP_MS) % LOOP_MS;
-  const step = stepAt(t);
   const typed = KEY_TAPS.filter(([, name]) => t >= TAP[name] + 100).length;
-  const k = easeOutCubic((t - 10_300) / 1000);
+  const pressed = KEY_TAPS.find(([, name]) => t >= TAP[name] - 60 && t < TAP[name] + 220);
 
   const taps = Object.fromEntries(
     (Object.keys(TAP) as TapName[]).map((name) => [name, tap(t, TAP[name])]),
   ) as Record<TapName, Tap>;
 
-  const pressed = KEY_TAPS.find(([, name]) => t >= TAP[name] - 60 && t < TAP[name] + 220);
+  // O saldo troca de uma vez, como no app: contar de um ao outro mostraria saldos que nunca
+  // existiram.
+  const saved = t >= SAVED_T;
+  const added = saved ? ENTRY : 0;
+  const spent = MONTH.spent + added;
+  const food = MONTH.food + added;
+  const share = (value: number) => (value / spent) * 100;
 
   return {
     screenVisible: t >= 400 && t <= 14_500,
-    step,
-    wizardOpen: step >= 1 && step <= 4,
-    stepNumber: Math.max(1, Math.min(4, step)),
-    chips: { type: t >= 3800, amount: t >= 6400, category: t >= 7600 },
-    selected: { expense: t >= 3800, food: t >= 7600, today: t >= 9000 },
-    savePressed: t >= 9600 && t < 10_000,
+    entryOpen: t >= TAP.plus + 200 && t < CLOSE_T,
+    categoryPicked: t >= TAP.food + 100,
+    savePressed: t >= TAP.save && t < CLOSE_T,
     cents: Number.parseInt("3890".slice(0, typed) || "0", 10),
-    caretOn: Math.floor(t / 500) % 2 === 0,
     pressedKey: pressed ? pressed[0] : null,
     taps,
-    toast: t >= 10_150 && t < 12_600,
-    newRow: t >= 10_300,
-    balance: 2988 - 38.9 * k,
-    spent: 2212 + 38.9 * k,
-    barPct: 73.7 + 1.3 * k,
+    saved,
+    toast: t >= 9950 && t < 14_000,
+    balance: MONTH.balance - added,
+    spent,
+    food,
+    reach: [
+      share(MONTH.housing),
+      share(MONTH.housing + MONTH.groceries),
+      share(MONTH.housing + MONTH.groceries + food),
+    ],
   };
 }
 
-/**
- * Valor em partes, no formato do idioma: `pt` = 2.988,00, `en` = 2,988.00. O
- * separador decimal vai junto da parte decimal porque a tela desenha as duas
- * partes em tamanhos diferentes.
- */
-export function moneyParts(value: number, lang: Lang): { int: string; dec: string } {
-  const [int = "0", dec = "00"] = Math.abs(value).toFixed(2).split(".");
-  const group = lang === "pt" ? "." : ",";
-  return {
-    int: int.replace(/\B(?=(\d{3})+(?!\d))/g, group),
-    dec: `${lang === "pt" ? "," : "."}${dec}`,
-  };
+/** Valor sem a moeda, no formato do idioma: `pt` = 2.988,00, `en` = 2,988.00. */
+export function formatAmount(value: number, lang: Lang): string {
+  const [int = "0", dec = "00"] = value.toFixed(2).split(".");
+  const [group, point] = lang === "pt" ? [".", ","] : [",", "."];
+  return `${int.replace(/\B(?=(\d{3})+(?!\d))/g, group)}${point}${dec}`;
 }
 
-export const currency = (lang: Lang) => (lang === "pt" ? "R$" : "$");
+/** Com a moeda na frente: "R$ 2.988,00" e "$2,988.00". */
+export const formatMoney = (value: number, lang: Lang) =>
+  `${lang === "pt" ? "R$ " : "$"}${formatAmount(value, lang)}`;

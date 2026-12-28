@@ -612,7 +612,7 @@ export function ReserveForm({
               <div class="mt-2 flex h-16 items-center gap-3 rounded-2xl bg-surface-2 px-3.5">
                 <IconTile icon={icon} color={color} size={40} iconSize={20} shape="circle" />
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate text-[15px] font-medium">{trimmed}</span>
+                  <span class="line-clamp-2 break-words text-[15px] font-medium">{trimmed}</span>
                   <span class="mt-0.5 block truncate text-[13px] text-muted">caixinha</span>
                 </span>
                 <span class="hf-num text-[15px] font-semibold">{brl(balance)}</span>
@@ -685,7 +685,9 @@ export function ReserveForm({
             <section aria-label="Prévia da caixinha">
               <div class="flex h-16 items-center gap-3 rounded-2xl bg-surface-2 px-3.5">
                 <IconTile icon={icon} color={color} size={40} iconSize={20} shape="circle" />
-                <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{trimmed}</span>
+                <span class="min-w-0 flex-1 line-clamp-2 break-words text-[15px] font-medium">
+                  {trimmed}
+                </span>
                 <span class="hf-num text-[15px] font-semibold">{brl(balance)}</span>
               </div>
               <dl class="mt-3 divide-y divide-divider rounded-2xl bg-surface-2 px-3.5 text-sm">

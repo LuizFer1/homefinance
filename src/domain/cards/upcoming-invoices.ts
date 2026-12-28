@@ -30,7 +30,7 @@ export interface UpcomingInvoice {
 }
 
 /**
- * Faturas a vencer em "Próximas saídas" (indicadores §6.5; spec do hub 7.11): de
+ * Faturas a vencer, para as próximas contas (indicadores §6.5; spec do hub 7.11): de
  * cartões completos e vivos, com vencimento de hoje (inclusive — vence hoje ainda
  * precisa estar na conta) até `today + days`, total positivo, por vencimento.
  *

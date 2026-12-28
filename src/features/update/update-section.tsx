@@ -20,7 +20,7 @@ function describeVersion(version: string | null): string {
 }
 
 /**
- * Linha "Atualização" dos Ajustes. O aviso de fundo só busca versão nova ao
+ * Linha "Atualização" do fim da Ajuda. O aviso de fundo só busca versão nova ao
  * voltar para o app, e no máximo a cada 30 min; aqui a pessoa pergunta na hora,
  * e precisa de uma resposta — um toque sem retorno parece botão quebrado.
  */
@@ -54,7 +54,7 @@ export function UpdateSection({ update }: { update: UpdateStore }) {
         <button
           type="button"
           onClick={update.apply}
-          class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-accent
+          class="hf-press min-h-11 shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-accent
             hover:bg-accent/15"
         >
           Atualizar
@@ -64,7 +64,7 @@ export function UpdateSection({ update }: { update: UpdateStore }) {
           type="button"
           onClick={handleCheck}
           disabled={status === "checking" || status === "installing"}
-          class="hf-press shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-accent
+          class="hf-press min-h-11 shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-accent
             hover:bg-accent/15 disabled:pointer-events-none disabled:opacity-45"
         >
           {status === "checking" ? "Verificando…" : "Verificar"}

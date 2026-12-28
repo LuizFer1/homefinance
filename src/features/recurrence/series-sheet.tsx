@@ -309,7 +309,7 @@ function SeriesSteps({
                 checked={variable}
                 onChange={setVariable}
                 label="O valor muda todo mês"
-                hint="Pede confirmação em “A confirmar”"
+                hint="Pede confirmação no Início"
               />
               {variable && (
                 <div class="flex min-h-11 items-center justify-between gap-3 rounded-[14px] bg-surface px-3.5">

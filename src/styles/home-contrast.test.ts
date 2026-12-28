@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Contraste do que o Início pinta sobre tons com transparência: a etiqueta "Estimado" (11px sobre
- * `surface-3`) e o chip de meta em risco (13px sobre o próprio tom de 10%, em cima do fundo).
+ * `surface-3`) e os ladrilhos de "Precisa de atenção" (sobre o próprio tom de 15%, no cartão).
  * Com `text-muted` e `text-expense-fg` o tema claro dava 4,19:1 e 4,34:1 (#147); os valores saem
  * do `app.css` de verdade, como em `muted.contrast.test.ts`.
  */
@@ -60,21 +60,21 @@ describe("Início: texto pequeno sobre tom com transparência", () => {
       expect(contrast(over(get("fg"), 0.7, surface3), surface3)).toBeGreaterThanOrEqual(4.5);
     });
 
-    it(`chip de meta que passou (danger-fg sobre expense a 10%) passa de 4,5:1 no ${theme}`, () => {
-      const fundo = over(get("expense"), 0.1, get("bg"));
+    it(`ladrilho de limite passado (danger-fg sobre expense a 15%) passa de 4,5:1 no ${theme}`, () => {
+      const fundo = over(get("expense"), 0.15, get("surface"));
       expect(contrast(get("danger-fg"), fundo)).toBeGreaterThanOrEqual(4.5);
     });
 
-    it(`chip de meta perto do limite (warning-fg sobre warning a 10%) passa de 4,5:1 no ${theme}`, () => {
-      const fundo = over(get("warning"), 0.1, get("bg"));
+    it(`ladrilho de aviso (warning-fg sobre warning a 15%) passa de 4,5:1 no ${theme}`, () => {
+      const fundo = over(get("warning"), 0.15, get("surface"));
       expect(contrast(get("warning-fg"), fundo)).toBeGreaterThanOrEqual(4.5);
     });
   }
 
   it("o código usa esses pares, e não o muted/expense-fg/warning de antes", () => {
-    const home = read("src/features/home/home-page.tsx");
-    expect(home).toContain("bg-expense/10 text-danger-fg");
-    expect(home).toContain("bg-warning/10 text-warning-fg");
+    const home = read("src/features/home/attention-list.tsx");
+    expect(home).toContain("bg-expense/15 text-danger-fg");
+    expect(home).toContain("bg-warning/15 text-warning-fg");
     const list = read("src/features/transactions/transaction-list.tsx");
     expect(list).toContain('TAG_NEUTRAL = "bg-surface-3 text-fg/70"');
     expect(list).not.toContain("bg-surface-3 text-muted");

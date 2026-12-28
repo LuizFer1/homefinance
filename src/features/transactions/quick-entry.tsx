@@ -172,9 +172,17 @@ export function QuickEntry({
   const split = installments > 1 ? splitInstallments(amountMinor, installments) : null;
 
   const month = monthOf(occurredOn);
-  const report = useMemo(() => budgetReport(listTransactions(state), state, month), [state, month]);
+  const report = useMemo(() => {
+    // Só alimenta a frase do limite. Um registro estragado já tira a tela do ar; aqui tiraria também
+    // o "+", que a barra mantém em toda tela, e com ele o app inteiro.
+    try {
+      return budgetReport(listTransactions(state), state, month);
+    } catch {
+      return null;
+    }
+  }, [state, month]);
   const direction =
-    kind === "expense" && countMode === "counts" && !hideValues.value
+    kind === "expense" && countMode === "counts" && report !== null && !hideValues.value
       ? spendDirection(state, report, {
           categoryId,
           amountMinor: split?.firstAmountMinor ?? amountMinor,
@@ -418,7 +426,7 @@ export function QuickEntry({
                 setAllCategories(true);
                 setKeypadOpen(false);
               }}
-              class="hf-press h-10 rounded-full px-3 text-sm font-semibold text-accent"
+              class="hf-press h-11 rounded-full px-3 text-sm font-semibold text-accent-300"
             >
               Todas
             </button>
@@ -588,7 +596,7 @@ export function QuickEntry({
                   if ("field" in result) show(result);
                   else onAdvanced(result);
                 }}
-                class="hf-press h-10 rounded-full px-3 text-sm font-semibold text-accent"
+                class="hf-press h-11 rounded-full px-3 text-sm font-semibold text-accent-300"
               >
                 Outra frequência
               </button>

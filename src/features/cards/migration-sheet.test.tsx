@@ -59,7 +59,7 @@ describe("MigrationSheet", () => {
   it("oferece exportar dados antes e avisa quando o arquivo saiu", async () => {
     const { onExport } = montar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Exportar dados antes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exportar uma cópia antes" }));
 
     await screen.findByText(/arquivo gerado/i);
     expect(onExport).toHaveBeenCalledOnce();
@@ -68,7 +68,7 @@ describe("MigrationSheet", () => {
   it("falha na exportação aparece e não impede a migração", async () => {
     montar({ onExport: vi.fn().mockRejectedValue(new Error("disco cheio")) });
 
-    fireEvent.click(screen.getByRole("button", { name: "Exportar dados antes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exportar uma cópia antes" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("disco cheio");
     expect(screen.getByRole("button", { name: "Continuar" })).toBeDefined();

@@ -238,12 +238,15 @@ describe("contador na Início", () => {
         state={current}
         profile={null}
         today="2026-09-20"
-        hour={10}
         onCompose={vi.fn()}
         onImport={vi.fn()}
         onEdit={vi.fn()}
         onConfirm={vi.fn()}
-        onOpenProfile={vi.fn()}
+        onOpenSettings={vi.fn()}
+        onOpenStatement={vi.fn()}
+        onOpenBills={vi.fn()}
+        onOpenInvoices={vi.fn()}
+        onOpenSummary={vi.fn()}
         onClassify={onClassify}
       />,
     );

@@ -49,7 +49,9 @@ export function parseImport(text: string): ParseResult {
   try {
     raw = JSON.parse(text);
   } catch {
-    return reject("Este arquivo não é um JSON válido. Escolha o arquivo baixado em Exportar.");
+    return reject(
+      "Este arquivo não é um JSON válido. Escolha o arquivo baixado em Exportar uma cópia.",
+    );
   }
   if (!isRecord(raw) || raw.app !== EXPORT_APP) {
     return reject("Este arquivo não foi gerado pelo HomeFinance.");

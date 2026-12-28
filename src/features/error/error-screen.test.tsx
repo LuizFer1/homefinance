@@ -38,7 +38,7 @@ describe("ErrorScreen", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/nada foi apagado/i);
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeDefined();
     expect(screen.getByRole("button", { name: "Recarregar" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Exportar meus dados" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Exportar uma cópia" })).toBeDefined();
   });
 
   it("na raiz o título muda e a mensagem não fala em menu", () => {
@@ -110,7 +110,7 @@ describe("ErrorScreen", () => {
     );
     tela({ onExport });
 
-    fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exportar uma cópia" }));
     expect(screen.getByRole("button", { name: "Gerando arquivo…" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Gerando arquivo…" }));
     terminar();
@@ -125,7 +125,7 @@ describe("ErrorScreen", () => {
     quota.name = "QuotaExceededError";
     tela({ onExport: vi.fn(() => Promise.reject(quota)) });
 
-    fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exportar uma cópia" }));
 
     await waitFor(() =>
       expect(screen.getAllByRole("alert").at(-1)?.textContent).toMatch(
@@ -137,7 +137,7 @@ describe("ErrorScreen", () => {
   it("export com erro desconhecido cai no texto padrão, nunca no inglês cru", async () => {
     tela({ onExport: vi.fn(() => Promise.reject(new Error("e.slice is not a function"))) });
 
-    fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+    fireEvent.click(screen.getByRole("button", { name: "Exportar uma cópia" }));
 
     await waitFor(() =>
       expect(screen.getAllByRole("alert").at(-1)?.textContent).toBe(
@@ -168,7 +168,7 @@ describe("errorDetails", () => {
   });
 });
 
-describe("Exportar meus dados a partir do limite", () => {
+describe("Exportar uma cópia a partir do limite", () => {
   it("baixa o conteúdo do banco mesmo com a árvore quebrada e sem estado em memória", async () => {
     const db = openTestDb();
     try {
@@ -224,7 +224,7 @@ describe("Exportar meus dados a partir do limite", () => {
         </ErrorBoundary>,
       );
 
-      fireEvent.click(screen.getByRole("button", { name: "Exportar meus dados" }));
+      fireEvent.click(screen.getByRole("button", { name: "Exportar uma cópia" }));
 
       await waitFor(() => expect(screen.getByRole("status")).toBeDefined());
       await waitFor(() => expect(baixados).toHaveLength(1));
