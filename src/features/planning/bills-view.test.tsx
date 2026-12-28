@@ -229,6 +229,24 @@ describe("Próximos 30 dias", () => {
     );
   });
 
+  it("receita vai com + e verde, despesa com menos, e a estimada se anuncia aproximada", () => {
+    open({
+      transactions: [
+        purchase("Freela", null, "2026-12-28", 100_000, { kind: "income" }),
+        purchase("Livro", null, "2026-12-29", 23_000),
+        purchase("Luz", null, "2026-12-30", 17_991, { estimated: true }),
+      ],
+    });
+    const row = (name: string) => within(screen.getByText(name).closest("li") as HTMLElement);
+    const amount = (name: string) => row(name).getByTestId("bill-amount");
+    expect(text(amount("Freela"))).toBe("+R$ 1.000,00");
+    expect(amount("Freela").className).toContain("text-income-fg");
+    expect(text(amount("Livro"))).toBe("−R$ 230,00");
+    expect(amount("Livro").className).not.toContain("text-income-fg");
+    expect(text(amount("Luz"))).toBe("aproximadamente −R$ 179,91");
+    expect(text(row("Luz").getByTestId("bill-support"))).toContain("a confirmar");
+  });
+
   it("transferência e oculto dizem o que são, com o sinal certo e sem citar a fatura", () => {
     open({
       methods: [nu],
