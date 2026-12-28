@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../icons/icon";
 import { Button, InSheetFooter, SECONDARY } from "./button";
+import { pushSheet } from "./sheet-stack";
 
 export interface ModalProps {
   open: boolean;
@@ -27,6 +28,13 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const start = useRef<number | null>(null);
   const [drag, setDrag] = useState(0);
+  const latestClose = useRef(onClose);
+  latestClose.current = onClose;
+
+  // Para o voltar do sistema. De layout: um gesto logo depois do toque já tem de achar o sheet.
+  useLayoutEffect(() => {
+    if (open) return pushSheet(() => latestClose.current());
+  }, [open]);
 
   useEffect(() => {
     const dialog = ref.current;

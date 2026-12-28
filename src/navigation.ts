@@ -110,6 +110,27 @@ export function goBack(nav: Nav): Nav {
   return { place, trail: nav.trail.slice(0, -1), dir: "back" };
 }
 
+const articleOf = (place: Place) => (place.screen === "section" ? (place.article ?? null) : null);
+
+/**
+ * Quantos voltares do sistema separam a tela de agora do Início. O artigo conta também no caminho:
+ * quem saiu dele por um "Abrir …" volta para ele, e só depois para a lista da Ajuda.
+ */
+export function navDepth({ place, trail }: Nav): number {
+  const articles = [...trail, place].filter((visited) => articleOf(visited) !== null).length;
+  const root = trail[0] ?? place;
+  return trail.length + articles + (root.screen === "inicio" ? 0 : 1);
+}
+
+/** Um voltar do sistema: sai do artigo, da sub-tela ou da aba. Em Início não há o que desfazer. */
+export function stepBack(nav: Nav): Nav {
+  const { place, trail } = nav;
+  if (place.screen === "section" && articleOf(place) !== null) {
+    return { ...nav, place: { ...place, article: null } };
+  }
+  return trail.length === 0 && place.screen === "inicio" ? nav : goBack(nav);
+}
+
 /** Telas que mostram uma linha (cartão, reserva) ou um recurso que só existe numa das contas. */
 const isBoundToBook = ({ screen }: Place) =>
   screen === "negocio" || screen === "invoices" || screen === "reserve";

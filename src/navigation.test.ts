@@ -6,9 +6,11 @@ import {
   leaveBook,
   markedTab,
   type Nav,
+  navDepth,
   openPlace,
   type Place,
   remember,
+  stepBack,
   TAB_IDS,
 } from "./navigation";
 
@@ -105,5 +107,36 @@ describe("navegação", () => {
     expect(goBack(settings).place).toEqual({ screen: "dashboard" });
     const extrato = goToTab(HOME, "extrato");
     expect(leaveBook(extrato, "business")).toBe(extrato);
+  });
+});
+
+describe("voltar do sistema", () => {
+  const ARTICLE: Place = { screen: "section", section: "help", article: "editar-categorias" };
+
+  it("a profundidade conta aba, sub-telas e artigos, inclusive o que ficou no caminho", () => {
+    expect(navDepth(HOME)).toBe(0);
+    expect(navDepth(goToTab(HOME, "extrato"))).toBe(1);
+    expect(navDepth(open(HOME, CONFIG))).toBe(1);
+    expect(navDepth(open(goToTab(HOME, "planejar"), RESERVE))).toBe(2);
+    expect(navDepth(open(HOME, CONFIG, HELP))).toBe(2);
+    expect(navDepth(open(HOME, CONFIG, ARTICLE))).toBe(3);
+    expect(navDepth(open(HOME, CONFIG, ARTICLE, CATEGORIES))).toBe(4);
+  });
+
+  it("cada passo desce exatamente um nível, na ordem artigo, sub-tela, aba, e para em Início", () => {
+    let nav = open(goToTab(HOME, "dashboard"), CONFIG, ARTICLE, CATEGORIES);
+    const seen: string[] = [];
+    while (navDepth(nav) > 0) {
+      const next = stepBack(nav);
+      expect(navDepth(next)).toBe(navDepth(nav) - 1);
+      expect(next.trail.length === nav.trail.length || next.dir === "back").toBe(true);
+      nav = next;
+      const { place } = nav;
+      seen.push(
+        place.screen === "section" ? `${place.section}:${place.article ?? ""}` : place.screen,
+      );
+    }
+    expect(seen).toEqual(["help:editar-categorias", "help:", "config", "dashboard", "inicio"]);
+    expect(stepBack(nav)).toBe(nav);
   });
 });
