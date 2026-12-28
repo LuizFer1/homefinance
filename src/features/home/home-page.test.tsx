@@ -75,7 +75,7 @@ const budget = (categoryId: string, limitMinor: number) => ({
 });
 
 describe("HomePage · saldo", () => {
-  it("desconta o guardado do disponível", () => {
+  it("desconta o guardado do disponível e não cita reserva fora do sheet", () => {
     renderHome({
       transactions: [salary],
       reserves: [goal],
@@ -83,6 +83,7 @@ describe("HomePage · saldo", () => {
     });
     expect(screen.getByText("Podemos gastar")).toBeDefined();
     expect(screen.getByTestId("total-balance").textContent).toContain("4.900");
+    expect(document.body.textContent).not.toMatch(/reserva/i);
   });
 
   it("na conta comercial o rótulo é Disponível, também no sheet", () => {
@@ -177,6 +178,16 @@ describe("HomePage · de onde vem este valor", () => {
     expect(screen.getByRole("dialog", { name: "Ajustar saldo" })).toBeDefined();
   });
 
+  it("deslizar sobre o sheet não chega ao arraste entre abas", () => {
+    renderHome(parts);
+    tap(/^Podemos gastar/);
+    const swipe = vi.fn();
+    document.body.addEventListener("pointerdown", swipe);
+    fireEvent.pointerDown(screen.getByText("Tudo que entrou"));
+    expect(swipe).not.toHaveBeenCalled();
+    document.body.removeEventListener("pointerdown", swipe);
+  });
+
   it("fechar sem ajustar não abre nada", () => {
     const onAdjustBalance = vi.fn();
     renderHome(parts, { onAdjustBalance });
@@ -266,6 +277,16 @@ describe("HomePage · gastamos no mês", () => {
     renderHome({ transactions });
     expect(screen.getByTestId("total-balance").textContent).toContain("5.000");
     expect(month().textContent).toBe(summary);
+  });
+});
+
+describe("HomePage · versão nova", () => {
+  it("o aviso vem entre o cabeçalho e o saldo", () => {
+    renderHome({ transactions: [salary] }, { banner: <p>Versão nova</p> });
+    const banner = screen.getByText("Versão nova");
+    const after = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(screen.getByRole("banner").compareDocumentPosition(banner) & after).toBeTruthy();
+    expect(banner.compareDocumentPosition(screen.getByText("Podemos gastar")) & after).toBeTruthy();
   });
 });
 

@@ -359,23 +359,31 @@ export function HomePage({
           <Balance minor={parts.availableMinor} late={freshId !== null} live={live} />
         </span>
       </button>
-      <Modal open={explaining} title="De onde vem este valor" onClose={() => setExplaining(false)}>
-        {explaining && (
-          <BalanceSheet
-            parts={parts}
-            totalLabel={balanceLabel}
-            onAdjust={
-              onAdjustBalance === undefined
-                ? undefined
-                : () => {
-                    adjusting.current = true;
-                    setExplaining(false);
-                  }
-            }
-            onClose={() => setExplaining(false)}
-          />
-        )}
-      </Modal>
+      {/* O sheet mora dentro do <main>, onde começa o arraste entre abas: parado aqui, deslizar
+          sobre ele não troca de tela por baixo. */}
+      <div onPointerDown={(event) => event.stopPropagation()}>
+        <Modal
+          open={explaining}
+          title="De onde vem este valor"
+          onClose={() => setExplaining(false)}
+        >
+          {explaining && (
+            <BalanceSheet
+              parts={parts}
+              totalLabel={balanceLabel}
+              onAdjust={
+                onAdjustBalance === undefined
+                  ? undefined
+                  : () => {
+                      adjusting.current = true;
+                      setExplaining(false);
+                    }
+              }
+              onClose={() => setExplaining(false)}
+            />
+          )}
+        </Modal>
+      </div>
       {/* Explica por que o número difere do banco: a compra no cartão já saiu daqui. */}
       {cardDebt > 0 && (
         <button
