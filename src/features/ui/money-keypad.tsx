@@ -15,11 +15,38 @@ export interface MoneyKeypadProps {
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "00", "0"] as const;
 
-const KEY_BASE =
-  "hf-press grid place-items-center rounded-2xl bg-surface-2 text-2xl font-medium text-fg";
+const KEY_BASE = "hf-key grid place-items-center rounded-2xl text-2xl font-medium text-fg";
 const KEY_CLASS = `${KEY_BASE} h-[54px] short:h-[48px] shorter:h-[44px]`;
 // 44 px é o piso de toque do app: em telas de até 830 px já é a tecla.
 const KEY_COMPACT = `${KEY_BASE} h-[54px] short:h-[44px]`;
+
+/** Curta o bastante para parecer um clique, e não um aviso do celular. */
+const TICK_MS = 10;
+
+/**
+ * Vibração de "entrou". Só quando o valor muda: com o dedo sobre a tecla e o olho longe do
+ * número, a tecla recusada pelo teto não pode parecer aceita. O iPhone não tem `vibrate`.
+ */
+function tick() {
+  navigator.vibrate?.(TICK_MS);
+}
+
+/*
+ * Pelo evento, e não só por `:active`: o Safari do iPhone não aplica `:active` num botão sem
+ * ouvinte de toque. Direto no elemento, para acender no mesmo quadro sem renderizar o formulário.
+ */
+const light = (event: PointerEvent) => {
+  (event.currentTarget as HTMLElement).dataset.pressed = "";
+};
+const dim = (event: PointerEvent) => {
+  delete (event.currentTarget as HTMLElement).dataset.pressed;
+};
+const FEEDBACK = {
+  onPointerDown: light,
+  onPointerUp: dim,
+  onPointerCancel: dim,
+  onPointerLeave: dim,
+};
 
 /**
  * Teclado numérico do valor. Cada tecla acrescenta dígitos e passa pelo mesmo
@@ -30,7 +57,14 @@ export function MoneyKeypad({ digits, onDigits, compact = false }: MoneyKeypadPr
   function press(key: string) {
     // Tecla recusada pelo teto: nada muda, e a tela não recebe um onDigits à toa.
     if (digits.length + key.length > MAX_DIGITS) return;
-    onDigits(appendKey(digits, key));
+    const next = appendKey(digits, key);
+    if (next !== digits) tick();
+    onDigits(next);
+  }
+  function erase() {
+    if (digits === "") return;
+    tick();
+    onDigits(onlyDigits(digits.slice(0, -1)));
   }
 
   return (
@@ -43,18 +77,14 @@ export function MoneyKeypad({ digits, onDigits, compact = false }: MoneyKeypadPr
           key={key}
           type="button"
           aria-label={key === "00" ? "Dois zeros" : undefined}
+          {...FEEDBACK}
           onClick={() => press(key)}
           class={keyClass}
         >
           {key}
         </button>
       ))}
-      <button
-        type="button"
-        aria-label="Apagar"
-        onClick={() => digits !== "" && onDigits(onlyDigits(digits.slice(0, -1)))}
-        class={keyClass}
-      >
+      <button type="button" aria-label="Apagar" {...FEEDBACK} onClick={erase} class={keyClass}>
         <Icon name="backspace" size={24} />
       </button>
     </fieldset>

@@ -464,6 +464,28 @@
   }
 
   /*
+   * Tecla do teclado de valor. Os 3% do `hf-press` somem embaixo do dedo: aqui a tecla inteira
+   * acende, sem transicao, e so o apagar e suave. Digitando depressa, cada tecla ainda esta
+   * apagando quando a seguinte acende, e da para ver o que foi tocado.
+   *
+   * O fundo de repouso mora aqui: um `bg-*` do Tailwind na tecla venceria a cor do toque.
+   */
+  .hf-key {
+    background-color: var(--color-surface-2);
+    touch-action: manipulation;
+    transition:
+      background-color 240ms ease,
+      transform 160ms var(--ease-out-soft);
+  }
+
+  .hf-key:active,
+  .hf-key[data-pressed] {
+    background-color: var(--color-accent-800);
+    transform: scale(0.95);
+    transition-duration: 0s, 80ms;
+  }
+
+  /*
    * Sheet que sobe da borda de baixo (280ms no handoff).
    *
    * `allow-discrete` em `display` e `overlay` e o que da **saida** a um
@@ -909,6 +931,12 @@
   .hf-press:active {
     transform: none;
     opacity: 0.7;
+  }
+
+  /* A cor da tecla fica: e ela, e nao o movimento, que responde ao toque. */
+  .hf-key:active,
+  .hf-key[data-pressed] {
+    transform: none;
   }
 
   /*
