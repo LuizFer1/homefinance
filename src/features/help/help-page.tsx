@@ -49,7 +49,9 @@ export interface HelpPageProps {
 function asksForVersion(query: string): boolean {
   const terms = normalizeDescription(query)
     .split(" ")
-    .filter((term) => term.length > 2 && !["APP", "NOVA", "NOVAS"].includes(term));
+    .filter(
+      (term) => term.length > 2 && !["APP", "NOVA", "NOVAS", "QUAL", "COMO", "QUE"].includes(term),
+    );
   return (
     terms.length > 0 &&
     terms.every(
@@ -491,14 +493,15 @@ export function HelpPage({
           {/* Um chip por seção, na ordem delas; a fileira rola de lado em vez de ocupar a tela. */}
           <nav
             aria-label="Tópicos"
-            class="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]"
+            class="-mx-5 mt-3.5 flex gap-2 overflow-x-auto px-5 pt-0.5 pb-1 [scrollbar-width:none]"
           >
             {HELP_CHIPS.map((chip) => (
               <button
                 key={chip.label}
                 type="button"
                 onClick={() => goToChip(chip)}
-                class={`${chipClass(false)} whitespace-nowrap`}
+                class={`${chipClass(false)} whitespace-nowrap before:absolute before:inset-x-0
+                  before:-inset-y-0.5 before:content-['']`}
               >
                 {chip.label}
               </button>

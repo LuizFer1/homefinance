@@ -268,7 +268,15 @@ describe("HelpPage", () => {
       expect(screen.queryByText("Linha da versão")).toBeNull();
     });
 
-    it.each(["atualização", "Atualizar", "versão", "versao nova", "atualizar o app", "atual"])(
+    it.each([
+      "atualização",
+      "Atualizar",
+      "versão",
+      "versao nova",
+      "atualizar o app",
+      "qual a versão",
+      "atual",
+    ])(
       "buscar %s mostra o rodapé uma vez, antes dos resultados, sem dizer que não há nada",
       (query) => {
         render(<HelpPage onBack={() => {}} footer={footer} />);
