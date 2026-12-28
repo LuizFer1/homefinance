@@ -429,16 +429,15 @@
   /*
    * Superficie das abas: scroll vertical livre; arraste horizontal troca de
    * secao (ver `use-swipe-nav`). `pan-y` evita o browser roubar o eixo X antes
-   * do JS travar o gesto.
+   * do JS travar o gesto. A transicao da volta e do hook, no estilo: aqui ela
+   * so repetiria a dele.
    */
   .hf-swipe {
     touch-action: pan-y;
-    transition: transform 200ms var(--ease-out-soft);
   }
 
   .hf-swipe[data-swiping="true"] {
     touch-action: none;
-    transition: none;
     will-change: transform;
   }
 
