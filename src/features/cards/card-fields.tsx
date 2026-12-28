@@ -199,7 +199,7 @@ export function CardFields({ value, onChange, idPrefix = "card", error = null }:
         />
         <DayRow
           title="Vence no dia"
-          hint="Entra em Próximas saídas"
+          hint="Entra em Próximas contas"
           label="Vencimento"
           id={ids.due}
           error={errorOf(ids.due)}

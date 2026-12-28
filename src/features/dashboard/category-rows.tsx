@@ -15,7 +15,7 @@ export interface CategoryRow extends CategoryShare {
 
 /**
  * "N% do limite": a estourada vira "N% · passou do limite" com ícone e warning (o mesmo
- * verbo do Início e do Orçamento, para o estado ter um nome só); perto do limite (nível
+ * verbo do Início e dos Limites, para o estado ter um nome só); perto do limite (nível
  * `warning`) vira "N% · perto do limite" em `warning-fg`; abaixo disso é só informação. Só a porcentagem, para "Ocultar valores" não ter o que esconder.
  */
 function MetaText({ level, used }: { level: BudgetLevel; used: number }) {

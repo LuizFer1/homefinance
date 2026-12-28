@@ -57,7 +57,7 @@ export function keptLabel(count: number): string {
  * valor em centavos. O resumo vem do mesmo `planAdjustment` que a store usa para gravar,
  * então o que a tela promete é o que acontece.
  *
- * Vive num hook, e não dentro de um sheet próprio, para o "Ajustar recorrência" /
+ * Vive num hook, e não dentro de um sheet próprio, para o "Ajustar repetição" /
  * "Ajustar parcelas" tê-lo como um modo da etapa Valor: o reajuste já foi um sheet à parte,
  * que trocava o sheet no meio do assistente, sem etapas e sem prévia.
  *

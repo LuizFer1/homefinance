@@ -16,7 +16,7 @@ export interface ConfirmSheetProps {
   record: Transaction;
   today: string;
   onConfirm: (actual: Pick<Transaction, "amountMinor" | "occurredOn">) => void;
-  /** Abre o "Ajustar recorrência" desta série; sem ele o botão não aparece. */
+  /** Abre o "Ajustar repetição" desta série; sem ele o botão não aparece. */
   onAdjust?: () => void;
   onClose: () => void;
 }

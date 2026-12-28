@@ -254,7 +254,7 @@ function PotCard({ state, reserve, today, onOpen }: RowProps) {
   );
 }
 
-/** Aba Reservas (2a); sem nenhuma reserva viva, mostra o estado vazio (2f). */
+/** Reservas, em Planejar (2a); sem nenhuma reserva viva, mostra o estado vazio (2f). */
 export function ReservesPage({
   state,
   today,

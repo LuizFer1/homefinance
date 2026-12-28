@@ -71,7 +71,7 @@ describe("BookSheet", () => {
     expect(casa.textContent).toContain("Pessoal · Ana e Rafael");
     expect(casa.getAttribute("aria-current")).toBe("true");
     const loja = screen.getByRole("button", { name: /Ateliê Ana/ });
-    expect(loja.textContent).toContain("Comercial · mostra a aba Negócio");
+    expect(loja.textContent).toContain("Comercial · com bens e dívidas");
     expect(loja.getAttribute("aria-current")).toBeNull();
     expect(screen.getByText(/Cada conta tem os próprios lançamentos/)).toBeDefined();
     expect(screen.queryByText("Criar conta comercial")).toBeNull();

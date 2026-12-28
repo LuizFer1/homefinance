@@ -1,6 +1,6 @@
 import { Icon } from "../icons/icon";
 
-/** Voltar circular do detalhe (2b) para a aba Reservas; o formulário (2e) é um sheet e fecha pelo X. */
+/** Voltar circular do detalhe (2b) para Planejar, Reservas; o formulário (2e) é um sheet e fecha pelo X. */
 export function BackLink({ onClick }: { onClick: () => void }) {
   return (
     <button

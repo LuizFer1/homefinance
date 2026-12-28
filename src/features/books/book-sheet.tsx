@@ -98,7 +98,7 @@ export function BookSheet({
             <span class="min-w-0 flex-1">
               <span class="block truncate text-base font-semibold">{business.name}</span>
               <span class="block truncate text-[13px] text-muted">
-                Comercial · mostra a aba Negócio
+                Comercial · com bens e dívidas
               </span>
             </span>
             {businessActive && <Check />}

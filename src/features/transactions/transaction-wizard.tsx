@@ -98,7 +98,7 @@ export interface TransactionWizardProps {
    * categoria criada marcada. Valor e descrição digitados vivem neste componente e não se perdem.
    */
   onCreateCategory?: (draft: CategoryDraft) => Promise<Category>;
-  /** Só em ocorrência de série: abre o "Ajustar recorrência" (valor, dia, forma, fim). */
+  /** Só em ocorrência de série: abre o "Ajustar repetição" (valor, dia, forma, fim). */
   onAdjustRecurrence?: () => void;
   /**
    * Índice descrição → categoria do histórico (o mesmo da importação de PDF).
@@ -1147,7 +1147,7 @@ export function TransactionWizard({
                 </legend>
                 {paymentMethods.length === 0 && !methodIsDead ? (
                   <p class="mt-2 rounded-2xl bg-surface-2 px-3.5 py-3 text-sm text-muted">
-                    Nenhuma forma de pagamento ainda. Cadastre em Pagamentos.
+                    Nenhuma forma de pagamento ainda. Cadastre em Ajustes, Formas de pagamento.
                   </p>
                 ) : (
                   <div class="mt-1">
