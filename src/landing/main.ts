@@ -1,6 +1,6 @@
 import "./landing.css";
 import { hubDeepLinkTarget } from "./deep-link";
-import { currency, type DemoFrame, demoFrame, LOOP_MS, moneyParts, STILL_T } from "./demo";
+import { type DemoFrame, demoFrame, formatAmount, formatMoney, LOOP_MS, STILL_T } from "./demo";
 import { applyLang, LANG_KEY, type Lang, pickLang } from "./i18n";
 import { createInstallFlow, type InstallPromptEvent } from "./install";
 import { detectPlatform, type Platform } from "./platform";
@@ -57,28 +57,18 @@ const qa = <T extends Element = HTMLElement>(sel: string) => [
 
 const demo = {
   screen: q("[data-d=screen]"),
-  home: q("[data-d=home]"),
-  wizard: q("[data-d=wizard]"),
-  step: q("[data-d=step]"),
-  segs: qa("[data-d=seg]"),
-  chipType: q("[data-d=chip-type]"),
-  chipAmount: q("[data-d=chip-amount]"),
-  chipCat: q("[data-d=chip-cat]"),
-  panels: qa("[data-d=panel]"),
-  optExpense: q("[data-d=opt-expense]"),
-  optFood: q("[data-d=opt-food]"),
-  optToday: q("[data-d=opt-today]"),
+  entry: q("[data-d=entry]"),
   amount: q("[data-d=amount]"),
-  caret: q("[data-d=caret]"),
   keys: qa("[data-key]"),
   taps: qa("[data-tap]"),
   save: q("[data-d=save]"),
   toast: q("[data-d=toast]"),
   newRow: q("[data-d=newrow]"),
-  balInt: q("[data-d=bal-int]"),
-  balDec: q("[data-d=bal-dec]"),
+  balance: q("[data-d=balance]"),
+  bal: q("[data-d=bal]"),
   spent: q("[data-d=spent]"),
-  bar: q("[data-d=bar]"),
+  food: q("[data-d=food]"),
+  layers: qa("[data-d=layer]"),
 };
 
 let lang: Lang = "en";
@@ -87,29 +77,12 @@ let lastT = STILL_T;
 /** Aplica um quadro. So escreve no DOM; toda decisao ja veio pronta de demoFrame. */
 function renderDemo(f: DemoFrame): void {
   demo.screen?.classList.toggle("on", f.screenVisible);
-  demo.home?.classList.toggle("dim", f.wizardOpen);
-  demo.wizard?.classList.toggle("open", f.wizardOpen);
-  if (demo.step) demo.step.textContent = String(f.stepNumber);
-  demo.segs.forEach((seg, i) => {
-    seg.classList.toggle("on", f.step >= i + 1);
-  });
-  demo.chipType?.classList.toggle("on", f.chips.type);
-  demo.chipAmount?.classList.toggle("on", f.chips.amount);
-  demo.chipCat?.classList.toggle("on", f.chips.category);
-  demo.panels.forEach((panel, i) => {
-    const n = i + 1;
-    panel.dataset.pos = f.step === n ? "cur" : f.step > n ? "prev" : "next";
-  });
-  demo.optExpense?.classList.toggle("sel", f.selected.expense);
-  demo.optFood?.classList.toggle("sel", f.selected.food);
-  demo.optToday?.classList.toggle("sel", f.selected.today);
-
-  const typed = moneyParts(f.cents / 100, lang);
+  demo.entry?.classList.toggle("open", f.entryOpen);
+  demo.entry?.classList.toggle("picked", f.categoryPicked);
   if (demo.amount) {
-    demo.amount.textContent = `${typed.int}${typed.dec}`;
-    demo.amount.classList.toggle("empty", f.cents === 0);
+    demo.amount.textContent = formatAmount(f.cents / 100, lang);
+    demo.amount.classList.toggle("muted", f.cents === 0);
   }
-  demo.caret?.classList.toggle("off", !f.caretOn);
   for (const key of demo.keys) key.classList.toggle("pressed", key.dataset.key === f.pressedKey);
   for (const el of demo.taps) {
     const tap = f.taps[el.dataset.tap as keyof DemoFrame["taps"]];
@@ -119,17 +92,16 @@ function renderDemo(f: DemoFrame): void {
   }
   demo.save?.classList.toggle("pressed", f.savePressed);
   demo.toast?.classList.toggle("on", f.toast);
-  demo.newRow?.classList.toggle("on", f.newRow);
+  demo.newRow?.classList.toggle("on", f.saved);
+  demo.balance?.classList.toggle("changed", f.saved);
 
-  const bal = moneyParts(f.balance, lang);
-  if (demo.balInt) demo.balInt.textContent = bal.int;
-  if (demo.balDec) demo.balDec.textContent = bal.dec;
-  if (demo.spent) {
-    const spent = moneyParts(f.spent, lang).int;
-    demo.spent.textContent =
-      lang === "pt" ? `${currency(lang)} ${spent} de 3.000` : `${currency(lang)}${spent} of 3,000`;
-  }
-  if (demo.bar) demo.bar.style.width = `${f.barPct.toFixed(2)}%`;
+  if (demo.bal) demo.bal.textContent = formatAmount(f.balance, lang);
+  if (demo.spent) demo.spent.textContent = formatMoney(f.spent, lang);
+  if (demo.food) demo.food.textContent = formatMoney(f.food, lang);
+  // No HTML a camada maior vem primeiro, para as menores ficarem por cima dela.
+  demo.layers.forEach((layer, i) => {
+    layer.style.width = `${(f.reach[2 - i] ?? 0).toFixed(2)}%`;
+  });
 }
 
 /*
