@@ -87,6 +87,7 @@ import { brl } from "./features/ui/money";
 import { ScreenEnter } from "./features/ui/screen-enter";
 import { TabBar } from "./features/ui/tab-bar";
 import { UndoToast } from "./features/ui/undo-toast";
+import { useFocusRescue } from "./features/ui/use-focus-rescue";
 import { useScreenScroll } from "./features/ui/use-screen-scroll";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
 import type { UpdateStore } from "./features/update/store";
@@ -534,6 +535,8 @@ function AppContent({
   const screenId = placeId(place);
   const tab = markedTab(place);
   useScreenScroll(screenId, nav.trail.map(placeId));
+  const main = useRef<HTMLElement>(null);
+  const focusRescue = useFocusRescue(main);
 
   // Hook antes de qualquer return: arraste só nas abas. Sheet ou sub-tela desliga o gesto para
   // não trocar de aba no meio de um formulário.
@@ -1050,6 +1053,8 @@ function AppContent({
         />
       )}
       <main
+        ref={main}
+        {...focusRescue}
         class="hf-swipe mx-auto w-full max-w-md px-5 pt-[max(1.25rem,env(safe-area-inset-top))]
           pb-[calc(var(--hf-nav-h)+env(safe-area-inset-bottom)+6rem)]"
         onPointerDown={(event) => {
