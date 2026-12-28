@@ -32,6 +32,7 @@
   --color-accent: #e2c15a;
   --color-accent-200: #f8e9b8;
   --color-accent-300: #f0d98c;
+  --color-accent-800: #5a4f24;
   --color-accent-900: #332d14;
   --color-neutral-100: #f2f2f2;
   --color-neutral-200: #e8e8e8;
@@ -923,6 +924,17 @@ button.cta {
   transform: none;
 }
 
+.grabber {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 30px;
+  height: 4px;
+  margin-left: -15px;
+  border-radius: 999px;
+  background: var(--color-surface-3);
+}
+
 .entry-head {
   display: flex;
   align-items: center;
@@ -1067,8 +1079,10 @@ button.cta {
   transition: background 0.15s;
 }
 
+/* Acende na hora e apaga aos poucos, como a tecla do app (`.hf-key`). */
 .key.pressed {
-  background: var(--color-neutral-700);
+  background: var(--color-accent-800);
+  transition-duration: 0s;
 }
 
 .keypad + .label {
@@ -1459,12 +1473,19 @@ button.cta {
   transition: grid-template-rows 0.35s var(--ease);
 }
 
+/* Fechada, a resposta sai do leitor de tela e do Tab: o link dela receberia foco invisivel. */
 .qa-a > div {
   overflow: hidden;
+  visibility: hidden;
+  transition: visibility 0.35s;
 }
 
 .qa.open .qa-a {
   grid-template-rows: 1fr;
+}
+
+.qa.open .qa-a > div {
+  visibility: visible;
 }
 
 .qa-a p {
@@ -1681,8 +1702,14 @@ button.cta {
     scroll-behavior: auto;
   }
 
+  /* A demo fica parada: "ao vivo" e o caminho ate salvar descreveriam o que nao acontece. */
+  .caption {
+    display: none;
+  }
+
   .sheet,
   .qa-a,
+  .qa-a > div,
   .qa-plus,
   .screen-in,
   .entry {

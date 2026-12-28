@@ -163,7 +163,7 @@
                     </span>
                   </div>
                   <div class="view">
-                    <div class="home" data-d="home">
+                    <div class="home">
                       <div class="home-top">
                         <span class="avatar">L</span>
                         <span class="book">
@@ -179,12 +179,12 @@
                         <span data-d="bal">2,988.00</span>
                       </div>
                       <div class="card-debt muted">
-                        <span data-i18n="demo.cardDebt">Already minus $412.00 due on cards</span>
+                        <span data-i18n="demo.cardDebt">After $412.00 due on cards</span>
                         <svg class="i" aria-hidden="true"><use href="#i-caret-right" /></svg>
                       </div>
                       <div class="card month">
                         <div class="month-row">
-                          <span class="muted" data-i18n="demo.spentLabel">Spent in December</span>
+                          <span class="muted" data-i18n="demo.spentLabel">Spent this month</span>
                           <span class="month-value tnum" data-d="spent">$2,212.00</span>
                         </div>
                         <div class="bar">
@@ -193,15 +193,15 @@
                           <span class="bar-fill c-housing" data-d="layer"></span>
                         </div>
                         <div class="legends tnum">
-                          <span class="legend">
+                          <span>
                             <span class="legend-name"><span class="dot c-housing"></span><span data-i18n="demo.housing">Housing</span></span>
                             <span data-i18n="demo.housingSum">$1,400.00</span>
                           </span>
-                          <span class="legend">
+                          <span>
                             <span class="legend-name"><span class="dot c-groceries"></span><span data-i18n="demo.groceries">Groceries</span></span>
                             <span data-i18n="demo.groceriesSum">$412.00</span>
                           </span>
-                          <span class="legend">
+                          <span>
                             <span class="legend-name"><span class="dot c-food"></span><span data-i18n="demo.food">Food</span></span>
                             <span data-d="food">$210.00</span>
                           </span>
@@ -209,7 +209,7 @@
                       </div>
                       <div class="list-head">
                         <span class="list-title" data-i18n="demo.latest">Latest entries</span>
-                        <span class="link" data-i18n="demo.seeAll">See statement</span>
+                        <span class="link" data-i18n="demo.seeAll">View statement</span>
                       </div>
                       <div class="card list">
                         <div class="new-row" data-d="newrow">
@@ -267,6 +267,7 @@
 
                   <div class="scrim"></div>
                   <div class="entry" data-d="entry">
+                    <span class="grabber"></span>
                     <div class="entry-head">
                       <span data-i18n="demo.newEntry">New expense</span>
                       <span class="entry-x"><svg class="i" aria-hidden="true"><use href="#i-x" /></svg></span>
@@ -292,7 +293,7 @@
                       </span>
                       <span class="link chip-all" data-i18n="demo.allCategories">All</span>
                     </div>
-                    <span class="direction muted" data-i18n="demo.direction">Food: $351.10 left of the December limit.</span>
+                    <span class="direction muted" data-i18n="demo.direction">Food: $351.10 left of this month's limit.</span>
                     <div class="keypad">
                       <div class="keys">
                         <span class="key">1</span>
@@ -331,7 +332,7 @@
                         <svg class="i muted" aria-hidden="true"><use href="#i-caret-down" /></svg>
                       </div>
                       <div class="line">
-                        <span class="muted" data-i18n="demo.counts">Counts in totals</span>
+                        <span class="muted" data-i18n="demo.counts">Include in totals</span>
                         <span class="line-value" data-i18n="demo.yes">Yes</span>
                         <svg class="i muted" aria-hidden="true"><use href="#i-caret-down" /></svg>
                       </div>
@@ -363,29 +364,29 @@
             <div class="receipt" data-reveal="120" data-rolls>
               <div class="receipt-row">
                 <span data-i18n="stmt.accounts">Accounts created</span><span class="leader"></span>
-                <span class="roll-box"><span class="roll" data-roll="0"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
+                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="0"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
               </div>
               <div class="receipt-row">
                 <span data-i18n="stmt.emails">Emails requested</span><span class="leader"></span>
-                <span class="roll-box"><span class="roll" data-roll="120"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
+                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="120"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
               </div>
               <div class="receipt-row">
                 <span data-i18n="stmt.passwords">Passwords</span><span class="leader"></span>
-                <span class="roll-box"><span class="roll" data-roll="240"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
+                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="240"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
               </div>
               <div class="receipt-row">
                 <span data-i18n="stmt.servers">Servers</span><span class="leader"></span>
-                <span class="roll-box"><span class="roll" data-roll="360"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
+                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="360"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
               </div>
               <div class="receipt-row">
                 <span data-i18n="stmt.trackers">Trackers</span><span class="leader"></span>
-                <span class="roll-box"><span class="roll" data-roll="480"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
+                <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="480"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span>
               </div>
               <div class="receipt-total">
                 <span data-i18n="stmt.cost">Cost per month</span>
                 <span class="total tnum">
                   <span class="total-cur" data-i18n="demo.cur">$</span>
-                  <span class="roll-box"><span class="roll" data-roll="640"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span><span data-i18n="stmt.dec">.00</span>
+                  <span class="roll-box" role="img" aria-label="0"><span class="roll" data-roll="640"><span>9</span><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span><span>0</span></span></span><span data-i18n="stmt.dec">.00</span>
                 </span>
               </div>
             </div>
@@ -467,9 +468,10 @@
               <div class="qa-a" id="qa-2">
                 <div>
                   <p data-i18n="faq.lostA">
-                    Your data lives on your phone, so keep a copy somewhere else: in Settings,
-                    under Backup and data, you export a file and restore it on the new phone. If
-                    you use the sync hub, what was already synced is also on your own computer.
+                    Your data lives on your phone, so keep a copy somewhere else: in Ajustes
+                    (settings), under “Backup e dados”, you export a file and restore it on the new
+                    phone. The app itself is in Portuguese for now. If you use the sync hub, what
+                    was already synced is also on your own computer.
                   </p>
                 </div>
               </div>
@@ -500,7 +502,10 @@
                   <p data-i18n="faq.twoA">
                     Yes. The sync hub is an optional program that runs on your own computer, never
                     on someone else's server. The phones sync with it over your home network, and
-                    each one gets what the other wrote.
+                    each one gets what the other added.
+                  </p>
+                  <p>
+                    <a href="https://github.com/LuizFer1/HubFinance" data-i18n="faq.hubLink">Get HubFinance on GitHub</a>
                   </p>
                 </div>
               </div>
