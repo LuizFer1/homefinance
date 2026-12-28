@@ -49,7 +49,7 @@ export function TabBar<T extends string>({ tabs, current, onSelect, onCompose }:
             active ? "text-accent" : ""
           }`}
         >
-          <Icon name={icon} size={22} />
+          <Icon name={icon} size={22} weight={active ? "fill" : "regular"} />
         </span>
         {label}
       </button>

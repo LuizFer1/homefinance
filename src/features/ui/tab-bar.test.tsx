@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PHOSPHOR, type PhosphorName } from "../icons/phosphor-paths";
 import { TabBar, type TabItem } from "./tab-bar";
 
 afterEach(cleanup);
@@ -35,6 +36,18 @@ describe("TabBar", () => {
       "page",
       null,
     ]);
+  });
+
+  it("só a aba atual tem o ícone preenchido", () => {
+    for (const { id, label, icon } of TABS) {
+      render(tree(id));
+      for (const tab of TABS) {
+        const d = screen.getByRole("button", { name: tab.label }).querySelector("path");
+        const glyph = tab.label === label ? `${icon}-fill` : tab.icon;
+        expect(d?.getAttribute("d")).toBe(PHOSPHOR[glyph as PhosphorName]);
+      }
+      cleanup();
+    }
   });
 
   it("a aba avisa o id e o Lançar chama só onCompose", () => {
