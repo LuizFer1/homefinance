@@ -82,6 +82,33 @@ const FULL = stateOf(
   ],
 );
 
+describe("cabeçalho", () => {
+  it("com onBack é sub-tela e volta; sem ele não há Voltar", () => {
+    renderPage(EMPTY_APP_STATE);
+    expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
+    cleanup();
+
+    const onBack = vi.fn();
+    render(
+      <BusinessPage
+        state={EMPTY_APP_STATE}
+        today={TODAY}
+        businessName="Ateliê"
+        onNewAsset={vi.fn()}
+        onEditAsset={vi.fn()}
+        onNewDebt={vi.fn()}
+        onEditDebt={vi.fn()}
+        onSwitchBook={vi.fn()}
+        onBack={onBack}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(onBack).toHaveBeenCalledOnce();
+    // Há valores na tela: o olho continua ao lado do título.
+    expect(screen.getByRole("button", { name: "Ocultar valores" })).toBeDefined();
+  });
+});
+
 describe("BusinessPage", () => {
   it("resume o capital e as dívidas totais, ignorando o que foi apagado", () => {
     renderPage(FULL);
