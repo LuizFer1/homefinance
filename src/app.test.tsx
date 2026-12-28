@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/preact";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 import { deferCardMigration, readCardMigrationDeferral } from "./data/card-migration";
 import type { HomeFinanceDb } from "./data/db";
@@ -23,6 +23,7 @@ import { createBooksStore } from "./features/books/store";
 import { createBudgetsStore } from "./features/budgets/store";
 import { createCardsStore } from "./features/cards/store";
 import { createDebtsStore } from "./features/debts/store";
+import { pendingHelp } from "./features/help/deep-link";
 import { createImportStore } from "./features/import/store";
 import { createOnboardingStore } from "./features/onboarding/store";
 import { hideValues } from "./features/privacy/privacy";
@@ -34,6 +35,7 @@ import { ACTIVE_BOOK_KEY, createSession, LOCAL_USER_ID_KEY } from "./features/se
 import { createSyncStore } from "./features/sync/store";
 import { tapAmount } from "./features/transactions/amount-keys.fake";
 import { createTransactionsStore } from "./features/transactions/store";
+import { createFakeHistory } from "./features/ui/history.fake";
 import { HOLD_MS } from "./features/ui/hold-button";
 import { createUpdateStore } from "./features/update/store";
 
@@ -2872,5 +2874,170 @@ describe("App · erro ao desenhar uma tela", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Exportar uma cópia" }));
     await waitFor(() => expect(onExport).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("voltar do sistema", () => {
+  const original = Object.getOwnPropertyDescriptor(window, "history");
+  let history = createFakeHistory();
+
+  beforeEach(() => {
+    history = createFakeHistory();
+    history.onPop((state) => window.dispatchEvent(new PopStateEvent("popstate", { state })));
+    Object.defineProperty(window, "history", { value: history, configurable: true });
+  });
+  afterEach(() => {
+    if (original) Object.defineProperty(window, "history", original);
+    else Reflect.deleteProperty(window, "history");
+  });
+
+  /** Entrega o que estiver a caminho, até nada mais mudar. */
+  const assentar = () =>
+    act(async () => {
+      for (let i = 0; i < 6; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve));
+        history.deliver();
+      }
+    });
+  async function voltarDoSistema() {
+    await assentar();
+    history.go(-1);
+    await assentar();
+  }
+  const sheetAberto = () => document.querySelector("dialog[open]")?.getAttribute("aria-label");
+  const regiao = (name: string) => screen.queryByRole("region", { name });
+
+  async function abrirApp() {
+    render(<App {...buildStores(await cadastrado())} today="2026-08-08" />);
+    await waitFor(() => expect(lancar()).toBeDefined());
+  }
+
+  it("sheet, artigo, sub-tela, aba e saída: um passo por vez, sem sobra", async () => {
+    await abrirApp();
+    aba("Planejar");
+    fireEvent.click(screen.getByRole("button", { name: /^Cadastrar cartão/ }));
+    expect(regiao("Formas de pagamento")).not.toBeNull();
+    await abrirModal();
+    await assentar();
+    expect(history.level()).toBe(4);
+
+    await voltarDoSistema();
+    expect(sheetAberto()).toBeUndefined();
+    expect(regiao("Formas de pagamento")).not.toBeNull();
+    await voltarDoSistema();
+    expect(abaAtual()).toBe("Planejar");
+    await voltarDoSistema();
+    expect(abaAtual()).toBe("Início");
+    expect(history.level()).toBe(1);
+    await voltarDoSistema();
+    expect(history.left()).toBe(true);
+  });
+
+  it("artigo da Ajuda volta para a lista, também depois de um Abrir …", async () => {
+    await abrirApp();
+    irParaCadastro(/^Ajuda/);
+    fireEvent.click(await screen.findByRole("button", { name: /Posso criar e editar categorias/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir Categorias" }));
+    await assentar();
+    expect(history.level()).toBe(5);
+
+    await voltarDoSistema();
+    expect(screen.getByRole("button", { name: "Abrir Categorias" })).toBeDefined();
+    await voltarDoSistema();
+    const pergunta = screen.getByRole("button", { name: /Posso criar e editar categorias/ });
+    await waitFor(() => expect(document.activeElement).toBe(pergunta));
+    await voltarDoSistema();
+    expect(regiao("Configurações")).not.toBeNull();
+    await voltarDoSistema();
+    expect(abaAtual()).toBe("Início");
+    expect(history.level()).toBe(1);
+  });
+
+  it("sheet de dentro da página fecha, e trocar um sheet por outro não gasta voltar", async () => {
+    await abrirApp();
+    abrirAjustes();
+    fireEvent.click(screen.getByRole("button", { name: /^Backup e dados/ }));
+    await assentar();
+    const empilhar = vi.spyOn(history, "pushState");
+    const andar = vi.spyOn(history, "go");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Exportar/ }));
+    await waitFor(() => expect(sheetAberto()).toBe("Exportar uma cópia"));
+    await assentar();
+    expect(empilhar).not.toHaveBeenCalled();
+    expect(andar).not.toHaveBeenCalled();
+
+    await voltarDoSistema();
+    expect(sheetAberto()).toBeUndefined();
+    expect(regiao("Configurações")).not.toBeNull();
+    expect(history.level()).toBe(2);
+  });
+
+  it("dois voltares antes de a tela redesenhar fecham o sheet e saem da sub-tela", async () => {
+    await abrirApp();
+    abrirAjustes();
+    await abrirModal();
+    await assentar();
+    await act(async () => {
+      history.go(-1);
+      history.go(-1);
+      history.deliver();
+      history.deliver();
+    });
+    await assentar();
+    expect(sheetAberto()).toBeUndefined();
+    expect(abaAtual()).toBe("Início");
+    expect(history.level()).toBe(1);
+  });
+
+  it("fechar pelo X, pelo Esc e pela barra acerta a conta", async () => {
+    await abrirApp();
+    irParaCadastro(/^Categorias/);
+    await abrirModal();
+    await assentar();
+    expect(history.level()).toBe(4);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    await assentar();
+    expect(history.level()).toBe(3);
+
+    await abrirModal();
+    await assentar();
+    // Como o Esc e o gesto do Chrome no `<dialog>`: fecha sem passar pelo histórico.
+    act(() => (document.querySelector("dialog[open]") as HTMLDialogElement).close());
+    await assentar();
+    expect(history.level()).toBe(3);
+
+    aba("Início");
+    await assentar();
+    expect(history.level()).toBe(1);
+  });
+
+  it("link da Ajuda com o app aberto abre o artigo, e os voltares desfazem até a tela de antes", async () => {
+    await abrirApp();
+    aba("Extrato");
+    await assentar();
+    history.navigate();
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate", { state: null }));
+      history.replaceState(null);
+      pendingHelp.value = "start-categories";
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await waitFor(() => expect(pendingHelp.value).toBeNull());
+    await assentar();
+    expect(screen.getByRole("article")).toBeDefined();
+    expect(history.level()).toBe(4);
+    await voltarDoSistema();
+    expect(regiao("Ajuda")).not.toBeNull();
+    await voltarDoSistema();
+    expect(abaAtual()).toBe("Extrato");
+    expect(history.level()).toBe(2);
+  });
+
+  it("no primeiro uso não empilha nada", async () => {
+    render(<App {...buildStores(novoBanco())} today="2026-08-08" />);
+    await waitFor(() => expect(screen.getByLabelText(/seu nome/i)).toBeDefined());
+    await assentar();
+    expect(history.level()).toBe(1);
+    expect(history.entries()).toHaveLength(1);
   });
 });

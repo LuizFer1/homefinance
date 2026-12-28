@@ -91,6 +91,7 @@ import { UndoToast } from "./features/ui/undo-toast";
 import { useFocusRescue } from "./features/ui/use-focus-rescue";
 import { useScreenScroll } from "./features/ui/use-screen-scroll";
 import { useSwipeNav } from "./features/ui/use-swipe-nav";
+import { useSystemBack } from "./features/ui/use-system-back";
 import type { UpdateStore } from "./features/update/store";
 import { UpdateBanner } from "./features/update/update-banner";
 import { UpdateSection } from "./features/update/update-section";
@@ -101,10 +102,12 @@ import {
   leaveBook,
   markedTab,
   type Nav,
+  navDepth,
   openPlace,
   type Place,
   placeId,
   remember,
+  stepBack,
   TAB_IDS,
   TABS,
   type TabId,
@@ -277,8 +280,9 @@ function AppContent({
   }, [freshId]);
   /*
    * Navegação sem router: uma dependência de roteamento não se paga contra o teto de bundle, e
-   * não há URL a preservar, porque o app é local-first e abre sempre no mesmo lugar. O estado
-   * guarda também a conta em que valia (ver `leaveBook`).
+   * não há URL a preservar, porque o app é local-first e abre sempre no mesmo lugar. O histórico
+   * do navegador só espelha a profundidade daqui (ver `useSystemBack`). O estado guarda também a
+   * conta em que valia (ver `leaveBook`).
    */
   const [stored, setStored] = useState<{ nav: Nav; book: Book }>({ nav: HOME, book: "personal" });
   // Fora da navegação de propósito: sair de Planejar e voltar cai no segmento em que se estava.
@@ -523,6 +527,18 @@ function AppContent({
   const open = (next: Place) => navigate(openPlace(navNow.current, next));
   /** Voltar das sub-telas: devolve a pessoa à tela de onde ela veio. */
   const back = () => navigate(goBack(navNow.current));
+
+  // Pela ref: dois voltares seguidos chegam antes de a tela redesenhar.
+  useSystemBack(
+    () => navDepth(navNow.current),
+    () => {
+      const from = navNow.current;
+      navigate(stepBack(from));
+      // Como o Voltar do Perfil e a troca de aba: a cor em prova e o mês do aviso não ficam.
+      setGlow(null);
+      if (from.place.screen === "planejar") setPlan(({ segment }) => ({ segment }));
+    },
+  );
 
   /** O Planejar tem três telas numa: a que quebrar não leva junto o seletor nem as outras duas. */
   const guardSegment = (content: ComponentChildren) => (
@@ -860,7 +876,7 @@ function AppContent({
           <HelpPage
             onBack={back}
             onOpenTarget={openHelpTarget}
-            initialArticle={place.screen === "section" ? place.article : null}
+            article={place.screen === "section" ? place.article : null}
             onArticle={(article) =>
               navigate(remember(navNow.current, { screen: "section", section: "help", article }))
             }

@@ -36,8 +36,11 @@ export interface HelpPageProps {
   userAgent?: string;
   /** Artigos; o padrão é o conteúdo real. Injetável para o teste usar uma entrada com variantes. */
   entries?: readonly HelpEntry[];
-  /** Artigo aberto quando a pessoa saiu por um "Abrir …". Lido ao montar. */
-  initialArticle?: string | null;
+  /**
+   * Artigo aberto. Com `onArticle`, quem manda é o pai: o app o guarda na navegação, para o voltar
+   * do sistema sair do artigo e para a volta de um "Abrir …" reabri-lo.
+   */
+  article?: string | null;
   onArticle?: (id: string | null) => void;
   /** Linha(s) no fim da lista: a Atualização do app, passada por quem conhece o `UpdateStore`. */
   footer?: ComponentChildren;
@@ -303,17 +306,15 @@ export function HelpPage({
   onOpenTarget,
   userAgent,
   entries: injected,
-  initialArticle = null,
+  article = null,
   onArticle,
   footer,
 }: HelpPageProps) {
   const entries = useMemo(() => injected ?? buildHelpEntries(), [injected]);
   const [query, setQuery] = useState("");
-  const [openId, showArticle] = useState<string | null>(initialArticle);
-  function setOpenId(id: string | null) {
-    showArticle(id);
-    onArticle?.(id);
-  }
+  const [ownId, setOwnId] = useState<string | null>(article);
+  const openId = onArticle === undefined ? ownId : article;
+  const setOpenId = onArticle ?? setOwnId;
   const [platform, setPlatform] = useState<HelpPlatform>(() => {
     const ua = userAgent ?? (typeof navigator === "undefined" ? "" : navigator.userAgent);
     const device = guessDeviceName(ua);
@@ -324,7 +325,7 @@ export function HelpPage({
   // ponto (e ao mesmo botão) ao voltar.
   // Reaberta já num artigo, a rolagem da lista se perdeu: vale a linha dele (`null`).
   const listScroll = useRef<number | null>(null);
-  const cameFrom = useRef<string | null>(initialArticle);
+  const cameFrom = useRef<string | null>(article);
 
   function openArticle(id: string) {
     // Só guarda a partir da lista: abrir um "Talvez ajude" de dentro de um
