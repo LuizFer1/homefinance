@@ -1,6 +1,5 @@
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 import { budgetReport } from "../../domain/budgets/status";
-import { upcomingInvoices } from "../../domain/cards/upcoming-invoices";
 import { shiftMonth } from "../../domain/dates/calendar";
 import type { Ulid } from "../../domain/ids/ulid";
 import type { AppState } from "../../domain/model/app-state";
@@ -11,7 +10,7 @@ import { categoriesAboveNormal } from "../../domain/projections/category-normal"
 import { dailyExpenses, expensesOn } from "../../domain/projections/daily-expenses";
 import { fixedVariable } from "../../domain/projections/fixed-variable";
 import { forecast } from "../../domain/projections/forecast";
-import { nextMonthFreeMoney, recurringMonth } from "../../domain/projections/free-money";
+import { recurringMonth } from "../../domain/projections/free-money";
 import { futureDatedMinor } from "../../domain/projections/future-dated";
 import {
   averageSurplus,
@@ -31,25 +30,26 @@ import {
   monthLabelShort,
   monthOf,
 } from "../../domain/projections/periods";
-import { upcomingRecurrences } from "../../domain/recurrence/upcoming";
 import { savedInMonth } from "../../domain/reserves/balances";
-import { cssVarForToken } from "../colors/color-token";
 import { Icon } from "../icons/icon";
 import { PrivacyToggle } from "../privacy/privacy-toggle";
 import { Button } from "../ui/button";
 import { brl, wholeBRL } from "../ui/money";
 import { MonthPicker } from "../ui/month-picker";
 import { PageHeader } from "../ui/page-header";
+import { ScreenEnter } from "../ui/screen-enter";
 import { BusinessBlock } from "./business-block";
 import { CalendarSheet } from "./calendar-sheet";
 import { CategoryRows, CategoryStack, visibleRows, withBudgets } from "./category-rows";
 import { DaySheet } from "./day-sheet";
-import { FreeMoneyCard } from "./free-money";
+import { ForecastHint, ForecastSheet } from "./forecast-sheet";
 import { HistorySheet } from "./history-sheet";
+import { hasSeveralAuthors, LaunchedSheet } from "./launched-sheet";
 import { ListSheet } from "./list-sheet";
-import { Block, monthWord, TextLink } from "./parts";
-import { CardHeader, SummaryCard } from "./summary-card";
-import { UPCOMING_PREVIEW, UpcomingList } from "./upcoming-list";
+import { type MoreItem, MoreList } from "./more-list";
+import { PaceCard } from "./pace-card";
+import { Block, LIST, monthTitle, monthWord } from "./parts";
+import { SummaryCard } from "./summary-card";
 
 export interface DashboardPageProps {
   /** Já filtrados por `listTransactions`: o App calcula uma vez e reusa. */
@@ -60,12 +60,11 @@ export interface DashboardPageProps {
   today: string;
   /** Botão do estado vazio. */
   onGoHome?: () => void;
-  /** Abre o Orçamento. Sem ele, o link "Ver orçamento" não tem para onde levar e some. */
+  /** Abre Limites, a partir do aviso de limite passado. Sem ele o aviso é só texto. */
   onOpenBudgets?: () => void;
-  /**
-   * Abre o lançamento de receita recorrente ("Cadastrar salário" do card sem renda fixa).
-   * Sem ele o card só explica, sem botão.
-   */
+  /** Abre a tela Negócio (bens e dívidas). Sem ele o bloco Negócio fica sem o botão. */
+  onOpenBusiness?: () => void;
+  /** Sem uso: "Livre em" mora em Planejar. Aceita até o App deixar de passar. */
   onRegisterIncome?: () => void;
   /** Perfil deste aparelho, para o "Você" nas linhas do dia. */
   currentUserId?: Ulid | null;
@@ -82,13 +81,11 @@ export interface DashboardPageProps {
 /**
  * Quantos meses a série de barras compara. Mudar este número obriga a mudar o
  * título "Últimos 6 meses" e a frase "últimos seis meses" do vazio (em
- * `history-sheet` e no card do saldo) — por extenso, não dá para compor daqui.
+ * `history-sheet` e na linha de "Ver mais") — por extenso, não dá para compor daqui.
  */
 const HISTORY_MONTHS = 6;
-/** Janela dos "Recorrentes a caminho". */
-const UPCOMING_DAYS = 30;
 
-/** "Transporte e Lazer passaram da meta do mês." — só as que estouraram. */
+/** "Transporte e Lazer passaram do limite do mês." — só as que estouraram. */
 function overBudgetText(rows: { name: string }[]): string {
   const names = rows.map((row) => row.name);
   const list =
@@ -96,8 +93,12 @@ function overBudgetText(rows: { name: string }[]): string {
   return `${list} ${names.length === 1 ? "passou" : "passaram"} do limite do mês.`;
 }
 
+/** Aviso de limite passado, como mais uma linha do card das categorias. */
+const NOTICE =
+  "flex min-h-[52px] w-full items-center gap-3 border-t border-divider py-2.5 text-left text-sm";
+
 /** Os sheets de consulta. O do dia fica à parte: ele guarda qual dia, não só "aberto". */
-type Sheet = "calendar" | "history" | "categories" | "upcoming";
+type Sheet = "calendar" | "history" | "categories" | "launched" | "forecast";
 
 /** Esqueleto do vazio: rosca-fantasma e barras tracejadas sobre a régua. */
 function EmptyDashboard({ month, onGoHome }: { month: string; onGoHome?: () => void }) {
@@ -134,11 +135,9 @@ function EmptyDashboard({ month, onGoHome }: { month: string; onGoHome?: () => v
  * Resumo: "como estou indo", não só "quanto". (O arquivo e o componente seguem
  * `dashboard`: é o `id` da aba e o nome da feature; só o título visível mudou.)
  *
- * Três blocos, um por pergunta: **Como estou** (saldo com o ritmo colado),
- * **Para onde foi** (categorias com a meta na própria linha) e **O que vem**
- * (dinheiro livre e recorrentes, só no mês corrente). O que é consulta —
- * calendário, seis meses, listas inteiras — fica a um toque, num sheet, em vez
- * de ocupar a rolagem. O seletor de mês recalcula tudo.
+ * Só olha para trás: quanto sobrou, em que ritmo e para onde foi. O que vem mora em
+ * Planejar. O que é consulta (calendário, seis meses, quem lançou, previsão) fica em
+ * "Ver mais", a um toque, em vez de ocupar a rolagem. O seletor de mês recalcula tudo.
  */
 export function DashboardPage({
   items,
@@ -146,25 +145,34 @@ export function DashboardPage({
   today,
   onGoHome,
   onOpenBudgets,
-  onRegisterIncome,
+  onOpenBusiness,
   currentUserId = null,
   onEdit,
   business = false,
 }: DashboardPageProps) {
   const current = monthOf(today);
-  const [month, setMonth] = useState(current);
+  // Mês e lado numa atualização só: separados, o conteúdo entraria uma vez pelo lado antigo.
+  const [view, setView] = useState<{ month: string; dir: "next" | "back" }>({
+    month: current,
+    dir: "next",
+  });
+  const { month } = view;
+  const picker = useRef<HTMLDivElement>(null);
+
+  function changeMonth(next: string) {
+    // No mês corrente a seta de avançar se desabilita, e o navegador larga o foco no corpo da
+    // página: ele passa para a outra seta, que é a única que ainda anda.
+    if (next >= current) picker.current?.querySelector("button")?.focus();
+    setView({ month: next, dir: next > month ? "next" : "back" });
+  }
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [pickedDay, setPickedDay] = useState<string | null>(null);
 
   const header = (
     <>
       <PageHeader title="Resumo" action={<PrivacyToggle />} />
-      {/*
-        O histórico dos meses tem uma entrada só, a linha "Últimos 6 meses" do card do saldo:
-        o ícone ao lado do seletor abria o mesmo sheet e a tela parecia ter duas coisas.
-      */}
-      <div class="mt-3">
-        <MonthPicker month={month} current={current} onChange={setMonth} />
+      <div ref={picker} class="mt-3">
+        <MonthPicker month={month} current={current} onChange={changeMonth} />
       </div>
     </>
   );
@@ -180,6 +188,7 @@ export function DashboardPage({
       monthName={monthWord(month)}
       changePercent={previousMonthComparison(items, month, today).balanceChangePercent}
       previousMonthShort={monthLabelShort(shiftMonth(month, -1))}
+      onOpen={onOpenBusiness}
     />
   ) : null;
 
@@ -187,8 +196,10 @@ export function DashboardPage({
     return (
       <section aria-label="Resumo">
         {header}
-        {businessBlock !== null && <div class="mt-5">{businessBlock}</div>}
-        <EmptyDashboard month={month} onGoHome={onGoHome} />
+        <ScreenEnter id={month} dir={view.dir}>
+          {businessBlock !== null && <div class="mt-4">{businessBlock}</div>}
+          <EmptyDashboard month={month} onGoHome={onGoHome} />
+        </ScreenEnter>
       </section>
     );
   }
@@ -224,17 +235,10 @@ export function DashboardPage({
     firstMonthOf(items),
     current,
   );
-  const upcoming = isCurrent ? upcomingRecurrences(state, today, UPCOMING_DAYS) : [];
-  const invoices = isCurrent ? upcomingInvoices(state, today, UPCOMING_DAYS) : [];
-  const upcomingCount = invoices.length + upcoming.length;
-  // O preview conta faturas e recorrentes juntas; as faturas vêm primeiro.
-  const previewInvoices = invoices.slice(0, UPCOMING_PREVIEW);
-  const previewItems = upcoming.slice(0, UPCOMING_PREVIEW - previewInvoices.length);
-  // Só no mês corrente: "mês que vem" de um mês passado já aconteceu e está no extrato.
-  const free = isCurrent ? nextMonthFreeMoney(state, today) : null;
-  const showFree = free !== null && (free.incomeMinor > 0 || free.expenseMinor > 0);
   const hasExpense = comparison.current.expenseMinor > 0;
-  const label = monthLabelLong(month);
+  const expected = isCurrent ? forecast(items, state, today) : null;
+  const showLaunched = !business && hasSeveralAuthors(launched);
+  const title = monthTitle(month);
 
   // O `close` nativo do <dialog> dispara também quando o sheet fecha por prop. Sem
   // conferir quem está aberto, o evento atrasado de um sheet fecharia o seguinte.
@@ -248,153 +252,129 @@ export function DashboardPage({
     setSheet("calendar");
   }
 
+  const more: MoreItem[] = [
+    // Sem despesa no mês não há calendário para abrir.
+    ...(hasExpense
+      ? [
+          {
+            id: "calendar",
+            icon: "calendar-blank",
+            label: "Saídas por dia",
+            onOpen: () => setSheet("calendar"),
+          },
+        ]
+      : []),
+    {
+      id: "history",
+      icon: "clock-counter-clockwise",
+      label: "Últimos 6 meses",
+      onOpen: () => setSheet("history"),
+    },
+    ...(showLaunched
+      ? [
+          {
+            id: "launched",
+            icon: "users",
+            label: "Quem lançou",
+            onOpen: () => setSheet("launched"),
+          },
+        ]
+      : []),
+    ...(expected !== null
+      ? [
+          {
+            id: "forecast",
+            icon: "trend-up",
+            label: "Previsão do mês",
+            hint: <ForecastHint forecast={expected} />,
+            onOpen: () => setSheet("forecast"),
+          },
+        ]
+      : []),
+  ];
+
+  const overNotice = (
+    <>
+      <Icon name="warning" size={20} class="shrink-0 text-warning" />
+      <span class="min-w-0 flex-1 text-pretty">{overBudgetText(overBudget)}</span>
+    </>
+  );
+
   return (
     <section aria-label="Resumo">
       {header}
-      {/* O seletor já diz o mês; a forma por extenso fica para o leitor de tela. */}
-      <p class="sr-only">{label}</p>
 
-      <div class="mt-5 space-y-7">
+      {/* Só o que é do mês entra pelo lado; o seletor fica, e com ele o foco na seta. */}
+      <ScreenEnter id={month} dir={view.dir} class="mt-4 space-y-6">
         {businessBlock}
 
-        <Block title="Como estou">
-          <SummaryCard
-            month={month}
-            isCurrent={isCurrent}
-            comparison={comparison}
-            pace={pace}
-            previous={previous}
-            previousCurve={previousCurve}
-            forecast={isCurrent ? forecast(items, state, today) : null}
-            futureMinor={isCurrent ? futureDatedMinor(items, today) : 0}
-            savedMinor={savedInMonth(state, month)}
-            cashback={cashbackSummary(monthItems, state)}
-            onOpenCalendar={hasExpense ? () => setSheet("calendar") : undefined}
-            onOpenHistory={() => setSheet("history")}
-          />
-        </Block>
+        <SummaryCard
+          month={month}
+          isCurrent={isCurrent}
+          comparison={comparison}
+          cutoff={pace.cutoff}
+          futureMinor={isCurrent ? futureDatedMinor(items, today) : 0}
+          savedMinor={savedInMonth(state, month)}
+          cashback={cashbackSummary(monthItems, state)}
+        />
 
-        <Block
-          title="Para onde foi"
-          aside={
-            categories.length > 0
-              ? `${categories.length} ${categories.length === 1 ? "categoria" : "categorias"}`
-              : undefined
-          }
-        >
-          <section
-            aria-label="Gastos por categoria"
-            class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
-          >
-            <CardHeader icon="chart-pie-slice" title="Gastos por categoria">
-              {categories.length > 0 && (
-                <span class="hf-num text-[13px] font-medium text-muted">
-                  {brl(comparison.current.expenseMinor)}
-                </span>
-              )}
-            </CardHeader>
-            {categories.length === 0 ? (
-              <p class="mt-4 text-sm text-muted">Nenhuma despesa em {label}</p>
-            ) : (
-              <>
-                <div class="mt-4">
-                  <CategoryStack rows={categories} />
-                </div>
-                {/* Reais inteiros: é leitura de proporção, não conferência de centavo. */}
-                <p data-testid="fixed-variable" class="hf-num mt-3 text-xs text-muted">
-                  {wholeBRL(split.fixedMinor)} fixos · {wholeBRL(split.variableMinor)} variáveis
-                </p>
-                <div class="mt-1">
-                  <CategoryRows rows={shown} scaleMinor={categoryScale} />
-                </div>
-                {overBudget.length > 0 && (
-                  <p
-                    data-testid="over-budget-notice"
-                    class="mt-3 flex items-start gap-3 rounded-2xl bg-warning/12 p-3.5 text-sm
-                      text-pretty"
-                  >
-                    <Icon name="warning" size={20} class="mt-0.5 shrink-0 text-warning" />
-                    {overBudgetText(overBudget)}
-                  </p>
-                )}
-              </>
-            )}
-            {(categories.length > shown.length ||
-              (onOpenBudgets !== undefined && budgets.length > 0)) && (
-              // Largura pelo conteúdo e quebra de linha, não duas colunas fixas: em `grid-cols-2` o
-              // rótulo era cortado ("Ver todas a…") e um link sozinho ficava na coluna da direita.
-              <div class="mt-4 flex flex-wrap gap-2.5">
-                {categories.length > shown.length && (
-                  <Button variant="outline" onClick={() => setSheet("categories")}>
-                    Ver todas as {categories.length}
-                  </Button>
-                )}
-                {onOpenBudgets !== undefined && budgets.length > 0 && (
-                  <Button variant="outline" onClick={onOpenBudgets}>
-                    Ver orçamento
-                  </Button>
-                )}
-              </div>
-            )}
-          </section>
-        </Block>
-
-        {/* Dois autores *reais*: "Sem autor" ao lado de uma pessoa só não compara ninguém. */}
-        {!business && launched.filter((row) => row.userId !== null).length > 1 && (
-          <section
-            aria-label="Quem lançou"
-            class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
-          >
-            <CardHeader icon="users" title="Quem lançou" />
-            <ul class="mt-3 text-sm">
-              {launched.map((row) => (
-                <li
-                  key={row.userId ?? "none"}
-                  class="flex min-h-11 items-center gap-2.5 border-b border-divider last:border-b-0"
-                >
-                  <span
-                    aria-hidden="true"
-                    class="size-2.5 rounded-full"
-                    style={{ backgroundColor: cssVarForToken(row.color) }}
-                  />
-                  <span class="min-w-0 flex-1 truncate">{row.name}</span>
-                  <span class="hf-num font-semibold">{brl(row.expenseMinor)}</span>
-                </li>
-              ))}
-            </ul>
-            <p class="mt-2 text-xs text-muted text-pretty">
-              Quem importa a fatura fica com os lançamentos dela.
-            </p>
-          </section>
-        )}
-
-        {(showFree || upcomingCount > 0) && (
-          <Block title="O que vem">
-            {showFree && <FreeMoneyCard free={free} onRegisterIncome={onRegisterIncome} />}
-            {upcomingCount > 0 && (
-              <section
-                aria-label="Próximas saídas"
-                class="rounded-[24px] bg-surface p-5 shadow-[var(--hf-card-ring)]"
-              >
-                <CardHeader icon="calendar-blank" title="Próximas saídas">
-                  <span class="text-[13px] text-muted">próximos {UPCOMING_DAYS} dias</span>
-                </CardHeader>
-                <UpcomingList
-                  invoices={previewInvoices}
-                  items={previewItems}
-                  state={state}
-                  today={today}
-                />
-                {upcomingCount > UPCOMING_PREVIEW && (
-                  <TextLink caret onClick={() => setSheet("upcoming")}>
-                    Ver todas as {upcomingCount}
-                  </TextLink>
-                )}
-              </section>
-            )}
+        {hasExpense && (
+          <Block title="Ritmo de gastos">
+            <PaceCard
+              month={month}
+              isCurrent={isCurrent}
+              pace={pace}
+              previous={previous}
+              previousCurve={previousCurve}
+              forecastMinor={expected?.expectedExpenseMinor ?? null}
+            />
           </Block>
         )}
-      </div>
+
+        <Block title="Para onde foi">
+          <div class={LIST}>
+            {categories.length === 0 ? (
+              <p class="py-4 text-sm text-muted">Nenhuma despesa em {monthLabelLong(month)}</p>
+            ) : (
+              <>
+                <CategoryRows rows={shown} scaleMinor={categoryScale} />
+                {overBudget.length > 0 &&
+                  (onOpenBudgets === undefined ? (
+                    <p data-testid="over-budget-notice" class={NOTICE}>
+                      {overNotice}
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="over-budget-notice"
+                      onClick={onOpenBudgets}
+                      class={`hf-press ${NOTICE}`}
+                    >
+                      {overNotice}
+                      <Icon name="caret-right" size={16} class="shrink-0 text-muted" />
+                    </button>
+                  ))}
+                {/* Com todas à vista o link continua: fixos e variáveis só existem no sheet. */}
+                <button
+                  type="button"
+                  onClick={() => setSheet("categories")}
+                  class="hf-press flex min-h-[52px] w-full items-center justify-between gap-3 border-t
+                    border-divider text-left text-[15px] font-semibold text-accent-300"
+                >
+                  {categories.length > shown.length
+                    ? `Ver as ${categories.length} categorias`
+                    : "Ver fixos e variáveis"}
+                  <Icon name="caret-right" size={16} class="shrink-0" />
+                </button>
+              </>
+            )}
+          </div>
+        </Block>
+
+        <Block title="Ver mais">
+          <MoreList items={more} />
+        </Block>
+      </ScreenEnter>
 
       <CalendarSheet
         open={sheet === "calendar"}
@@ -419,21 +399,33 @@ export function DashboardPage({
       <ListSheet
         open={sheet === "categories"}
         title="Todas as categorias"
-        note={`${monthWord(month)[0]?.toLocaleUpperCase("pt-BR")}${monthWord(month).slice(1)} · ${brl(
-          comparison.current.expenseMinor,
-        )} em ${categories.length} ${categories.length === 1 ? "categoria" : "categorias"}`}
+        note={`${title} · ${brl(comparison.current.expenseMinor)} em ${categories.length} ${
+          categories.length === 1 ? "categoria" : "categorias"
+        }`}
         onClose={close("categories")}
       >
+        <CategoryStack rows={categories} />
+        {/* Reais inteiros: é leitura de proporção, não conferência de centavo. */}
+        <p data-testid="fixed-variable" class="hf-num mt-3 mb-1 text-[13px] text-muted">
+          {wholeBRL(split.fixedMinor)} fixos · {wholeBRL(split.variableMinor)} variáveis
+        </p>
         <CategoryRows rows={categories} scaleMinor={categoryScale} variant="list" />
       </ListSheet>
-      <ListSheet
-        open={sheet === "upcoming"}
-        title="Próximas saídas"
-        note={`próximos ${UPCOMING_DAYS} dias`}
-        onClose={close("upcoming")}
-      >
-        <UpcomingList invoices={invoices} items={upcoming} state={state} today={today} sheet />
-      </ListSheet>
+      {/* A condição também vale aberto: um sync pode tirar o que o sheet mostra. */}
+      <LaunchedSheet
+        open={sheet === "launched" && showLaunched}
+        rows={launched}
+        users={state.users}
+        note={title}
+        onClose={close("launched")}
+      />
+      <ForecastSheet
+        open={sheet === "forecast"}
+        forecast={expected}
+        hasIncome={comparison.current.incomeMinor > 0}
+        note={title}
+        onClose={close("forecast")}
+      />
       <DaySheet
         date={pickedDay}
         items={pickedDay === null ? [] : expensesOn(items, pickedDay, state)}
