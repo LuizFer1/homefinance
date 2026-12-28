@@ -77,6 +77,9 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
         // fora do conteúdo, porque o conteúdo é um filho.
         if (event.target === ref.current) onClose();
       }}
+      // O sheet é filho da tela no DOM: sem parar aqui, deslizar sobre ele arrastaria a tela de
+      // trás e trocaria de aba com o sheet aberto. Os gestos de dentro já receberam o evento.
+      onPointerDown={(event) => event.stopPropagation()}
       data-dragging={start.current !== null ? "true" : undefined}
       style={{ "--hf-drag": `${drag}px` }}
       class="hf-sheet m-0 mt-auto w-full max-w-none bg-transparent p-0 text-fg

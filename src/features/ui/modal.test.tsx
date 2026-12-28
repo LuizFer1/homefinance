@@ -55,6 +55,21 @@ describe("Modal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("deslizar sobre o sheet nao chega ao arraste da tela de tras", () => {
+    const swipe = vi.fn();
+    const inside = vi.fn();
+    render(
+      <div onPointerDown={swipe}>
+        <Modal open title="Novo" onClose={vi.fn()}>
+          <p onPointerDown={inside}>conteudo</p>
+        </Modal>
+      </div>,
+    );
+    fireEvent.pointerDown(screen.getByText("conteudo"));
+    expect(inside).toHaveBeenCalledOnce();
+    expect(swipe).not.toHaveBeenCalled();
+  });
+
   it("carrega rotulo acessivel", () => {
     render(
       <Modal open title="Novo lancamento" onClose={vi.fn()}>
