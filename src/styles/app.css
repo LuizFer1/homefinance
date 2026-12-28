@@ -419,6 +419,16 @@
     min-width: 0;
   }
 
+  /*
+   * Com o teclado aberto o navegador rola ate o campo focado e para na primeira posicao visivel,
+   * que era embaixo da barra de abas ou do rodape do sheet (os dois tem quase a mesma altura).
+   * A folga alem da barra deixa o anel de foco inteiro.
+   */
+  input,
+  textarea {
+    scroll-margin-bottom: calc(var(--hf-nav-h) + env(safe-area-inset-bottom) + 2.5rem);
+  }
+
   /* Todo valor em dinheiro usa digito de largura fixa, ou as colunas dançam. */
   .hf-num {
     font-variant-numeric: tabular-nums;
@@ -872,8 +882,13 @@
   *,
   *::before,
   *::after {
+    /*
+     * Zero, e nao 0.01ms: qualquer duracao positiva ainda pinta um quadro do inicio do keyframe, e
+     * a tela trocada aparecia 16px ao lado e transparente antes de assentar. `animationend`
+     * dispara do mesmo jeito.
+     */
     /* biome-ignore lint/complexity/noImportantStyles: preferencia do sistema vence utility */
-    animation-duration: 0.01ms !important;
+    animation-duration: 0s !important;
     /* biome-ignore lint/complexity/noImportantStyles: preferencia do sistema vence utility */
     animation-iteration-count: 1 !important;
     /* biome-ignore lint/complexity/noImportantStyles: sem isto a espera deixaria o saldo em branco */
