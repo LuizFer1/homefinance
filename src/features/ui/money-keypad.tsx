@@ -43,7 +43,8 @@ function isOver({ clientX, clientY }: PointerEvent, key: HTMLElement): boolean {
 }
 
 /**
- * Uma tecla: acende quando o dedo encosta e vale quando ele sobe.
+ * Uma tecla: acende quando o dedo encosta e vale quando ele sobe, ou quando outro dedo desce em
+ * outra tecla. Sem isto a ordem seria a de quem sobe primeiro, e "16" depressa viraria "61".
  *
  * O valor entra no `pointerup`, e não no `click`: com dois dedos digitando depressa o segundo
  * desce antes de o primeiro subir, e o navegador não gera `click` para nenhum dos dois. As teclas
@@ -54,19 +55,32 @@ function isOver({ clientX, clientY }: PointerEvent, key: HTMLElement): boolean {
  */
 function Key({
   label,
+  held,
   onPress,
   class: className,
   children,
 }: {
   label?: string;
+  /** A tecla do teclado que está sob o dedo e ainda não valeu. */
+  held: { current: (() => void) | null };
   onPress: () => void;
   class: string;
   children: ComponentChildren;
 }) {
   /** Hora do último toque que já valeu, para o `click` dele não contar de novo. */
   const taken = useRef<number | null>(null);
+  /** O que este toque ainda tem a fazer; `null` se já valeu ou foi desfeito. */
+  const waiting = useRef<(() => void) | null>(null);
+  const drop = () => {
+    if (held.current === waiting.current) held.current = null;
+    waiting.current = null;
+  };
   const dim = (event: PointerEvent) => {
     delete (event.currentTarget as HTMLElement).dataset.pressed;
+  };
+  const cancel = (event: PointerEvent) => {
+    dim(event);
+    drop();
   };
 
   return (
@@ -76,19 +90,28 @@ function Key({
       onPointerDown={(event) => {
         taken.current = null;
         // Só o botão principal do mouse; o dedo é sempre 0.
-        if (event.button === 0) event.currentTarget.dataset.pressed = "";
+        if (event.button !== 0) return;
+        held.current?.();
+        event.currentTarget.dataset.pressed = "";
+        waiting.current = () => {
+          drop();
+          onPress();
+        };
+        held.current = waiting.current;
       }}
       onPointerUp={(event) => {
         const key = event.currentTarget;
         const lit = key.dataset.pressed !== undefined;
         dim(event);
-        if (!lit || !isOver(event, key)) return;
-        taken.current = event.timeStamp;
-        onPress();
+        if (lit && isOver(event, key)) {
+          taken.current = event.timeStamp;
+          waiting.current?.();
+        }
+        drop();
       }}
       // O toque virou rolagem da folha: não era para digitar.
-      onPointerCancel={dim}
-      onPointerLeave={dim}
+      onPointerCancel={cancel}
+      onPointerLeave={cancel}
       onClick={(event) => {
         const at = taken.current;
         taken.current = null;
@@ -112,6 +135,7 @@ export function MoneyKeypad({ digits, onDigits, compact = false }: MoneyKeypadPr
   // primeiro acabou de digitar, e não ao valor do último render.
   const live = useRef(digits);
   live.current = digits;
+  const held = useRef<(() => void) | null>(null);
 
   function change(next: string) {
     if (next !== live.current) tick();
@@ -136,13 +160,14 @@ export function MoneyKeypad({ digits, onDigits, compact = false }: MoneyKeypadPr
         <Key
           key={key}
           label={key === "00" ? "Dois zeros" : undefined}
+          held={held}
           onPress={() => press(key)}
           class={keyClass}
         >
           {key}
         </Key>
       ))}
-      <Key label="Apagar" onPress={erase} class={keyClass}>
+      <Key label="Apagar" held={held} onPress={erase} class={keyClass}>
         <Icon name="backspace" size={24} />
       </Key>
     </fieldset>

@@ -82,15 +82,31 @@ describe("MoneyKeypad", () => {
     return () => screen.getByRole("status").textContent;
   }
 
-  it("dois dedos sobrepostos digitam os dois números, sem esperar o click", async () => {
+  it.each([
+    ["o primeiro", ["1", "6"]],
+    ["o segundo", ["6", "1"]],
+  ])("dois dedos sobrepostos digitam na ordem em que descem, com %s subindo antes", (_, ups) => {
     const digits = live();
+    // Num `act` só: os dois sobem antes de a tela redesenhar.
     act(() => {
-      fireEvent.pointerDown(key("1"), { pointerId: 1 });
-      fireEvent.pointerDown(key("6"), { pointerId: 2 });
-      fireEvent.pointerUp(key("1"), { pointerId: 1 });
-      fireEvent.pointerUp(key("6"), { pointerId: 2 });
+      fireEvent.pointerDown(key("1"));
+      fireEvent.pointerDown(key("6"));
+      for (const name of ups) fireEvent.pointerUp(key(name));
     });
     expect(digits()).toBe("16");
+    // E nada ficou pendurado para o toque seguinte.
+    fireEvent.pointerDown(key("9"));
+    fireEvent.pointerUp(key("9"));
+    expect(digits()).toBe("169");
+  });
+
+  it("toque desfeito não volta quando outra tecla desce", () => {
+    const digits = live();
+    fireEvent.pointerDown(key("5"));
+    fireEvent.pointerCancel(key("5"));
+    fireEvent.pointerDown(key("6"));
+    fireEvent.pointerUp(key("6"));
+    expect(digits()).toBe("6");
   });
 
   it("o click do mesmo toque não conta de novo; o do teclado físico conta", () => {
